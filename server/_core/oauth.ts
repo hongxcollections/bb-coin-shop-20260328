@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import type { Express, Request, Response } from "express";
 import axios from "axios";
@@ -283,6 +284,233 @@ export function registerOAuthRoutes(app: Express) {
     } catch (error) {
       console.error("[OAuth] Callback failed", error);
       res.status(500).json({ error: "OAuth callback failed" });
+    }
+  });
+
+  // ─── One-Click Facebook Fan Page OAuth Connect (CardZx Merchant / Admin) ──
+  const signFbPageState = (payload: { userId: number; mode: "merchant" | "admin"; ts: number }) => {
+    const secret = ENV.cookieSecret || ENV.facebookAppSecret || "fb-page-state-secret";
+    const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+    const sig = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+    return `${encoded}.${sig}`;
+  };
+
+  const verifyFbPageState = (
+    raw: string | undefined
+  ): { userId: number; mode: "merchant" | "admin"; ts: number } | null => {
+    if (!raw || !raw.includes(".")) return null;
+    const [encoded, sig] = raw.split(".");
+    if (!encoded || !sig) return null;
+    const secret = ENV.cookieSecret || ENV.facebookAppSecret || "fb-page-state-secret";
+    const expected = crypto.createHmac("sha256", secret).update(encoded).digest("base64url");
+    if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+      if (
+        typeof parsed?.userId !== "number" ||
+        (parsed?.mode !== "merchant" && parsed?.mode !== "admin") ||
+        typeof parsed?.ts !== "number"
+      ) {
+        return null;
+      }
+      if (Date.now() - parsed.ts > 10 * 60 * 1000) return null;
+      return parsed;
+    } catch {
+      return null;
+    }
+  };
+
+  const getReturnPath = (mode: "merchant" | "admin") =>
+    mode === "admin" ? "/admin/site-settings" : "/merchant/settings";
+
+  app.get("/api/auth/facebook-page/start", async (req: Request, res: Response) => {
+    const mode: "merchant" | "admin" = getQueryParam(req, "mode") === "admin" ? "admin" : "merchant";
+    const returnPath = getReturnPath(mode);
+
+    let user: Awaited<ReturnType<typeof sdk.authenticateRequest>> | null = null;
+    try {
+      user = await sdk.authenticateRequest(req);
+    } catch {
+      user = null;
+    }
+    if (!user) {
+      res.redirect(302, `/login?from=${encodeURIComponent(returnPath)}`);
+      return;
+    }
+
+    const isAdmin = user.role === "admin";
+    if (mode === "admin" && !isAdmin) {
+      res.redirect(302, `${returnPath}?fb_page_error=${encodeURIComponent("只有管理員可設定全站預設專頁")}`);
+      return;
+    }
+    if (mode === "merchant" && !isAdmin) {
+      const appRow = await db.getMerchantApplicationByUser(user.id);
+      if (appRow?.status !== "approved") {
+        res.redirect(302, `${returnPath}?fb_page_error=${encodeURIComponent("只有已認證商戶可連結專屬 Facebook 專頁")}`);
+        return;
+      }
+    }
+
+    if (!ENV.facebookAppId || !ENV.facebookAppSecret) {
+      res.redirect(
+        302,
+        `${returnPath}?fb_page_error=${encodeURIComponent("系統尚未設定 FACEBOOK_APP_ID / FACEBOOK_APP_SECRET，請管理員於環境變數補齊")}`
+      );
+      return;
+    }
+
+    const forwardedProto = req.headers["x-forwarded-proto"];
+    const protocol = typeof forwardedProto === "string" ? forwardedProto.split(",")[0].trim() : req.protocol;
+    const host = req.get("host");
+    const redirectUri = `${protocol}://${host}/api/auth/facebook-page/callback`;
+    const state = signFbPageState({ userId: user.id, mode, ts: Date.now() });
+
+    const params = new URLSearchParams({
+      client_id: ENV.facebookAppId,
+      redirect_uri: redirectUri,
+      scope: "pages_show_list,pages_read_engagement,pages_manage_posts",
+      response_type: "code",
+      state,
+      auth_type: "rerequest",
+    });
+    res.redirect(302, `https://www.facebook.com/v20.0/dialog/oauth?${params.toString()}`);
+  });
+
+  app.get("/api/auth/facebook-page/callback", async (req: Request, res: Response) => {
+    const state = verifyFbPageState(getQueryParam(req, "state"));
+    const returnPath = getReturnPath(state?.mode ?? "merchant");
+    const fbError = getQueryParam(req, "error");
+    const fbErrorDesc = getQueryParam(req, "error_description");
+    const code = getQueryParam(req, "code");
+
+    if (!state) {
+      res.redirect(302, `${returnPath}?fb_page_error=${encodeURIComponent("授權驗證已過期，請重新點選「一鍵連結 Facebook 專頁」")}`);
+      return;
+    }
+    if (fbError || !code) {
+      res.redirect(
+        302,
+        `${returnPath}?fb_page_error=${encodeURIComponent(fbErrorDesc || "已取消 Facebook 專頁授權，請重試")}`
+      );
+      return;
+    }
+
+    let user: Awaited<ReturnType<typeof sdk.authenticateRequest>> | null = null;
+    try {
+      user = await sdk.authenticateRequest(req);
+    } catch {
+      user = null;
+    }
+    if (!user || user.id !== state.userId) {
+      res.redirect(302, `${returnPath}?fb_page_error=${encodeURIComponent("登入狀態已變更，請重新登入後再授權")}`);
+      return;
+    }
+
+    try {
+      const forwardedProto = req.headers["x-forwarded-proto"];
+      const protocol = typeof forwardedProto === "string" ? forwardedProto.split(",")[0].trim() : req.protocol;
+      const host = req.get("host");
+      const redirectUri = `${protocol}://${host}/api/auth/facebook-page/callback`;
+
+      // 1. Exchange code for short-lived User Access Token
+      const shortParams = new URLSearchParams({
+        client_id: ENV.facebookAppId,
+        client_secret: ENV.facebookAppSecret,
+        redirect_uri: redirectUri,
+        code,
+      });
+      const shortRes = await fetch(`https://graph.facebook.com/v20.0/oauth/access_token?${shortParams.toString()}`);
+      const shortData: any = await shortRes.json().catch(() => ({}));
+      if (!shortRes.ok || !shortData?.access_token) {
+        const msg = shortData?.error?.message || "無法取得 Facebook 授權權杖";
+        res.redirect(302, `${returnPath}?fb_page_error=${encodeURIComponent(msg)}`);
+        return;
+      }
+
+      // 2. Exchange for Long-Lived User Access Token so Page Access Tokens never expire
+      let userToken = String(shortData.access_token);
+      try {
+        const longParams = new URLSearchParams({
+          grant_type: "fb_exchange_token",
+          client_id: ENV.facebookAppId,
+          client_secret: ENV.facebookAppSecret,
+          fb_exchange_token: userToken,
+        });
+        const longRes = await fetch(`https://graph.facebook.com/v20.0/oauth/access_token?${longParams.toString()}`);
+        const longData: any = await longRes.json().catch(() => ({}));
+        if (longRes.ok && longData?.access_token) {
+          userToken = String(longData.access_token);
+        }
+      } catch {
+        // Fallback to short-lived token if exchange fails
+      }
+
+      // 3. Fetch managed Facebook Pages
+      const pagesRes = await fetch(
+        `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,picture{url}&limit=50&access_token=${encodeURIComponent(userToken)}`
+      );
+      const pagesData: any = await pagesRes.json().catch(() => ({}));
+      if (!pagesRes.ok || pagesData?.error) {
+        const msg = pagesData?.error?.message || "讀取 Facebook 專頁清單失敗";
+        res.redirect(302, `${returnPath}?fb_page_error=${encodeURIComponent(msg)}`);
+        return;
+      }
+
+      const pages = (Array.isArray(pagesData?.data) ? pagesData.data : [])
+        .filter((p: any) => p?.id && p?.access_token)
+        .map((p: any) => ({
+          id: String(p.id),
+          name: String(p.name || p.id),
+          accessToken: String(p.access_token),
+          pictureUrl: typeof p?.picture?.data?.url === "string" ? p.picture.data.url : null,
+        }));
+
+      if (pages.length === 0) {
+        res.redirect(
+          302,
+          `${returnPath}?fb_page_error=${encodeURIComponent("找不到可管理的 Facebook 專頁，請確認在授權畫面有勾選你的專頁")}`
+        );
+        return;
+      }
+
+      const {
+        getCardFbShareConfigRaw,
+        saveCardFbShareConfig,
+        storePendingFbPageChoices,
+      } = await import("../cardFbShare");
+
+      if (pages.length === 1) {
+        const only = pages[0];
+        const ownerUserId = state.mode === "admin" ? 0 : user.id;
+        const existing = await getCardFbShareConfigRaw(ownerUserId);
+        await saveCardFbShareConfig(ownerUserId, {
+          pageName: only.name,
+          pageId: only.id,
+          pageAccessToken: only.accessToken,
+          clearToken: false,
+          autoShareEnabled: existing ? existing.autoShareEnabled : true,
+          autoShareListing: existing ? existing.autoShareListing : true,
+          autoShareWtb: existing ? existing.autoShareWtb : true,
+          postMode: existing ? existing.postMode : "link",
+          customTemplate: existing?.customTemplate ?? null,
+        });
+        res.redirect(
+          302,
+          `${returnPath}?fb_page_connected=1&fb_page_name=${encodeURIComponent(only.name)}`
+        );
+        return;
+      }
+
+      const pickToken = storePendingFbPageChoices(user.id, state.mode, pages);
+      res.redirect(302, `${returnPath}?fb_page_pick=${encodeURIComponent(pickToken)}`);
+    } catch (err: any) {
+      console.error("[Facebook Page OAuth] Callback error:", err);
+      res.redirect(
+        302,
+        `${returnPath}?fb_page_error=${encodeURIComponent(err?.message || "連結 Facebook 專頁時發生錯誤，請稍後再試")}`
+      );
     }
   });
 }

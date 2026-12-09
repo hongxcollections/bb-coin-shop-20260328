@@ -15506,6 +15506,61 @@ EXAMPLE OUTPUT (exact format):
         }
         return res;
       }),
+
+    getPendingFbPages: protectedProcedure
+      .input(z.object({
+        pickToken: z.string().min(1).max(200),
+        mode: z.enum(['merchant', 'admin']),
+      }))
+      .query(async ({ input, ctx }) => {
+        if (input.mode === 'admin' && ctx.user.role !== 'admin') {
+          throw new TRPCError({ code: 'FORBIDDEN', message: '只有管理員可操作' });
+        }
+        const { getPendingFbPageChoices } = await import('./cardFbShare');
+        return getPendingFbPageChoices(input.pickToken, ctx.user.id, input.mode) ?? [];
+      }),
+
+    selectPendingFbPage: protectedProcedure
+      .input(z.object({
+        pickToken: z.string().min(1).max(200),
+        mode: z.enum(['merchant', 'admin']),
+        pageId: z.string().min(1).max(100),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        if (input.mode === 'admin' && ctx.user.role !== 'admin') {
+          throw new TRPCError({ code: 'FORBIDDEN', message: '只有管理員可操作' });
+        }
+        const { selectPendingFbPageChoice } = await import('./cardFbShare');
+        const res = await selectPendingFbPageChoice({
+          pickToken: input.pickToken,
+          userId: ctx.user.id,
+          mode: input.mode,
+          pageId: input.pageId,
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: res.error });
+        }
+        return res;
+      }),
+
+    disconnectCardFbPage: protectedProcedure
+      .input(z.object({
+        mode: z.enum(['merchant', 'admin']),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const isAdmin = ctx.user.role === 'admin';
+        if (input.mode === 'admin' && !isAdmin) {
+          throw new TRPCError({ code: 'FORBIDDEN', message: '只有管理員可操作' });
+        }
+        if (input.mode === 'merchant' && !isAdmin) {
+          const app = await getMerchantApplicationByUser(ctx.user.id);
+          if (app?.status !== 'approved') {
+            throw new TRPCError({ code: 'FORBIDDEN', message: '只有已認證商戶可操作' });
+          }
+        }
+        const { disconnectCardFbPage } = await import('./cardFbShare');
+        return disconnectCardFbPage(input.mode === 'admin' ? 0 : ctx.user.id);
+      }),
   }); })(),
 });
 export type AppRouter = typeof appRouter;

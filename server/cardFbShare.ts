@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { getRawPool } from "./db";
 
 const SHARE_ORIGIN = "https://hongxcollections.com";
@@ -564,4 +565,111 @@ export async function triggerAutoShareForCardItem(params: {
   } catch (err) {
     console.error("[CardFbShare] Auto-share background error:", err);
   }
+}
+
+// ─── One-Click Facebook OAuth Page Picker (in-memory, 10 min TTL) ────────────
+
+export interface PendingFbPageItem {
+  id: string;
+  name: string;
+  accessToken: string;
+  pictureUrl: string | null;
+}
+
+interface PendingFbPageSession {
+  userId: number;
+  mode: "merchant" | "admin";
+  pages: PendingFbPageItem[];
+  expiresAt: number;
+}
+
+const PENDING_FB_PAGES = new Map<string, PendingFbPageSession>();
+const PENDING_TTL_MS = 10 * 60 * 1000;
+
+function cleanupExpiredPendingPages() {
+  const now = Date.now();
+  for (const [k, v] of PENDING_FB_PAGES.entries()) {
+    if (v.expiresAt <= now) PENDING_FB_PAGES.delete(k);
+  }
+}
+
+export function storePendingFbPageChoices(
+  userId: number,
+  mode: "merchant" | "admin",
+  pages: PendingFbPageItem[]
+): string {
+  cleanupExpiredPendingPages();
+  const token = crypto.randomBytes(24).toString("base64url");
+  PENDING_FB_PAGES.set(token, {
+    userId,
+    mode,
+    pages,
+    expiresAt: Date.now() + PENDING_TTL_MS,
+  });
+  return token;
+}
+
+export function getPendingFbPageChoices(
+  pickToken: string,
+  userId: number,
+  mode: "merchant" | "admin"
+): Array<{ id: string; name: string; pictureUrl: string | null }> | null {
+  cleanupExpiredPendingPages();
+  const entry = PENDING_FB_PAGES.get(pickToken);
+  if (!entry) return null;
+  if (entry.userId !== userId || entry.mode !== mode) return null;
+  return entry.pages.map((p) => ({
+    id: p.id,
+    name: p.name,
+    pictureUrl: p.pictureUrl,
+  }));
+}
+
+export async function selectPendingFbPageChoice(params: {
+  pickToken: string;
+  userId: number;
+  mode: "merchant" | "admin";
+  pageId: string;
+}): Promise<{ ok: true; pageName: string; config: CardFbShareConfigSafe } | { ok: false; error: string }> {
+  cleanupExpiredPendingPages();
+  const entry = PENDING_FB_PAGES.get(params.pickToken);
+  if (!entry || entry.userId !== params.userId || entry.mode !== params.mode) {
+    return { ok: false, error: "專頁選擇已過期，請重新點選「一鍵連結 Facebook 專頁」" };
+  }
+  const chosen = entry.pages.find((p) => p.id === params.pageId);
+  if (!chosen) {
+    return { ok: false, error: "找不到所選的 Facebook 專頁" };
+  }
+
+  const ownerUserId = params.mode === "admin" ? 0 : params.userId;
+  const existing = await getCardFbShareConfigRaw(ownerUserId);
+  const saved = await saveCardFbShareConfig(ownerUserId, {
+    pageName: chosen.name,
+    pageId: chosen.id,
+    pageAccessToken: chosen.accessToken,
+    clearToken: false,
+    autoShareEnabled: existing ? existing.autoShareEnabled : true,
+    autoShareListing: existing ? existing.autoShareListing : true,
+    autoShareWtb: existing ? existing.autoShareWtb : true,
+    postMode: existing ? existing.postMode : "link",
+    customTemplate: existing?.customTemplate ?? null,
+  });
+
+  PENDING_FB_PAGES.delete(params.pickToken);
+  return { ok: true, pageName: chosen.name, config: saved };
+}
+
+export async function disconnectCardFbPage(ownerUserId: number): Promise<CardFbShareConfigSafe> {
+  const existing = await getCardFbShareConfigRaw(ownerUserId);
+  return saveCardFbShareConfig(ownerUserId, {
+    pageName: null,
+    pageId: null,
+    pageAccessToken: null,
+    clearToken: true,
+    autoShareEnabled: false,
+    autoShareListing: existing ? existing.autoShareListing : true,
+    autoShareWtb: existing ? existing.autoShareWtb : true,
+    postMode: existing ? existing.postMode : "link",
+    customTemplate: existing?.customTemplate ?? null,
+  });
 }
