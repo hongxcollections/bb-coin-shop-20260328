@@ -9630,6 +9630,7 @@ __export(cardFbShare_exports, {
   getCardFbShareLogs: () => getCardFbShareLogs,
   getPendingFbPageChoices: () => getPendingFbPageChoices,
   publishCardItemWithConfig: () => publishCardItemWithConfig,
+  resolveShareOriginFromReq: () => resolveShareOriginFromReq,
   saveCardFbShareConfig: () => saveCardFbShareConfig,
   selectPendingFbPageChoice: () => selectPendingFbPageChoice,
   storePendingFbPageChoices: () => storePendingFbPageChoices,
@@ -9638,6 +9639,18 @@ __export(cardFbShare_exports, {
   verifyFacebookPageToken: () => verifyFacebookPageToken
 });
 import crypto2 from "node:crypto";
+function resolveShareOriginFromReq(req) {
+  if (!req) return DEFAULT_SHARE_ORIGIN;
+  const host = (typeof req.get === "function" ? req.get("host") : req.headers?.host) || "";
+  const cleanHost = String(host).split(",")[0].trim();
+  if (!cleanHost || /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleanHost)) {
+    return DEFAULT_SHARE_ORIGIN;
+  }
+  const forwardedProto = req.headers?.["x-forwarded-proto"];
+  const proto = typeof forwardedProto === "string" ? forwardedProto.split(",")[0].trim() : req.protocol || "https";
+  const safeProto = proto === "http" || proto === "https" ? proto : "https";
+  return `${safeProto}://${cleanHost}`;
+}
 async function ensureCardFbShareTables() {
   if (_tablesChecked) return;
   const pool = await getRawPool();
@@ -9882,9 +9895,10 @@ async function getCardListingByIdRaw(id) {
     })()
   };
 }
-function buildSharePayload(itemType, item, customTemplate) {
+function buildSharePayload(itemType, item, customTemplate, shareOrigin) {
+  const origin = (shareOrigin || DEFAULT_SHARE_ORIGIN).replace(/\/+$/, "");
   const gameLabel = GAME_LABELS[item.game] ?? item.game ?? "";
-  const linkUrl = itemType === "listing" ? `${SHARE_ORIGIN}/cardzx/market?listing=${item.id}` : `${SHARE_ORIGIN}/cardzx/market?wtb=${item.id}`;
+  const linkUrl = itemType === "listing" ? `${origin}/cardzx/market?listing=${item.id}` : `${origin}/cardzx/market?wtb=${item.id}`;
   const firstPhoto = Array.isArray(item.photoUrls) && item.photoUrls.length > 0 && typeof item.photoUrls[0] === "string" ? item.photoUrls[0] : null;
   const candidateImage = firstPhoto || item.officialImageUrl || null;
   const imageUrl = typeof candidateImage === "string" && /^https?:\/\//i.test(candidateImage) ? candidateImage : null;
@@ -9956,7 +9970,7 @@ async function postToFacebookGraph(params) {
   }
 }
 async function publishCardItemWithConfig(params) {
-  const { config, triggeredByUserId, itemType, itemId, triggerMode } = params;
+  const { config, triggeredByUserId, itemType, itemId, triggerMode, shareOrigin } = params;
   const pageId = config.pageId?.trim() ?? "";
   const accessToken = config.pageAccessToken?.trim() ?? "";
   if (!pageId || !accessToken) {
@@ -9966,7 +9980,7 @@ async function publishCardItemWithConfig(params) {
   if (!item) {
     return { ok: false, error: itemType === "listing" ? "\u627E\u4E0D\u5230\u6B64\u4E0A\u67B6\u5361\u724C" : "\u627E\u4E0D\u5230\u6B64\u5FB5\u6536\u8A18\u9304" };
   }
-  const { message, linkUrl, imageUrl } = buildSharePayload(itemType, item, config.customTemplate);
+  const { message, linkUrl, imageUrl } = buildSharePayload(itemType, item, config.customTemplate, shareOrigin);
   const result = await postToFacebookGraph({
     pageId,
     accessToken,
@@ -10004,7 +10018,7 @@ async function publishCardItemWithConfig(params) {
   }
 }
 async function triggerAutoShareForCardItem(params) {
-  const { itemType, itemId, creatorUserId } = params;
+  const { itemType, itemId, creatorUserId, shareOrigin } = params;
   try {
     const targets = [];
     const seenPageIds = /* @__PURE__ */ new Set();
@@ -10036,7 +10050,8 @@ async function triggerAutoShareForCardItem(params) {
         triggeredByUserId: creatorUserId,
         itemType,
         itemId,
-        triggerMode: "auto"
+        triggerMode: "auto",
+        shareOrigin
       });
     }
   } catch (err) {
@@ -10111,12 +10126,12 @@ async function disconnectCardFbPage(ownerUserId) {
     customTemplate: existing?.customTemplate ?? null
   });
 }
-var SHARE_ORIGIN, FB_GRAPH_API_VERSION, GAME_LABELS, _tablesChecked, PENDING_FB_PAGES, PENDING_TTL_MS;
+var DEFAULT_SHARE_ORIGIN, FB_GRAPH_API_VERSION, GAME_LABELS, _tablesChecked, PENDING_FB_PAGES, PENDING_TTL_MS;
 var init_cardFbShare = __esm({
   "server/cardFbShare.ts"() {
     "use strict";
     init_db();
-    SHARE_ORIGIN = "https://hongxcollections.com";
+    DEFAULT_SHARE_ORIGIN = "https://hongxcollections.com";
     FB_GRAPH_API_VERSION = "v20.0";
     GAME_LABELS = {
       pokemon: "Pok\xE9mon",
@@ -27832,7 +27847,12 @@ EXAMPLE OUTPUT (exact format):
         } catch {
         }
         Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports)).then(
-          ({ triggerAutoShareForCardItem: triggerAutoShareForCardItem2 }) => triggerAutoShareForCardItem2({ itemType: "listing", itemId: result.id, creatorUserId: ctx.user.id })
+          ({ triggerAutoShareForCardItem: triggerAutoShareForCardItem2, resolveShareOriginFromReq: resolveShareOriginFromReq2 }) => triggerAutoShareForCardItem2({
+            itemType: "listing",
+            itemId: result.id,
+            creatorUserId: ctx.user.id,
+            shareOrigin: resolveShareOriginFromReq2(ctx.req)
+          })
         ).catch(() => {
         });
         return { id: result.id };
@@ -27979,7 +27999,12 @@ EXAMPLE OUTPUT (exact format):
           privateNote: input.privateNote ?? null
         });
         Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports)).then(
-          ({ triggerAutoShareForCardItem: triggerAutoShareForCardItem2 }) => triggerAutoShareForCardItem2({ itemType: "wtb", itemId: result.id, creatorUserId: ctx.user.id })
+          ({ triggerAutoShareForCardItem: triggerAutoShareForCardItem2, resolveShareOriginFromReq: resolveShareOriginFromReq2 }) => triggerAutoShareForCardItem2({
+            itemType: "wtb",
+            itemId: result.id,
+            creatorUserId: ctx.user.id,
+            shareOrigin: resolveShareOriginFromReq2(ctx.req)
+          })
         ).catch(() => {
         });
         return { id: result.id };
@@ -28459,7 +28484,7 @@ EXAMPLE OUTPUT (exact format):
         if (!isAdmin && app?.status !== "approved") {
           throw new TRPCError3({ code: "FORBIDDEN", message: "\u53EA\u6709\u5546\u6236\u672C\u4EBA\u624D\u53EF\u4F7F\u7528\u6B64\u5C08\u9801\u5206\u4EAB\u529F\u80FD" });
         }
-        const { getCardFbShareConfigRaw: getCardFbShareConfigRaw2, publishCardItemWithConfig: publishCardItemWithConfig2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+        const { getCardFbShareConfigRaw: getCardFbShareConfigRaw2, publishCardItemWithConfig: publishCardItemWithConfig2, resolveShareOriginFromReq: resolveShareOriginFromReq2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
         const config = await getCardFbShareConfigRaw2(ctx.user.id);
         if (!config || !config.pageId?.trim() || !config.pageAccessToken?.trim()) {
           throw new TRPCError3({ code: "BAD_REQUEST", message: "\u8ACB\u5148\u5230\u5546\u6236\u8A2D\u5B9A\u9801\u5B8C\u6210 Facebook \u5C08\u9801 ID \u53CA Token \u8A2D\u5B9A" });
@@ -28469,7 +28494,8 @@ EXAMPLE OUTPUT (exact format):
           triggeredByUserId: ctx.user.id,
           itemType: input.itemType,
           itemId: input.itemId,
-          triggerMode: "manual"
+          triggerMode: "manual",
+          shareOrigin: resolveShareOriginFromReq2(ctx.req)
         });
         if (!res.ok) {
           throw new TRPCError3({ code: "BAD_REQUEST", message: res.error });

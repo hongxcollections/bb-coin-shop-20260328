@@ -14706,8 +14706,13 @@ EXAMPLE OUTPUT (exact format):
         } catch { /* ignore */ }
         // Fire-and-forget auto-share to configured Facebook Fan Page(s)
         import('./cardFbShare')
-          .then(({ triggerAutoShareForCardItem }) =>
-            triggerAutoShareForCardItem({ itemType: 'listing', itemId: result.id, creatorUserId: ctx.user.id })
+          .then(({ triggerAutoShareForCardItem, resolveShareOriginFromReq }) =>
+            triggerAutoShareForCardItem({
+              itemType: 'listing',
+              itemId: result.id,
+              creatorUserId: ctx.user.id,
+              shareOrigin: resolveShareOriginFromReq(ctx.req),
+            })
           )
           .catch(() => {});
         return { id: result.id };
@@ -14884,8 +14889,13 @@ EXAMPLE OUTPUT (exact format):
         });
         // Fire-and-forget auto-share to configured Facebook Fan Page(s)
         import('./cardFbShare')
-          .then(({ triggerAutoShareForCardItem }) =>
-            triggerAutoShareForCardItem({ itemType: 'wtb', itemId: result.id, creatorUserId: ctx.user.id })
+          .then(({ triggerAutoShareForCardItem, resolveShareOriginFromReq }) =>
+            triggerAutoShareForCardItem({
+              itemType: 'wtb',
+              itemId: result.id,
+              creatorUserId: ctx.user.id,
+              shareOrigin: resolveShareOriginFromReq(ctx.req),
+            })
           )
           .catch(() => {});
         return { id: result.id };
@@ -15443,7 +15453,7 @@ EXAMPLE OUTPUT (exact format):
         if (!isAdmin && app?.status !== 'approved') {
           throw new TRPCError({ code: 'FORBIDDEN', message: '只有商戶本人才可使用此專頁分享功能' });
         }
-        const { getCardFbShareConfigRaw, publishCardItemWithConfig } = await import('./cardFbShare');
+        const { getCardFbShareConfigRaw, publishCardItemWithConfig, resolveShareOriginFromReq } = await import('./cardFbShare');
         const config = await getCardFbShareConfigRaw(ctx.user.id);
         if (!config || !config.pageId?.trim() || !config.pageAccessToken?.trim()) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: '請先到商戶設定頁完成 Facebook 專頁 ID 及 Token 設定' });
@@ -15454,6 +15464,7 @@ EXAMPLE OUTPUT (exact format):
           itemType: input.itemType,
           itemId: input.itemId,
           triggerMode: 'manual',
+          shareOrigin: resolveShareOriginFromReq(ctx.req),
         });
         if (!res.ok) {
           throw new TRPCError({ code: 'BAD_REQUEST', message: res.error });

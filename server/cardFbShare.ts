@@ -1,8 +1,26 @@
 import crypto from "node:crypto";
 import { getRawPool } from "./db";
 
-const SHARE_ORIGIN = "https://hongxcollections.com";
+const DEFAULT_SHARE_ORIGIN = "https://hongxcollections.com";
 const FB_GRAPH_API_VERSION = "v20.0";
+
+export function resolveShareOriginFromReq(
+  req?: { headers?: Record<string, any>; protocol?: string; get?: (name: string) => string | undefined } | null
+): string {
+  if (!req) return DEFAULT_SHARE_ORIGIN;
+  const host = (typeof req.get === "function" ? req.get("host") : req.headers?.host) || "";
+  const cleanHost = String(host).split(",")[0].trim();
+  if (!cleanHost || /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleanHost)) {
+    return DEFAULT_SHARE_ORIGIN;
+  }
+  const forwardedProto = req.headers?.["x-forwarded-proto"];
+  const proto =
+    typeof forwardedProto === "string"
+      ? forwardedProto.split(",")[0].trim()
+      : req.protocol || "https";
+  const safeProto = proto === "http" || proto === "https" ? proto : "https";
+  return `${safeProto}://${cleanHost}`;
+}
 
 const GAME_LABELS: Record<string, string> = {
   pokemon: "Pokémon",
@@ -347,13 +365,15 @@ async function getCardListingByIdRaw(id: number): Promise<any | null> {
 function buildSharePayload(
   itemType: CardShareItemType,
   item: any,
-  customTemplate: string | null
+  customTemplate: string | null,
+  shareOrigin?: string
 ): { message: string; linkUrl: string; imageUrl: string | null } {
+  const origin = (shareOrigin || DEFAULT_SHARE_ORIGIN).replace(/\/+$/, "");
   const gameLabel = GAME_LABELS[item.game] ?? item.game ?? "";
   const linkUrl =
     itemType === "listing"
-      ? `${SHARE_ORIGIN}/cardzx/market?listing=${item.id}`
-      : `${SHARE_ORIGIN}/cardzx/market?wtb=${item.id}`;
+      ? `${origin}/cardzx/market?listing=${item.id}`
+      : `${origin}/cardzx/market?wtb=${item.id}`;
 
   const firstPhoto =
     Array.isArray(item.photoUrls) && item.photoUrls.length > 0 && typeof item.photoUrls[0] === "string"
@@ -457,8 +477,9 @@ export async function publishCardItemWithConfig(params: {
   itemType: CardShareItemType;
   itemId: number;
   triggerMode: "auto" | "manual";
+  shareOrigin?: string;
 }): Promise<{ ok: true; postId: string; pageName: string } | { ok: false; error: string }> {
-  const { config, triggeredByUserId, itemType, itemId, triggerMode } = params;
+  const { config, triggeredByUserId, itemType, itemId, triggerMode, shareOrigin } = params;
   const pageId = config.pageId?.trim() ?? "";
   const accessToken = config.pageAccessToken?.trim() ?? "";
   if (!pageId || !accessToken) {
@@ -473,7 +494,7 @@ export async function publishCardItemWithConfig(params: {
     return { ok: false, error: itemType === "listing" ? "找不到此上架卡牌" : "找不到此徵收記錄" };
   }
 
-  const { message, linkUrl, imageUrl } = buildSharePayload(itemType, item, config.customTemplate);
+  const { message, linkUrl, imageUrl } = buildSharePayload(itemType, item, config.customTemplate, shareOrigin);
   const result = await postToFacebookGraph({
     pageId,
     accessToken,
@@ -522,8 +543,9 @@ export async function triggerAutoShareForCardItem(params: {
   itemType: CardShareItemType;
   itemId: number;
   creatorUserId: number;
+  shareOrigin?: string;
 }): Promise<void> {
-  const { itemType, itemId, creatorUserId } = params;
+  const { itemType, itemId, creatorUserId, shareOrigin } = params;
   try {
     const targets: CardFbShareConfigRaw[] = [];
     const seenPageIds = new Set<string>();
@@ -560,6 +582,7 @@ export async function triggerAutoShareForCardItem(params: {
         itemType,
         itemId,
         triggerMode: "auto",
+        shareOrigin,
       });
     }
   } catch (err) {
