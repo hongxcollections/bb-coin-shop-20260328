@@ -58,6 +58,25 @@ export default function CardFbShareSettingsCard({ mode }: CardFbShareSettingsCar
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [pickToken, setPickToken] = useState<string | null>(null);
 
+  const applyConfigToForm = (cfg: {
+    pageName?: string | null;
+    pageId?: string | null;
+    autoShareEnabled?: boolean;
+    autoShareListing?: boolean;
+    autoShareWtb?: boolean;
+    postMode?: string;
+    customTemplate?: string | null;
+  }) => {
+    setPageName(cfg.pageName ?? "");
+    setPageId(cfg.pageId ?? "");
+    setAutoShareEnabled(Boolean(cfg.autoShareEnabled));
+    setAutoShareListing(cfg.autoShareListing !== false);
+    setAutoShareWtb(cfg.autoShareWtb !== false);
+    setPostMode(cfg.postMode === "photo" ? "photo" : "link");
+    setCustomTemplate(cfg.customTemplate ?? "");
+    setInitialized(true);
+  };
+
   // Handle OAuth callback query params cleanly
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -71,8 +90,9 @@ export default function CardFbShareSettingsCard({ mode }: CardFbShareSettingsCar
 
     if (connected === "1") {
       toast.success(connectedName ? `已成功連結 Facebook 專頁：${connectedName}` : "已成功連結 Facebook 專頁");
-      setInitialized(false);
-      refetch();
+      refetch().then((r) => {
+        if (r.data) applyConfigToForm(r.data);
+      });
     } else if (fbError) {
       toast.error(fbError, { duration: 7000 });
     } else if (pick) {
@@ -97,7 +117,9 @@ export default function CardFbShareSettingsCard({ mode }: CardFbShareSettingsCar
     onSuccess: (res) => {
       toast.success(`已成功連結 Facebook 專頁：${res.pageName}`);
       setPickToken(null);
-      setInitialized(false);
+      if (res.config) {
+        applyConfigToForm(res.config);
+      }
       refetch();
     },
     onError: (err) => toast.error(err.message || "連結專頁失敗"),
@@ -118,33 +140,26 @@ export default function CardFbShareSettingsCard({ mode }: CardFbShareSettingsCar
 
   useEffect(() => {
     if (!data || initialized) return;
-    setPageName(data.pageName ?? "");
-    setPageId(data.pageId ?? "");
-    setAutoShareEnabled(Boolean(data.autoShareEnabled));
-    setAutoShareListing(data.autoShareListing !== false);
-    setAutoShareWtb(data.autoShareWtb !== false);
-    setPostMode(data.postMode === "photo" ? "photo" : "link");
-    setCustomTemplate(data.customTemplate ?? "");
-    setInitialized(true);
+    applyConfigToForm(data);
   }, [data, initialized]);
 
   const merchantSaveMut = trpc.cardTrading.saveMyCardFbShareConfig.useMutation({
-    onSuccess: () => {
+    onSuccess: (saved) => {
       toast.success("CardZx Facebook 專頁設定已儲存");
       setPageAccessToken("");
       setClearToken(false);
-      setInitialized(false);
+      if (saved) applyConfigToForm(saved);
       refetch();
     },
     onError: (err) => toast.error(err.message || "儲存失敗"),
   });
 
   const adminSaveMut = trpc.cardTrading.adminSaveCardFbShareConfig.useMutation({
-    onSuccess: () => {
+    onSuccess: (saved) => {
       toast.success("全站 CardZx Facebook 專頁設定已儲存");
       setPageAccessToken("");
       setClearToken(false);
-      setInitialized(false);
+      if (saved) applyConfigToForm(saved);
       refetch();
     },
     onError: (err) => toast.error(err.message || "儲存失敗"),
@@ -189,9 +204,16 @@ export default function CardFbShareSettingsCard({ mode }: CardFbShareSettingsCar
   };
 
   const handleSave = () => {
+    const effectivePageName = showAdvanced
+      ? (pageName.trim() || null)
+      : (pageName.trim() || data?.pageName?.trim() || null);
+    const effectivePageId = showAdvanced
+      ? (pageId.trim() || null)
+      : (pageId.trim() || data?.pageId?.trim() || null);
+
     const payload = {
-      pageName: pageName.trim() || null,
-      pageId: pageId.trim() || null,
+      pageName: effectivePageName,
+      pageId: effectivePageId,
       pageAccessToken: pageAccessToken.trim() || null,
       clearToken,
       autoShareEnabled,
