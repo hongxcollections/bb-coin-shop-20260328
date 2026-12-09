@@ -533,6 +533,42 @@ export async function publishCardItemWithConfig(params: {
   }
 }
 
+export async function resolveAutoShareTargets(params: {
+  itemType: CardShareItemType;
+  creatorUserId: number;
+}): Promise<CardFbShareConfigRaw[]> {
+  const { itemType, creatorUserId } = params;
+  const targets: CardFbShareConfigRaw[] = [];
+  const seenPageIds = new Set<string>();
+
+  const shouldTrigger = (cfg: CardFbShareConfigRaw | null): cfg is CardFbShareConfigRaw => {
+    if (!cfg) return false;
+    if (!cfg.autoShareEnabled) return false;
+    if (!cfg.pageId?.trim() || !cfg.pageAccessToken?.trim()) return false;
+    if (itemType === "listing" && !cfg.autoShareListing) return false;
+    if (itemType === "wtb" && !cfg.autoShareWtb) return false;
+    return true;
+  };
+
+  const merchantCfg = await getCardFbShareConfigRaw(creatorUserId);
+  if (shouldTrigger(merchantCfg)) {
+    const pid = merchantCfg.pageId!.trim();
+    seenPageIds.add(pid);
+    targets.push(merchantCfg);
+  }
+
+  const siteDefaultCfg = await getCardFbShareConfigRaw(0);
+  if (shouldTrigger(siteDefaultCfg)) {
+    const pid = siteDefaultCfg.pageId!.trim();
+    if (!seenPageIds.has(pid)) {
+      seenPageIds.add(pid);
+      targets.push(siteDefaultCfg);
+    }
+  }
+
+  return targets;
+}
+
 /**
  * Triggered asynchronously after a card listing or WTB is created.
  * - Posts to the creator's own merchant Facebook Fan Page if configured & enabled.
@@ -544,36 +580,11 @@ export async function triggerAutoShareForCardItem(params: {
   itemId: number;
   creatorUserId: number;
   shareOrigin?: string;
+  targets?: CardFbShareConfigRaw[];
 }): Promise<void> {
   const { itemType, itemId, creatorUserId, shareOrigin } = params;
   try {
-    const targets: CardFbShareConfigRaw[] = [];
-    const seenPageIds = new Set<string>();
-
-    const shouldTrigger = (cfg: CardFbShareConfigRaw | null): cfg is CardFbShareConfigRaw => {
-      if (!cfg) return false;
-      if (!cfg.autoShareEnabled) return false;
-      if (!cfg.pageId?.trim() || !cfg.pageAccessToken?.trim()) return false;
-      if (itemType === "listing" && !cfg.autoShareListing) return false;
-      if (itemType === "wtb" && !cfg.autoShareWtb) return false;
-      return true;
-    };
-
-    const merchantCfg = await getCardFbShareConfigRaw(creatorUserId);
-    if (shouldTrigger(merchantCfg)) {
-      const pid = merchantCfg.pageId!.trim();
-      seenPageIds.add(pid);
-      targets.push(merchantCfg);
-    }
-
-    const siteDefaultCfg = await getCardFbShareConfigRaw(0);
-    if (shouldTrigger(siteDefaultCfg)) {
-      const pid = siteDefaultCfg.pageId!.trim();
-      if (!seenPageIds.has(pid)) {
-        seenPageIds.add(pid);
-        targets.push(siteDefaultCfg);
-      }
-    }
+    const targets = params.targets ?? (await resolveAutoShareTargets({ itemType, creatorUserId }));
 
     for (const cfg of targets) {
       await publishCardItemWithConfig({

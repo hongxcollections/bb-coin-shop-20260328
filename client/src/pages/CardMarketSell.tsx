@@ -357,7 +357,7 @@ export default function CardMarketSell() {
     if (!cardName) { toast.error("請填寫卡牌名稱"); return; }
     setSubmitting(true);
     try {
-      await createListingMut.mutateAsync({
+      const created = await createListingMut.mutateAsync({
         game: game as GameId,
         cardApiId: selectedCard?.cardApiId,
         cardName,
@@ -378,7 +378,12 @@ export default function CardMarketSell() {
         privateNote: privateNote || undefined,
       });
       await utils.cardTrading.getMyListings.invalidate();
-      toast.success("已成功上架！");
+      const sharedPages = created?.autoSharedPages ?? [];
+      toast.success(
+        sharedPages.length > 0
+          ? `已成功上架，並自動分享至專頁（${sharedPages.join("、")}）！`
+          : "已成功上架！"
+      );
       navigate("/cardzx/market/my?tab=active");
     } catch (e: any) {
       toast.error(e?.message ?? "上架失敗");
@@ -394,7 +399,7 @@ export default function CardMarketSell() {
     const maxPrice = maxPriceStr ? parseInt(maxPriceStr, 10) : undefined;
     setSubmitting(true);
     try {
-      await createWTBMut.mutateAsync({
+      const created = await createWTBMut.mutateAsync({
         game: game as GameId,
         cardApiId: selectedCard?.cardApiId,
         cardName,
@@ -408,7 +413,12 @@ export default function CardMarketSell() {
         photoUrls: wtbPhotos.length > 0 ? wtbPhotos : undefined,
         privateNote: wtbPrivateNote.trim() || undefined,
       });
-      toast.success("已登記求購！有人上架同款卡即通知你");
+      const sharedPages = created?.autoSharedPages ?? [];
+      toast.success(
+        sharedPages.length > 0
+          ? `已登記求購，並自動分享至專頁（${sharedPages.join("、")}）！`
+          : "已登記求購！有人上架同款卡即通知你"
+      );
       navigate("/cardzx/market/my?tab=wtb");
     } catch (e: any) {
       toast.error(e?.message ?? "登記失敗");

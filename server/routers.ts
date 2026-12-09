@@ -14704,18 +14704,23 @@ EXAMPLE OUTPUT (exact format):
             }).catch(() => {});
           }
         } catch { /* ignore */ }
-        // Fire-and-forget auto-share to configured Facebook Fan Page(s)
-        import('./cardFbShare')
-          .then(({ triggerAutoShareForCardItem, resolveShareOriginFromReq }) =>
+        // Resolve auto-share targets (fast DB lookup) and fire-and-forget post to Facebook Fan Page(s)
+        let autoSharedPages: string[] = [];
+        try {
+          const { resolveAutoShareTargets, triggerAutoShareForCardItem, resolveShareOriginFromReq } = await import('./cardFbShare');
+          const targets = await resolveAutoShareTargets({ itemType: 'listing', creatorUserId: ctx.user.id });
+          if (targets.length > 0) {
+            autoSharedPages = targets.map((t) => t.pageName?.trim() || 'Facebook 專頁');
             triggerAutoShareForCardItem({
               itemType: 'listing',
               itemId: result.id,
               creatorUserId: ctx.user.id,
               shareOrigin: resolveShareOriginFromReq(ctx.req),
-            })
-          )
-          .catch(() => {});
-        return { id: result.id };
+              targets,
+            }).catch(() => {});
+          }
+        } catch { /* ignore */ }
+        return { id: result.id, autoSharedPages };
       }),
 
     getListings: publicProcedure
@@ -14887,18 +14892,23 @@ EXAMPLE OUTPUT (exact format):
           photoUrlsJson: input.photoUrls ? JSON.stringify(input.photoUrls) : null,
           privateNote: input.privateNote ?? null,
         });
-        // Fire-and-forget auto-share to configured Facebook Fan Page(s)
-        import('./cardFbShare')
-          .then(({ triggerAutoShareForCardItem, resolveShareOriginFromReq }) =>
+        // Resolve auto-share targets (fast DB lookup) and fire-and-forget post to Facebook Fan Page(s)
+        let autoSharedPages: string[] = [];
+        try {
+          const { resolveAutoShareTargets, triggerAutoShareForCardItem, resolveShareOriginFromReq } = await import('./cardFbShare');
+          const targets = await resolveAutoShareTargets({ itemType: 'wtb', creatorUserId: ctx.user.id });
+          if (targets.length > 0) {
+            autoSharedPages = targets.map((t) => t.pageName?.trim() || 'Facebook 專頁');
             triggerAutoShareForCardItem({
               itemType: 'wtb',
               itemId: result.id,
               creatorUserId: ctx.user.id,
               shareOrigin: resolveShareOriginFromReq(ctx.req),
-            })
-          )
-          .catch(() => {});
-        return { id: result.id };
+              targets,
+            }).catch(() => {});
+          }
+        } catch { /* ignore */ }
+        return { id: result.id, autoSharedPages };
       }),
 
     getWTBs: publicProcedure

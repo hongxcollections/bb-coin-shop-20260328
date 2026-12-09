@@ -9630,6 +9630,7 @@ __export(cardFbShare_exports, {
   getCardFbShareLogs: () => getCardFbShareLogs,
   getPendingFbPageChoices: () => getPendingFbPageChoices,
   publishCardItemWithConfig: () => publishCardItemWithConfig,
+  resolveAutoShareTargets: () => resolveAutoShareTargets,
   resolveShareOriginFromReq: () => resolveShareOriginFromReq,
   saveCardFbShareConfig: () => saveCardFbShareConfig,
   selectPendingFbPageChoice: () => selectPendingFbPageChoice,
@@ -10017,33 +10018,38 @@ async function publishCardItemWithConfig(params) {
     return { ok: false, error: result.error };
   }
 }
+async function resolveAutoShareTargets(params) {
+  const { itemType, creatorUserId } = params;
+  const targets = [];
+  const seenPageIds = /* @__PURE__ */ new Set();
+  const shouldTrigger = (cfg) => {
+    if (!cfg) return false;
+    if (!cfg.autoShareEnabled) return false;
+    if (!cfg.pageId?.trim() || !cfg.pageAccessToken?.trim()) return false;
+    if (itemType === "listing" && !cfg.autoShareListing) return false;
+    if (itemType === "wtb" && !cfg.autoShareWtb) return false;
+    return true;
+  };
+  const merchantCfg = await getCardFbShareConfigRaw(creatorUserId);
+  if (shouldTrigger(merchantCfg)) {
+    const pid = merchantCfg.pageId.trim();
+    seenPageIds.add(pid);
+    targets.push(merchantCfg);
+  }
+  const siteDefaultCfg = await getCardFbShareConfigRaw(0);
+  if (shouldTrigger(siteDefaultCfg)) {
+    const pid = siteDefaultCfg.pageId.trim();
+    if (!seenPageIds.has(pid)) {
+      seenPageIds.add(pid);
+      targets.push(siteDefaultCfg);
+    }
+  }
+  return targets;
+}
 async function triggerAutoShareForCardItem(params) {
   const { itemType, itemId, creatorUserId, shareOrigin } = params;
   try {
-    const targets = [];
-    const seenPageIds = /* @__PURE__ */ new Set();
-    const shouldTrigger = (cfg) => {
-      if (!cfg) return false;
-      if (!cfg.autoShareEnabled) return false;
-      if (!cfg.pageId?.trim() || !cfg.pageAccessToken?.trim()) return false;
-      if (itemType === "listing" && !cfg.autoShareListing) return false;
-      if (itemType === "wtb" && !cfg.autoShareWtb) return false;
-      return true;
-    };
-    const merchantCfg = await getCardFbShareConfigRaw(creatorUserId);
-    if (shouldTrigger(merchantCfg)) {
-      const pid = merchantCfg.pageId.trim();
-      seenPageIds.add(pid);
-      targets.push(merchantCfg);
-    }
-    const siteDefaultCfg = await getCardFbShareConfigRaw(0);
-    if (shouldTrigger(siteDefaultCfg)) {
-      const pid = siteDefaultCfg.pageId.trim();
-      if (!seenPageIds.has(pid)) {
-        seenPageIds.add(pid);
-        targets.push(siteDefaultCfg);
-      }
-    }
+    const targets = params.targets ?? await resolveAutoShareTargets({ itemType, creatorUserId });
     for (const cfg of targets) {
       await publishCardItemWithConfig({
         config: cfg,
@@ -27846,16 +27852,24 @@ EXAMPLE OUTPUT (exact format):
           }
         } catch {
         }
-        Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports)).then(
-          ({ triggerAutoShareForCardItem: triggerAutoShareForCardItem2, resolveShareOriginFromReq: resolveShareOriginFromReq2 }) => triggerAutoShareForCardItem2({
-            itemType: "listing",
-            itemId: result.id,
-            creatorUserId: ctx.user.id,
-            shareOrigin: resolveShareOriginFromReq2(ctx.req)
-          })
-        ).catch(() => {
-        });
-        return { id: result.id };
+        let autoSharedPages = [];
+        try {
+          const { resolveAutoShareTargets: resolveAutoShareTargets2, triggerAutoShareForCardItem: triggerAutoShareForCardItem2, resolveShareOriginFromReq: resolveShareOriginFromReq2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+          const targets = await resolveAutoShareTargets2({ itemType: "listing", creatorUserId: ctx.user.id });
+          if (targets.length > 0) {
+            autoSharedPages = targets.map((t2) => t2.pageName?.trim() || "Facebook \u5C08\u9801");
+            triggerAutoShareForCardItem2({
+              itemType: "listing",
+              itemId: result.id,
+              creatorUserId: ctx.user.id,
+              shareOrigin: resolveShareOriginFromReq2(ctx.req),
+              targets
+            }).catch(() => {
+            });
+          }
+        } catch {
+        }
+        return { id: result.id, autoSharedPages };
       }),
       getListings: publicProcedure.input(z2.object({
         game: z2.string().optional(),
@@ -27998,16 +28012,24 @@ EXAMPLE OUTPUT (exact format):
           photoUrlsJson: input.photoUrls ? JSON.stringify(input.photoUrls) : null,
           privateNote: input.privateNote ?? null
         });
-        Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports)).then(
-          ({ triggerAutoShareForCardItem: triggerAutoShareForCardItem2, resolveShareOriginFromReq: resolveShareOriginFromReq2 }) => triggerAutoShareForCardItem2({
-            itemType: "wtb",
-            itemId: result.id,
-            creatorUserId: ctx.user.id,
-            shareOrigin: resolveShareOriginFromReq2(ctx.req)
-          })
-        ).catch(() => {
-        });
-        return { id: result.id };
+        let autoSharedPages = [];
+        try {
+          const { resolveAutoShareTargets: resolveAutoShareTargets2, triggerAutoShareForCardItem: triggerAutoShareForCardItem2, resolveShareOriginFromReq: resolveShareOriginFromReq2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+          const targets = await resolveAutoShareTargets2({ itemType: "wtb", creatorUserId: ctx.user.id });
+          if (targets.length > 0) {
+            autoSharedPages = targets.map((t2) => t2.pageName?.trim() || "Facebook \u5C08\u9801");
+            triggerAutoShareForCardItem2({
+              itemType: "wtb",
+              itemId: result.id,
+              creatorUserId: ctx.user.id,
+              shareOrigin: resolveShareOriginFromReq2(ctx.req),
+              targets
+            }).catch(() => {
+            });
+          }
+        } catch {
+        }
+        return { id: result.id, autoSharedPages };
       }),
       getWTBs: publicProcedure.input(z2.object({
         game: z2.string().optional(),
