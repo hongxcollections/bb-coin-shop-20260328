@@ -323,7 +323,7 @@ export function registerOAuthRoutes(app: Express) {
   };
 
   const getReturnPath = (mode: "merchant" | "admin") =>
-    mode === "admin" ? "/admin/site-settings" : "/merchant/settings";
+    mode === "admin" ? "/admin/settings" : "/merchant-settings";
 
   app.get("/api/auth/facebook-page/start", async (req: Request, res: Response) => {
     const mode: "merchant" | "admin" = getQueryParam(req, "mode") === "admin" ? "admin" : "merchant";

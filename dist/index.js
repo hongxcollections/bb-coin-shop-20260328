@@ -14150,7 +14150,7 @@ function registerOAuthRoutes(app) {
       return null;
     }
   };
-  const getReturnPath = (mode) => mode === "admin" ? "/admin/site-settings" : "/merchant/settings";
+  const getReturnPath = (mode) => mode === "admin" ? "/admin/settings" : "/merchant-settings";
   app.get("/api/auth/facebook-page/start", async (req, res) => {
     const mode = getQueryParam(req, "mode") === "admin" ? "admin" : "merchant";
     const returnPath = getReturnPath(mode);
