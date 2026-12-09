@@ -14191,7 +14191,7 @@ function registerOAuthRoutes(app) {
     const params = new URLSearchParams({
       client_id: ENV.facebookAppId,
       redirect_uri: redirectUri,
-      scope: "pages_show_list,pages_read_engagement,pages_manage_posts",
+      scope: "pages_show_list,pages_read_engagement,pages_manage_posts,business_management",
       response_type: "code",
       state,
       auth_type: "rerequest"
@@ -14259,7 +14259,7 @@ function registerOAuthRoutes(app) {
       } catch {
       }
       const pagesRes = await fetch(
-        `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,picture{url}&limit=50&access_token=${encodeURIComponent(userToken)}`
+        `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,picture{url}&limit=100&access_token=${encodeURIComponent(userToken)}`
       );
       const pagesData = await pagesRes.json().catch(() => ({}));
       if (!pagesRes.ok || pagesData?.error) {
@@ -14267,12 +14267,37 @@ function registerOAuthRoutes(app) {
         res.redirect(302, `${returnPath}?fb_page_error=${encodeURIComponent(msg)}`);
         return;
       }
-      const pages = (Array.isArray(pagesData?.data) ? pagesData.data : []).filter((p) => p?.id && p?.access_token).map((p) => ({
-        id: String(p.id),
-        name: String(p.name || p.id),
-        accessToken: String(p.access_token),
-        pictureUrl: typeof p?.picture?.data?.url === "string" ? p.picture.data.url : null
-      }));
+      const pageMap = /* @__PURE__ */ new Map();
+      const addPages = (list) => {
+        if (!Array.isArray(list)) return;
+        for (const p of list) {
+          if (!p?.id || !p?.access_token) continue;
+          const id = String(p.id);
+          if (!pageMap.has(id)) {
+            pageMap.set(id, {
+              id,
+              name: String(p.name || p.id),
+              accessToken: String(p.access_token),
+              pictureUrl: typeof p?.picture?.data?.url === "string" ? p.picture.data.url : null
+            });
+          }
+        }
+      };
+      addPages(pagesData?.data);
+      try {
+        const bizRes = await fetch(
+          `https://graph.facebook.com/v20.0/me/businesses?fields=id,name,owned_pages.limit(100){id,name,access_token,picture{url}},client_pages.limit(100){id,name,access_token,picture{url}}&limit=50&access_token=${encodeURIComponent(userToken)}`
+        );
+        const bizData = await bizRes.json().catch(() => ({}));
+        if (bizRes.ok && Array.isArray(bizData?.data)) {
+          for (const biz of bizData.data) {
+            addPages(biz?.owned_pages?.data);
+            addPages(biz?.client_pages?.data);
+          }
+        }
+      } catch {
+      }
+      const pages = Array.from(pageMap.values());
       if (pages.length === 0) {
         res.redirect(
           302,

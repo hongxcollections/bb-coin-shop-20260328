@@ -370,7 +370,7 @@ export function registerOAuthRoutes(app: Express) {
     const params = new URLSearchParams({
       client_id: ENV.facebookAppId,
       redirect_uri: redirectUri,
-      scope: "pages_show_list,pages_read_engagement,pages_manage_posts",
+      scope: "pages_show_list,pages_read_engagement,pages_manage_posts,business_management",
       response_type: "code",
       state,
       auth_type: "rerequest",
@@ -447,9 +447,9 @@ export function registerOAuthRoutes(app: Express) {
         // Fallback to short-lived token if exchange fails
       }
 
-      // 3. Fetch managed Facebook Pages
+      // 3. Fetch managed Facebook Pages (personal + Business Portfolio owned/client pages)
       const pagesRes = await fetch(
-        `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,picture{url}&limit=50&access_token=${encodeURIComponent(userToken)}`
+        `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,picture{url}&limit=100&access_token=${encodeURIComponent(userToken)}`
       );
       const pagesData: any = await pagesRes.json().catch(() => ({}));
       if (!pagesRes.ok || pagesData?.error) {
@@ -458,14 +458,42 @@ export function registerOAuthRoutes(app: Express) {
         return;
       }
 
-      const pages = (Array.isArray(pagesData?.data) ? pagesData.data : [])
-        .filter((p: any) => p?.id && p?.access_token)
-        .map((p: any) => ({
-          id: String(p.id),
-          name: String(p.name || p.id),
-          accessToken: String(p.access_token),
-          pictureUrl: typeof p?.picture?.data?.url === "string" ? p.picture.data.url : null,
-        }));
+      const pageMap = new Map<string, { id: string; name: string; accessToken: string; pictureUrl: string | null }>();
+      const addPages = (list: any) => {
+        if (!Array.isArray(list)) return;
+        for (const p of list) {
+          if (!p?.id || !p?.access_token) continue;
+          const id = String(p.id);
+          if (!pageMap.has(id)) {
+            pageMap.set(id, {
+              id,
+              name: String(p.name || p.id),
+              accessToken: String(p.access_token),
+              pictureUrl: typeof p?.picture?.data?.url === "string" ? p.picture.data.url : null,
+            });
+          }
+        }
+      };
+
+      addPages(pagesData?.data);
+
+      // Also fetch Business Portfolio pages (owned_pages + client_pages)
+      try {
+        const bizRes = await fetch(
+          `https://graph.facebook.com/v20.0/me/businesses?fields=id,name,owned_pages.limit(100){id,name,access_token,picture{url}},client_pages.limit(100){id,name,access_token,picture{url}}&limit=50&access_token=${encodeURIComponent(userToken)}`
+        );
+        const bizData: any = await bizRes.json().catch(() => ({}));
+        if (bizRes.ok && Array.isArray(bizData?.data)) {
+          for (const biz of bizData.data) {
+            addPages(biz?.owned_pages?.data);
+            addPages(biz?.client_pages?.data);
+          }
+        }
+      } catch {
+        // Non-fatal: personal pages from me/accounts are already collected
+      }
+
+      const pages = Array.from(pageMap.values());
 
       if (pages.length === 0) {
         res.redirect(
