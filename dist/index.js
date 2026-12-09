@@ -13354,6 +13354,443 @@ var init_chatWebSocket = __esm({
   }
 });
 
+// server/cardFbShare.ts
+var cardFbShare_exports = {};
+__export(cardFbShare_exports, {
+  ensureCardFbShareTables: () => ensureCardFbShareTables,
+  getCardFbShareConfigRaw: () => getCardFbShareConfigRaw,
+  getCardFbShareLogs: () => getCardFbShareLogs,
+  publishCardItemWithConfig: () => publishCardItemWithConfig,
+  saveCardFbShareConfig: () => saveCardFbShareConfig,
+  toSafeConfig: () => toSafeConfig,
+  triggerAutoShareForCardItem: () => triggerAutoShareForCardItem,
+  verifyFacebookPageToken: () => verifyFacebookPageToken
+});
+async function ensureCardFbShareTables() {
+  if (_tablesChecked) return;
+  const pool = await getRawPool();
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS card_fb_share_configs (
+      userId INT NOT NULL PRIMARY KEY,
+      pageName VARCHAR(120) NULL,
+      pageId VARCHAR(100) NULL,
+      pageAccessToken TEXT NULL,
+      autoShareEnabled TINYINT NOT NULL DEFAULT 0,
+      autoShareListing TINYINT NOT NULL DEFAULT 1,
+      autoShareWtb TINYINT NOT NULL DEFAULT 1,
+      postMode VARCHAR(20) NOT NULL DEFAULT 'link',
+      customTemplate TEXT NULL,
+      updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS card_fb_share_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      ownerUserId INT NOT NULL,
+      triggeredByUserId INT NULL,
+      itemType VARCHAR(20) NOT NULL,
+      itemId INT NOT NULL,
+      triggerMode VARCHAR(20) NOT NULL,
+      pageId VARCHAR(100) NOT NULL,
+      pageName VARCHAR(120) NULL,
+      status VARCHAR(20) NOT NULL,
+      fbPostId VARCHAR(120) NULL,
+      errorMessage TEXT NULL,
+      createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_card_fb_logs_owner_created (ownerUserId, createdAt)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  _tablesChecked = true;
+}
+function makeTokenHint(token) {
+  if (!token) return null;
+  const trimmed = token.trim();
+  if (!trimmed) return null;
+  if (trimmed.length <= 6) return "\u2022\u2022\u2022\u2022";
+  return `\u2022\u2022\u2022\u2022${trimmed.slice(-4)}`;
+}
+async function getCardFbShareConfigRaw(ownerUserId) {
+  await ensureCardFbShareTables();
+  const pool = await getRawPool();
+  const [rows] = await pool.execute(
+    `SELECT userId, pageName, pageId, pageAccessToken, autoShareEnabled, autoShareListing, autoShareWtb, postMode, customTemplate
+     FROM card_fb_share_configs
+     WHERE userId = ? LIMIT 1`,
+    [ownerUserId]
+  );
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)[0];
+  if (!r) return null;
+  return {
+    userId: Number(r.userId),
+    pageName: r.pageName ?? null,
+    pageId: r.pageId ?? null,
+    pageAccessToken: r.pageAccessToken ?? null,
+    autoShareEnabled: Number(r.autoShareEnabled ?? 0) === 1,
+    autoShareListing: Number(r.autoShareListing ?? 1) === 1,
+    autoShareWtb: Number(r.autoShareWtb ?? 1) === 1,
+    postMode: r.postMode === "photo" ? "photo" : "link",
+    customTemplate: r.customTemplate ?? null
+  };
+}
+function toSafeConfig(raw) {
+  const pageId = raw?.pageId?.trim() ?? "";
+  const hasToken = Boolean(raw?.pageAccessToken?.trim());
+  return {
+    configured: Boolean(pageId && hasToken),
+    pageName: raw?.pageName?.trim() ?? "",
+    pageId,
+    hasToken,
+    tokenHint: makeTokenHint(raw?.pageAccessToken),
+    autoShareEnabled: Boolean(raw?.autoShareEnabled),
+    autoShareListing: raw ? raw.autoShareListing : true,
+    autoShareWtb: raw ? raw.autoShareWtb : true,
+    postMode: raw?.postMode === "photo" ? "photo" : "link",
+    customTemplate: raw?.customTemplate ?? ""
+  };
+}
+async function saveCardFbShareConfig(ownerUserId, input) {
+  await ensureCardFbShareTables();
+  const existing = await getCardFbShareConfigRaw(ownerUserId);
+  const pageName = (input.pageName ?? "").trim() || null;
+  const pageId = (input.pageId ?? "").trim() || null;
+  let tokenToStore = existing?.pageAccessToken ?? null;
+  if (input.clearToken) {
+    tokenToStore = null;
+  } else if (typeof input.pageAccessToken === "string" && input.pageAccessToken.trim().length > 0) {
+    tokenToStore = input.pageAccessToken.trim();
+  }
+  const customTemplate = (input.customTemplate ?? "").trim() || null;
+  const postMode = input.postMode === "photo" ? "photo" : "link";
+  const pool = await getRawPool();
+  await pool.execute(
+    `INSERT INTO card_fb_share_configs
+       (userId, pageName, pageId, pageAccessToken, autoShareEnabled, autoShareListing, autoShareWtb, postMode, customTemplate)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       pageName = VALUES(pageName),
+       pageId = VALUES(pageId),
+       pageAccessToken = VALUES(pageAccessToken),
+       autoShareEnabled = VALUES(autoShareEnabled),
+       autoShareListing = VALUES(autoShareListing),
+       autoShareWtb = VALUES(autoShareWtb),
+       postMode = VALUES(postMode),
+       customTemplate = VALUES(customTemplate)`,
+    [
+      ownerUserId,
+      pageName,
+      pageId,
+      tokenToStore,
+      input.autoShareEnabled ? 1 : 0,
+      input.autoShareListing ? 1 : 0,
+      input.autoShareWtb ? 1 : 0,
+      postMode,
+      customTemplate
+    ]
+  );
+  const updated = await getCardFbShareConfigRaw(ownerUserId);
+  return toSafeConfig(updated);
+}
+async function getCardFbShareLogs(ownerUserId, limit = 10) {
+  await ensureCardFbShareTables();
+  const pool = await getRawPool();
+  const safeLimit = Math.max(1, Math.min(50, Math.floor(limit)));
+  const [rows] = await pool.query(
+    `SELECT id, ownerUserId, triggeredByUserId, itemType, itemId, triggerMode, pageId, pageName, status, fbPostId, errorMessage, createdAt
+     FROM card_fb_share_logs
+     WHERE ownerUserId = ?
+     ORDER BY id DESC
+     LIMIT ?`,
+    [ownerUserId, safeLimit]
+  );
+  const list = Array.isArray(rows[0]) ? rows[0] : rows;
+  return list.map((r) => ({
+    id: Number(r.id),
+    ownerUserId: Number(r.ownerUserId),
+    triggeredByUserId: r.triggeredByUserId != null ? Number(r.triggeredByUserId) : null,
+    itemType: r.itemType === "wtb" ? "wtb" : "listing",
+    itemId: Number(r.itemId),
+    triggerMode: r.triggerMode === "auto" ? "auto" : "manual",
+    pageId: String(r.pageId ?? ""),
+    pageName: r.pageName ?? null,
+    status: r.status === "success" ? "success" : "failed",
+    fbPostId: r.fbPostId ?? null,
+    errorMessage: r.errorMessage ?? null,
+    createdAt: r.createdAt instanceof Date ? r.createdAt.toISOString() : String(r.createdAt ?? "")
+  }));
+}
+async function writeCardFbShareLog(entry) {
+  try {
+    await ensureCardFbShareTables();
+    const pool = await getRawPool();
+    await pool.execute(
+      `INSERT INTO card_fb_share_logs
+         (ownerUserId, triggeredByUserId, itemType, itemId, triggerMode, pageId, pageName, status, fbPostId, errorMessage)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        entry.ownerUserId,
+        entry.triggeredByUserId,
+        entry.itemType,
+        entry.itemId,
+        entry.triggerMode,
+        entry.pageId,
+        entry.pageName,
+        entry.status,
+        entry.fbPostId ?? null,
+        entry.errorMessage ? entry.errorMessage.slice(0, 1e3) : null
+      ]
+    );
+  } catch (err) {
+    console.error("[CardFbShare] Failed to write log:", err);
+  }
+}
+async function verifyFacebookPageToken(pageId, accessToken) {
+  const cleanId = pageId.trim();
+  const cleanToken = accessToken.trim();
+  if (!cleanId || !cleanToken) {
+    return { ok: false, error: "\u8ACB\u586B\u5BEB Facebook Page ID \u53CA Page Access Token" };
+  }
+  try {
+    const url = `https://graph.facebook.com/${FB_GRAPH_API_VERSION}/${encodeURIComponent(cleanId)}?fields=id,name&access_token=${encodeURIComponent(cleanToken)}`;
+    const res = await fetch(url, { method: "GET" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.error) {
+      const msg = data?.error?.message || `Facebook API \u56DE\u61C9\u932F\u8AA4\uFF08HTTP ${res.status}\uFF09`;
+      return { ok: false, error: msg };
+    }
+    return {
+      ok: true,
+      pageId: String(data.id ?? cleanId),
+      pageName: String(data.name ?? "")
+    };
+  } catch (err) {
+    return { ok: false, error: err?.message || "\u7121\u6CD5\u9023\u7DDA\u81F3 Facebook Graph API" };
+  }
+}
+async function getCardWTBByIdRaw(id) {
+  const pool = await getRawPool();
+  const [rows] = await pool.execute(
+    `SELECT w.*, u.name as buyerName
+     FROM cardWantToBuy w
+     LEFT JOIN users u ON u.id = w.userId
+     WHERE w.id = ? LIMIT 1`,
+    [id]
+  );
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)[0];
+  if (!r) return null;
+  return {
+    ...r,
+    photoUrls: (() => {
+      try {
+        return JSON.parse(r.photoUrlsJson || "[]");
+      } catch {
+        return [];
+      }
+    })()
+  };
+}
+async function getCardListingByIdRaw(id) {
+  const pool = await getRawPool();
+  const [rows] = await pool.execute(
+    `SELECT l.*, u.name as sellerName
+     FROM cardListings l
+     LEFT JOIN users u ON u.id = l.userId
+     WHERE l.id = ? LIMIT 1`,
+    [id]
+  );
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)[0];
+  if (!r) return null;
+  return {
+    ...r,
+    photoUrls: (() => {
+      try {
+        return JSON.parse(r.photoUrlsJson || "[]");
+      } catch {
+        return [];
+      }
+    })()
+  };
+}
+function buildSharePayload(itemType, item, customTemplate) {
+  const gameLabel = GAME_LABELS[item.game] ?? item.game ?? "";
+  const linkUrl = itemType === "listing" ? `${SHARE_ORIGIN}/cardzx/market?listing=${item.id}` : `${SHARE_ORIGIN}/cardzx/market?wtb=${item.id}`;
+  const firstPhoto = Array.isArray(item.photoUrls) && item.photoUrls.length > 0 && typeof item.photoUrls[0] === "string" ? item.photoUrls[0] : null;
+  const candidateImage = firstPhoto || item.officialImageUrl || null;
+  const imageUrl = typeof candidateImage === "string" && /^https?:\/\//i.test(candidateImage) ? candidateImage : null;
+  const priceText = itemType === "listing" ? `HKD $${Number(item.priceHKD || 0).toLocaleString()}` : item.maxPriceHKD && Number(item.maxPriceHKD) > 0 ? `\u4E0A\u9650 HKD $${Number(item.maxPriceHKD).toLocaleString()}` : "HKD \u50F9\u683C\u9762\u8B70";
+  let message;
+  if (customTemplate && customTemplate.trim()) {
+    message = customTemplate.replace(/\{game\}/g, gameLabel).replace(/\{cardName\}/g, item.cardName || "").replace(/\{rarity\}/g, item.rarity || "").replace(/\{setName\}/g, item.setName || "").replace(/\{price\}/g, priceText).replace(/\{url\}/g, linkUrl);
+    if (!message.includes(linkUrl)) {
+      message = `${message.trim()}
+${linkUrl}`;
+    }
+  } else if (itemType === "listing") {
+    const parts = [gameLabel, item.cardName, item.rarity, item.setName].filter(Boolean);
+    message = `${parts.join(" \xB7 ")}
+${priceText}
+@\u6BCF\u500B\u4EBA \u6B61\u8FCE\u767B\u5165\u7DB2\u7AD9\u9F4A\u4F86\u9078\u8CFC!
+${linkUrl}`;
+  } else {
+    const parts = [`[\u6C42\u8CFC] ${gameLabel} \xB7 ${item.cardName}`, item.setName, priceText].filter(Boolean);
+    message = `${parts.join("\n")}
+@\u6BCF\u500B\u4EBA \u6B61\u8FCE\u767B\u5165\u7DB2\u7AD9\u9F4A\u4F86\u9078\u8CFC!
+${linkUrl}`;
+  }
+  return { message, linkUrl, imageUrl };
+}
+async function postToFacebookGraph(params) {
+  const { pageId, accessToken, message, linkUrl, imageUrl, postMode } = params;
+  const postAsLink = async () => {
+    const body = new URLSearchParams();
+    body.set("message", message);
+    body.set("link", linkUrl);
+    body.set("access_token", accessToken);
+    const res = await fetch(
+      `https://graph.facebook.com/${FB_GRAPH_API_VERSION}/${encodeURIComponent(pageId)}/feed`,
+      { method: "POST", body }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.error) {
+      return {
+        ok: false,
+        error: data?.error?.message || `Facebook API \u767C\u5E16\u5931\u6557\uFF08HTTP ${res.status}\uFF09`
+      };
+    }
+    return { ok: true, postId: String(data.id ?? "") };
+  };
+  if (postMode === "photo" && imageUrl) {
+    try {
+      const body = new URLSearchParams();
+      body.set("url", imageUrl);
+      body.set("caption", message);
+      body.set("access_token", accessToken);
+      const res = await fetch(
+        `https://graph.facebook.com/${FB_GRAPH_API_VERSION}/${encodeURIComponent(pageId)}/photos`,
+        { method: "POST", body }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && !data?.error) {
+        return { ok: true, postId: String(data.post_id ?? data.id ?? "") };
+      }
+      console.warn("[CardFbShare] Photo post failed, falling back to link post:", data?.error?.message);
+    } catch (err) {
+      console.warn("[CardFbShare] Photo post error, falling back to link post:", err?.message);
+    }
+  }
+  try {
+    return await postAsLink();
+  } catch (err) {
+    return { ok: false, error: err?.message || "\u7121\u6CD5\u9023\u7DDA\u81F3 Facebook Graph API" };
+  }
+}
+async function publishCardItemWithConfig(params) {
+  const { config, triggeredByUserId, itemType, itemId, triggerMode } = params;
+  const pageId = config.pageId?.trim() ?? "";
+  const accessToken = config.pageAccessToken?.trim() ?? "";
+  if (!pageId || !accessToken) {
+    return { ok: false, error: "\u5C1A\u672A\u5B8C\u6210 Facebook \u5C08\u9801 ID \u8207 Access Token \u8A2D\u5B9A" };
+  }
+  const item = itemType === "listing" ? await getCardListingByIdRaw(itemId) : await getCardWTBByIdRaw(itemId);
+  if (!item) {
+    return { ok: false, error: itemType === "listing" ? "\u627E\u4E0D\u5230\u6B64\u4E0A\u67B6\u5361\u724C" : "\u627E\u4E0D\u5230\u6B64\u5FB5\u6536\u8A18\u9304" };
+  }
+  const { message, linkUrl, imageUrl } = buildSharePayload(itemType, item, config.customTemplate);
+  const result = await postToFacebookGraph({
+    pageId,
+    accessToken,
+    message,
+    linkUrl,
+    imageUrl,
+    postMode: config.postMode
+  });
+  if (result.ok) {
+    await writeCardFbShareLog({
+      ownerUserId: config.userId,
+      triggeredByUserId,
+      itemType,
+      itemId,
+      triggerMode,
+      pageId,
+      pageName: config.pageName,
+      status: "success",
+      fbPostId: result.postId
+    });
+    return { ok: true, postId: result.postId, pageName: config.pageName || "Facebook \u5C08\u9801" };
+  } else {
+    await writeCardFbShareLog({
+      ownerUserId: config.userId,
+      triggeredByUserId,
+      itemType,
+      itemId,
+      triggerMode,
+      pageId,
+      pageName: config.pageName,
+      status: "failed",
+      errorMessage: result.error
+    });
+    return { ok: false, error: result.error };
+  }
+}
+async function triggerAutoShareForCardItem(params) {
+  const { itemType, itemId, creatorUserId } = params;
+  try {
+    const targets = [];
+    const seenPageIds = /* @__PURE__ */ new Set();
+    const shouldTrigger = (cfg) => {
+      if (!cfg) return false;
+      if (!cfg.autoShareEnabled) return false;
+      if (!cfg.pageId?.trim() || !cfg.pageAccessToken?.trim()) return false;
+      if (itemType === "listing" && !cfg.autoShareListing) return false;
+      if (itemType === "wtb" && !cfg.autoShareWtb) return false;
+      return true;
+    };
+    const merchantCfg = await getCardFbShareConfigRaw(creatorUserId);
+    if (shouldTrigger(merchantCfg)) {
+      const pid = merchantCfg.pageId.trim();
+      seenPageIds.add(pid);
+      targets.push(merchantCfg);
+    }
+    const siteDefaultCfg = await getCardFbShareConfigRaw(0);
+    if (shouldTrigger(siteDefaultCfg)) {
+      const pid = siteDefaultCfg.pageId.trim();
+      if (!seenPageIds.has(pid)) {
+        seenPageIds.add(pid);
+        targets.push(siteDefaultCfg);
+      }
+    }
+    for (const cfg of targets) {
+      await publishCardItemWithConfig({
+        config: cfg,
+        triggeredByUserId: creatorUserId,
+        itemType,
+        itemId,
+        triggerMode: "auto"
+      });
+    }
+  } catch (err) {
+    console.error("[CardFbShare] Auto-share background error:", err);
+  }
+}
+var SHARE_ORIGIN, FB_GRAPH_API_VERSION, GAME_LABELS, _tablesChecked;
+var init_cardFbShare = __esm({
+  "server/cardFbShare.ts"() {
+    "use strict";
+    init_db();
+    SHARE_ORIGIN = "https://hongxcollections.com";
+    FB_GRAPH_API_VERSION = "v20.0";
+    GAME_LABELS = {
+      pokemon: "Pok\xE9mon",
+      yugioh: "\u904A\u6232\u738B",
+      mtg: "MTG",
+      digimon: "\u6578\u78BC\u66B4\u9F8D",
+      onepiece: "\u822A\u6D77\u738B",
+      dragonball: "\u9F8D\u73E0",
+      other: "\u5176\u4ED6"
+    };
+    _tablesChecked = false;
+  }
+});
+
 // server/_core/context.ts
 var context_exports = {};
 __export(context_exports, {
@@ -27101,6 +27538,10 @@ EXAMPLE OUTPUT (exact format):
           }
         } catch {
         }
+        Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports)).then(
+          ({ triggerAutoShareForCardItem: triggerAutoShareForCardItem2 }) => triggerAutoShareForCardItem2({ itemType: "listing", itemId: result.id, creatorUserId: ctx.user.id })
+        ).catch(() => {
+        });
         return { id: result.id };
       }),
       getListings: publicProcedure.input(z2.object({
@@ -27243,6 +27684,10 @@ EXAMPLE OUTPUT (exact format):
           notes: input.notes ?? null,
           photoUrlsJson: input.photoUrls ? JSON.stringify(input.photoUrls) : null,
           privateNote: input.privateNote ?? null
+        });
+        Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports)).then(
+          ({ triggerAutoShareForCardItem: triggerAutoShareForCardItem2 }) => triggerAutoShareForCardItem2({ itemType: "wtb", itemId: result.id, creatorUserId: ctx.user.id })
+        ).catch(() => {
         });
         return { id: result.id };
       }),
@@ -27641,6 +28086,141 @@ EXAMPLE OUTPUT (exact format):
       getCardAuctions: publicProcedure.query(async () => {
         const { getCardCategoryAuctions: getCardCategoryAuctions2 } = await Promise.resolve().then(() => (init_db(), db_exports));
         return getCardCategoryAuctions2(10);
+      }),
+      // ─── CardZx Facebook Fan Page 分享與自動分享設定 ───────────────────────
+      getMyCardFbShareConfig: protectedProcedure.query(async ({ ctx }) => {
+        const isAdmin = ctx.user.role === "admin";
+        const app = isAdmin ? null : await getMerchantApplicationByUser(ctx.user.id);
+        const isMerchant = isAdmin || app?.status === "approved";
+        if (!isMerchant) {
+          return {
+            isMerchant: false,
+            configured: false,
+            pageName: "",
+            pageId: "",
+            hasToken: false,
+            tokenHint: null,
+            autoShareEnabled: false,
+            autoShareListing: true,
+            autoShareWtb: true,
+            postMode: "link",
+            customTemplate: "",
+            recentLogs: []
+          };
+        }
+        const { getCardFbShareConfigRaw: getCardFbShareConfigRaw2, toSafeConfig: toSafeConfig2, getCardFbShareLogs: getCardFbShareLogs2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+        const [raw, recentLogs] = await Promise.all([
+          getCardFbShareConfigRaw2(ctx.user.id),
+          getCardFbShareLogs2(ctx.user.id, 10)
+        ]);
+        return {
+          isMerchant: true,
+          ...toSafeConfig2(raw),
+          recentLogs
+        };
+      }),
+      saveMyCardFbShareConfig: protectedProcedure.input(z2.object({
+        pageName: z2.string().max(120).nullable().optional(),
+        pageId: z2.string().max(100).nullable().optional(),
+        pageAccessToken: z2.string().max(1e3).nullable().optional(),
+        clearToken: z2.boolean().optional(),
+        autoShareEnabled: z2.boolean(),
+        autoShareListing: z2.boolean(),
+        autoShareWtb: z2.boolean(),
+        postMode: z2.enum(["link", "photo"]),
+        customTemplate: z2.string().max(2e3).nullable().optional()
+      })).mutation(async ({ input, ctx }) => {
+        const isAdmin = ctx.user.role === "admin";
+        const app = isAdmin ? null : await getMerchantApplicationByUser(ctx.user.id);
+        if (!isAdmin && app?.status !== "approved") {
+          throw new TRPCError3({ code: "FORBIDDEN", message: "\u53EA\u6709\u5DF2\u8A8D\u8B49\u5546\u6236\u624D\u53EF\u8A2D\u5B9A\u5C08\u5C6C Facebook \u5C08\u9801" });
+        }
+        const { saveCardFbShareConfig: saveCardFbShareConfig2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+        return saveCardFbShareConfig2(ctx.user.id, input);
+      }),
+      verifyMyCardFbPage: protectedProcedure.input(z2.object({
+        pageId: z2.string().max(100).optional(),
+        pageAccessToken: z2.string().max(1e3).optional()
+      })).mutation(async ({ input, ctx }) => {
+        const isAdmin = ctx.user.role === "admin";
+        const app = isAdmin ? null : await getMerchantApplicationByUser(ctx.user.id);
+        if (!isAdmin && app?.status !== "approved") {
+          throw new TRPCError3({ code: "FORBIDDEN", message: "\u53EA\u6709\u5DF2\u8A8D\u8B49\u5546\u6236\u624D\u53EF\u9A57\u8B49\u5C08\u9801\u9023\u7DDA" });
+        }
+        const { getCardFbShareConfigRaw: getCardFbShareConfigRaw2, verifyFacebookPageToken: verifyFacebookPageToken2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+        const existing = await getCardFbShareConfigRaw2(ctx.user.id);
+        const pageId = input.pageId?.trim() || existing?.pageId?.trim() || "";
+        const token = input.pageAccessToken?.trim() || existing?.pageAccessToken?.trim() || "";
+        const res = await verifyFacebookPageToken2(pageId, token);
+        if (!res.ok) {
+          throw new TRPCError3({ code: "BAD_REQUEST", message: res.error });
+        }
+        return res;
+      }),
+      shareCardItemToMyFbPage: protectedProcedure.input(z2.object({
+        itemType: z2.enum(["listing", "wtb"]),
+        itemId: z2.number().int().positive()
+      })).mutation(async ({ input, ctx }) => {
+        const isAdmin = ctx.user.role === "admin";
+        const app = isAdmin ? null : await getMerchantApplicationByUser(ctx.user.id);
+        if (!isAdmin && app?.status !== "approved") {
+          throw new TRPCError3({ code: "FORBIDDEN", message: "\u53EA\u6709\u5546\u6236\u672C\u4EBA\u624D\u53EF\u4F7F\u7528\u6B64\u5C08\u9801\u5206\u4EAB\u529F\u80FD" });
+        }
+        const { getCardFbShareConfigRaw: getCardFbShareConfigRaw2, publishCardItemWithConfig: publishCardItemWithConfig2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+        const config = await getCardFbShareConfigRaw2(ctx.user.id);
+        if (!config || !config.pageId?.trim() || !config.pageAccessToken?.trim()) {
+          throw new TRPCError3({ code: "BAD_REQUEST", message: "\u8ACB\u5148\u5230\u5546\u6236\u8A2D\u5B9A\u9801\u5B8C\u6210 Facebook \u5C08\u9801 ID \u53CA Token \u8A2D\u5B9A" });
+        }
+        const res = await publishCardItemWithConfig2({
+          config,
+          triggeredByUserId: ctx.user.id,
+          itemType: input.itemType,
+          itemId: input.itemId,
+          triggerMode: "manual"
+        });
+        if (!res.ok) {
+          throw new TRPCError3({ code: "BAD_REQUEST", message: res.error });
+        }
+        return { success: true, postId: res.postId, pageName: res.pageName };
+      }),
+      adminGetCardFbShareConfig: adminProcedure.query(async () => {
+        const { getCardFbShareConfigRaw: getCardFbShareConfigRaw2, toSafeConfig: toSafeConfig2, getCardFbShareLogs: getCardFbShareLogs2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+        const [raw, recentLogs] = await Promise.all([
+          getCardFbShareConfigRaw2(0),
+          getCardFbShareLogs2(0, 10)
+        ]);
+        return {
+          ...toSafeConfig2(raw),
+          recentLogs
+        };
+      }),
+      adminSaveCardFbShareConfig: adminProcedure.input(z2.object({
+        pageName: z2.string().max(120).nullable().optional(),
+        pageId: z2.string().max(100).nullable().optional(),
+        pageAccessToken: z2.string().max(1e3).nullable().optional(),
+        clearToken: z2.boolean().optional(),
+        autoShareEnabled: z2.boolean(),
+        autoShareListing: z2.boolean(),
+        autoShareWtb: z2.boolean(),
+        postMode: z2.enum(["link", "photo"]),
+        customTemplate: z2.string().max(2e3).nullable().optional()
+      })).mutation(async ({ input }) => {
+        const { saveCardFbShareConfig: saveCardFbShareConfig2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+        return saveCardFbShareConfig2(0, input);
+      }),
+      adminVerifyCardFbPage: adminProcedure.input(z2.object({
+        pageId: z2.string().max(100).optional(),
+        pageAccessToken: z2.string().max(1e3).optional()
+      })).mutation(async ({ input }) => {
+        const { getCardFbShareConfigRaw: getCardFbShareConfigRaw2, verifyFacebookPageToken: verifyFacebookPageToken2 } = await Promise.resolve().then(() => (init_cardFbShare(), cardFbShare_exports));
+        const existing = await getCardFbShareConfigRaw2(0);
+        const pageId = input.pageId?.trim() || existing?.pageId?.trim() || "";
+        const token = input.pageAccessToken?.trim() || existing?.pageAccessToken?.trim() || "";
+        const res = await verifyFacebookPageToken2(pageId, token);
+        if (!res.ok) {
+          throw new TRPCError3({ code: "BAD_REQUEST", message: res.error });
+        }
+        return res;
       })
     });
   })()

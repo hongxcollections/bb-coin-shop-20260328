@@ -380,7 +380,13 @@ const ThreadsIcon = () => (
   </svg>
 );
 
-const LISTING_MENU_WIDTH = 176;
+const FacebookPageIcon = () => (
+  <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" style={{ fill: "#1877F2" }} aria-hidden="true">
+    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+  </svg>
+);
+
+const LISTING_MENU_WIDTH = 192;
 const LISTING_MENU_HEIGHT = 228;
 
 interface ListingForShare {
@@ -390,15 +396,35 @@ interface ListingForShare {
 }
 
 function ListingShareDropdown({ listing }: { listing: ListingForShare }) {
+  const { isAuthenticated } = useAuth();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
 
+  const { data: myFbPage } = trpc.cardTrading.getMyCardFbShareConfig.useQuery(undefined, {
+    enabled: isAuthenticated,
+    staleTime: 60_000,
+  });
+  const canShareToMyFbPage = Boolean(myFbPage?.isMerchant && myFbPage?.configured);
+  const fbPageLabel = myFbPage?.pageName?.trim() || "預設 FB 專頁";
+
+  const shareToFbPageMut = trpc.cardTrading.shareCardItemToMyFbPage.useMutation({
+    onSuccess: (res) => {
+      toast.success(`已發佈至「${res.pageName}」`);
+      setOpen(false);
+    },
+    onError: (err) => {
+      toast.error(err.message || "發佈至 Facebook 專頁失敗");
+    },
+  });
+
   const gameLabel = GAMES.find(g => g.id === listing.game)?.label ?? listing.game;
   const shareUrl = `${SHARE_ORIGIN}/cardzx/market?listing=${listing.id}`;
   const shareParts = [gameLabel, listing.cardName, listing.rarity, listing.setName].filter(Boolean);
   const shareText = shareParts.join(" · ") + `\nHKD $${listing.priceHKD.toLocaleString()}\n@每個人 歡迎登入網站齊來選購!\n${shareUrl}`;
+
+  const menuHeight = canShareToMyFbPage ? LISTING_MENU_HEIGHT + 44 : LISTING_MENU_HEIGHT;
 
   const calcPosition = useCallback(() => {
     if (!btnRef.current) return;
@@ -409,10 +435,10 @@ function ListingShareDropdown({ listing }: { listing: ListingForShare }) {
     let left = rect.right - LISTING_MENU_WIDTH;
     if (left + LISTING_MENU_WIDTH > vw - 8) left = vw - LISTING_MENU_WIDTH - 8;
     if (left < 8) left = 8;
-    if (top + LISTING_MENU_HEIGHT > vh - 8) top = rect.top - LISTING_MENU_HEIGHT - 4;
+    if (top + menuHeight > vh - 8) top = rect.top - menuHeight - 4;
     if (top < 8) top = 8;
     setMenuPos({ top, left });
-  }, []);
+  }, [menuHeight]);
 
   function handleOpen(e: React.MouseEvent) {
     e.preventDefault(); e.stopPropagation();
@@ -509,7 +535,7 @@ function ListingShareDropdown({ listing }: { listing: ListingForShare }) {
 
       {open && menuPos && createPortal(
         <div
-          className="fixed z-[9999] w-44 bg-white rounded-xl shadow-xl border border-amber-100 py-1"
+          className="fixed z-[9999] w-48 bg-white rounded-xl shadow-xl border border-amber-100 py-1"
           style={{ top: menuPos.top, left: menuPos.left }}
           onMouseDown={e => e.stopPropagation()}
         >
@@ -519,6 +545,20 @@ function ListingShareDropdown({ listing }: { listing: ListingForShare }) {
               <X className="w-3 h-3" />
             </button>
           </div>
+          {canShareToMyFbPage && (
+            <>
+              <button
+                type="button"
+                disabled={shareToFbPageMut.isPending}
+                onClick={() => shareToFbPageMut.mutate({ itemType: "listing", itemId: listing.id })}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left font-medium text-[#1877F2] transition-colors hover:bg-[#1877F2]/10 disabled:opacity-50"
+              >
+                {shareToFbPageMut.isPending ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <FacebookPageIcon />}
+                <span className="truncate">發佈至 {fbPageLabel}</span>
+              </button>
+              <div className="my-1 border-t border-amber-50" />
+            </>
+          )}
           <button type="button" onClick={handleMoreShare} className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left text-muted-foreground transition-colors hover:bg-amber-50/80 hover:text-amber-700">
             <MoreHorizontal className="w-4 h-4 shrink-0" />更多… ( FB,TG,微信.. )
           </button>
@@ -1047,20 +1087,40 @@ interface WTB {
   photoUrls: string[];
 }
 
-const WTB_SHARE_MENU_WIDTH = 176;
+const WTB_SHARE_MENU_WIDTH = 192;
 const WTB_SHARE_MENU_HEIGHT = 228;
 
 function WTBShareDropdown({ wtb }: { wtb: WTB }) {
+  const { isAuthenticated } = useAuth();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
+
+  const { data: myFbPage } = trpc.cardTrading.getMyCardFbShareConfig.useQuery(undefined, {
+    enabled: isAuthenticated,
+    staleTime: 60_000,
+  });
+  const canShareToMyFbPage = Boolean(myFbPage?.isMerchant && myFbPage?.configured);
+  const fbPageLabel = myFbPage?.pageName?.trim() || "預設 FB 專頁";
+
+  const shareToFbPageMut = trpc.cardTrading.shareCardItemToMyFbPage.useMutation({
+    onSuccess: (res) => {
+      toast.success(`已發佈至「${res.pageName}」`);
+      setOpen(false);
+    },
+    onError: (err) => {
+      toast.error(err.message || "發佈至 Facebook 專頁失敗");
+    },
+  });
 
   const gameLabel = GAMES.find(g => g.id === wtb.game)?.label ?? wtb.game;
   const shareUrl = `${SHARE_ORIGIN}/cardzx/market?wtb=${wtb.id}`;
   const pricePart = (wtb.maxPriceHKD && wtb.maxPriceHKD > 0) ? `上限 HKD $${wtb.maxPriceHKD.toLocaleString()}` : "HKD 價格面議";
   const shareParts = [`[求購] ${gameLabel} · ${wtb.cardName}`, wtb.setName, pricePart].filter(Boolean);
   const shareText = shareParts.join("\n") + `\n@每個人 歡迎登入網站齊來選購!\n${shareUrl}`;
+
+  const menuHeight = canShareToMyFbPage ? WTB_SHARE_MENU_HEIGHT + 44 : WTB_SHARE_MENU_HEIGHT;
 
   const calcPosition = useCallback(() => {
     if (!btnRef.current) return;
@@ -1071,10 +1131,10 @@ function WTBShareDropdown({ wtb }: { wtb: WTB }) {
     let left = rect.right - WTB_SHARE_MENU_WIDTH;
     if (left + WTB_SHARE_MENU_WIDTH > vw - 8) left = vw - WTB_SHARE_MENU_WIDTH - 8;
     if (left < 8) left = 8;
-    if (top + WTB_SHARE_MENU_HEIGHT > vh - 8) top = rect.top - WTB_SHARE_MENU_HEIGHT - 4;
+    if (top + menuHeight > vh - 8) top = rect.top - menuHeight - 4;
     if (top < 8) top = 8;
     setMenuPos({ top, left });
-  }, []);
+  }, [menuHeight]);
 
   function handleOpen(e: React.MouseEvent) {
     e.preventDefault(); e.stopPropagation();
@@ -1170,7 +1230,7 @@ function WTBShareDropdown({ wtb }: { wtb: WTB }) {
 
       {open && menuPos && createPortal(
         <div
-          className="fixed z-[9999] w-44 bg-white rounded-xl shadow-xl border border-amber-100 py-1"
+          className="fixed z-[9999] w-48 bg-white rounded-xl shadow-xl border border-amber-100 py-1"
           style={{ top: menuPos.top, left: menuPos.left }}
           onMouseDown={e => e.stopPropagation()}
         >
@@ -1180,6 +1240,20 @@ function WTBShareDropdown({ wtb }: { wtb: WTB }) {
               <X className="w-3 h-3" />
             </button>
           </div>
+          {canShareToMyFbPage && (
+            <>
+              <button
+                type="button"
+                disabled={shareToFbPageMut.isPending}
+                onClick={() => shareToFbPageMut.mutate({ itemType: "wtb", itemId: wtb.id })}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left font-medium text-[#1877F2] transition-colors hover:bg-[#1877F2]/10 disabled:opacity-50"
+              >
+                {shareToFbPageMut.isPending ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <FacebookPageIcon />}
+                <span className="truncate">發佈至 {fbPageLabel}</span>
+              </button>
+              <div className="my-1 border-t border-amber-50" />
+            </>
+          )}
           <button type="button" onClick={handleMoreShare} className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left text-muted-foreground transition-colors hover:bg-amber-50/80 hover:text-amber-700">
             <MoreHorizontal className="w-4 h-4 shrink-0" />更多… ( FB,TG,微信.. )
           </button>

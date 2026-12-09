@@ -14704,6 +14704,12 @@ EXAMPLE OUTPUT (exact format):
             }).catch(() => {});
           }
         } catch { /* ignore */ }
+        // Fire-and-forget auto-share to configured Facebook Fan Page(s)
+        import('./cardFbShare')
+          .then(({ triggerAutoShareForCardItem }) =>
+            triggerAutoShareForCardItem({ itemType: 'listing', itemId: result.id, creatorUserId: ctx.user.id })
+          )
+          .catch(() => {});
         return { id: result.id };
       }),
 
@@ -14876,6 +14882,12 @@ EXAMPLE OUTPUT (exact format):
           photoUrlsJson: input.photoUrls ? JSON.stringify(input.photoUrls) : null,
           privateNote: input.privateNote ?? null,
         });
+        // Fire-and-forget auto-share to configured Facebook Fan Page(s)
+        import('./cardFbShare')
+          .then(({ triggerAutoShareForCardItem }) =>
+            triggerAutoShareForCardItem({ itemType: 'wtb', itemId: result.id, creatorUserId: ctx.user.id })
+          )
+          .catch(() => {});
         return { id: result.id };
       }),
 
@@ -15342,6 +15354,158 @@ EXAMPLE OUTPUT (exact format):
       const { getCardCategoryAuctions } = await import('./db');
       return getCardCategoryAuctions(10);
     }),
+
+    // ─── CardZx Facebook Fan Page 分享與自動分享設定 ───────────────────────
+    getMyCardFbShareConfig: protectedProcedure.query(async ({ ctx }) => {
+      const isAdmin = ctx.user.role === 'admin';
+      const app = isAdmin ? null : await getMerchantApplicationByUser(ctx.user.id);
+      const isMerchant = isAdmin || app?.status === 'approved';
+      if (!isMerchant) {
+        return {
+          isMerchant: false,
+          configured: false,
+          pageName: '',
+          pageId: '',
+          hasToken: false,
+          tokenHint: null as string | null,
+          autoShareEnabled: false,
+          autoShareListing: true,
+          autoShareWtb: true,
+          postMode: 'link' as const,
+          customTemplate: '',
+          recentLogs: [] as any[],
+        };
+      }
+      const { getCardFbShareConfigRaw, toSafeConfig, getCardFbShareLogs } = await import('./cardFbShare');
+      const [raw, recentLogs] = await Promise.all([
+        getCardFbShareConfigRaw(ctx.user.id),
+        getCardFbShareLogs(ctx.user.id, 10),
+      ]);
+      return {
+        isMerchant: true,
+        ...toSafeConfig(raw),
+        recentLogs,
+      };
+    }),
+
+    saveMyCardFbShareConfig: protectedProcedure
+      .input(z.object({
+        pageName: z.string().max(120).nullable().optional(),
+        pageId: z.string().max(100).nullable().optional(),
+        pageAccessToken: z.string().max(1000).nullable().optional(),
+        clearToken: z.boolean().optional(),
+        autoShareEnabled: z.boolean(),
+        autoShareListing: z.boolean(),
+        autoShareWtb: z.boolean(),
+        postMode: z.enum(['link', 'photo']),
+        customTemplate: z.string().max(2000).nullable().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const isAdmin = ctx.user.role === 'admin';
+        const app = isAdmin ? null : await getMerchantApplicationByUser(ctx.user.id);
+        if (!isAdmin && app?.status !== 'approved') {
+          throw new TRPCError({ code: 'FORBIDDEN', message: '只有已認證商戶才可設定專屬 Facebook 專頁' });
+        }
+        const { saveCardFbShareConfig } = await import('./cardFbShare');
+        return saveCardFbShareConfig(ctx.user.id, input);
+      }),
+
+    verifyMyCardFbPage: protectedProcedure
+      .input(z.object({
+        pageId: z.string().max(100).optional(),
+        pageAccessToken: z.string().max(1000).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const isAdmin = ctx.user.role === 'admin';
+        const app = isAdmin ? null : await getMerchantApplicationByUser(ctx.user.id);
+        if (!isAdmin && app?.status !== 'approved') {
+          throw new TRPCError({ code: 'FORBIDDEN', message: '只有已認證商戶才可驗證專頁連線' });
+        }
+        const { getCardFbShareConfigRaw, verifyFacebookPageToken } = await import('./cardFbShare');
+        const existing = await getCardFbShareConfigRaw(ctx.user.id);
+        const pageId = input.pageId?.trim() || existing?.pageId?.trim() || '';
+        const token = input.pageAccessToken?.trim() || existing?.pageAccessToken?.trim() || '';
+        const res = await verifyFacebookPageToken(pageId, token);
+        if (!res.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: res.error });
+        }
+        return res;
+      }),
+
+    shareCardItemToMyFbPage: protectedProcedure
+      .input(z.object({
+        itemType: z.enum(['listing', 'wtb']),
+        itemId: z.number().int().positive(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const isAdmin = ctx.user.role === 'admin';
+        const app = isAdmin ? null : await getMerchantApplicationByUser(ctx.user.id);
+        if (!isAdmin && app?.status !== 'approved') {
+          throw new TRPCError({ code: 'FORBIDDEN', message: '只有商戶本人才可使用此專頁分享功能' });
+        }
+        const { getCardFbShareConfigRaw, publishCardItemWithConfig } = await import('./cardFbShare');
+        const config = await getCardFbShareConfigRaw(ctx.user.id);
+        if (!config || !config.pageId?.trim() || !config.pageAccessToken?.trim()) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: '請先到商戶設定頁完成 Facebook 專頁 ID 及 Token 設定' });
+        }
+        const res = await publishCardItemWithConfig({
+          config,
+          triggeredByUserId: ctx.user.id,
+          itemType: input.itemType,
+          itemId: input.itemId,
+          triggerMode: 'manual',
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: res.error });
+        }
+        return { success: true, postId: res.postId, pageName: res.pageName };
+      }),
+
+    adminGetCardFbShareConfig: adminProcedure.query(async () => {
+      const { getCardFbShareConfigRaw, toSafeConfig, getCardFbShareLogs } = await import('./cardFbShare');
+      const [raw, recentLogs] = await Promise.all([
+        getCardFbShareConfigRaw(0),
+        getCardFbShareLogs(0, 10),
+      ]);
+      return {
+        ...toSafeConfig(raw),
+        recentLogs,
+      };
+    }),
+
+    adminSaveCardFbShareConfig: adminProcedure
+      .input(z.object({
+        pageName: z.string().max(120).nullable().optional(),
+        pageId: z.string().max(100).nullable().optional(),
+        pageAccessToken: z.string().max(1000).nullable().optional(),
+        clearToken: z.boolean().optional(),
+        autoShareEnabled: z.boolean(),
+        autoShareListing: z.boolean(),
+        autoShareWtb: z.boolean(),
+        postMode: z.enum(['link', 'photo']),
+        customTemplate: z.string().max(2000).nullable().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { saveCardFbShareConfig } = await import('./cardFbShare');
+        return saveCardFbShareConfig(0, input);
+      }),
+
+    adminVerifyCardFbPage: adminProcedure
+      .input(z.object({
+        pageId: z.string().max(100).optional(),
+        pageAccessToken: z.string().max(1000).optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { getCardFbShareConfigRaw, verifyFacebookPageToken } = await import('./cardFbShare');
+        const existing = await getCardFbShareConfigRaw(0);
+        const pageId = input.pageId?.trim() || existing?.pageId?.trim() || '';
+        const token = input.pageAccessToken?.trim() || existing?.pageAccessToken?.trim() || '';
+        const res = await verifyFacebookPageToken(pageId, token);
+        if (!res.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: res.error });
+        }
+        return res;
+      }),
   }); })(),
 });
 export type AppRouter = typeof appRouter;

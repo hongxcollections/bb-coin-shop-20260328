@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import AdminHeader from "@/components/AdminHeader";
+import CardFbShareSettingsCard from "@/components/CardFbShareSettingsCard";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -1371,6 +1372,9 @@ export default function AdminSiteSettings() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* CardZx 全站預設 Facebook 專頁自動分享 */}
+            <CardFbShareSettingsCard mode="admin" />
 
             {/* 對話訊息保留期 */}
             <ChatRetentionCard />
