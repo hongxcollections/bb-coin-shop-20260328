@@ -1508,3 +1508,403 @@ export function GroupAuctionItemShareMenu({ itemId, roundId, title, lotNumber, c
     </>
   );
 }
+
+interface VirtualShopItemShareMenuProps {
+  merchantUserId: number;
+  itemId: number;
+  itemName: string;
+  priceLabel: string;
+  photoUrl?: string | null;
+  iconOnly?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}
+
+async function copyTextWithFallback(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    ta.style.pointerEvents = "none";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function VirtualShopItemShareMenu({
+  merchantUserId,
+  itemId,
+  itemName,
+  priceLabel,
+  photoUrl,
+  iconOnly,
+  onOpenChange,
+}: VirtualShopItemShareMenuProps) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [dragY, setDragY] = useState(0);
+  const dragStartY = useRef<number | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+
+  const setMenuOpen = useCallback(
+    (next: boolean) => {
+      setOpen(next);
+      setDragY(0);
+      dragStartY.current = null;
+      onOpenChange?.(next);
+    },
+    [onOpenChange]
+  );
+
+  // Strictly public item detail link & ad text (never includes privateNote)
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : SHARE_ORIGIN;
+  const itemUrl = `${origin}/virtual-store/${merchantUserId}?item=${itemId}`;
+  const cleanPrice = priceLabel?.trim() || "查詢格價";
+  const shareText = `${itemName}\n售價 ${cleanPrice}\n@每個人 歡迎登入網站齊來選購！\n${itemUrl}`;
+
+  const calcPosition = useCallback(() => {
+    if (!btnRef.current) return;
+    const rect = btnRef.current.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const menuW = 192;
+    const menuH = 268;
+    let top = rect.top - menuH - 6;
+    let left = rect.right - menuW;
+    if (left + menuW > vw - 8) left = vw - menuW - 8;
+    if (left < 8) left = 8;
+    if (top < 8) top = rect.bottom + 6;
+    if (top + menuH > vh - 8) top = Math.max(8, vh - menuH - 8);
+    setMenuPos({ top, left });
+  }, []);
+
+  function handleOpen(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (open) {
+      setMenuOpen(false);
+      return;
+    }
+    calcPosition();
+    setMenuOpen(true);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setMenuOpen(false);
+    }
+    function handleResize() {
+      calcPosition();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", handleResize);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [open, calcPosition, setMenuOpen]);
+
+  async function tryBuildPhotoFile(): Promise<File | null> {
+    if (!photoUrl) return null;
+    try {
+      const fullUrl = photoUrl.startsWith("http") ? photoUrl : `${origin}${photoUrl}`;
+      const res = await fetch(fullUrl);
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      const ext = blob.type.includes("png") ? "png" : blob.type.includes("jpeg") ? "jpg" : "webp";
+      return new File([blob], `virtual-shop-item-${itemId}.${ext}`, {
+        type: blob.type || "image/webp",
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function handleMoreShare() {
+    setMenuOpen(false);
+    if (navigator.share) {
+      try {
+        await copyTextWithFallback(shareText);
+        const textWithoutUrl = shareText.replace("\n" + itemUrl, "").trim();
+        const photoFile = await tryBuildPhotoFile();
+        if (
+          photoFile &&
+          typeof navigator.canShare === "function" &&
+          navigator.canShare({ files: [photoFile] })
+        ) {
+          await navigator.share({
+            title: itemName,
+            text: shareText,
+            url: itemUrl,
+            files: [photoFile],
+          });
+        } else {
+          await navigator.share({
+            title: itemName,
+            text: textWithoutUrl,
+            url: itemUrl,
+          });
+        }
+        toast.success("已開啟系統分享選單，可選擇 Messenger / FB 群組 / WhatsApp 等", {
+          className: "bb-toast-success",
+          description: shareText,
+          duration: 4000,
+        });
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name !== "AbortError") {
+          await copyTextWithFallback(shareText);
+          toast.success("已複製連結及廣告文字，可貼到任何平台分享", {
+            className: "bb-toast-success",
+            description: shareText,
+            duration: 4000,
+          });
+        }
+      }
+    } else {
+      await copyTextWithFallback(shareText);
+      toast.success("已複製連結及廣告文字，可貼到任何平台分享", {
+        className: "bb-toast-success",
+        description: shareText,
+        duration: 4000,
+      });
+    }
+  }
+
+  async function handleMessenger() {
+    setMenuOpen(false);
+    const isMobile = /android|iphone|ipad|ipod/i.test(navigator.userAgent);
+    await copyTextWithFallback(shareText);
+    if (isMobile) {
+      window.location.href = `fb-messenger://share?link=${encodeURIComponent(itemUrl)}`;
+      toast.success("已複製文案，Messenger 開啟後可貼上", {
+        className: "bb-toast-success",
+        description: shareText,
+        duration: 4000,
+      });
+    } else {
+      window.open("https://www.messenger.com/", "_blank", "noopener,noreferrer");
+      toast.success("已複製連結，請喺 Messenger 對話框貼上", {
+        className: "bb-toast-success",
+        description: shareText,
+        duration: 4000,
+      });
+    }
+  }
+
+  function handleWhatsApp() {
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(shareText)}`,
+      "_blank",
+      "noopener,noreferrer,width=600,height=500"
+    );
+    setMenuOpen(false);
+  }
+
+  function handleThreads() {
+    window.open(
+      `https://www.threads.net/intent/post?text=${encodeURIComponent(shareText)}`,
+      "_blank",
+      "noopener,noreferrer,width=600,height=600"
+    );
+    setMenuOpen(false);
+  }
+
+  async function handleCopyText() {
+    const ok = await copyTextWithFallback(shareText);
+    if (ok) {
+      toast.success("已複製廣告文字！", {
+        className: "bb-toast-success",
+        description: shareText,
+        duration: 4000,
+      });
+    } else {
+      toast.error("複製失敗", { className: "bb-toast-err", duration: 3500 });
+    }
+    setMenuOpen(false);
+  }
+
+  async function handleCopy() {
+    const ok = await copyTextWithFallback(itemUrl);
+    if (ok) {
+      setCopied(true);
+      toast.success("已複製連結", {
+        className: "bb-toast-success",
+        description: itemUrl,
+        duration: 4000,
+      });
+      setTimeout(() => setCopied(false), 2000);
+    } else {
+      toast.error("複製失敗，請手動複製連結", { className: "bb-toast-err", duration: 3500 });
+    }
+    setMenuOpen(false);
+  }
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    e.stopPropagation();
+    if (e.touches.length !== 1) return;
+    dragStartY.current = e.touches[0].clientY;
+  };
+  const handleTouchMove = (e: React.TouchEvent) => {
+    e.stopPropagation();
+    if (dragStartY.current === null || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - dragStartY.current;
+    if (dy > 0) setDragY(dy);
+  };
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    e.stopPropagation();
+    if (dragY > 55) {
+      setMenuOpen(false);
+    } else {
+      setDragY(0);
+    }
+    dragStartY.current = null;
+  };
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        data-testid="virtual-shop-share-btn"
+        onClick={handleOpen}
+        onTouchStart={(e) => e.stopPropagation()}
+        onTouchEnd={(e) => e.stopPropagation()}
+        title="分享"
+        className={
+          iconOnly
+            ? "flex items-center justify-center w-6 h-6 text-amber-600 hover:text-amber-800 border border-amber-200 hover:border-amber-400 rounded-full transition-colors bg-amber-50 hover:bg-amber-100 shadow-sm cursor-pointer"
+            : "flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-900 border border-amber-200 hover:border-amber-400 rounded px-2.5 py-1 transition-colors bg-amber-50/95 hover:bg-amber-100 shadow-sm cursor-pointer"
+        }
+      >
+        <Share2 className="w-3.5 h-3.5" />
+        {!iconOnly && "分享"}
+      </button>
+
+      {open &&
+        menuPos &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            data-testid="virtual-shop-share-backdrop"
+            className="fixed inset-0 z-[10050] overscroll-none"
+            onClick={(e) => {
+              e.stopPropagation();
+              setMenuOpen(false);
+            }}
+            onTouchStart={(e) => e.stopPropagation()}
+            onTouchMove={(e) => e.stopPropagation()}
+            onTouchEnd={(e) => e.stopPropagation()}
+          >
+            {/* 背景遮罩（獨立 absolute 層，防捲動穿透） */}
+            <div className="absolute inset-0 bg-black/25 touch-none" />
+
+            {/* 分享選單卡片（與出售商品頁 ProductShareMenu 樣式與六個選項完全一致） */}
+            <div
+              data-testid="virtual-shop-share-menu"
+              className="fixed z-10 w-48 bg-white rounded-xl shadow-xl border border-amber-100 py-1 overflow-y-auto overscroll-contain"
+              style={{
+                top: menuPos.top,
+                left: menuPos.left,
+                maxHeight: "calc(100vh - 16px)",
+                transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
+                transition: dragStartY.current ? "none" : "transform 0.18s ease-out",
+                WebkitOverflowScrolling: "touch",
+              }}
+              onClick={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+            >
+              <div className="flex items-center justify-between px-3 py-1.5 border-b border-amber-50">
+                <span className="text-[0.65rem] font-semibold text-amber-700 uppercase tracking-wide">
+                  分享至
+                </span>
+                <button
+                  type="button"
+                  aria-label="關閉分享選單"
+                  onClick={() => setMenuOpen(false)}
+                  className="text-muted-foreground hover:text-foreground p-0.5 cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={handleMoreShare}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left text-muted-foreground transition-colors hover:bg-amber-50/80 hover:text-amber-700 cursor-pointer"
+              >
+                <MoreHorizontal className="w-4 h-4 shrink-0" />
+                更多… ( FB,TG,微信.. )
+              </button>
+              <button
+                type="button"
+                onClick={handleMessenger}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left text-muted-foreground transition-colors hover:bg-[#0084FF]/10 hover:text-[#0084FF] cursor-pointer"
+              >
+                <MessengerIcon />
+                Facebook Messenger
+              </button>
+              <button
+                type="button"
+                onClick={handleWhatsApp}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left text-muted-foreground transition-colors hover:bg-[#25D366]/10 hover:text-[#25D366] cursor-pointer"
+              >
+                <WhatsAppIcon />
+                WhatsApp
+              </button>
+              <button
+                type="button"
+                onClick={handleThreads}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left text-muted-foreground transition-colors hover:bg-black/10 hover:text-black cursor-pointer"
+              >
+                <ThreadsIcon />
+                Threads
+              </button>
+              <div className="my-1 border-t border-amber-50" />
+              <button
+                type="button"
+                onClick={handleCopyText}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left text-muted-foreground hover:bg-amber-50/80 hover:text-amber-700 transition-colors cursor-pointer"
+              >
+                <Copy className="w-4 h-4 shrink-0" />
+                複製廣告文字
+              </button>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-left text-muted-foreground hover:bg-amber-50/80 hover:text-amber-700 transition-colors cursor-pointer"
+              >
+                {copied ? (
+                  <Check className="w-4 h-4 text-green-500 shrink-0" />
+                ) : (
+                  <Copy className="w-4 h-4 shrink-0" />
+                )}
+                {copied ? "已複製！" : "複製連結"}
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}

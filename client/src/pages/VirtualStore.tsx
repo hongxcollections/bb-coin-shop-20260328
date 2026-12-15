@@ -37,6 +37,7 @@ import VirtualShopGuestLinksSheet, {
   formatCountdown,
   formatDateTimeHK,
 } from "@/components/VirtualShopGuestLinksSheet";
+import { VirtualShopItemShareMenu } from "@/components/ShareMenu";
 
 const MORE_INFO_LINKS = [
   {
@@ -1316,6 +1317,8 @@ function ItemDetailSheet({
   useBodyScrollLock(true);
   const [localPhotos, setLocalPhotos] = useState<ShopPhoto[] | null>(null);
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
+  const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  useBodyScrollLock(shareMenuOpen);
   const fallbackCrop: CabinetCropFallback | null = useMemo(
     () =>
       caseWideImageUrl
@@ -1508,7 +1511,8 @@ function ItemDetailSheet({
           className="flex-1 overflow-y-auto overscroll-contain"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
-          {/* 近照大圖（支援雙指放大 + 右上角「？資訊」+ 展櫃裁切即時畫面） */}
+          {/* 近照大圖（支援雙指放大 + 右上角「？資訊」+ 右下角統一「分享」按鈕） */}
+          <div className="relative">
           {activePhoto ? (
             <PinchZoomPhoto
               src={activePhoto.photoUrl}
@@ -1570,6 +1574,26 @@ function ItemDetailSheet({
               )}
             </div>
           )}
+
+          {/* 分享按鈕（統一 ShareMenu，與出售商品頁款式一致，位於圖片右下角） */}
+          {!infoOpen && (
+            <div
+              className="absolute bottom-2.5 right-2.5 z-20"
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchEnd={(e) => e.stopPropagation()}
+            >
+              <VirtualShopItemShareMenu
+                merchantUserId={shop.merchantUserId}
+                itemId={item.id}
+                itemName={item.name}
+                priceLabel={priceText}
+                photoUrl={activePhoto?.photoUrl ?? null}
+                onOpenChange={setShareMenuOpen}
+              />
+            </div>
+          )}
+          </div>
 
           {/* 相片縮圖列（合併相打橫排第一張，後接單張近照） */}
           {orderedPhotos.length > 1 && (
@@ -2168,6 +2192,27 @@ export default function VirtualStore() {
 
   const cabinetItems = useMemo(() => cases.flatMap((c) => c.items), [cases]);
   const allItems = useMemo(() => [...cabinetItems, ...unassignedItems], [cabinetItems, unassignedItems]);
+
+  // 支援從分享連結 ?item=<itemId> 直接定位展櫃並打開對應貨品詳情
+  const deepLinkOpenedRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkOpenedRef.current || allItems.length === 0) return;
+    if (typeof window === "undefined") return;
+    const rawItemId = new URLSearchParams(window.location.search).get("item");
+    if (!rawItemId) return;
+    const targetId = Number(rawItemId);
+    if (!Number.isInteger(targetId) || targetId <= 0) return;
+    const target = allItems.find((it) => it.id === targetId);
+    if (!target) return;
+    deepLinkOpenedRef.current = true;
+    const matchedCaseIdx = cases.findIndex((c) => c.id === target.caseId);
+    if (matchedCaseIdx >= 0) {
+      setCaseIdx(matchedCaseIdx);
+    }
+    const cTitle =
+      matchedCaseIdx >= 0 ? cases[matchedCaseIdx].title : "未分配展櫃";
+    setDetailItem({ item: target, caseTitle: cTitle });
+  }, [allItems, cases]);
   const matchingUnassignedItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
