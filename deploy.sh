@@ -9,7 +9,7 @@ set -e
 
 COMMIT_MSG="${1:-"chore: update from Replit $(date '+%Y-%m-%d %H:%M')"}"
 GITHUB_REPO="https://x-access-token:${GITHUB_PERSONAL_ACCESS_TOKEN}@github.com/hongxcollections/bb-coin-shop-20260328.git"
-RAILWAY_TOKEN_VAL="5418b11d-8c54-43e3-bc07-30f186131dd5"
+RAILWAY_TOKEN_VAL="${RAILWAY_API_TOKEN:-5418b11d-8c54-43e3-bc07-30f186131dd5}"
 
 # UAT
 RAILWAY_UAT_SERVICE_ID="3027f3b8-9e09-4dde-ae33-58420f9ccba7"

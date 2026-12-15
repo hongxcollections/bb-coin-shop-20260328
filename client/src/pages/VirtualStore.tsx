@@ -29,7 +29,14 @@ import {
   Images,
   Upload,
   Star,
+  Link2,
+  Clock,
+  ShieldAlert,
 } from "lucide-react";
+import VirtualShopGuestLinksSheet, {
+  formatCountdown,
+  formatDateTimeHK,
+} from "@/components/VirtualShopGuestLinksSheet";
 
 const MORE_INFO_LINKS = [
   {
@@ -1215,6 +1222,7 @@ function ItemDetailSheet({
   caseWideImageUrl,
   shop,
   prefetchedDetail,
+  guestToken,
   canManagePhotos,
   onItemManaged,
   inInquiry,
@@ -1226,6 +1234,7 @@ function ItemDetailSheet({
   caseWideImageUrl?: string | null;
   shop: ShopMeta;
   prefetchedDetail?: { itemId: number; infoText: string | null; photos: ShopPhoto[] } | null;
+  guestToken?: string;
   canManagePhotos: boolean;
   onItemManaged: (result: { photos?: ShopPhoto[]; itemPatch?: MerchantItemPatch }) => void;
   inInquiry: boolean;
@@ -1253,7 +1262,7 @@ function ItemDetailSheet({
   // 若所屬展櫃已於背景預載詳情則 0ms 立即顯示；未預載（如搜尋無展櫃貨品）才單件按需查詢
   const hasPrefetched = Boolean(prefetchedDetail);
   const detailQuery = trpc.virtualShop.getItemDetail.useQuery(
-    { itemId: item.id },
+    guestToken ? { itemId: item.id, guestToken } : { itemId: item.id },
     {
       enabled: item.photos.length === 0 && !hasPrefetched,
       staleTime: 5 * 60 * 1000,
@@ -1840,13 +1849,30 @@ export default function VirtualStore() {
   const merchantUserId = params?.merchantUserId ? Number(params.merchantUserId) : undefined;
   const validMerchantId = merchantUserId && Number.isInteger(merchantUserId) && merchantUserId > 0 ? merchantUserId : undefined;
 
+  const guestToken = useMemo(() => {
+    if (typeof window === "undefined") return undefined;
+    const raw = new URLSearchParams(window.location.search).get("pass");
+    const trimmed = raw?.trim();
+    return trimmed && trimmed.length > 0 ? trimmed : undefined;
+  }, []);
+
+  const shopQueryInput = useMemo(() => {
+    if (guestToken) return { guestToken };
+    if (validMerchantId) return { merchantUserId: validMerchantId };
+    return undefined;
+  }, [guestToken, validMerchantId]);
+
   const shopQuery = trpc.virtualShop.getShopData.useQuery(
-    validMerchantId ? { merchantUserId: validMerchantId } : undefined,
+    shopQueryInput,
     {
-      enabled: Boolean(user),
+      enabled: Boolean(guestToken) || Boolean(user),
       retry: false,
     }
   );
+
+  const [guestLinksOpen, setGuestLinksOpen] = useState(false);
+  const [guestRemainingSec, setGuestRemainingSec] = useState<number | null>(null);
+  const guestExpiryTriggeredRef = useRef(false);
 
   const [caseIdx, setCaseIdx] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
@@ -1883,6 +1909,48 @@ export default function VirtualStore() {
   const shop = shopQuery.data?.shop as ShopMeta | undefined;
   const cases = (shopQuery.data?.cases ?? []) as ShopCase[];
   const unassignedItems = ((shopQuery.data as any)?.unassignedItems ?? []) as ShopItem[];
+  const guestPass = (shopQuery.data as any)?.guestPass as
+    | {
+        id: number;
+        shopId: number;
+        durationHours: number;
+        label: string | null;
+        activatedAt: string;
+        expiresAt: string;
+        remainingSeconds: number;
+      }
+    | null
+    | undefined;
+  const isGuestMode = Boolean(guestToken && (shopQuery.data as any)?.isGuestMode && guestPass);
+  const canManageShop = Boolean(
+    !guestToken &&
+      !isGuestMode &&
+      user &&
+      shop &&
+      (user.role === "admin" || user.id === shop.merchantUserId)
+  );
+
+  // Sync guest countdown to server remainingSeconds, tick every 1s, and re-verify on expiry
+  useEffect(() => {
+    if (!isGuestMode || !guestPass) {
+      setGuestRemainingSec(null);
+      guestExpiryTriggeredRef.current = false;
+      return;
+    }
+    const deadlineMs = Date.now() + Math.max(0, Number(guestPass.remainingSeconds || 0)) * 1000;
+    guestExpiryTriggeredRef.current = false;
+    const update = () => {
+      const rem = Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000));
+      setGuestRemainingSec(rem);
+      if (rem <= 0 && !guestExpiryTriggeredRef.current) {
+        guestExpiryTriggeredRef.current = true;
+        void shopQuery.refetch();
+      }
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [isGuestMode, guestPass?.id, guestPass?.expiresAt, guestPass?.remainingSeconds]);
 
   useEffect(() => {
     if (caseIdx >= cases.length && cases.length > 0) {
@@ -1928,9 +1996,11 @@ export default function VirtualStore() {
 
   // 背景預載「目前正在瀏覽的展櫃」全部貨品高清近照（先載入每件首張高清相，再載入其餘近照 + 下一個展櫃闊相）
   const caseDetailsQuery = trpc.virtualShop.getCaseItemDetails.useQuery(
-    { caseId: currentCase?.id ?? 1 },
+    guestToken
+      ? { caseId: currentCase?.id ?? 1, guestToken }
+      : { caseId: currentCase?.id ?? 1 },
     {
-      enabled: Boolean(currentCase?.id) && Boolean(user),
+      enabled: Boolean(currentCase?.id) && (Boolean(guestToken) || Boolean(user)),
       staleTime: 5 * 60 * 1000,
     }
   );
@@ -2119,8 +2189,8 @@ export default function VirtualStore() {
     return { bx, by, w, h, lx, ly, arrowStartX, arrowStartY, arrowEndX, arrowEndY };
   }, [highlightedItem]);
 
-  // ── 1. Loading Auth ──
-  if (authLoading) {
+  // ── 1. Loading Auth (非訪客連結模式才等待 authLoading) ──
+  if (!guestToken && authLoading) {
     return (
       <div className="min-h-screen bg-slate-50 pb-20">
         <Header />
@@ -2131,8 +2201,8 @@ export default function VirtualStore() {
     );
   }
 
-  // ── 2. Unauthenticated Gate (嚴禁未登入存取任何虛擬商店資料) ──
-  if (!user) {
+  // ── 2. Unauthenticated Gate (無有效訪客連結時嚴禁未登入存取任何虛擬商店資料) ──
+  if (!guestToken && !user) {
     const returnUrl = validMerchantId ? `/virtual-store/${validMerchantId}` : "/virtual-store";
     return (
       <div className="min-h-screen bg-slate-50 pb-20">
@@ -2183,29 +2253,73 @@ export default function VirtualStore() {
     );
   }
 
-  // ── 4. Not Found / Forbidden Gate ──
+  // ── 4. Not Found / Forbidden / Guest Pass Blocked Gate ──
   if (shopQuery.error || !shop) {
+    const errMsg = shopQuery.error?.message || "";
+    const isDeviceMismatch = guestToken && errMsg.includes("已綁定其他裝置");
+    const isExpired = guestToken && errMsg.includes("連結已過期");
+    const isRevoked = guestToken && errMsg.includes("撤銷");
+    const gateTitle = guestToken
+      ? isDeviceMismatch
+        ? "已綁定其他裝置"
+        : isExpired
+          ? "連結已過期請聯絡店主"
+          : isRevoked
+            ? "連結已被店主撤銷"
+            : errMsg || "無效的訪客連結"
+      : "暫未能進入虛擬商店";
+    const gateDesc = guestToken
+      ? isDeviceMismatch
+        ? "此訪客通行連結已於其他裝置或瀏覽器開啟並綁定，無法於本裝置使用。如需瀏覽虛擬商店，請聯絡店主索取新連結。"
+        : isExpired
+          ? "此訪客通行連結的有效時限已屆滿。如需繼續瀏覽虛擬商店，請聯絡店主重新發送通行連結。"
+          : isRevoked
+            ? "此訪客通行連結已被店主即時撤銷，無法再開啟。如需瀏覽請聯絡店主。"
+            : "找不到此訪客通行連結或連結無效，請確認網址是否完整，或聯絡店主索取新連結。"
+      : errMsg || "此商戶尚未開通虛擬商店，或你的會員權限暫未能存取。";
+
     return (
       <div className="min-h-screen bg-slate-50 pb-20">
         <Header />
         <div className="container max-w-md mx-auto px-4 py-14">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto">
-              <Store className="w-6 h-6 text-slate-500" />
-            </div>
-            <div className="space-y-1">
-              <h1 className="text-base font-bold text-gray-900">暫未能進入虛擬商店</h1>
-              <p className="text-xs text-gray-500 leading-relaxed">
-                {shopQuery.error?.message || "此商戶尚未開通虛擬商店，或你的會員權限暫未能存取。"}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => navigate("/merchants")}
-              className="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer"
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center mx-auto ${
+                guestToken ? "bg-red-50 border border-red-100" : "bg-slate-100"
+              }`}
             >
-              返回商戶頁
-            </button>
+              {isDeviceMismatch ? (
+                <ShieldAlert className="w-6 h-6 text-red-600" />
+              ) : isExpired ? (
+                <Clock className="w-6 h-6 text-amber-600" />
+              ) : guestToken ? (
+                <Lock className="w-6 h-6 text-red-600" />
+              ) : (
+                <Store className="w-6 h-6 text-slate-500" />
+              )}
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="text-base font-extrabold text-gray-900">{gateTitle}</h1>
+              <p className="text-xs text-gray-500 leading-relaxed">{gateDesc}</p>
+            </div>
+            <div className="flex flex-col gap-2 pt-1">
+              {!user && (
+                <button
+                  type="button"
+                  onClick={() => navigate("/login?from=%2Fvirtual-store")}
+                  className="w-full py-2.5 rounded-xl text-xs font-bold bg-pink-600 hover:bg-pink-700 text-white cursor-pointer"
+                >
+                  會員登入
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate("/merchants")}
+                className="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer"
+              >
+                返回商戶頁
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -2216,8 +2330,49 @@ export default function VirtualStore() {
     <div className="min-h-screen bg-[#F5F6FA] pb-32">
       <Header />
 
-      {/* 頂部商戶標題列 + 右上角八大類別篩選 + 詢問AI客服 + 查詢清單 */}
+      {/* 頂部商戶標題列 + 右上角八大類別篩選 + 詢問AI客服 + 查詢清單 + 訪客倒數／商戶訪客連結 */}
       <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
+        {isGuestMode && guestPass && (
+          <div
+            className={`border-b px-3 py-1.5 ${
+              (guestRemainingSec ?? guestPass.remainingSeconds) <= 900
+                ? "bg-amber-50 border-amber-200 text-amber-900"
+                : "bg-[#191D38] border-[#D81B60]/40 text-white"
+            }`}
+          >
+            <div className="container max-w-3xl mx-auto flex items-center justify-between gap-2 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1.5 min-w-0">
+                <Clock className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+                <span className="truncate">
+                  訪客通行 · 剩餘時間{" "}
+                  <span className="font-mono font-extrabold">
+                    {formatCountdown(guestRemainingSec ?? guestPass.remainingSeconds)}
+                  </span>
+                </span>
+              </span>
+              <span className="text-[10px] opacity-85 shrink-0">
+                到期：{formatDateTimeHK(guestPass.expiresAt)}
+              </span>
+            </div>
+          </div>
+        )}
+        {canManageShop && (
+          <div className="border-b border-slate-200/80 bg-slate-900 text-white px-3 py-1.5">
+            <div className="container max-w-3xl mx-auto flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-slate-300 truncate">
+                店主／管理員模式
+              </span>
+              <button
+                type="button"
+                onClick={() => setGuestLinksOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#D81B60] hover:bg-[#C2185B] text-white shadow-xs shrink-0 cursor-pointer"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                <span>訪客通行連結</span>
+              </button>
+            </div>
+          </div>
+        )}
         <div className="container max-w-3xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -2811,9 +2966,8 @@ export default function VirtualStore() {
             }
             shop={shop}
             prefetchedDetail={caseDetailsQuery.data?.[liveItem.id] ?? null}
-            canManagePhotos={Boolean(
-              user && (user.role === "admin" || user.id === shop.merchantUserId)
-            )}
+            guestToken={guestToken}
+            canManagePhotos={canManageShop}
             onItemManaged={({ photos, itemPatch }) => {
               if (itemPatch) {
                 setDetailItem((prev) =>
@@ -2848,6 +3002,15 @@ export default function VirtualStore() {
           onRemove={(id) => setInquiryIds((prev) => prev.filter((x) => x !== id))}
           onClear={() => setInquiryIds([])}
           onClose={() => setInquiryOpen(false)}
+        />
+      )}
+
+      {/* 商戶／超級管理員：訪客通行連結管理底層彈窗 */}
+      {canManageShop && guestLinksOpen && (
+        <VirtualShopGuestLinksSheet
+          shopId={shop.id}
+          shopName={shop.shopName}
+          onClose={() => setGuestLinksOpen(false)}
         />
       )}
     </div>

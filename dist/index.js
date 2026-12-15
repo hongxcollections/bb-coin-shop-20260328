@@ -13403,26 +13403,34 @@ var init_community = __esm({
 var virtualShop_exports = {};
 __export(virtualShop_exports, {
   DEFAULT_STOCK_NOTICE: () => DEFAULT_STOCK_NOTICE,
+  GUEST_DEVICE_COOKIE_NAME: () => GUEST_DEVICE_COOKIE_NAME,
   VIRTUAL_SHOP_CACHE_CONTROL: () => VIRTUAL_SHOP_CACHE_CONTROL,
   VIRTUAL_SHOP_CATEGORIES: () => VIRTUAL_SHOP_CATEGORIES,
   adminSetMerchantVirtualShopEnabled: () => adminSetMerchantVirtualShopEnabled,
   adminUpdateVirtualShopItem: () => adminUpdateVirtualShopItem,
   assertCanManageVirtualShopItem: () => assertCanManageVirtualShopItem,
   canMemberAccessShop: () => canMemberAccessShop,
+  createVirtualShopGuestLink: () => createVirtualShopGuestLink,
   ensureVirtualShopTables: () => ensureVirtualShopTables,
   getVirtualShopByMerchant: () => getVirtualShopByMerchant,
   getVirtualShopCaseDetails: () => getVirtualShopCaseDetails,
+  getVirtualShopCaseDetailsForGuest: () => getVirtualShopCaseDetailsForGuest,
   getVirtualShopFullData: () => getVirtualShopFullData,
+  getVirtualShopFullDataForGuest: () => getVirtualShopFullDataForGuest,
   getVirtualShopItemDetail: () => getVirtualShopItemDetail,
+  getVirtualShopItemDetailForGuest: () => getVirtualShopItemDetailForGuest,
   getVirtualShopStatusForMerchant: () => getVirtualShopStatusForMerchant,
   importVirtualShopPackage: () => importVirtualShopPackage,
   invalidateVirtualShopCache: () => invalidateVirtualShopCache,
   listAccessibleVirtualShops: () => listAccessibleVirtualShops,
   listAllVirtualShops: () => listAllVirtualShops,
+  listVirtualShopGuestLinks: () => listVirtualShopGuestLinks,
   merchantUpdateVirtualShopItem: () => merchantUpdateVirtualShopItem,
+  revokeVirtualShopGuestLink: () => revokeVirtualShopGuestLink,
   saveVirtualShopItemPhotos: () => saveVirtualShopItemPhotos,
   toVirtualShopCdnUrl: () => toVirtualShopCdnUrl,
-  uploadVirtualShopItemPhoto: () => uploadVirtualShopItemPhoto
+  uploadVirtualShopItemPhoto: () => uploadVirtualShopItemPhoto,
+  verifyAndBindGuestLink: () => verifyAndBindGuestLink
 });
 import crypto4 from "node:crypto";
 import fs from "node:fs";
@@ -13518,6 +13526,24 @@ async function ensureVirtualShopTables() {
       sortOrder INT NOT NULL DEFAULT 0,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       KEY idx_vsip_item_sort (itemId, photoType, sortOrder)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_guest_links (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      token VARCHAR(64) NOT NULL,
+      durationHours DECIMAL(8,2) NOT NULL DEFAULT 24.00,
+      label VARCHAR(120) NULL,
+      createdByUserId INT NOT NULL,
+      activatedAt TIMESTAMP NULL DEFAULT NULL,
+      expiresAt TIMESTAMP NULL DEFAULT NULL,
+      boundDeviceHash VARCHAR(128) NULL DEFAULT NULL,
+      boundUserAgent VARCHAR(255) NULL DEFAULT NULL,
+      revokedAt TIMESTAMP NULL DEFAULT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_vsgl_token (token),
+      KEY idx_vsgl_shop_created (shopId, createdAt)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
   _tablesEnsured = true;
@@ -13734,6 +13760,7 @@ function mapShopRow(r) {
 }
 function canMemberAccessShop(shop, user) {
   if (user.role === "admin") return true;
+  if (user.role === "guest" && shop.enabled) return true;
   if (user.id === shop.merchantUserId && shop.enabled) return true;
   if (!shop.enabled) return false;
   if (shop.accessMode === "all_members") return true;
@@ -14966,7 +14993,383 @@ async function merchantUpdateVirtualShopItem(params) {
     }
   };
 }
-var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES;
+function parseCookieHeaderValue(cookieHeader, name) {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const eq9 = part.indexOf("=");
+    if (eq9 === -1) continue;
+    const k = part.slice(0, eq9).trim();
+    if (k === name) {
+      const v = part.slice(eq9 + 1).trim();
+      try {
+        return decodeURIComponent(v);
+      } catch {
+        return v;
+      }
+    }
+  }
+  return null;
+}
+function isHttpsRequest(req) {
+  if (req.protocol === "https") return true;
+  const xf = req.headers["x-forwarded-proto"];
+  if (!xf) return false;
+  const list = Array.isArray(xf) ? xf : String(xf).split(",");
+  return list.some((p) => p.trim().toLowerCase() === "https");
+}
+function hashGuestDeviceSecret(secret) {
+  return crypto4.createHash("sha256").update(`vs-guest-dev-v1:${secret}`).digest("hex");
+}
+function timingSafeHexEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  try {
+    return crypto4.timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+  } catch {
+    return false;
+  }
+}
+function setGuestDeviceCookie(req, res, secret) {
+  res.cookie(GUEST_DEVICE_COOKIE_NAME, secret, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttpsRequest(req),
+    path: "/",
+    maxAge: 365 * 24 * 60 * 60 * 1e3
+  });
+}
+async function assertCanManageVirtualShop(shopId, user) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows] = await pool.execute(
+    `SELECT merchantUserId FROM virtual_shops WHERE id = ? LIMIT 1`,
+    [shopId]
+  );
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!r) return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u865B\u64EC\u5546\u5E97" };
+  const merchantUserId = Number(r.merchantUserId);
+  if (user.role !== "admin" && user.id !== merchantUserId) {
+    return { ok: false, code: "FORBIDDEN", message: "\u53EA\u6709\u8A72\u5546\u6236\u5E97\u4E3B\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u4EE5\u7BA1\u7406\u8A2A\u5BA2\u901A\u884C\u9023\u7D50" };
+  }
+  const shop = await getVirtualShopByMerchant(merchantUserId);
+  if (!shop) return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u865B\u64EC\u5546\u5E97" };
+  return { ok: true, shop };
+}
+function toIsoFromEpochSec(sec) {
+  const n = Number(sec);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return new Date(n * 1e3).toISOString();
+}
+function mapGuestLinkRow(r, nowEpochSec) {
+  const durationHours = Number(r.durationHours ?? 24);
+  const createdEpoch = Number(r.createdEpoch ?? nowEpochSec);
+  const activatedEpoch = r.activatedEpoch != null ? Number(r.activatedEpoch) : null;
+  const expiresEpoch = r.expiresEpoch != null ? Number(r.expiresEpoch) : null;
+  const revokedEpoch = r.revokedEpoch != null ? Number(r.revokedEpoch) : null;
+  let status = "pending";
+  let remainingSeconds = null;
+  if (revokedEpoch != null && revokedEpoch > 0) {
+    status = "revoked";
+    remainingSeconds = 0;
+  } else if (activatedEpoch != null && activatedEpoch > 0 && expiresEpoch != null && expiresEpoch > 0) {
+    const rem = Math.max(0, Math.floor(expiresEpoch - nowEpochSec));
+    if (rem <= 0) {
+      status = "expired";
+      remainingSeconds = 0;
+    } else {
+      status = "active";
+      remainingSeconds = rem;
+    }
+  } else {
+    status = "pending";
+    remainingSeconds = Math.round(durationHours * 3600);
+  }
+  return {
+    id: Number(r.id),
+    shopId: Number(r.shopId),
+    token: String(r.token),
+    durationHours,
+    label: r.label ? String(r.label) : null,
+    createdByUserId: Number(r.createdByUserId),
+    createdAt: toIsoFromEpochSec(createdEpoch) || (/* @__PURE__ */ new Date()).toISOString(),
+    activatedAt: toIsoFromEpochSec(activatedEpoch),
+    expiresAt: toIsoFromEpochSec(expiresEpoch),
+    revokedAt: toIsoFromEpochSec(revokedEpoch),
+    status,
+    remainingSeconds,
+    estimatedExpiresAtIfOpenedNow: new Date(
+      (nowEpochSec + Math.round(durationHours * 3600)) * 1e3
+    ).toISOString()
+  };
+}
+async function createVirtualShopGuestLink(params) {
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) return auth;
+  const hours = Number(params.durationHours);
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 720) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u6709\u6548\u6642\u6578\u5FC5\u9808\u4ECB\u4E4E 0.1 \u81F3 720 \u5C0F\u6642\uFF08\u6700\u591A 30 \u65E5\uFF09" };
+  }
+  const roundedHours = Math.round(hours * 100) / 100;
+  const cleanLabel = params.label ? String(params.label).trim().slice(0, 120) || null : null;
+  const token = crypto4.randomBytes(24).toString("base64url");
+  const pool = await getRawPool();
+  const [insertRes] = await pool.execute(
+    `INSERT INTO virtual_shop_guest_links (shopId, token, durationHours, label, createdByUserId)
+     VALUES (?, ?, ?, ?, ?)`,
+    [params.shopId, token, roundedHours, cleanLabel, params.user.id]
+  );
+  const newId = Number(insertRes?.insertId || 0);
+  const [rows] = await pool.execute(
+    `SELECT id, shopId, token, durationHours, label, createdByUserId,
+            UNIX_TIMESTAMP(createdAt) AS createdEpoch,
+            UNIX_TIMESTAMP(activatedAt) AS activatedEpoch,
+            UNIX_TIMESTAMP(expiresAt) AS expiresEpoch,
+            UNIX_TIMESTAMP(revokedAt) AS revokedEpoch,
+            UNIX_TIMESTAMP(NOW()) AS nowEpoch
+     FROM virtual_shop_guest_links
+     WHERE id = ?
+     LIMIT 1`,
+    [newId]
+  );
+  const row = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "\u5EFA\u7ACB\u8A2A\u5BA2\u901A\u884C\u9023\u7D50\u5931\u6557" };
+  }
+  return { ok: true, link: mapGuestLinkRow(row, Number(row.nowEpoch || Math.floor(Date.now() / 1e3))) };
+}
+async function listVirtualShopGuestLinks(params) {
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) return auth;
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT id, shopId, token, durationHours, label, createdByUserId,
+            UNIX_TIMESTAMP(createdAt) AS createdEpoch,
+            UNIX_TIMESTAMP(activatedAt) AS activatedEpoch,
+            UNIX_TIMESTAMP(expiresAt) AS expiresEpoch,
+            UNIX_TIMESTAMP(revokedAt) AS revokedEpoch,
+            UNIX_TIMESTAMP(NOW()) AS nowEpoch
+     FROM virtual_shop_guest_links
+     WHERE shopId = ?
+     ORDER BY id DESC
+     LIMIT 100`,
+    [params.shopId]
+  );
+  const rows = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw) || [];
+  const fallbackNow = Math.floor(Date.now() / 1e3);
+  return {
+    ok: true,
+    links: rows.map((r) => mapGuestLinkRow(r, Number(r.nowEpoch || fallbackNow)))
+  };
+}
+async function revokeVirtualShopGuestLink(params) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows] = await pool.execute(
+    `SELECT id, shopId FROM virtual_shop_guest_links WHERE id = ? LIMIT 1`,
+    [params.linkId]
+  );
+  const row = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!row) return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u8A2A\u5BA2\u901A\u884C\u9023\u7D50" };
+  const auth = await assertCanManageVirtualShop(Number(row.shopId), params.user);
+  if (!auth.ok) return auth;
+  await pool.execute(
+    `UPDATE virtual_shop_guest_links
+     SET revokedAt = COALESCE(revokedAt, NOW())
+     WHERE id = ?`,
+    [params.linkId]
+  );
+  return { ok: true, linkId: params.linkId };
+}
+async function verifyAndBindGuestLink(params) {
+  await ensureVirtualShopTables();
+  const cleanToken = (params.token || "").trim();
+  if (!cleanToken || cleanToken.length < 16 || cleanToken.length > 128) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "\u7121\u6548\u7684\u8A2A\u5BA2\u9023\u7D50" };
+  }
+  const pool = await getRawPool();
+  const fetchRow = async () => {
+    const [rows] = await pool.execute(
+      `SELECT l.id, l.shopId, l.token, l.durationHours, l.label, l.boundDeviceHash,
+              UNIX_TIMESTAMP(l.activatedAt) AS activatedEpoch,
+              UNIX_TIMESTAMP(l.expiresAt) AS expiresEpoch,
+              UNIX_TIMESTAMP(l.revokedAt) AS revokedEpoch,
+              UNIX_TIMESTAMP(NOW()) AS nowEpoch,
+              vs.merchantUserId, vs.enabled AS shopEnabled
+       FROM virtual_shop_guest_links l
+       INNER JOIN virtual_shops vs ON vs.id = l.shopId
+       WHERE l.token = ?
+       LIMIT 1`,
+      [cleanToken]
+    );
+    return (Array.isArray(rows[0]) ? rows[0] : rows)?.[0] ?? null;
+  };
+  let row = await fetchRow();
+  if (!row) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "\u7121\u6548\u7684\u8A2A\u5BA2\u9023\u7D50" };
+  }
+  if (row.revokedEpoch != null && Number(row.revokedEpoch) > 0) {
+    return { ok: false, errorCode: "REVOKED", message: "\u9023\u7D50\u5DF2\u88AB\u5E97\u4E3B\u64A4\u92B7\uFF0C\u8ACB\u806F\u7D61\u5E97\u4E3B" };
+  }
+  if (Number(row.shopEnabled ?? 0) !== 1) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: "\u6B64\u5546\u6236\u7684\u865B\u64EC\u5546\u5E97\u76EE\u524D\u66AB\u505C\u958B\u653E" };
+  }
+  const existingCookie = parseCookieHeaderValue(params.req.headers.cookie, GUEST_DEVICE_COOKIE_NAME);
+  if (row.activatedEpoch == null) {
+    if (!params.allowActivate) {
+      return { ok: false, errorCode: "DEVICE_MISMATCH", message: "\u5DF2\u7D81\u5B9A\u5176\u4ED6\u88DD\u7F6E" };
+    }
+    const deviceSecret = existingCookie && existingCookie.length >= 16 && existingCookie.length <= 128 ? existingCookie : crypto4.randomBytes(24).toString("base64url");
+    const deviceHash = hashGuestDeviceSecret(deviceSecret);
+    const durationSec = Math.max(60, Math.round(Number(row.durationHours ?? 24) * 3600));
+    const ua = String(params.req.headers["user-agent"] || "").slice(0, 255) || null;
+    const [updRes] = await pool.execute(
+      `UPDATE virtual_shop_guest_links
+       SET activatedAt = NOW(),
+           expiresAt = DATE_ADD(NOW(), INTERVAL ? SECOND),
+           boundDeviceHash = ?,
+           boundUserAgent = ?
+       WHERE id = ? AND activatedAt IS NULL AND revokedAt IS NULL`,
+      [durationSec, deviceHash, ua, Number(row.id)]
+    );
+    if (Number(updRes?.affectedRows ?? 0) === 1) {
+      setGuestDeviceCookie(params.req, params.res, deviceSecret);
+      row = await fetchRow();
+      if (!row || row.activatedEpoch == null || row.expiresEpoch == null) {
+        return { ok: false, errorCode: "NOT_FOUND", message: "\u8A2A\u5BA2\u901A\u884C\u9023\u7D50\u555F\u52D5\u5931\u6557" };
+      }
+      const nowEpoch2 = Number(row.nowEpoch || Math.floor(Date.now() / 1e3));
+      const expiresEpoch2 = Number(row.expiresEpoch);
+      const remainingSeconds2 = Math.max(0, Math.floor(expiresEpoch2 - nowEpoch2));
+      return {
+        ok: true,
+        shopId: Number(row.shopId),
+        merchantUserId: Number(row.merchantUserId),
+        guestPass: {
+          id: Number(row.id),
+          shopId: Number(row.shopId),
+          durationHours: Number(row.durationHours ?? 24),
+          label: row.label ? String(row.label) : null,
+          activatedAt: new Date(Number(row.activatedEpoch) * 1e3).toISOString(),
+          expiresAt: new Date(expiresEpoch2 * 1e3).toISOString(),
+          remainingSeconds: remainingSeconds2
+        }
+      };
+    }
+    row = await fetchRow();
+    if (!row) {
+      return { ok: false, errorCode: "NOT_FOUND", message: "\u7121\u6548\u7684\u8A2A\u5BA2\u9023\u7D50" };
+    }
+    if (row.revokedEpoch != null && Number(row.revokedEpoch) > 0) {
+      return { ok: false, errorCode: "REVOKED", message: "\u9023\u7D50\u5DF2\u88AB\u5E97\u4E3B\u64A4\u92B7\uFF0C\u8ACB\u806F\u7D61\u5E97\u4E3B" };
+    }
+  }
+  const nowEpoch = Number(row.nowEpoch || Math.floor(Date.now() / 1e3));
+  const expiresEpoch = Number(row.expiresEpoch || 0);
+  if (expiresEpoch <= nowEpoch) {
+    return { ok: false, errorCode: "EXPIRED", message: "\u9023\u7D50\u5DF2\u904E\u671F\u8ACB\u806F\u7D61\u5E97\u4E3B" };
+  }
+  const boundHash = row.boundDeviceHash ? String(row.boundDeviceHash) : "";
+  if (!existingCookie || !boundHash) {
+    return { ok: false, errorCode: "DEVICE_MISMATCH", message: "\u5DF2\u7D81\u5B9A\u5176\u4ED6\u88DD\u7F6E" };
+  }
+  const incomingHash = hashGuestDeviceSecret(existingCookie);
+  if (!timingSafeHexEqual(incomingHash, boundHash)) {
+    return { ok: false, errorCode: "DEVICE_MISMATCH", message: "\u5DF2\u7D81\u5B9A\u5176\u4ED6\u88DD\u7F6E" };
+  }
+  const remainingSeconds = Math.max(0, Math.floor(expiresEpoch - nowEpoch));
+  return {
+    ok: true,
+    shopId: Number(row.shopId),
+    merchantUserId: Number(row.merchantUserId),
+    guestPass: {
+      id: Number(row.id),
+      shopId: Number(row.shopId),
+      durationHours: Number(row.durationHours ?? 24),
+      label: row.label ? String(row.label) : null,
+      activatedAt: new Date(Number(row.activatedEpoch) * 1e3).toISOString(),
+      expiresAt: new Date(expiresEpoch * 1e3).toISOString(),
+      remainingSeconds
+    }
+  };
+}
+async function getVirtualShopFullDataForGuest(params) {
+  const verified = await verifyAndBindGuestLink({
+    token: params.token,
+    req: params.req,
+    res: params.res,
+    allowActivate: true
+  });
+  if (!verified.ok) return verified;
+  const data = await getVirtualShopFullData({
+    merchantUserId: verified.merchantUserId,
+    // Read-only synthetic member context after server-side guest token verification
+    user: { id: -1, role: "guest", memberLevel: "vip" },
+    lightweight: true
+  });
+  if (!data.ok) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: data.message };
+  }
+  return {
+    ok: true,
+    shop: data.shop,
+    cases: data.cases,
+    unassignedItems: data.unassignedItems,
+    guestPass: verified.guestPass
+  };
+}
+async function getVirtualShopCaseDetailsForGuest(params) {
+  const verified = await verifyAndBindGuestLink({
+    token: params.token,
+    req: params.req,
+    res: params.res,
+    allowActivate: false
+  });
+  if (!verified.ok) return verified;
+  const pool = await getRawPool();
+  const [cRows] = await pool.execute(
+    `SELECT shopId FROM virtual_shop_cases WHERE id = ? LIMIT 1`,
+    [params.caseId]
+  );
+  const cRow = (Array.isArray(cRows[0]) ? cRows[0] : cRows)?.[0];
+  if (!cRow || Number(cRow.shopId) !== verified.shopId) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u5C55\u6AC3" };
+  }
+  const res = await getVirtualShopCaseDetails({
+    caseId: params.caseId,
+    user: { id: -1, role: "guest", memberLevel: "vip" }
+  });
+  if (!res.ok) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
+  }
+  return { ok: true, details: res.details };
+}
+async function getVirtualShopItemDetailForGuest(params) {
+  const verified = await verifyAndBindGuestLink({
+    token: params.token,
+    req: params.req,
+    res: params.res,
+    allowActivate: false
+  });
+  if (!verified.ok) return verified;
+  const pool = await getRawPool();
+  const [iRows] = await pool.execute(
+    `SELECT shopId FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [params.itemId]
+  );
+  const iRow = (Array.isArray(iRows[0]) ? iRows[0] : iRows)?.[0];
+  if (!iRow || Number(iRow.shopId) !== verified.shopId) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u8CA8\u54C1" };
+  }
+  const res = await getVirtualShopItemDetail({
+    itemId: params.itemId,
+    user: { id: -1, role: "guest", memberLevel: "vip" }
+  });
+  if (!res.ok) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
+  }
+  return { ok: true, detail: res.detail };
+}
+var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES, GUEST_DEVICE_COOKIE_NAME;
 var init_virtualShop = __esm({
   "server/virtualShop.ts"() {
     "use strict";
@@ -15002,6 +15405,7 @@ var init_virtualShop = __esm({
       "image/webp": { ext: "webp", mime: "image/webp" }
     };
     MAX_UPLOAD_PHOTO_BYTES = 20 * 1024 * 1024;
+    GUEST_DEVICE_COOKIE_NAME = "vs_guest_dev";
   }
 });
 
@@ -30305,7 +30709,34 @@ EXAMPLE OUTPUT (exact format):
         memberLevel: ctx.user.memberLevel ?? "bronze"
       });
     }),
-    getShopData: protectedProcedure.input(z2.object({ merchantUserId: z2.number().int().positive().optional() }).optional()).query(async ({ input, ctx }) => {
+    getShopData: publicProcedure.input(z2.object({
+      merchantUserId: z2.number().int().positive().optional(),
+      guestToken: z2.string().min(1).max(128).optional()
+    }).optional()).query(async ({ input, ctx }) => {
+      if (input?.guestToken) {
+        const { getVirtualShopFullDataForGuest: getVirtualShopFullDataForGuest2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+        const res2 = await getVirtualShopFullDataForGuest2({
+          token: input.guestToken,
+          req: ctx.req,
+          res: ctx.res
+        });
+        if (!res2.ok) {
+          throw new TRPCError3({
+            code: res2.errorCode === "NOT_FOUND" ? "NOT_FOUND" : "FORBIDDEN",
+            message: res2.message
+          });
+        }
+        return {
+          shop: res2.shop,
+          cases: res2.cases,
+          unassignedItems: res2.unassignedItems,
+          guestPass: res2.guestPass,
+          isGuestMode: true
+        };
+      }
+      if (!ctx.user) {
+        throw new TRPCError3({ code: "UNAUTHORIZED", message: "Please login (10001)" });
+      }
       const { getVirtualShopFullData: getVirtualShopFullData2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
       const res = await getVirtualShopFullData2({
         merchantUserId: input?.merchantUserId,
@@ -30322,9 +30753,37 @@ EXAMPLE OUTPUT (exact format):
           message: res.message
         });
       }
-      return { shop: res.shop, cases: res.cases, unassignedItems: res.unassignedItems };
+      return {
+        shop: res.shop,
+        cases: res.cases,
+        unassignedItems: res.unassignedItems,
+        guestPass: null,
+        isGuestMode: false
+      };
     }),
-    getCaseItemDetails: protectedProcedure.input(z2.object({ caseId: z2.number().int().positive() })).query(async ({ input, ctx }) => {
+    getCaseItemDetails: publicProcedure.input(z2.object({
+      caseId: z2.number().int().positive(),
+      guestToken: z2.string().min(1).max(128).optional()
+    })).query(async ({ input, ctx }) => {
+      if (input.guestToken) {
+        const { getVirtualShopCaseDetailsForGuest: getVirtualShopCaseDetailsForGuest2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+        const res2 = await getVirtualShopCaseDetailsForGuest2({
+          caseId: input.caseId,
+          token: input.guestToken,
+          req: ctx.req,
+          res: ctx.res
+        });
+        if (!res2.ok) {
+          throw new TRPCError3({
+            code: res2.errorCode === "NOT_FOUND" ? "NOT_FOUND" : "FORBIDDEN",
+            message: res2.message
+          });
+        }
+        return res2.details;
+      }
+      if (!ctx.user) {
+        throw new TRPCError3({ code: "UNAUTHORIZED", message: "Please login (10001)" });
+      }
       const { getVirtualShopCaseDetails: getVirtualShopCaseDetails2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
       const res = await getVirtualShopCaseDetails2({
         caseId: input.caseId,
@@ -30342,7 +30801,29 @@ EXAMPLE OUTPUT (exact format):
       }
       return res.details;
     }),
-    getItemDetail: protectedProcedure.input(z2.object({ itemId: z2.number().int().positive() })).query(async ({ input, ctx }) => {
+    getItemDetail: publicProcedure.input(z2.object({
+      itemId: z2.number().int().positive(),
+      guestToken: z2.string().min(1).max(128).optional()
+    })).query(async ({ input, ctx }) => {
+      if (input.guestToken) {
+        const { getVirtualShopItemDetailForGuest: getVirtualShopItemDetailForGuest2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+        const res2 = await getVirtualShopItemDetailForGuest2({
+          itemId: input.itemId,
+          token: input.guestToken,
+          req: ctx.req,
+          res: ctx.res
+        });
+        if (!res2.ok) {
+          throw new TRPCError3({
+            code: res2.errorCode === "NOT_FOUND" ? "NOT_FOUND" : "FORBIDDEN",
+            message: res2.message
+          });
+        }
+        return res2.detail;
+      }
+      if (!ctx.user) {
+        throw new TRPCError3({ code: "UNAUTHORIZED", message: "Please login (10001)" });
+      }
       const { getVirtualShopItemDetail: getVirtualShopItemDetail2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
       const res = await getVirtualShopItemDetail2({
         itemId: input.itemId,
@@ -30359,6 +30840,49 @@ EXAMPLE OUTPUT (exact format):
         });
       }
       return res.detail;
+    }),
+    createGuestLink: protectedProcedure.input(z2.object({
+      shopId: z2.number().int().positive(),
+      durationHours: z2.number().positive().max(720),
+      label: z2.string().max(120).nullable().optional()
+    })).mutation(async ({ input, ctx }) => {
+      const { createVirtualShopGuestLink: createVirtualShopGuestLink2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await createVirtualShopGuestLink2({
+        shopId: input.shopId,
+        durationHours: input.durationHours,
+        label: input.label,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return res.link;
+    }),
+    listGuestLinks: protectedProcedure.input(z2.object({
+      shopId: z2.number().int().positive()
+    })).query(async ({ input, ctx }) => {
+      const { listVirtualShopGuestLinks: listVirtualShopGuestLinks2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await listVirtualShopGuestLinks2({
+        shopId: input.shopId,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return res.links;
+    }),
+    revokeGuestLink: protectedProcedure.input(z2.object({
+      linkId: z2.number().int().positive()
+    })).mutation(async ({ input, ctx }) => {
+      const { revokeVirtualShopGuestLink: revokeVirtualShopGuestLink2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await revokeVirtualShopGuestLink2({
+        linkId: input.linkId,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { success: true, linkId: res.linkId };
     }),
     adminListShops: adminProcedure.query(async () => {
       const { listAllVirtualShops: listAllVirtualShops2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));

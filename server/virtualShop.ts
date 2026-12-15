@@ -193,6 +193,25 @@ export async function ensureVirtualShopTables(): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_guest_links (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      token VARCHAR(64) NOT NULL,
+      durationHours DECIMAL(8,2) NOT NULL DEFAULT 24.00,
+      label VARCHAR(120) NULL,
+      createdByUserId INT NOT NULL,
+      activatedAt TIMESTAMP NULL DEFAULT NULL,
+      expiresAt TIMESTAMP NULL DEFAULT NULL,
+      boundDeviceHash VARCHAR(128) NULL DEFAULT NULL,
+      boundUserAgent VARCHAR(255) NULL DEFAULT NULL,
+      revokedAt TIMESTAMP NULL DEFAULT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_vsgl_token (token),
+      KEY idx_vsgl_shop_created (shopId, createdAt)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
   _tablesEnsured = true;
 
   // Ensure the flagship merchant ("大BB錢幣店") has an enabled virtual_shops row by default (no fake items)
@@ -440,6 +459,7 @@ export function canMemberAccessShop(
   user: { id: number; role?: string | null; memberLevel?: string | null }
 ): boolean {
   if (user.role === "admin") return true;
+  if (user.role === "guest" && shop.enabled) return true;
   if (user.id === shop.merchantUserId && shop.enabled) return true;
   if (!shop.enabled) return false;
 
@@ -2073,4 +2093,536 @@ export async function merchantUpdateVirtualShopItem(params: {
       isDualPrice: nextIsDualPrice,
     },
   };
+}
+
+// ─── 虛擬商店訪客通行連結（Guest Pass Links）──────────────────────────────────
+import type { Request as ExpressRequest, Response as ExpressResponse } from "express";
+
+export const GUEST_DEVICE_COOKIE_NAME = "vs_guest_dev";
+
+export type GuestLinkErrorCode =
+  | "NOT_FOUND"
+  | "REVOKED"
+  | "EXPIRED"
+  | "DEVICE_MISMATCH"
+  | "SHOP_DISABLED";
+
+export interface VirtualShopGuestPassInfo {
+  id: number;
+  shopId: number;
+  durationHours: number;
+  label: string | null;
+  activatedAt: string;
+  expiresAt: string;
+  remainingSeconds: number;
+}
+
+export interface VirtualShopGuestLinkRecord {
+  id: number;
+  shopId: number;
+  token: string;
+  durationHours: number;
+  label: string | null;
+  createdByUserId: number;
+  createdAt: string;
+  activatedAt: string | null;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  status: "pending" | "active" | "expired" | "revoked";
+  remainingSeconds: number | null;
+  estimatedExpiresAtIfOpenedNow: string;
+}
+
+function parseCookieHeaderValue(cookieHeader: string | undefined, name: string): string | null {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const eq = part.indexOf("=");
+    if (eq === -1) continue;
+    const k = part.slice(0, eq).trim();
+    if (k === name) {
+      const v = part.slice(eq + 1).trim();
+      try {
+        return decodeURIComponent(v);
+      } catch {
+        return v;
+      }
+    }
+  }
+  return null;
+}
+
+function isHttpsRequest(req: ExpressRequest): boolean {
+  if (req.protocol === "https") return true;
+  const xf = req.headers["x-forwarded-proto"];
+  if (!xf) return false;
+  const list = Array.isArray(xf) ? xf : String(xf).split(",");
+  return list.some((p) => p.trim().toLowerCase() === "https");
+}
+
+function hashGuestDeviceSecret(secret: string): string {
+  return crypto.createHash("sha256").update(`vs-guest-dev-v1:${secret}`).digest("hex");
+}
+
+function timingSafeHexEqual(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(a, "utf8"), Buffer.from(b, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+function setGuestDeviceCookie(req: ExpressRequest, res: ExpressResponse, secret: string): void {
+  res.cookie(GUEST_DEVICE_COOKIE_NAME, secret, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttpsRequest(req),
+    path: "/",
+    maxAge: 365 * 24 * 60 * 60 * 1000,
+  });
+}
+
+async function assertCanManageVirtualShop(
+  shopId: number,
+  user: { id: number; role?: string | null }
+): Promise<
+  | { ok: true; shop: VirtualShopRecord & { merchantIcon: string | null } }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows]: any = await pool.execute(
+    `SELECT merchantUserId FROM virtual_shops WHERE id = ? LIMIT 1`,
+    [shopId]
+  );
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!r) return { ok: false, code: "NOT_FOUND", message: "找不到該虛擬商店" };
+  const merchantUserId = Number(r.merchantUserId);
+  if (user.role !== "admin" && user.id !== merchantUserId) {
+    return { ok: false, code: "FORBIDDEN", message: "只有該商戶店主或超級管理員可以管理訪客通行連結" };
+  }
+  const shop = await getVirtualShopByMerchant(merchantUserId);
+  if (!shop) return { ok: false, code: "NOT_FOUND", message: "找不到該虛擬商店" };
+  return { ok: true, shop };
+}
+
+function toIsoFromEpochSec(sec: unknown): string | null {
+  const n = Number(sec);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return new Date(n * 1000).toISOString();
+}
+
+function mapGuestLinkRow(r: any, nowEpochSec: number): VirtualShopGuestLinkRecord {
+  const durationHours = Number(r.durationHours ?? 24);
+  const createdEpoch = Number(r.createdEpoch ?? nowEpochSec);
+  const activatedEpoch = r.activatedEpoch != null ? Number(r.activatedEpoch) : null;
+  const expiresEpoch = r.expiresEpoch != null ? Number(r.expiresEpoch) : null;
+  const revokedEpoch = r.revokedEpoch != null ? Number(r.revokedEpoch) : null;
+
+  let status: VirtualShopGuestLinkRecord["status"] = "pending";
+  let remainingSeconds: number | null = null;
+  if (revokedEpoch != null && revokedEpoch > 0) {
+    status = "revoked";
+    remainingSeconds = 0;
+  } else if (activatedEpoch != null && activatedEpoch > 0 && expiresEpoch != null && expiresEpoch > 0) {
+    const rem = Math.max(0, Math.floor(expiresEpoch - nowEpochSec));
+    if (rem <= 0) {
+      status = "expired";
+      remainingSeconds = 0;
+    } else {
+      status = "active";
+      remainingSeconds = rem;
+    }
+  } else {
+    status = "pending";
+    remainingSeconds = Math.round(durationHours * 3600);
+  }
+
+  return {
+    id: Number(r.id),
+    shopId: Number(r.shopId),
+    token: String(r.token),
+    durationHours,
+    label: r.label ? String(r.label) : null,
+    createdByUserId: Number(r.createdByUserId),
+    createdAt: toIsoFromEpochSec(createdEpoch) || new Date().toISOString(),
+    activatedAt: toIsoFromEpochSec(activatedEpoch),
+    expiresAt: toIsoFromEpochSec(expiresEpoch),
+    revokedAt: toIsoFromEpochSec(revokedEpoch),
+    status,
+    remainingSeconds,
+    estimatedExpiresAtIfOpenedNow: new Date(
+      (nowEpochSec + Math.round(durationHours * 3600)) * 1000
+    ).toISOString(),
+  };
+}
+
+export async function createVirtualShopGuestLink(params: {
+  shopId: number;
+  durationHours: number;
+  label?: string | null;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; link: VirtualShopGuestLinkRecord }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) return auth;
+
+  const hours = Number(params.durationHours);
+  if (!Number.isFinite(hours) || hours <= 0 || hours > 720) {
+    return { ok: false, code: "BAD_REQUEST", message: "有效時數必須介乎 0.1 至 720 小時（最多 30 日）" };
+  }
+  const roundedHours = Math.round(hours * 100) / 100;
+  const cleanLabel = params.label ? String(params.label).trim().slice(0, 120) || null : null;
+  const token = crypto.randomBytes(24).toString("base64url");
+
+  const pool = await getRawPool();
+  const [insertRes]: any = await pool.execute(
+    `INSERT INTO virtual_shop_guest_links (shopId, token, durationHours, label, createdByUserId)
+     VALUES (?, ?, ?, ?, ?)`,
+    [params.shopId, token, roundedHours, cleanLabel, params.user.id]
+  );
+  const newId = Number(insertRes?.insertId || 0);
+
+  const [rows]: any = await pool.execute(
+    `SELECT id, shopId, token, durationHours, label, createdByUserId,
+            UNIX_TIMESTAMP(createdAt) AS createdEpoch,
+            UNIX_TIMESTAMP(activatedAt) AS activatedEpoch,
+            UNIX_TIMESTAMP(expiresAt) AS expiresEpoch,
+            UNIX_TIMESTAMP(revokedAt) AS revokedEpoch,
+            UNIX_TIMESTAMP(NOW()) AS nowEpoch
+     FROM virtual_shop_guest_links
+     WHERE id = ?
+     LIMIT 1`,
+    [newId]
+  );
+  const row = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "建立訪客通行連結失敗" };
+  }
+  return { ok: true, link: mapGuestLinkRow(row, Number(row.nowEpoch || Math.floor(Date.now() / 1000))) };
+}
+
+export async function listVirtualShopGuestLinks(params: {
+  shopId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; links: VirtualShopGuestLinkRecord[] }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) return auth;
+
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, shopId, token, durationHours, label, createdByUserId,
+            UNIX_TIMESTAMP(createdAt) AS createdEpoch,
+            UNIX_TIMESTAMP(activatedAt) AS activatedEpoch,
+            UNIX_TIMESTAMP(expiresAt) AS expiresEpoch,
+            UNIX_TIMESTAMP(revokedAt) AS revokedEpoch,
+            UNIX_TIMESTAMP(NOW()) AS nowEpoch
+     FROM virtual_shop_guest_links
+     WHERE shopId = ?
+     ORDER BY id DESC
+     LIMIT 100`,
+    [params.shopId]
+  );
+  const rows = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw) || [];
+  const fallbackNow = Math.floor(Date.now() / 1000);
+  return {
+    ok: true,
+    links: rows.map((r: any) => mapGuestLinkRow(r, Number(r.nowEpoch || fallbackNow))),
+  };
+}
+
+export async function revokeVirtualShopGuestLink(params: {
+  linkId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; linkId: number }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows]: any = await pool.execute(
+    `SELECT id, shopId FROM virtual_shop_guest_links WHERE id = ? LIMIT 1`,
+    [params.linkId]
+  );
+  const row = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!row) return { ok: false, code: "NOT_FOUND", message: "找不到該訪客通行連結" };
+
+  const auth = await assertCanManageVirtualShop(Number(row.shopId), params.user);
+  if (!auth.ok) return auth;
+
+  await pool.execute(
+    `UPDATE virtual_shop_guest_links
+     SET revokedAt = COALESCE(revokedAt, NOW())
+     WHERE id = ?`,
+    [params.linkId]
+  );
+  return { ok: true, linkId: params.linkId };
+}
+
+export async function verifyAndBindGuestLink(params: {
+  token: string;
+  req: ExpressRequest;
+  res: ExpressResponse;
+  allowActivate: boolean;
+}): Promise<
+  | {
+      ok: true;
+      shopId: number;
+      merchantUserId: number;
+      guestPass: VirtualShopGuestPassInfo;
+    }
+  | {
+      ok: false;
+      errorCode: GuestLinkErrorCode;
+      message: string;
+    }
+> {
+  await ensureVirtualShopTables();
+  const cleanToken = (params.token || "").trim();
+  if (!cleanToken || cleanToken.length < 16 || cleanToken.length > 128) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "無效的訪客連結" };
+  }
+
+  const pool = await getRawPool();
+  const fetchRow = async () => {
+    const [rows]: any = await pool.execute(
+      `SELECT l.id, l.shopId, l.token, l.durationHours, l.label, l.boundDeviceHash,
+              UNIX_TIMESTAMP(l.activatedAt) AS activatedEpoch,
+              UNIX_TIMESTAMP(l.expiresAt) AS expiresEpoch,
+              UNIX_TIMESTAMP(l.revokedAt) AS revokedEpoch,
+              UNIX_TIMESTAMP(NOW()) AS nowEpoch,
+              vs.merchantUserId, vs.enabled AS shopEnabled
+       FROM virtual_shop_guest_links l
+       INNER JOIN virtual_shops vs ON vs.id = l.shopId
+       WHERE l.token = ?
+       LIMIT 1`,
+      [cleanToken]
+    );
+    return (Array.isArray(rows[0]) ? rows[0] : rows)?.[0] ?? null;
+  };
+
+  let row = await fetchRow();
+  if (!row) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "無效的訪客連結" };
+  }
+  if (row.revokedEpoch != null && Number(row.revokedEpoch) > 0) {
+    return { ok: false, errorCode: "REVOKED", message: "連結已被店主撤銷，請聯絡店主" };
+  }
+  if (Number(row.shopEnabled ?? 0) !== 1) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: "此商戶的虛擬商店目前暫停開放" };
+  }
+
+  const existingCookie = parseCookieHeaderValue(params.req.headers.cookie, GUEST_DEVICE_COOKIE_NAME);
+
+  // First open: atomically bind this browser/device and start countdown from NOW()
+  if (row.activatedEpoch == null) {
+    if (!params.allowActivate) {
+      return { ok: false, errorCode: "DEVICE_MISMATCH", message: "已綁定其他裝置" };
+    }
+    const deviceSecret =
+      existingCookie && existingCookie.length >= 16 && existingCookie.length <= 128
+        ? existingCookie
+        : crypto.randomBytes(24).toString("base64url");
+    const deviceHash = hashGuestDeviceSecret(deviceSecret);
+    const durationSec = Math.max(60, Math.round(Number(row.durationHours ?? 24) * 3600));
+    const ua = String(params.req.headers["user-agent"] || "").slice(0, 255) || null;
+
+    const [updRes]: any = await pool.execute(
+      `UPDATE virtual_shop_guest_links
+       SET activatedAt = NOW(),
+           expiresAt = DATE_ADD(NOW(), INTERVAL ? SECOND),
+           boundDeviceHash = ?,
+           boundUserAgent = ?
+       WHERE id = ? AND activatedAt IS NULL AND revokedAt IS NULL`,
+      [durationSec, deviceHash, ua, Number(row.id)]
+    );
+
+    if (Number(updRes?.affectedRows ?? 0) === 1) {
+      setGuestDeviceCookie(params.req, params.res, deviceSecret);
+      row = await fetchRow();
+      if (!row || row.activatedEpoch == null || row.expiresEpoch == null) {
+        return { ok: false, errorCode: "NOT_FOUND", message: "訪客通行連結啟動失敗" };
+      }
+      const nowEpoch = Number(row.nowEpoch || Math.floor(Date.now() / 1000));
+      const expiresEpoch = Number(row.expiresEpoch);
+      const remainingSeconds = Math.max(0, Math.floor(expiresEpoch - nowEpoch));
+      return {
+        ok: true,
+        shopId: Number(row.shopId),
+        merchantUserId: Number(row.merchantUserId),
+        guestPass: {
+          id: Number(row.id),
+          shopId: Number(row.shopId),
+          durationHours: Number(row.durationHours ?? 24),
+          label: row.label ? String(row.label) : null,
+          activatedAt: new Date(Number(row.activatedEpoch) * 1000).toISOString(),
+          expiresAt: new Date(expiresEpoch * 1000).toISOString(),
+          remainingSeconds,
+        },
+      };
+    }
+    // Race condition: another device activated milliseconds earlier — re-fetch and enforce binding
+    row = await fetchRow();
+    if (!row) {
+      return { ok: false, errorCode: "NOT_FOUND", message: "無效的訪客連結" };
+    }
+    if (row.revokedEpoch != null && Number(row.revokedEpoch) > 0) {
+      return { ok: false, errorCode: "REVOKED", message: "連結已被店主撤銷，請聯絡店主" };
+    }
+  }
+
+  // Already activated: server-side expiry + HttpOnly device cookie hash verification
+  const nowEpoch = Number(row.nowEpoch || Math.floor(Date.now() / 1000));
+  const expiresEpoch = Number(row.expiresEpoch || 0);
+  if (expiresEpoch <= nowEpoch) {
+    return { ok: false, errorCode: "EXPIRED", message: "連結已過期請聯絡店主" };
+  }
+
+  const boundHash = row.boundDeviceHash ? String(row.boundDeviceHash) : "";
+  if (!existingCookie || !boundHash) {
+    return { ok: false, errorCode: "DEVICE_MISMATCH", message: "已綁定其他裝置" };
+  }
+  const incomingHash = hashGuestDeviceSecret(existingCookie);
+  if (!timingSafeHexEqual(incomingHash, boundHash)) {
+    return { ok: false, errorCode: "DEVICE_MISMATCH", message: "已綁定其他裝置" };
+  }
+
+  const remainingSeconds = Math.max(0, Math.floor(expiresEpoch - nowEpoch));
+  return {
+    ok: true,
+    shopId: Number(row.shopId),
+    merchantUserId: Number(row.merchantUserId),
+    guestPass: {
+      id: Number(row.id),
+      shopId: Number(row.shopId),
+      durationHours: Number(row.durationHours ?? 24),
+      label: row.label ? String(row.label) : null,
+      activatedAt: new Date(Number(row.activatedEpoch) * 1000).toISOString(),
+      expiresAt: new Date(expiresEpoch * 1000).toISOString(),
+      remainingSeconds,
+    },
+  };
+}
+
+export async function getVirtualShopFullDataForGuest(params: {
+  token: string;
+  req: ExpressRequest;
+  res: ExpressResponse;
+}): Promise<
+  | {
+      ok: true;
+      shop: VirtualShopRecord & { merchantIcon: string | null };
+      cases: VirtualShopCaseRecord[];
+      unassignedItems: VirtualShopItemRecord[];
+      guestPass: VirtualShopGuestPassInfo;
+    }
+  | { ok: false; errorCode: GuestLinkErrorCode; message: string }
+> {
+  const verified = await verifyAndBindGuestLink({
+    token: params.token,
+    req: params.req,
+    res: params.res,
+    allowActivate: true,
+  });
+  if (!verified.ok) return verified;
+
+  const data = await getVirtualShopFullData({
+    merchantUserId: verified.merchantUserId,
+    // Read-only synthetic member context after server-side guest token verification
+    user: { id: -1, role: "guest", memberLevel: "vip" },
+    lightweight: true,
+  });
+  if (!data.ok) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: data.message };
+  }
+  return {
+    ok: true,
+    shop: data.shop,
+    cases: data.cases,
+    unassignedItems: data.unassignedItems,
+    guestPass: verified.guestPass,
+  };
+}
+
+export async function getVirtualShopCaseDetailsForGuest(params: {
+  caseId: number;
+  token: string;
+  req: ExpressRequest;
+  res: ExpressResponse;
+}): Promise<
+  | {
+      ok: true;
+      details: Record<number, { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] }>;
+    }
+  | { ok: false; errorCode: GuestLinkErrorCode; message: string }
+> {
+  const verified = await verifyAndBindGuestLink({
+    token: params.token,
+    req: params.req,
+    res: params.res,
+    allowActivate: false,
+  });
+  if (!verified.ok) return verified;
+
+  const pool = await getRawPool();
+  const [cRows]: any = await pool.execute(
+    `SELECT shopId FROM virtual_shop_cases WHERE id = ? LIMIT 1`,
+    [params.caseId]
+  );
+  const cRow = (Array.isArray(cRows[0]) ? cRows[0] : cRows)?.[0];
+  if (!cRow || Number(cRow.shopId) !== verified.shopId) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "找不到該展櫃" };
+  }
+
+  const res = await getVirtualShopCaseDetails({
+    caseId: params.caseId,
+    user: { id: -1, role: "guest", memberLevel: "vip" },
+  });
+  if (!res.ok) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
+  }
+  return { ok: true, details: res.details };
+}
+
+export async function getVirtualShopItemDetailForGuest(params: {
+  itemId: number;
+  token: string;
+  req: ExpressRequest;
+  res: ExpressResponse;
+}): Promise<
+  | { ok: true; detail: { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] } }
+  | { ok: false; errorCode: GuestLinkErrorCode; message: string }
+> {
+  const verified = await verifyAndBindGuestLink({
+    token: params.token,
+    req: params.req,
+    res: params.res,
+    allowActivate: false,
+  });
+  if (!verified.ok) return verified;
+
+  const pool = await getRawPool();
+  const [iRows]: any = await pool.execute(
+    `SELECT shopId FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [params.itemId]
+  );
+  const iRow = (Array.isArray(iRows[0]) ? iRows[0] : iRows)?.[0];
+  if (!iRow || Number(iRow.shopId) !== verified.shopId) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "找不到該貨品" };
+  }
+
+  const res = await getVirtualShopItemDetail({
+    itemId: params.itemId,
+    user: { id: -1, role: "guest", memberLevel: "vip" },
+  });
+  if (!res.ok) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
+  }
+  return { ok: true, detail: res.detail };
 }

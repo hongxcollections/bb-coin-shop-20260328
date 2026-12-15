@@ -15607,9 +15607,36 @@ EXAMPLE OUTPUT (exact format):
       });
     }),
 
-    getShopData: protectedProcedure
-      .input(z.object({ merchantUserId: z.number().int().positive().optional() }).optional())
+    getShopData: publicProcedure
+      .input(z.object({
+        merchantUserId: z.number().int().positive().optional(),
+        guestToken: z.string().min(1).max(128).optional(),
+      }).optional())
       .query(async ({ input, ctx }) => {
+        if (input?.guestToken) {
+          const { getVirtualShopFullDataForGuest } = await import('./virtualShop');
+          const res = await getVirtualShopFullDataForGuest({
+            token: input.guestToken,
+            req: ctx.req,
+            res: ctx.res,
+          });
+          if (!res.ok) {
+            throw new TRPCError({
+              code: res.errorCode === 'NOT_FOUND' ? 'NOT_FOUND' : 'FORBIDDEN',
+              message: res.message,
+            });
+          }
+          return {
+            shop: res.shop,
+            cases: res.cases,
+            unassignedItems: res.unassignedItems,
+            guestPass: res.guestPass,
+            isGuestMode: true as const,
+          };
+        }
+        if (!ctx.user) {
+          throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Please login (10001)' });
+        }
         const { getVirtualShopFullData } = await import('./virtualShop');
         const res = await getVirtualShopFullData({
           merchantUserId: input?.merchantUserId,
@@ -15626,12 +15653,40 @@ EXAMPLE OUTPUT (exact format):
             message: res.message,
           });
         }
-        return { shop: res.shop, cases: res.cases, unassignedItems: res.unassignedItems };
+        return {
+          shop: res.shop,
+          cases: res.cases,
+          unassignedItems: res.unassignedItems,
+          guestPass: null,
+          isGuestMode: false as const,
+        };
       }),
 
-    getCaseItemDetails: protectedProcedure
-      .input(z.object({ caseId: z.number().int().positive() }))
+    getCaseItemDetails: publicProcedure
+      .input(z.object({
+        caseId: z.number().int().positive(),
+        guestToken: z.string().min(1).max(128).optional(),
+      }))
       .query(async ({ input, ctx }) => {
+        if (input.guestToken) {
+          const { getVirtualShopCaseDetailsForGuest } = await import('./virtualShop');
+          const res = await getVirtualShopCaseDetailsForGuest({
+            caseId: input.caseId,
+            token: input.guestToken,
+            req: ctx.req,
+            res: ctx.res,
+          });
+          if (!res.ok) {
+            throw new TRPCError({
+              code: res.errorCode === 'NOT_FOUND' ? 'NOT_FOUND' : 'FORBIDDEN',
+              message: res.message,
+            });
+          }
+          return res.details;
+        }
+        if (!ctx.user) {
+          throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Please login (10001)' });
+        }
         const { getVirtualShopCaseDetails } = await import('./virtualShop');
         const res = await getVirtualShopCaseDetails({
           caseId: input.caseId,
@@ -15650,9 +15705,31 @@ EXAMPLE OUTPUT (exact format):
         return res.details;
       }),
 
-    getItemDetail: protectedProcedure
-      .input(z.object({ itemId: z.number().int().positive() }))
+    getItemDetail: publicProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        guestToken: z.string().min(1).max(128).optional(),
+      }))
       .query(async ({ input, ctx }) => {
+        if (input.guestToken) {
+          const { getVirtualShopItemDetailForGuest } = await import('./virtualShop');
+          const res = await getVirtualShopItemDetailForGuest({
+            itemId: input.itemId,
+            token: input.guestToken,
+            req: ctx.req,
+            res: ctx.res,
+          });
+          if (!res.ok) {
+            throw new TRPCError({
+              code: res.errorCode === 'NOT_FOUND' ? 'NOT_FOUND' : 'FORBIDDEN',
+              message: res.message,
+            });
+          }
+          return res.detail;
+        }
+        if (!ctx.user) {
+          throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Please login (10001)' });
+        }
         const { getVirtualShopItemDetail } = await import('./virtualShop');
         const res = await getVirtualShopItemDetail({
           itemId: input.itemId,
@@ -15669,6 +15746,58 @@ EXAMPLE OUTPUT (exact format):
           });
         }
         return res.detail;
+      }),
+
+    createGuestLink: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+        durationHours: z.number().positive().max(720),
+        label: z.string().max(120).nullable().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { createVirtualShopGuestLink } = await import('./virtualShop');
+        const res = await createVirtualShopGuestLink({
+          shopId: input.shopId,
+          durationHours: input.durationHours,
+          label: input.label,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return res.link;
+      }),
+
+    listGuestLinks: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+      }))
+      .query(async ({ input, ctx }) => {
+        const { listVirtualShopGuestLinks } = await import('./virtualShop');
+        const res = await listVirtualShopGuestLinks({
+          shopId: input.shopId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return res.links;
+      }),
+
+    revokeGuestLink: protectedProcedure
+      .input(z.object({
+        linkId: z.number().int().positive(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { revokeVirtualShopGuestLink } = await import('./virtualShop');
+        const res = await revokeVirtualShopGuestLink({
+          linkId: input.linkId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { success: true, linkId: res.linkId };
       }),
 
     adminListShops: adminProcedure.query(async () => {
