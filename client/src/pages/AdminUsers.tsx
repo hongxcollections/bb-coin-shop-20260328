@@ -62,6 +62,7 @@ type UserRow = {
   merchantAppStatus: string | null;
   fbRefreshPreviewEnabled: number;
   allowBroadcastAll: number;
+  virtualShopEnabled: number;
 };
 
 /** 判斷某用戶是否真正商戶：以「已批准嘅商戶申請」為唯一準則，避免 sellerDeposits row 自動建立造成誤判 */
@@ -1005,6 +1006,7 @@ type EditState = {
   hasSubscription: boolean;
   fbRefreshPreviewEnabled: number;
   allowBroadcastAll: number;
+  virtualShopEnabled: number;
 };
 
 export default function AdminUsers() {
@@ -1205,6 +1207,7 @@ export default function AdminUsers() {
       hasSubscription: !!u.subscriptionEndDate,
       fbRefreshPreviewEnabled: Number(u.fbRefreshPreviewEnabled ?? 0),
       allowBroadcastAll: Number(u.allowBroadcastAll ?? 0),
+      virtualShopEnabled: Number(u.virtualShopEnabled ?? 0),
     });
   }
 
@@ -1221,6 +1224,7 @@ export default function AdminUsers() {
       maxVideoSeconds: Math.max(1, Math.min(3600, parseInt(editState.maxVideoSeconds || "60", 10) || 60)),
       fbRefreshPreviewEnabled: editState.isMerchant ? (editState.fbRefreshPreviewEnabled ? 1 : 0) : undefined,
       allowBroadcastAll: editState.isMerchant ? editState.allowBroadcastAll : undefined,
+      virtualShopEnabled: editState.isMerchant ? editState.virtualShopEnabled : undefined,
     });
     if (editState.isMerchant) {
       adminUpdateDeposit.mutate({
@@ -1857,6 +1861,20 @@ export default function AdminUsers() {
                       <Switch
                         checked={editState.allowBroadcastAll === 1}
                         onCheckedChange={(v) => setEditState({ ...editState, allowBroadcastAll: v ? 1 : 0 })}
+                      />
+                    </div>
+                  </div>
+
+                  {/* 虛擬商店開關（per-merchant） */}
+                  <div className="space-y-1.5 border-t border-amber-200 pt-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex-1 min-w-0">
+                        <Label>虛擬商店權限</Label>
+                        <p className="text-xs text-muted-foreground mt-0.5">開啟後，已登入會員可透過商戶頁或商戶店舖頁進入此商戶的虛擬商店展櫃</p>
+                      </div>
+                      <Switch
+                        checked={editState.virtualShopEnabled === 1}
+                        onCheckedChange={(v) => setEditState({ ...editState, virtualShopEnabled: v ? 1 : 0 })}
                       />
                     </div>
                   </div>

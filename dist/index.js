@@ -81,11 +81,15 @@ __export(schema_exports, {
   userSubscriptions: () => userSubscriptions,
   userSubscriptionsRelations: () => userSubscriptionsRelations,
   users: () => users,
-  usersRelations: () => usersRelations
+  usersRelations: () => usersRelations,
+  virtualShopCases: () => virtualShopCases,
+  virtualShopItemPhotos: () => virtualShopItemPhotos,
+  virtualShopItems: () => virtualShopItems,
+  virtualShops: () => virtualShops
 });
 import { boolean, decimal, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 import { relations } from "drizzle-orm";
-var users, auctions, auctionImages, bids, proxyBids, proxyBidLogs, notificationSettings, usersRelations, auctionsRelations, auctionImagesRelations, bidsRelations, proxyBidsRelations, favorites, favoritesRelations, siteSettings, sellerDeposits, depositTransactions, sellerDepositsRelations, depositTransactionsRelations, subscriptionPlans, userSubscriptions, commissionRefundRequests, depositTopUpRequests, depositTierPresets, depositTierChangeRequests, merchantApplications, merchantProducts, subscriptionPlansRelations, userSubscriptionsRelations, dailyEarlyBird, userAutoBidQuota, pushSubscriptions, featuredListings, adBanners, coinAnalysisHistory, auctionChatRooms, auctionChatMessages, auctionChatMessageReactions, collectionPosts, collectionPostImages, collectionPostLikes, collectionPostComments, collectionPostSaves, dailyChallenges, dailyChallengeAnswers, merchantAuctionSessions, merchantAuctionSessionItems, communitySeederDrafts, communitySeederThemes, auctionComments, groupAuctionRounds, groupAuctionColumnTemplates, groupAuctionImages, groupAuctionItems, groupAuctionBids, groupAuctionProxyBids, groupAuctionColorRuleTemplates, articles;
+var users, auctions, auctionImages, bids, proxyBids, proxyBidLogs, notificationSettings, usersRelations, auctionsRelations, auctionImagesRelations, bidsRelations, proxyBidsRelations, favorites, favoritesRelations, siteSettings, sellerDeposits, depositTransactions, sellerDepositsRelations, depositTransactionsRelations, subscriptionPlans, userSubscriptions, commissionRefundRequests, depositTopUpRequests, depositTierPresets, depositTierChangeRequests, merchantApplications, merchantProducts, subscriptionPlansRelations, userSubscriptionsRelations, dailyEarlyBird, userAutoBidQuota, pushSubscriptions, featuredListings, adBanners, coinAnalysisHistory, auctionChatRooms, auctionChatMessages, auctionChatMessageReactions, collectionPosts, collectionPostImages, collectionPostLikes, collectionPostComments, collectionPostSaves, dailyChallenges, dailyChallengeAnswers, merchantAuctionSessions, merchantAuctionSessionItems, communitySeederDrafts, communitySeederThemes, auctionComments, groupAuctionRounds, groupAuctionColumnTemplates, groupAuctionImages, groupAuctionItems, groupAuctionBids, groupAuctionProxyBids, groupAuctionColorRuleTemplates, articles, virtualShops, virtualShopCases, virtualShopItems, virtualShopItemPhotos;
 var init_schema = __esm({
   "drizzle/schema.ts"() {
     "use strict";
@@ -829,6 +833,69 @@ var init_schema = __esm({
       publishedAt: timestamp("publishedAt"),
       createdAt: timestamp("createdAt").defaultNow().notNull(),
       updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull()
+    });
+    virtualShops = mysqlTable("virtual_shops", {
+      id: int("id").autoincrement().primaryKey(),
+      merchantUserId: int("merchantUserId").notNull().unique(),
+      shopName: varchar("shopName", { length: 120 }).notNull(),
+      enabled: int("enabled").default(0).notNull(),
+      accessMode: mysqlEnum("accessMode", ["all_members", "whitelist", "min_level"]).default("all_members").notNull(),
+      minMemberLevel: varchar("minMemberLevel", { length: 20 }),
+      allowedUserIdsJson: text("allowedUserIdsJson"),
+      introVideoUrl: varchar("introVideoUrl", { length: 500 }),
+      introPosterUrl: varchar("introPosterUrl", { length: 500 }),
+      whatsapp: varchar("whatsapp", { length: 40 }),
+      messengerUrl: varchar("messengerUrl", { length: 500 }),
+      stockNotice: varchar("stockNotice", { length: 300 }).default("\u6240\u6709\u8CA8\u54C1\u4EE5\u5E97\u5167\u5B58\u8CA8\u70BA\u6E96\uFF0C\u4F86\u5E97\u524D\u8ACB\u5148\u7DB2\u4E0A\u67E5\u8A62\u78BA\u8A8D\u3002").notNull(),
+      createdAt: timestamp("createdAt").defaultNow().notNull(),
+      updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull()
+    });
+    virtualShopCases = mysqlTable("virtual_shop_cases", {
+      id: int("id").autoincrement().primaryKey(),
+      shopId: int("shopId").notNull(),
+      caseCode: varchar("caseCode", { length: 64 }).notNull(),
+      title: varchar("title", { length: 160 }).notNull(),
+      sortOrder: int("sortOrder").default(0).notNull(),
+      wideImageUrl: varchar("wideImageUrl", { length: 500 }).notNull(),
+      wideImageWidth: int("wideImageWidth"),
+      wideImageHeight: int("wideImageHeight"),
+      createdAt: timestamp("createdAt").defaultNow().notNull(),
+      updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull()
+    });
+    virtualShopItems = mysqlTable("virtual_shop_items", {
+      id: int("id").autoincrement().primaryKey(),
+      shopId: int("shopId").notNull(),
+      caseId: int("caseId").notNull(),
+      itemCode: varchar("itemCode", { length: 64 }).notNull(),
+      itemNumber: int("itemNumber").default(1).notNull(),
+      name: varchar("name", { length: 255 }).notNull(),
+      category: varchar("category", { length: 64 }).default("\u73FE\u4EE3\u5E63").notNull(),
+      priceType: mysqlEnum("priceType", ["fixed", "sale", "inquire", "dual"]).default("inquire").notNull(),
+      price: decimal("price", { precision: 12, scale: 2 }),
+      salePrice: decimal("salePrice", { precision: 12, scale: 2 }),
+      priceDisplay: varchar("priceDisplay", { length: 120 }),
+      isMerged: int("isMerged").default(0).notNull(),
+      isDualPrice: int("isDualPrice").default(0).notNull(),
+      status: mysqlEnum("status", ["available", "reserved", "sold"]).default("available").notNull(),
+      dotX: decimal("dotX", { precision: 6, scale: 3 }).default("50.000").notNull(),
+      dotY: decimal("dotY", { precision: 6, scale: 3 }).default("50.000").notNull(),
+      boxX: decimal("boxX", { precision: 6, scale: 3 }),
+      boxY: decimal("boxY", { precision: 6, scale: 3 }),
+      boxW: decimal("boxW", { precision: 6, scale: 3 }),
+      boxH: decimal("boxH", { precision: 6, scale: 3 }),
+      infoText: text("infoText"),
+      sortOrder: int("sortOrder").default(0).notNull(),
+      createdAt: timestamp("createdAt").defaultNow().notNull(),
+      updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull()
+    });
+    virtualShopItemPhotos = mysqlTable("virtual_shop_item_photos", {
+      id: int("id").autoincrement().primaryKey(),
+      itemId: int("itemId").notNull(),
+      photoUrl: varchar("photoUrl", { length: 500 }).notNull(),
+      photoType: mysqlEnum("photoType", ["merged", "closeup"]).default("closeup").notNull(),
+      caption: varchar("caption", { length: 200 }),
+      sortOrder: int("sortOrder").default(0).notNull(),
+      createdAt: timestamp("createdAt").defaultNow().notNull()
     });
   }
 });
@@ -3807,7 +3874,8 @@ async function getAllUsersExtended() {
       // 最新一次商戶申請的狀態（pending/approved/rejected/null）— 判斷是否真商戶用此欄
       merchantAppStatus: sql`(SELECT status FROM merchantApplications WHERE userId = ${users.id} ORDER BY createdAt DESC LIMIT 1)`,
       fbRefreshPreviewEnabled: sql`COALESCE((SELECT fbRefreshPreviewEnabled FROM merchant_settings WHERE userId = ${users.id} LIMIT 1), 0)`,
-      allowBroadcastAll: sql`COALESCE((SELECT allowBroadcastAll FROM merchant_settings WHERE userId = ${users.id} LIMIT 1), 0)`
+      allowBroadcastAll: sql`COALESCE((SELECT allowBroadcastAll FROM merchant_settings WHERE userId = ${users.id} LIMIT 1), 0)`,
+      virtualShopEnabled: sql`COALESCE((SELECT enabled FROM virtual_shops WHERE merchantUserId = ${users.id} LIMIT 1), 0)`
     }).from(users).leftJoin(sellerDeposits, eq(sellerDeposits.userId, users.id)).orderBy(desc(users.createdAt));
     return result;
   } catch (error) {
@@ -12708,7 +12776,7 @@ var init_auctions = __esm({
 });
 
 // server/storage.ts
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, CopyObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 function buildPublicUrl(key) {
   const bucket = ENV.s3Bucket || "";
@@ -12717,14 +12785,15 @@ function buildPublicUrl(key) {
   }
   return `https://${bucket}.s3.ap-southeast-1.amazonaws.com/${key}`;
 }
-async function storagePut(relKey, data, contentType = "application/octet-stream") {
+async function storagePut(relKey, data, contentType = "application/octet-stream", cacheControl) {
   const key = relKey.replace(/^\/+/, "");
   const bucket = ENV.s3Bucket || "";
   const command = new PutObjectCommand({
     Bucket: bucket,
     Key: key,
     Body: data,
-    ContentType: contentType
+    ContentType: contentType,
+    ...cacheControl ? { CacheControl: cacheControl } : {}
   });
   try {
     await s3Client.send(command);
@@ -13330,6 +13399,1612 @@ var init_community = __esm({
   }
 });
 
+// server/virtualShop.ts
+var virtualShop_exports = {};
+__export(virtualShop_exports, {
+  DEFAULT_STOCK_NOTICE: () => DEFAULT_STOCK_NOTICE,
+  VIRTUAL_SHOP_CACHE_CONTROL: () => VIRTUAL_SHOP_CACHE_CONTROL,
+  VIRTUAL_SHOP_CATEGORIES: () => VIRTUAL_SHOP_CATEGORIES,
+  adminSetMerchantVirtualShopEnabled: () => adminSetMerchantVirtualShopEnabled,
+  adminUpdateVirtualShopItem: () => adminUpdateVirtualShopItem,
+  assertCanManageVirtualShopItem: () => assertCanManageVirtualShopItem,
+  canMemberAccessShop: () => canMemberAccessShop,
+  ensureVirtualShopTables: () => ensureVirtualShopTables,
+  getVirtualShopByMerchant: () => getVirtualShopByMerchant,
+  getVirtualShopCaseDetails: () => getVirtualShopCaseDetails,
+  getVirtualShopFullData: () => getVirtualShopFullData,
+  getVirtualShopItemDetail: () => getVirtualShopItemDetail,
+  getVirtualShopStatusForMerchant: () => getVirtualShopStatusForMerchant,
+  importVirtualShopPackage: () => importVirtualShopPackage,
+  invalidateVirtualShopCache: () => invalidateVirtualShopCache,
+  listAccessibleVirtualShops: () => listAccessibleVirtualShops,
+  listAllVirtualShops: () => listAllVirtualShops,
+  merchantUpdateVirtualShopItem: () => merchantUpdateVirtualShopItem,
+  saveVirtualShopItemPhotos: () => saveVirtualShopItemPhotos,
+  toVirtualShopCdnUrl: () => toVirtualShopCdnUrl,
+  uploadVirtualShopItemPhoto: () => uploadVirtualShopItemPhoto
+});
+import crypto4 from "node:crypto";
+import fs from "node:fs";
+import path2 from "node:path";
+async function ensureVirtualShopTables() {
+  if (_tablesEnsured) return;
+  const pool = await getRawPool();
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shops (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      merchantUserId INT NOT NULL,
+      shopName VARCHAR(120) NOT NULL,
+      enabled TINYINT(1) NOT NULL DEFAULT 0,
+      accessMode ENUM('all_members','whitelist','min_level') NOT NULL DEFAULT 'all_members',
+      minMemberLevel VARCHAR(20) NULL,
+      allowedUserIdsJson TEXT NULL,
+      introVideoUrl VARCHAR(500) NULL,
+      introPosterUrl VARCHAR(500) NULL,
+      whatsapp VARCHAR(40) NULL,
+      messengerUrl VARCHAR(500) NULL,
+      stockNotice VARCHAR(300) NOT NULL DEFAULT '\u6240\u6709\u8CA8\u54C1\u4EE5\u5E97\u5167\u5B58\u8CA8\u70BA\u6E96\uFF0C\u4F86\u5E97\u524D\u8ACB\u5148\u7DB2\u4E0A\u67E5\u8A62\u78BA\u8A8D\u3002',
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_virtual_shops_merchant (merchantUserId)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_cases (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      caseCode VARCHAR(64) NOT NULL,
+      title VARCHAR(160) NOT NULL,
+      sortOrder INT NOT NULL DEFAULT 0,
+      wideImageUrl VARCHAR(500) NOT NULL,
+      wideImageWidth INT NULL,
+      wideImageHeight INT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_vsc_shop_code (shopId, caseCode),
+      KEY idx_vsc_shop_sort (shopId, sortOrder)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_items (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      caseId INT NULL,
+      itemCode VARCHAR(64) NOT NULL,
+      itemNumber INT NOT NULL DEFAULT 1,
+      name VARCHAR(255) NOT NULL,
+      category VARCHAR(64) NOT NULL DEFAULT '\u73FE\u4EE3\u5E63',
+      priceType ENUM('fixed','sale','inquire','dual') NOT NULL DEFAULT 'inquire',
+      price DECIMAL(12,2) NULL,
+      salePrice DECIMAL(12,2) NULL,
+      priceDisplay VARCHAR(120) NULL,
+      isMerged TINYINT(1) NOT NULL DEFAULT 0,
+      isDualPrice TINYINT(1) NOT NULL DEFAULT 0,
+      status ENUM('available','reserved','sold') NOT NULL DEFAULT 'available',
+      dotX DECIMAL(6,3) NOT NULL DEFAULT 50.000,
+      dotY DECIMAL(6,3) NOT NULL DEFAULT 50.000,
+      boxX DECIMAL(6,3) NULL,
+      boxY DECIMAL(6,3) NULL,
+      boxW DECIMAL(6,3) NULL,
+      boxH DECIMAL(6,3) NULL,
+      infoText TEXT NULL,
+      sortOrder INT NOT NULL DEFAULT 0,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_vsi_shop_code (shopId, itemCode),
+      KEY idx_vsi_shop_case (shopId, caseId, sortOrder),
+      KEY idx_vsi_category (shopId, category)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items MODIFY COLUMN caseId INT NULL`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD UNIQUE KEY uq_vsi_shop_code (shopId, itemCode)`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN tagLabel VARCHAR(120) NULL AFTER name`);
+  } catch {
+  }
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_item_photos (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      itemId INT NOT NULL,
+      photoUrl VARCHAR(500) NOT NULL,
+      photoType ENUM('merged','closeup') NOT NULL DEFAULT 'closeup',
+      caption VARCHAR(200) NULL,
+      sortOrder INT NOT NULL DEFAULT 0,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_vsip_item_sort (itemId, photoType, sortOrder)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  _tablesEnsured = true;
+  try {
+    const [mRows] = await pool.execute(
+      `SELECT userId, merchantName, whatsapp, facebook
+       FROM merchantApplications
+       WHERE status = 'approved' AND (merchantName LIKE '%\u5927BB%' OR merchantName LIKE '%BB%')
+       ORDER BY id ASC
+       LIMIT 1`
+    );
+    const list = Array.isArray(mRows[0]) ? mRows[0] : mRows;
+    const flagship = list?.[0];
+    if (flagship?.userId) {
+      await pool.execute(
+        `INSERT IGNORE INTO virtual_shops
+           (merchantUserId, shopName, enabled, accessMode, whatsapp, messengerUrl, stockNotice)
+         VALUES (?, ?, 1, 'all_members', ?, ?, ?)`,
+        [
+          Number(flagship.userId),
+          String(flagship.merchantName || "\u5927BB\u9322\u5E63\u5E97"),
+          flagship.whatsapp ? String(flagship.whatsapp) : null,
+          flagship.facebook ? String(flagship.facebook) : null,
+          DEFAULT_STOCK_NOTICE
+        ]
+      );
+      const [shopRows] = await pool.execute(
+        `SELECT id FROM virtual_shops WHERE merchantUserId = ? LIMIT 1`,
+        [Number(flagship.userId)]
+      );
+      const shopList = Array.isArray(shopRows[0]) ? shopRows[0] : shopRows;
+      const flagshipShopId = Number(shopList?.[0]?.id || 0);
+      if (flagshipShopId > 0) {
+        await seedVirtualShopSnapshotIfEmpty(pool, flagshipShopId);
+      }
+    }
+  } catch (err) {
+    console.warn("[VirtualShop] Default flagship shop seed skipped:", err?.message);
+  }
+}
+async function seedVirtualShopSnapshotIfEmpty(pool, shopId) {
+  const [cntRows] = await pool.execute(
+    `SELECT COUNT(*) AS cnt FROM virtual_shop_cases WHERE shopId = ?`,
+    [shopId]
+  );
+  const cntList = Array.isArray(cntRows[0]) ? cntRows[0] : cntRows;
+  if (Number(cntList?.[0]?.cnt || 0) > 0) {
+    return;
+  }
+  const candidatePaths = [
+    path2.resolve(process.cwd(), "dist/virtual-shop-seed-snapshot.json"),
+    path2.resolve(process.cwd(), "server/virtual-shop-seed-snapshot.json")
+  ];
+  const snapshotPath = candidatePaths.find((p) => fs.existsSync(p));
+  if (!snapshotPath) {
+    console.warn("[VirtualShop] Seed snapshot JSON not found, skipping auto-seed.");
+    return;
+  }
+  const snapshot = JSON.parse(fs.readFileSync(snapshotPath, "utf8"));
+  if (!snapshot || !Array.isArray(snapshot.cases) || !Array.isArray(snapshot.items)) {
+    return;
+  }
+  if (snapshot.shop) {
+    await pool.execute(
+      `UPDATE virtual_shops
+         SET shopName = COALESCE(?, shopName),
+             enabled = 1,
+             accessMode = COALESCE(?, 'all_members'),
+             introVideoUrl = COALESCE(introVideoUrl, ?),
+             introPosterUrl = COALESCE(introPosterUrl, ?),
+             whatsapp = COALESCE(whatsapp, ?),
+             messengerUrl = COALESCE(messengerUrl, ?),
+             stockNotice = COALESCE(stockNotice, ?)
+       WHERE id = ?`,
+      [
+        snapshot.shop.shopName || null,
+        snapshot.shop.accessMode || "all_members",
+        snapshot.shop.introVideoUrl || null,
+        snapshot.shop.introPosterUrl || null,
+        snapshot.shop.whatsapp || null,
+        snapshot.shop.messengerUrl || null,
+        snapshot.shop.stockNotice || DEFAULT_STOCK_NOTICE,
+        shopId
+      ]
+    );
+  }
+  const caseIdByCode = /* @__PURE__ */ new Map();
+  for (const c of snapshot.cases) {
+    await pool.execute(
+      `INSERT IGNORE INTO virtual_shop_cases
+         (shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        shopId,
+        c.caseCode,
+        c.title,
+        Number(c.sortOrder || 0),
+        c.wideImageUrl,
+        c.wideImageWidth ?? null,
+        c.wideImageHeight ?? null
+      ]
+    );
+    const [cRows] = await pool.execute(
+      `SELECT id FROM virtual_shop_cases WHERE shopId = ? AND caseCode = ? LIMIT 1`,
+      [shopId, c.caseCode]
+    );
+    const cList = Array.isArray(cRows[0]) ? cRows[0] : cRows;
+    if (cList?.[0]?.id) {
+      caseIdByCode.set(c.caseCode, Number(cList[0].id));
+    }
+  }
+  let seededItems = 0;
+  let seededPhotos = 0;
+  for (const it of snapshot.items) {
+    const resolvedCaseId = it.caseCode ? caseIdByCode.get(it.caseCode) ?? null : null;
+    await pool.execute(
+      `INSERT IGNORE INTO virtual_shop_items
+         (shopId, caseId, itemCode, itemNumber, name, tagLabel, category, priceType, price, salePrice, priceDisplay, isMerged, isDualPrice, status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        shopId,
+        resolvedCaseId,
+        it.itemCode,
+        Number(it.itemNumber || 0),
+        it.name,
+        it.tagLabel ?? null,
+        it.category || "\u4E2D\u6E2F\u6FB3\u7D19\u5E63",
+        it.priceType || "fixed",
+        it.price != null ? Number(it.price) : null,
+        it.salePrice != null ? Number(it.salePrice) : null,
+        it.priceDisplay ?? null,
+        it.isMerged ? 1 : 0,
+        it.isDualPrice ? 1 : 0,
+        it.status || "available",
+        Number(it.dotX ?? 50),
+        Number(it.dotY ?? 50),
+        it.boxX != null ? Number(it.boxX) : null,
+        it.boxY != null ? Number(it.boxY) : null,
+        it.boxW != null ? Number(it.boxW) : null,
+        it.boxH != null ? Number(it.boxH) : null,
+        it.infoText ?? null,
+        Number(it.sortOrder ?? it.itemNumber ?? 0)
+      ]
+    );
+    const [iRows] = await pool.execute(
+      `SELECT id FROM virtual_shop_items WHERE shopId = ? AND itemCode = ? LIMIT 1`,
+      [shopId, it.itemCode]
+    );
+    const iList = Array.isArray(iRows[0]) ? iRows[0] : iRows;
+    const itemId = Number(iList?.[0]?.id || 0);
+    if (!itemId) continue;
+    seededItems++;
+    if (Array.isArray(it.photos) && it.photos.length > 0) {
+      const [pCntRows] = await pool.execute(
+        `SELECT COUNT(*) AS cnt FROM virtual_shop_item_photos WHERE itemId = ?`,
+        [itemId]
+      );
+      const pCntList = Array.isArray(pCntRows[0]) ? pCntRows[0] : pCntRows;
+      if (Number(pCntList?.[0]?.cnt || 0) === 0) {
+        for (const p of it.photos) {
+          await pool.execute(
+            `INSERT INTO virtual_shop_item_photos (itemId, photoUrl, photoType, caption, sortOrder)
+             VALUES (?, ?, ?, ?, ?)`,
+            [
+              itemId,
+              p.photoUrl,
+              p.photoType === "merged" ? "merged" : "closeup",
+              p.caption ?? null,
+              Number(p.sortOrder || 0)
+            ]
+          );
+          seededPhotos++;
+        }
+      }
+    }
+  }
+  console.log(`[VirtualShop] Seeded initial snapshot for shopId=${shopId}: ${caseIdByCode.size} cases, ${seededItems} items, ${seededPhotos} photos.`);
+}
+function parseNumberList(raw) {
+  if (!raw || typeof raw !== "string") return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+  } catch {
+    return [];
+  }
+}
+function toVirtualShopCdnUrl(rawUrl) {
+  const s = (rawUrl || "").trim();
+  if (!s) return s;
+  if (s.startsWith("/vs-media/")) return s;
+  const match = s.match(/^https?:\/\/[^/]+\/(?:[^/]+\/)?(virtual-shop\/.+\.(?:webp|jpg|jpeg|png))(?:\?.*)?$/i);
+  if (match?.[1]) {
+    return `/vs-media/${match[1]}`;
+  }
+  return s;
+}
+function mapShopRow(r) {
+  return {
+    id: Number(r.id),
+    merchantUserId: Number(r.merchantUserId),
+    shopName: String(r.shopName || r.merchantName || "\u865B\u64EC\u5546\u5E97"),
+    enabled: Number(r.enabled ?? 0) === 1,
+    accessMode: r.accessMode === "whitelist" || r.accessMode === "min_level" ? r.accessMode : "all_members",
+    minMemberLevel: r.minMemberLevel ? String(r.minMemberLevel) : null,
+    allowedUserIds: parseNumberList(r.allowedUserIdsJson),
+    introVideoUrl: r.introVideoUrl ? String(r.introVideoUrl) : null,
+    introPosterUrl: r.introPosterUrl ? toVirtualShopCdnUrl(String(r.introPosterUrl)) : null,
+    whatsapp: r.whatsapp ? String(r.whatsapp) : r.merchantWhatsapp ? String(r.merchantWhatsapp) : null,
+    messengerUrl: r.messengerUrl ? String(r.messengerUrl) : r.merchantFacebook ? String(r.merchantFacebook) : null,
+    stockNotice: r.stockNotice ? String(r.stockNotice) : DEFAULT_STOCK_NOTICE
+  };
+}
+function canMemberAccessShop(shop, user) {
+  if (user.role === "admin") return true;
+  if (user.id === shop.merchantUserId && shop.enabled) return true;
+  if (!shop.enabled) return false;
+  if (shop.accessMode === "all_members") return true;
+  if (shop.accessMode === "whitelist") {
+    return shop.allowedUserIds.includes(user.id);
+  }
+  if (shop.accessMode === "min_level") {
+    const reqRank = MEMBER_LEVEL_RANK[shop.minMemberLevel || "bronze"] ?? 1;
+    const userRank = MEMBER_LEVEL_RANK[user.memberLevel || "bronze"] ?? 1;
+    return userRank >= reqRank;
+  }
+  return true;
+}
+async function getVirtualShopStatusForMerchant(merchantUserId) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows] = await pool.execute(
+    `SELECT enabled, shopName FROM virtual_shops WHERE merchantUserId = ? LIMIT 1`,
+    [merchantUserId]
+  );
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!r) return { enabled: false, shopName: null };
+  return {
+    enabled: Number(r.enabled ?? 0) === 1,
+    shopName: r.shopName ? String(r.shopName) : null
+  };
+}
+async function listAllVirtualShops() {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows] = await pool.execute(`
+    SELECT vs.*,
+           ma.merchantName,
+           ma.merchantIcon,
+           ma.whatsapp AS merchantWhatsapp,
+           ma.facebook AS merchantFacebook,
+           (SELECT COUNT(*) FROM virtual_shop_cases c WHERE c.shopId = vs.id) AS caseCount,
+           (SELECT COUNT(*) FROM virtual_shop_items i WHERE i.shopId = vs.id) AS itemCount
+    FROM virtual_shops vs
+    LEFT JOIN merchantApplications ma
+      ON ma.userId = vs.merchantUserId AND ma.status = 'approved'
+    ORDER BY vs.id ASC
+  `);
+  const list = Array.isArray(rows[0]) ? rows[0] : rows;
+  return (list || []).map((r) => ({
+    ...mapShopRow(r),
+    merchantIcon: r.merchantIcon ? String(r.merchantIcon) : null,
+    caseCount: Number(r.caseCount ?? 0),
+    itemCount: Number(r.itemCount ?? 0)
+  }));
+}
+async function listAccessibleVirtualShops(user) {
+  const all = await listAllVirtualShops();
+  return all.filter((s) => s.enabled && canMemberAccessShop(s, user));
+}
+async function getVirtualShopByMerchant(merchantUserId) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows] = await pool.execute(
+    `SELECT vs.*,
+            ma.merchantName,
+            ma.merchantIcon,
+            ma.whatsapp AS merchantWhatsapp,
+            ma.facebook AS merchantFacebook
+     FROM virtual_shops vs
+     LEFT JOIN merchantApplications ma
+       ON ma.userId = vs.merchantUserId AND ma.status = 'approved'
+     WHERE vs.merchantUserId = ?
+     LIMIT 1`,
+    [merchantUserId]
+  );
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!r) return null;
+  return {
+    ...mapShopRow(r),
+    merchantIcon: r.merchantIcon ? String(r.merchantIcon) : null
+  };
+}
+function invalidateVirtualShopCache(shopId) {
+  if (shopId != null) _shopCasesCache.delete(shopId);
+  else _shopCasesCache.clear();
+  _caseDetailsCache.clear();
+  _itemDetailCache.clear();
+}
+async function getVirtualShopFullData(params) {
+  await ensureVirtualShopTables();
+  let shop = null;
+  if (params.merchantUserId) {
+    shop = await getVirtualShopByMerchant(params.merchantUserId);
+    if (!shop) {
+      return { ok: false, code: "NOT_FOUND", message: "\u6B64\u5546\u6236\u5C1A\u672A\u958B\u901A\u865B\u64EC\u5546\u5E97" };
+    }
+  } else {
+    const accessible = await listAccessibleVirtualShops(params.user);
+    if (accessible.length === 0) {
+      return { ok: false, code: "NOT_FOUND", message: "\u76EE\u524D\u5C1A\u672A\u6709\u5DF2\u958B\u901A\u7684\u865B\u64EC\u5546\u5E97" };
+    }
+    shop = accessible[0];
+  }
+  if (!canMemberAccessShop(shop, params.user)) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: shop.enabled ? "\u4F60\u76EE\u524D\u7684\u6703\u54E1\u6B0A\u9650\u66AB\u672A\u80FD\u9032\u5165\u6B64\u865B\u64EC\u5546\u5E97\uFF0C\u8ACB\u806F\u7D61\u7BA1\u7406\u54E1\u6216\u5546\u6236" : "\u6B64\u5546\u6236\u7684\u865B\u64EC\u5546\u5E97\u76EE\u524D\u66AB\u505C\u958B\u653E"
+    };
+  }
+  const lightweight = Boolean(params.lightweight);
+  if (lightweight) {
+    const cached2 = _shopCasesCache.get(shop.id);
+    if (cached2 && cached2.expiresAt > Date.now()) {
+      return { ok: true, shop, cases: cached2.cases, unassignedItems: cached2.unassignedItems };
+    }
+  }
+  const pool = await getRawPool();
+  const [[caseRowsRaw], [itemRowsRaw]] = await Promise.all([
+    pool.execute(
+      `SELECT id, shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight
+       FROM virtual_shop_cases
+       WHERE shopId = ?
+       ORDER BY sortOrder ASC, id ASC`,
+      [shop.id]
+    ),
+    pool.execute(
+      lightweight ? `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
+                  priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
+                  status, dotX, dotY, boxX, boxY, boxW, boxH, sortOrder
+           FROM virtual_shop_items
+           WHERE shopId = ?
+           ORDER BY sortOrder ASC, itemNumber ASC, id ASC` : `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
+                  priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
+                  status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder
+           FROM virtual_shop_items
+           WHERE shopId = ?
+           ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      [shop.id]
+    )
+  ]);
+  const caseRows = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw) || [];
+  const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
+  const itemIds = itemRows.map((it) => Number(it.id));
+  const photoMap = /* @__PURE__ */ new Map();
+  if (!lightweight && itemIds.length > 0) {
+    const placeholders = itemIds.map(() => "?").join(",");
+    const [photoRowsRaw] = await pool.execute(
+      `SELECT id, itemId, photoUrl, photoType, caption, sortOrder
+       FROM virtual_shop_item_photos
+       WHERE itemId IN (${placeholders})
+       ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
+      itemIds
+    );
+    const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+    for (const p of photoRows) {
+      const iid = Number(p.itemId);
+      if (!photoMap.has(iid)) photoMap.set(iid, []);
+      photoMap.get(iid).push({
+        id: Number(p.id),
+        itemId: iid,
+        photoUrl: toVirtualShopCdnUrl(String(p.photoUrl)),
+        photoType: p.photoType === "merged" ? "merged" : "closeup",
+        caption: p.caption ? String(p.caption) : null,
+        sortOrder: Number(p.sortOrder ?? 0)
+      });
+    }
+  }
+  const itemsByCase = /* @__PURE__ */ new Map();
+  const unassignedItems = [];
+  for (const r of itemRows) {
+    const cid = r.caseId != null ? Number(r.caseId) : null;
+    const iid = Number(r.id);
+    const mapped = {
+      id: iid,
+      shopId: Number(r.shopId),
+      caseId: cid,
+      itemCode: String(r.itemCode),
+      itemNumber: Number(r.itemNumber ?? 1),
+      name: String(r.name),
+      tagLabel: r.tagLabel ? String(r.tagLabel) : null,
+      category: String(r.category || "\u73FE\u4EE3\u5E63"),
+      priceType: r.priceType === "fixed" || r.priceType === "sale" || r.priceType === "dual" ? r.priceType : "inquire",
+      price: r.price != null ? Number(r.price) : null,
+      salePrice: r.salePrice != null ? Number(r.salePrice) : null,
+      priceDisplay: r.priceDisplay ? String(r.priceDisplay) : null,
+      isMerged: Number(r.isMerged ?? 0) === 1,
+      isDualPrice: Number(r.isDualPrice ?? 0) === 1,
+      status: r.status === "sold" || r.status === "reserved" ? r.status : "available",
+      dotX: Number(r.dotX ?? 50),
+      dotY: Number(r.dotY ?? 50),
+      boxX: r.boxX != null ? Number(r.boxX) : null,
+      boxY: r.boxY != null ? Number(r.boxY) : null,
+      boxW: r.boxW != null ? Number(r.boxW) : null,
+      boxH: r.boxH != null ? Number(r.boxH) : null,
+      infoText: !lightweight && r.infoText ? String(r.infoText) : null,
+      sortOrder: Number(r.sortOrder ?? 0),
+      photos: photoMap.get(iid) ?? []
+    };
+    if (cid === null) {
+      unassignedItems.push(mapped);
+    } else {
+      if (!itemsByCase.has(cid)) itemsByCase.set(cid, []);
+      itemsByCase.get(cid).push(mapped);
+    }
+  }
+  const cases = caseRows.map((c) => ({
+    id: Number(c.id),
+    shopId: Number(c.shopId),
+    caseCode: String(c.caseCode),
+    title: String(c.title),
+    sortOrder: Number(c.sortOrder ?? 0),
+    wideImageUrl: toVirtualShopCdnUrl(String(c.wideImageUrl)),
+    wideImageWidth: c.wideImageWidth != null ? Number(c.wideImageWidth) : null,
+    wideImageHeight: c.wideImageHeight != null ? Number(c.wideImageHeight) : null,
+    items: itemsByCase.get(Number(c.id)) ?? []
+  }));
+  if (lightweight) {
+    _shopCasesCache.set(shop.id, {
+      expiresAt: Date.now() + SHOP_CACHE_TTL_MS,
+      cases,
+      unassignedItems
+    });
+  }
+  return { ok: true, shop, cases, unassignedItems };
+}
+async function getVirtualShopCaseDetails(params) {
+  await ensureVirtualShopTables();
+  const cached2 = _caseDetailsCache.get(params.caseId);
+  if (cached2 && cached2.expiresAt > Date.now()) {
+    const shop2 = await getVirtualShopByMerchant(cached2.shopMerchantUserId);
+    if (!shop2 || !canMemberAccessShop(shop2, params.user)) {
+      return { ok: false, code: "FORBIDDEN", message: "\u4F60\u76EE\u524D\u7684\u6703\u54E1\u6B0A\u9650\u66AB\u672A\u80FD\u67E5\u770B\u6B64\u5C55\u6AC3" };
+    }
+    return { ok: true, details: cached2.details };
+  }
+  const pool = await getRawPool();
+  const [caseRowsRaw] = await pool.execute(
+    `SELECT c.id, c.shopId, vs.merchantUserId
+     FROM virtual_shop_cases c
+     INNER JOIN virtual_shops vs ON vs.id = c.shopId
+     WHERE c.id = ?
+     LIMIT 1`,
+    [params.caseId]
+  );
+  const caseRow = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw)?.[0];
+  if (!caseRow) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u5C55\u6AC3" };
+  }
+  const merchantUserId = Number(caseRow.merchantUserId);
+  const shop = await getVirtualShopByMerchant(merchantUserId);
+  if (!shop || !canMemberAccessShop(shop, params.user)) {
+    return { ok: false, code: "FORBIDDEN", message: "\u4F60\u76EE\u524D\u7684\u6703\u54E1\u6B0A\u9650\u66AB\u672A\u80FD\u67E5\u770B\u6B64\u5C55\u6AC3" };
+  }
+  const [[itemRowsRaw], [photoRowsRaw]] = await Promise.all([
+    pool.execute(
+      `SELECT id, infoText FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      [params.caseId]
+    ),
+    pool.execute(
+      `SELECT p.id, p.itemId, p.photoUrl, p.photoType, p.caption, p.sortOrder
+       FROM virtual_shop_item_photos p
+       INNER JOIN virtual_shop_items i ON i.id = p.itemId
+       WHERE i.caseId = ?
+       ORDER BY p.itemId ASC, p.sortOrder ASC, FIELD(p.photoType, 'merged', 'closeup') ASC, p.id ASC`,
+      [params.caseId]
+    )
+  ]);
+  const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
+  const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+  const details = {};
+  for (const r of itemRows) {
+    const iid = Number(r.id);
+    details[iid] = {
+      itemId: iid,
+      infoText: r.infoText ? String(r.infoText) : null,
+      photos: []
+    };
+  }
+  for (const p of photoRows) {
+    const iid = Number(p.itemId);
+    if (!details[iid]) continue;
+    details[iid].photos.push({
+      id: Number(p.id),
+      itemId: iid,
+      photoUrl: toVirtualShopCdnUrl(String(p.photoUrl)),
+      photoType: p.photoType === "merged" ? "merged" : "closeup",
+      caption: p.caption ? String(p.caption) : null,
+      sortOrder: Number(p.sortOrder ?? 0)
+    });
+  }
+  const expiresAt = Date.now() + SHOP_CACHE_TTL_MS;
+  _caseDetailsCache.set(params.caseId, { expiresAt, shopMerchantUserId: merchantUserId, details });
+  for (const d of Object.values(details)) {
+    _itemDetailCache.set(d.itemId, { expiresAt, shopMerchantUserId: merchantUserId, detail: d });
+  }
+  return { ok: true, details };
+}
+async function getVirtualShopItemDetail(params) {
+  await ensureVirtualShopTables();
+  const cached2 = _itemDetailCache.get(params.itemId);
+  if (cached2 && cached2.expiresAt > Date.now()) {
+    const shop2 = await getVirtualShopByMerchant(cached2.shopMerchantUserId);
+    if (!shop2 || !canMemberAccessShop(shop2, params.user)) {
+      return { ok: false, code: "FORBIDDEN", message: "\u4F60\u76EE\u524D\u7684\u6703\u54E1\u6B0A\u9650\u66AB\u672A\u80FD\u67E5\u770B\u6B64\u8CA8\u54C1" };
+    }
+    return { ok: true, detail: cached2.detail };
+  }
+  const pool = await getRawPool();
+  const [[itemRowsRaw], [photoRowsRaw]] = await Promise.all([
+    pool.execute(
+      `SELECT i.id, i.shopId, i.infoText, vs.merchantUserId
+       FROM virtual_shop_items i
+       INNER JOIN virtual_shops vs ON vs.id = i.shopId
+       WHERE i.id = ?
+       LIMIT 1`,
+      [params.itemId]
+    ),
+    pool.execute(
+      `SELECT id, itemId, photoUrl, photoType, caption, sortOrder
+       FROM virtual_shop_item_photos
+       WHERE itemId = ?
+       ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
+      [params.itemId]
+    )
+  ]);
+  const itemRow = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw)?.[0];
+  if (!itemRow) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u865B\u64EC\u5546\u5E97\u8CA8\u54C1" };
+  }
+  const merchantUserId = Number(itemRow.merchantUserId);
+  const shop = await getVirtualShopByMerchant(merchantUserId);
+  if (!shop || !canMemberAccessShop(shop, params.user)) {
+    return { ok: false, code: "FORBIDDEN", message: "\u4F60\u76EE\u524D\u7684\u6703\u54E1\u6B0A\u9650\u66AB\u672A\u80FD\u67E5\u770B\u6B64\u8CA8\u54C1" };
+  }
+  const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+  const photos = photoRows.map((p) => ({
+    id: Number(p.id),
+    itemId: Number(p.itemId),
+    photoUrl: toVirtualShopCdnUrl(String(p.photoUrl)),
+    photoType: p.photoType === "merged" ? "merged" : "closeup",
+    caption: p.caption ? String(p.caption) : null,
+    sortOrder: Number(p.sortOrder ?? 0)
+  }));
+  const detail = {
+    itemId: Number(itemRow.id),
+    infoText: itemRow.infoText ? String(itemRow.infoText) : null,
+    photos
+  };
+  _itemDetailCache.set(params.itemId, {
+    expiresAt: Date.now() + SHOP_CACHE_TTL_MS,
+    shopMerchantUserId: merchantUserId,
+    detail
+  });
+  return { ok: true, detail };
+}
+async function adminSetMerchantVirtualShopEnabled(merchantUserId, enabled, extra) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const enabledVal = enabled ? 1 : 0;
+  const [mRows] = await pool.execute(
+    `SELECT merchantName, whatsapp, facebook
+     FROM merchantApplications
+     WHERE userId = ? AND status = 'approved'
+     ORDER BY id DESC LIMIT 1`,
+    [merchantUserId]
+  );
+  const m = (Array.isArray(mRows[0]) ? mRows[0] : mRows)?.[0];
+  const shopName = m?.merchantName ? String(m.merchantName) : `\u5546\u6236 #${merchantUserId}`;
+  await pool.execute(
+    `INSERT INTO virtual_shops
+       (merchantUserId, shopName, enabled, accessMode, minMemberLevel, allowedUserIdsJson, whatsapp, messengerUrl, stockNotice)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       enabled = VALUES(enabled),
+       shopName = COALESCE(NULLIF(VALUES(shopName), ''), shopName)`,
+    [
+      merchantUserId,
+      shopName,
+      enabledVal,
+      extra?.accessMode ?? "all_members",
+      extra?.minMemberLevel ?? null,
+      extra?.allowedUserIds ? JSON.stringify(extra.allowedUserIds) : null,
+      extra?.whatsapp !== void 0 ? extra.whatsapp : m?.whatsapp ?? null,
+      extra?.messengerUrl !== void 0 ? extra.messengerUrl : m?.facebook ?? null,
+      DEFAULT_STOCK_NOTICE
+    ]
+  );
+  if (extra) {
+    const sets = [];
+    const vals = [];
+    if (extra.accessMode !== void 0) {
+      sets.push("accessMode = ?");
+      vals.push(extra.accessMode);
+    }
+    if (extra.minMemberLevel !== void 0) {
+      sets.push("minMemberLevel = ?");
+      vals.push(extra.minMemberLevel);
+    }
+    if (extra.allowedUserIds !== void 0) {
+      sets.push("allowedUserIdsJson = ?");
+      vals.push(JSON.stringify(extra.allowedUserIds));
+    }
+    if (extra.whatsapp !== void 0) {
+      sets.push("whatsapp = ?");
+      vals.push(extra.whatsapp);
+    }
+    if (extra.messengerUrl !== void 0) {
+      sets.push("messengerUrl = ?");
+      vals.push(extra.messengerUrl);
+    }
+    if (extra.introVideoUrl !== void 0) {
+      sets.push("introVideoUrl = ?");
+      vals.push(extra.introVideoUrl);
+    }
+    if (extra.introPosterUrl !== void 0) {
+      sets.push("introPosterUrl = ?");
+      vals.push(extra.introPosterUrl);
+    }
+    if (sets.length > 0) {
+      vals.push(merchantUserId);
+      await pool.execute(
+        `UPDATE virtual_shops SET ${sets.join(", ")} WHERE merchantUserId = ?`,
+        vals
+      );
+    }
+  }
+  invalidateVirtualShopCache();
+  return true;
+}
+async function adminUpdateVirtualShopItem(itemId, patch) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const sets = [];
+  const vals = [];
+  const push = (col, val) => {
+    sets.push(`${col} = ?`);
+    vals.push(val);
+  };
+  if (patch.name !== void 0) push("name", patch.name.trim());
+  if (patch.category !== void 0) push("category", patch.category.trim());
+  if (patch.priceType !== void 0) push("priceType", patch.priceType);
+  if (patch.price !== void 0) push("price", patch.price);
+  if (patch.salePrice !== void 0) push("salePrice", patch.salePrice);
+  if (patch.priceDisplay !== void 0) push("priceDisplay", patch.priceDisplay);
+  if (patch.isMerged !== void 0) push("isMerged", patch.isMerged ? 1 : 0);
+  if (patch.isDualPrice !== void 0) push("isDualPrice", patch.isDualPrice ? 1 : 0);
+  if (patch.status !== void 0) push("status", patch.status);
+  if (patch.dotX !== void 0) push("dotX", patch.dotX);
+  if (patch.dotY !== void 0) push("dotY", patch.dotY);
+  if (patch.boxX !== void 0) push("boxX", patch.boxX);
+  if (patch.boxY !== void 0) push("boxY", patch.boxY);
+  if (patch.boxW !== void 0) push("boxW", patch.boxW);
+  if (patch.boxH !== void 0) push("boxH", patch.boxH);
+  if (patch.infoText !== void 0) push("infoText", patch.infoText);
+  if (sets.length === 0) {
+    return { ok: false, error: "\u672A\u63D0\u4F9B\u4EFB\u4F55\u66F4\u65B0\u6B04\u4F4D" };
+  }
+  vals.push(itemId);
+  const [res] = await pool.execute(
+    `UPDATE virtual_shop_items SET ${sets.join(", ")} WHERE id = ?`,
+    vals
+  );
+  const affected = Number(res?.affectedRows ?? res?.[0]?.affectedRows ?? 0);
+  if (affected === 0) {
+    return { ok: false, error: `\u627E\u4E0D\u5230\u8CA8\u54C1 #${itemId}` };
+  }
+  invalidateVirtualShopCache();
+  return { ok: true, itemId };
+}
+function guessContentType(filename) {
+  const ext = path2.extname(filename).toLowerCase();
+  switch (ext) {
+    case ".jpg":
+    case ".jpeg":
+      return "image/jpeg";
+    case ".png":
+      return "image/png";
+    case ".webp":
+      return "image/webp";
+    case ".gif":
+      return "image/gif";
+    case ".mp4":
+      return "video/mp4";
+    case ".mov":
+      return "video/quicktime";
+    case ".webm":
+      return "video/webm";
+    default:
+      return "application/octet-stream";
+  }
+}
+function normalizeCategory(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "\u73FE\u4EE3\u5E63";
+  const exact = VIRTUAL_SHOP_CATEGORIES.find((c) => c === s);
+  if (exact) return exact;
+  if (/pokemon|寶可夢|精靈寶可夢/i.test(s)) return "Pokemon\u5361\u724C";
+  if (/龍珠|dragon\s*ball/i.test(s)) return "\u9F8D\u73E0\u5361\u724C";
+  if (/卡牌|card/i.test(s)) return "\u5176\u4ED6\u985E\u5225\u5361\u724C";
+  if (/紀念鈔/i.test(s)) return "\u4E2D\u6E2F\u6FB3\u7D00\u5FF5\u9214";
+  if (/中港澳.*紙幣|紙幣.*中港澳/i.test(s)) return "\u4E2D\u6E2F\u6FB3\u7D19\u5E63";
+  if (/外國/i.test(s)) return "\u5916\u570B\u786C\u5E63\u7D19\u5E63";
+  if (/機制/i.test(s)) return "\u6A5F\u5236\u5E63";
+  return s;
+}
+async function importVirtualShopPackage(params) {
+  const { sourcePath, dryRun = false } = params;
+  if (!fs.existsSync(sourcePath)) {
+    throw new Error(`\u627E\u4E0D\u5230\u532F\u5165\u6A94\u6848\u6216\u76EE\u9304\uFF1A${sourcePath}`);
+  }
+  const fileMap = /* @__PURE__ */ new Map();
+  const stat = fs.statSync(sourcePath);
+  if (stat.isFile()) {
+    const { unzipSync } = await import("fflate");
+    const zipBytes = fs.readFileSync(sourcePath);
+    const unzipped = unzipSync(new Uint8Array(zipBytes));
+    for (const [entryName, data] of Object.entries(unzipped)) {
+      if (entryName.endsWith("/") || entryName.includes("__MACOSX/")) continue;
+      const clean = entryName.replace(/\\/g, "/").replace(/^\/+/, "");
+      fileMap.set(clean, Buffer.from(data));
+    }
+  } else if (stat.isDirectory()) {
+    const walk = (dir, relBase = "") => {
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (ent.name === "__MACOSX" || ent.name.startsWith(".")) continue;
+        const full = path2.join(dir, ent.name);
+        const rel = relBase ? `${relBase}/${ent.name}` : ent.name;
+        if (ent.isDirectory()) walk(full, rel);
+        else fileMap.set(rel, fs.readFileSync(full));
+      }
+    };
+    walk(sourcePath);
+  } else {
+    throw new Error(`\u4E0D\u652F\u63F4\u7684\u532F\u5165\u4F86\u6E90\uFF1A${sourcePath}`);
+  }
+  const manifestCandidates = [
+    "pilot-data.json",
+    "manifest.json",
+    "data.json",
+    "shop.json",
+    "cases.json"
+  ];
+  let manifestEntry = null;
+  let rootPrefix = "";
+  for (const key of Array.from(fileMap.keys())) {
+    const base = path2.posix.basename(key).toLowerCase();
+    if (manifestCandidates.includes(base)) {
+      manifestEntry = key;
+      const dir = path2.posix.dirname(key);
+      rootPrefix = dir === "." ? "" : `${dir}/`;
+      break;
+    }
+  }
+  if (!manifestEntry) {
+    throw new Error(
+      "\u8CC7\u6599\u5305\u5167\u627E\u4E0D\u5230 manifest.json\uFF08\u6216 data.json / shop.json / cases.json\uFF09"
+    );
+  }
+  const manifest = JSON.parse(fileMap.get(manifestEntry).toString("utf8"));
+  const findFile = (ref) => {
+    if (!ref || typeof ref !== "string") return null;
+    if (/^https?:\/\//i.test(ref)) return null;
+    const norm2 = ref.replace(/\\/g, "/").replace(/^\.?\//, "");
+    const tries = [
+      rootPrefix ? `${rootPrefix}${norm2}` : norm2,
+      norm2
+    ];
+    for (const t2 of tries) {
+      if (fileMap.has(t2)) return { key: t2, buf: fileMap.get(t2) };
+    }
+    const lowerTarget = norm2.toLowerCase();
+    for (const [k, buf] of Array.from(fileMap.entries())) {
+      if (k.toLowerCase() === lowerTarget || k.toLowerCase().endsWith(`/${lowerTarget}`)) {
+        return { key: k, buf };
+      }
+    }
+    return null;
+  };
+  let mediaUploaded = 0;
+  const uploadedUrlCache = /* @__PURE__ */ new Map();
+  const resolveMediaUrl = async (ref, s3SubPath, merchantUserId2) => {
+    if (!ref || typeof ref !== "string" || !ref.trim()) return null;
+    if (/^https?:\/\//i.test(ref.trim())) return ref.trim();
+    const found = findFile(ref);
+    if (!found) {
+      throw new Error(`\u8CC7\u6599\u5305\u5167\u627E\u4E0D\u5230\u5A92\u9AD4\u6A94\u6848\uFF1A${ref}`);
+    }
+    if (uploadedUrlCache.has(found.key)) {
+      return uploadedUrlCache.get(found.key);
+    }
+    const rawExt = (path2.extname(found.key) || ".bin").toLowerCase();
+    const isCompressibleImage = [".jpg", ".jpeg", ".png"].includes(rawExt);
+    let uploadBuf = found.buf;
+    let uploadExt = rawExt;
+    let uploadContentType = guessContentType(found.key);
+    if (!dryRun && isCompressibleImage) {
+      try {
+        const sharpMod = await import("sharp");
+        const sharp2 = sharpMod.default;
+        uploadBuf = await sharp2(found.buf).rotate().webp({ quality: 92, smartSubsample: true, effort: 4 }).toBuffer();
+        uploadExt = ".webp";
+        uploadContentType = "image/webp";
+      } catch {
+      }
+    }
+    const safeName = path2.basename(found.key, rawExt).replace(/[^a-zA-Z0-9_-]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "media";
+    const keyHash = crypto4.createHash("sha256").update(found.key).digest("hex").slice(0, 8);
+    const relKey = `virtual-shop/${merchantUserId2}/${s3SubPath}/${safeName}_${keyHash}_hq${uploadExt}`;
+    if (dryRun) {
+      const fakeUrl = `[dry-run] s3://${relKey}`;
+      uploadedUrlCache.set(found.key, fakeUrl);
+      mediaUploaded++;
+      return fakeUrl;
+    }
+    const { url } = await storagePut(relKey, uploadBuf, uploadContentType, VIRTUAL_SHOP_CACHE_CONTROL);
+    uploadedUrlCache.set(found.key, url);
+    mediaUploaded++;
+    return url;
+  };
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  let merchantUserId = params.merchantUserId ?? (manifest.merchantUserId ? Number(manifest.merchantUserId) : 0);
+  let shopName = String(
+    manifest.shopName || params.merchantName || "\u5927BB\u9322\u5E63\u5E97"
+  ).trim();
+  if (!merchantUserId) {
+    const searchName = params.merchantName || manifest.merchantName || shopName;
+    const [mRows] = await pool.execute(
+      `SELECT userId, merchantName FROM merchantApplications
+       WHERE status = 'approved' AND merchantName LIKE ?
+       ORDER BY id ASC LIMIT 1`,
+      [`%${searchName}%`]
+    );
+    const m = (Array.isArray(mRows[0]) ? mRows[0] : mRows)?.[0];
+    if (!m?.userId) {
+      throw new Error(`\u627E\u4E0D\u5230\u5DF2\u6838\u51C6\u5546\u6236\u300C${searchName}\u300D\uFF0C\u8ACB\u4EE5 --merchant-id \u6307\u5B9A\u5546\u6236 userId`);
+    }
+    merchantUserId = Number(m.userId);
+    shopName = String(manifest.shopName || m.merchantName || shopName);
+  }
+  const introVideoUrl = await resolveMediaUrl(
+    manifest.introVideo || manifest.introVideoUrl || manifest.video || manifest.siteAssets?.entranceVideo?.file,
+    "intro",
+    merchantUserId
+  );
+  const introPosterUrl = await resolveMediaUrl(
+    manifest.introPoster || manifest.introPosterUrl || manifest.poster || manifest.siteAssets?.entrancePoster?.file,
+    "intro",
+    merchantUserId
+  );
+  let shopId = 0;
+  if (!dryRun) {
+    await adminSetMerchantVirtualShopEnabled(merchantUserId, true, {
+      whatsapp: manifest.whatsapp ?? void 0,
+      messengerUrl: manifest.messengerUrl ?? manifest.messenger ?? void 0,
+      introVideoUrl: introVideoUrl ?? void 0,
+      introPosterUrl: introPosterUrl ?? void 0
+    });
+    const [sRows] = await pool.execute(
+      `SELECT id FROM virtual_shops WHERE merchantUserId = ? LIMIT 1`,
+      [merchantUserId]
+    );
+    shopId = Number((Array.isArray(sRows[0]) ? sRows[0] : sRows)?.[0]?.id ?? 0);
+    if (!shopId) throw new Error("\u7121\u6CD5\u5EFA\u7ACB\u6216\u8B80\u53D6 virtual_shops \u7D00\u9304");
+    if (manifest.shopName || manifest.siteCopy?.shopName) {
+      const targetShopName = String(manifest.shopName || manifest.siteCopy?.shopName || shopName).trim();
+      await pool.execute(
+        `UPDATE virtual_shops SET shopName = ? WHERE id = ?`,
+        [targetShopName, shopId]
+      );
+      shopName = targetShopName;
+    }
+    if (manifest.stockNotice) {
+      await pool.execute(
+        `UPDATE virtual_shops SET stockNotice = ? WHERE id = ?`,
+        [String(manifest.stockNotice), shopId]
+      );
+    }
+  }
+  const rawCases = [];
+  const rawUnassignedItems = [];
+  if (Array.isArray(manifest.cabinets) && Array.isArray(manifest.items)) {
+    const itemsByCabinet = /* @__PURE__ */ new Map();
+    for (const it of manifest.items) {
+      if (it.cabinet == null) {
+        rawUnassignedItems.push(it);
+      } else {
+        const cabNo = Number(it.cabinet);
+        if (!itemsByCabinet.has(cabNo)) itemsByCabinet.set(cabNo, []);
+        itemsByCabinet.get(cabNo).push(it);
+      }
+    }
+    for (let idx = 0; idx < manifest.cabinets.length; idx++) {
+      const cab = manifest.cabinets[idx];
+      const cabNo = Number(cab.cabinet ?? idx + 1);
+      const fallbackCat = Array.isArray(cab.categories) && cab.categories[0]?.name ? String(cab.categories[0].name) : "\u73FE\u4EE3\u5E63";
+      rawCases.push({
+        caseCode: `cabinet-${cabNo}`,
+        title: String(cab.caption || (cab.description ? `${cab.name}\uFF1A${cab.description}` : cab.name) || `\u5C55\u6AC3 ${cabNo}`).trim(),
+        sortOrder: cabNo,
+        wideRef: cab.image?.file || cab.wideImage || cab.image || null,
+        width: cab.image?.width ? Number(cab.image.width) : null,
+        height: cab.image?.height ? Number(cab.image.height) : null,
+        fallbackCategory: fallbackCat,
+        items: itemsByCabinet.get(cabNo) ?? []
+      });
+    }
+  } else {
+    const nestedCases = Array.isArray(manifest.cases) ? manifest.cases : Array.isArray(manifest.showcases) ? manifest.showcases : [];
+    for (let idx = 0; idx < nestedCases.length; idx++) {
+      const c = nestedCases[idx];
+      rawCases.push({
+        caseCode: String(c.caseCode || c.code || c.id || `case-${idx + 1}`).trim(),
+        title: String(c.title || c.name || `\u5C55\u6AC3 ${idx + 1}`).trim(),
+        sortOrder: Number.isFinite(Number(c.sortOrder)) ? Number(c.sortOrder) : idx + 1,
+        wideRef: c.wideImage || c.wideImageUrl || c.image || c.photo || null,
+        width: c.width ? Number(c.width) : null,
+        height: c.height ? Number(c.height) : null,
+        fallbackCategory: "\u73FE\u4EE3\u5E63",
+        items: Array.isArray(c.items) ? c.items : Array.isArray(c.products) ? c.products : []
+      });
+    }
+  }
+  let casesImported = 0;
+  let itemsImported = 0;
+  let photosImported = 0;
+  const formatInfoFields = (it) => {
+    if (typeof it.infoText === "string" && it.infoText.trim()) return it.infoText.trim();
+    if (typeof it.info === "string" && it.info.trim()) return it.info.trim();
+    if (it.info && typeof it.info === "object" && it.info.fields && typeof it.info.fields === "object") {
+      const lines = [];
+      for (const [k, v] of Object.entries(it.info.fields)) {
+        if (v != null && String(v).trim()) {
+          lines.push(`${k}\uFF1A${String(v).trim()}`);
+        }
+      }
+      return lines.length > 0 ? lines.join("\n") : null;
+    }
+    if (typeof it.background === "string" && it.background.trim()) return it.background.trim();
+    return null;
+  };
+  const parseItemPrice = (it) => {
+    const parseSafeNum = (v) => {
+      if (v == null || v === "") return null;
+      const cleaned = typeof v === "string" ? v.replace(/HKD|HK\$|\$|,|\s/gi, "") : v;
+      const n = Number(cleaned);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+    const rawPriceStr = typeof it.price === "string" ? it.price.trim() : "";
+    const explicitDisplay = it.priceDisplay ? String(it.priceDisplay).trim() : rawPriceStr || null;
+    const dollarMatches = rawPriceStr.match(/\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)/g) || [];
+    const isInquireText = rawPriceStr.length > 0 && dollarMatches.length === 0 && (/查詢|價目|面議/.test(rawPriceStr) || parseSafeNum(rawPriceStr) === null);
+    const isDualPrice = Boolean(
+      it.isDualPrice || it.dualPrice || it.priceType === "dual" || dollarMatches.length >= 2
+    );
+    const rawSalePrice = parseSafeNum(it.salePrice);
+    let numericPrice = null;
+    if (!isDualPrice && !isInquireText) {
+      if (dollarMatches.length === 1) {
+        numericPrice = parseSafeNum(dollarMatches[0]);
+      } else {
+        numericPrice = parseSafeNum(it.price);
+      }
+    }
+    let priceType = "inquire";
+    if (it.priceType === "fixed" || it.priceType === "sale" || it.priceType === "inquire" || it.priceType === "dual") {
+      priceType = it.priceType;
+    } else if (isDualPrice) {
+      priceType = "dual";
+    } else if (isInquireText) {
+      priceType = "inquire";
+    } else if (rawSalePrice != null && rawSalePrice > 0) {
+      priceType = "sale";
+    } else if (numericPrice != null && numericPrice > 0) {
+      priceType = "fixed";
+    }
+    return {
+      priceType,
+      price: numericPrice,
+      salePrice: rawSalePrice,
+      priceDisplay: explicitDisplay,
+      isDualPrice
+    };
+  };
+  const upsertSingleItem = async (it, caseId, caseCodeForS3, indexInCase, fallbackCategory) => {
+    const itemNumber = Number.isFinite(Number(it.itemNumber ?? it.number ?? it.no)) ? Number(it.itemNumber ?? it.number ?? it.no) : indexInCase + 1;
+    const itemCode = String(it.itemCode || it.code || it.id || `item-${itemNumber}`).trim();
+    const name = String(it.name || it.title || `\u8CA8\u54C1 #${itemNumber}`).trim();
+    let rawCat = it.category;
+    if (!rawCat && Array.isArray(it.categories) && it.categories.length > 0) {
+      rawCat = it.categories[0]?.name || it.categories[0];
+    }
+    if (!rawCat) {
+      rawCat = /pokemon|寶可夢/i.test(`${name} ${itemCode}`) ? "Pokemon\u5361\u724C" : fallbackCategory;
+    }
+    const category = normalizeCategory(rawCat);
+    const parsedPrice = parseItemPrice(it);
+    const photoSpecs = [];
+    if (typeof it.mergedPhoto === "string" && it.mergedPhoto.trim()) {
+      photoSpecs.push({ ref: it.mergedPhoto.trim(), type: "merged" });
+    }
+    if (Array.isArray(it.mergedPhotos)) {
+      for (const p of it.mergedPhotos) {
+        if (typeof p === "string" && p.trim()) photoSpecs.push({ ref: p.trim(), type: "merged" });
+        else if (p?.url || p?.file) photoSpecs.push({ ref: String(p.url || p.file), type: "merged", caption: p.caption || p.label });
+      }
+    }
+    const closeupList = Array.isArray(it.images) ? it.images : Array.isArray(it.closeups) ? it.closeups : Array.isArray(it.photos) ? it.photos : typeof it.photo === "string" ? [it.photo] : [];
+    for (const p of closeupList) {
+      if (typeof p === "string" && p.trim()) {
+        photoSpecs.push({ ref: p.trim(), type: "closeup" });
+      } else if (p && (p.url || p.file || p.src)) {
+        const cap = p.caption ?? p.label ?? void 0;
+        const isMergedPic = p.type === "merged" || p.photoType === "merged" || typeof cap === "string" && cap.includes("\u5408\u4F75");
+        photoSpecs.push({
+          ref: String(p.url || p.file || p.src),
+          type: isMergedPic ? "merged" : "closeup",
+          caption: cap ? String(cap) : void 0
+        });
+      }
+    }
+    const hasMergedPhoto = photoSpecs.some((p) => p.type === "merged");
+    const isMerged = Boolean(it.isMerged || it.merged || parsedPrice.isDualPrice || hasMergedPhoto);
+    const status = it.status === "sold" || it.status === "reserved" ? it.status : "available";
+    const dotX = Number(it.dotX ?? it.hotspot?.xPercent ?? it.dot?.x ?? it.x ?? 50);
+    const dotY = Number(it.dotY ?? it.hotspot?.yPercent ?? it.dot?.y ?? it.y ?? 50);
+    const boxX = it.boxX ?? it.box?.x ?? it.bbox?.x ?? null;
+    const boxY = it.boxY ?? it.box?.y ?? it.bbox?.y ?? null;
+    const boxW = it.boxW ?? it.box?.w ?? it.bbox?.w ?? null;
+    const boxH = it.boxH ?? it.box?.h ?? it.bbox?.h ?? null;
+    const infoText = formatInfoFields(it);
+    let itemId = indexInCase + 1;
+    if (!dryRun) {
+      await pool.execute(
+        `INSERT INTO virtual_shop_items
+           (shopId, caseId, itemCode, itemNumber, name, category, priceType, price, salePrice, priceDisplay,
+            isMerged, isDualPrice, status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           caseId = VALUES(caseId),
+           itemNumber = VALUES(itemNumber),
+           name = VALUES(name),
+           category = VALUES(category),
+           priceType = VALUES(priceType),
+           price = VALUES(price),
+           salePrice = VALUES(salePrice),
+           priceDisplay = VALUES(priceDisplay),
+           isMerged = VALUES(isMerged),
+           isDualPrice = VALUES(isDualPrice),
+           status = VALUES(status),
+           dotX = VALUES(dotX),
+           dotY = VALUES(dotY),
+           boxX = VALUES(boxX),
+           boxY = VALUES(boxY),
+           boxW = VALUES(boxW),
+           boxH = VALUES(boxH),
+           infoText = VALUES(infoText),
+           sortOrder = VALUES(sortOrder)`,
+        [
+          shopId,
+          caseId,
+          itemCode,
+          itemNumber,
+          name,
+          category,
+          parsedPrice.priceType,
+          parsedPrice.price,
+          parsedPrice.salePrice,
+          parsedPrice.priceDisplay,
+          isMerged ? 1 : 0,
+          parsedPrice.isDualPrice ? 1 : 0,
+          status,
+          dotX,
+          dotY,
+          boxX != null ? Number(boxX) : null,
+          boxY != null ? Number(boxY) : null,
+          boxW != null ? Number(boxW) : null,
+          boxH != null ? Number(boxH) : null,
+          infoText,
+          indexInCase + 1
+        ]
+      );
+      const [iRows] = await pool.execute(
+        `SELECT id FROM virtual_shop_items WHERE shopId = ? AND itemCode = ? LIMIT 1`,
+        [shopId, itemCode]
+      );
+      itemId = Number((Array.isArray(iRows[0]) ? iRows[0] : iRows)?.[0]?.id ?? 0);
+    }
+    itemsImported++;
+    if (!dryRun && itemId) {
+      await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [itemId]);
+    }
+    photoSpecs.sort((a, b) => a.type === b.type ? 0 : a.type === "merged" ? -1 : 1);
+    for (let pIdx = 0; pIdx < photoSpecs.length; pIdx++) {
+      const spec = photoSpecs[pIdx];
+      const url = await resolveMediaUrl(
+        spec.ref,
+        `cases/${caseCodeForS3}/${itemCode}`,
+        merchantUserId
+      );
+      if (!url) continue;
+      if (!dryRun && itemId) {
+        await pool.execute(
+          `INSERT INTO virtual_shop_item_photos (itemId, photoUrl, photoType, caption, sortOrder)
+           VALUES (?, ?, ?, ?, ?)`,
+          [itemId, url, spec.type, spec.caption ?? null, pIdx + 1]
+        );
+      }
+      photosImported++;
+    }
+  };
+  for (let cIdx = 0; cIdx < rawCases.length; cIdx++) {
+    const c = rawCases[cIdx];
+    const wideImageUrl = await resolveMediaUrl(c.wideRef, `cases/${c.caseCode}`, merchantUserId) || "";
+    let caseId = cIdx + 1;
+    if (!dryRun) {
+      await pool.execute(
+        `INSERT INTO virtual_shop_cases (shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           title = VALUES(title),
+           sortOrder = VALUES(sortOrder),
+           wideImageUrl = VALUES(wideImageUrl),
+           wideImageWidth = VALUES(wideImageWidth),
+           wideImageHeight = VALUES(wideImageHeight)`,
+        [
+          shopId,
+          c.caseCode,
+          c.title,
+          c.sortOrder,
+          wideImageUrl,
+          c.width,
+          c.height
+        ]
+      );
+      const [cRows] = await pool.execute(
+        `SELECT id FROM virtual_shop_cases WHERE shopId = ? AND caseCode = ? LIMIT 1`,
+        [shopId, c.caseCode]
+      );
+      caseId = Number((Array.isArray(cRows[0]) ? cRows[0] : cRows)?.[0]?.id ?? 0);
+    }
+    casesImported++;
+    for (let iIdx = 0; iIdx < c.items.length; iIdx++) {
+      await upsertSingleItem(c.items[iIdx], caseId, c.caseCode, iIdx, c.fallbackCategory);
+    }
+  }
+  for (let uIdx = 0; uIdx < rawUnassignedItems.length; uIdx++) {
+    await upsertSingleItem(rawUnassignedItems[uIdx], null, "unassigned", uIdx, "\u9F8D\u73E0\u5361\u724C");
+  }
+  if (!dryRun) invalidateVirtualShopCache(shopId);
+  return {
+    shopId,
+    merchantUserId,
+    shopName,
+    casesImported,
+    itemsImported,
+    photosImported,
+    mediaUploaded,
+    dryRun
+  };
+}
+async function assertCanManageVirtualShopItem(itemId, user) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows] = await pool.execute(
+    `SELECT i.id, i.shopId, i.caseId, vs.merchantUserId
+     FROM virtual_shop_items i
+     INNER JOIN virtual_shops vs ON vs.id = i.shopId
+     WHERE i.id = ?
+     LIMIT 1`,
+    [itemId]
+  );
+  const row = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u865B\u64EC\u5546\u5E97\u8CA8\u54C1" };
+  }
+  const merchantUserId = Number(row.merchantUserId);
+  const isAdmin = user.role === "admin";
+  const isOwner = Number(user.id) === merchantUserId;
+  if (!isAdmin && !isOwner) {
+    return { ok: false, code: "FORBIDDEN", message: "\u4F60\u6C92\u6709\u6B0A\u9650\u7BA1\u7406\u6B64\u5546\u5E97\u7684\u8CA8\u54C1\u76F8\u7247" };
+  }
+  return {
+    ok: true,
+    itemId: Number(row.id),
+    shopId: Number(row.shopId),
+    caseId: row.caseId != null ? Number(row.caseId) : null,
+    merchantUserId
+  };
+}
+async function uploadVirtualShopItemPhoto(params) {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  const cleanMime = params.mimeType.split(";")[0].trim().toLowerCase();
+  const mapped = ALLOWED_PHOTO_MIME_EXT[cleanMime];
+  if (!mapped) {
+    return {
+      ok: false,
+      code: "BAD_REQUEST",
+      message: "\u53EA\u652F\u63F4 JPG\u3001PNG \u6216 WebP \u683C\u5F0F\u76F8\u7247"
+    };
+  }
+  const stripped = params.base64Data.replace(/^data:[^;]+;base64,/, "").trim();
+  if (!stripped) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u76F8\u7247\u5167\u5BB9\u4E0D\u80FD\u70BA\u7A7A" };
+  }
+  const buf = Buffer.from(stripped, "base64");
+  if (buf.length === 0) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u7121\u6548\u7684\u76F8\u7247\u8CC7\u6599" };
+  }
+  if (buf.length > MAX_UPLOAD_PHOTO_BYTES) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u55AE\u5F35\u76F8\u7247\u4E0D\u53EF\u8D85\u904E 20MB" };
+  }
+  const rand = crypto4.randomBytes(6).toString("hex");
+  const key = `virtual-shop/shop-${auth.shopId}/items/item-${auth.itemId}-${Date.now()}-${rand}.${mapped.ext}`;
+  const { url } = await storagePut(key, buf, mapped.mime, VIRTUAL_SHOP_CACHE_CONTROL);
+  return {
+    ok: true,
+    photoUrl: toVirtualShopCdnUrl(url),
+    rawUrl: url,
+    bytes: buf.length
+  };
+}
+async function saveVirtualShopItemPhotos(params) {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  for (const p of params.photos) {
+    const u = (p.photoUrl || "").trim();
+    const isValid = u.startsWith("/vs-media/virtual-shop/") || /^https:\/\/[^/]+\/.+/i.test(u);
+    if (!isValid) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u5305\u542B\u7121\u6548\u7684\u76F8\u7247\u7DB2\u5740" };
+    }
+  }
+  const pool = await getRawPool();
+  const [existingRowsRaw] = await pool.execute(
+    `SELECT id FROM virtual_shop_item_photos WHERE itemId = ?`,
+    [auth.itemId]
+  );
+  const existingRows = (Array.isArray(existingRowsRaw[0]) ? existingRowsRaw[0] : existingRowsRaw) || [];
+  const existingIdSet = new Set(existingRows.map((r) => Number(r.id)));
+  const keepIds = [];
+  for (const p of params.photos) {
+    if (p.id != null && existingIdSet.has(Number(p.id))) {
+      keepIds.push(Number(p.id));
+    }
+  }
+  if (keepIds.length === 0) {
+    await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [auth.itemId]);
+  } else {
+    const placeholders = keepIds.map(() => "?").join(",");
+    await pool.execute(
+      `DELETE FROM virtual_shop_item_photos WHERE itemId = ? AND id NOT IN (${placeholders})`,
+      [auth.itemId, ...keepIds]
+    );
+  }
+  for (let idx = 0; idx < params.photos.length; idx++) {
+    const p = params.photos[idx];
+    const sortOrder = idx + 1;
+    if (p.id != null && existingIdSet.has(Number(p.id))) {
+      await pool.execute(
+        `UPDATE virtual_shop_item_photos SET sortOrder = ? WHERE id = ? AND itemId = ?`,
+        [sortOrder, Number(p.id), auth.itemId]
+      );
+    } else {
+      const normalizedUrl = toVirtualShopCdnUrl(p.photoUrl.trim());
+      const photoType = p.photoType === "merged" ? "merged" : "closeup";
+      await pool.execute(
+        `INSERT INTO virtual_shop_item_photos (itemId, photoUrl, photoType, caption, sortOrder)
+         VALUES (?, ?, ?, ?, ?)`,
+        [auth.itemId, normalizedUrl, photoType, p.caption ?? null, sortOrder]
+      );
+    }
+  }
+  invalidateVirtualShopCache(auth.shopId);
+  const [freshRowsRaw] = await pool.execute(
+    `SELECT id, itemId, photoUrl, photoType, caption, sortOrder
+     FROM virtual_shop_item_photos
+     WHERE itemId = ?
+     ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
+    [auth.itemId]
+  );
+  const freshRows = (Array.isArray(freshRowsRaw[0]) ? freshRowsRaw[0] : freshRowsRaw) || [];
+  const photos = freshRows.map((r) => ({
+    id: Number(r.id),
+    itemId: Number(r.itemId),
+    photoUrl: toVirtualShopCdnUrl(String(r.photoUrl)),
+    photoType: r.photoType === "merged" ? "merged" : "closeup",
+    caption: r.caption ? String(r.caption) : null,
+    sortOrder: Number(r.sortOrder ?? 0)
+  }));
+  return { ok: true, photos, caseId: auth.caseId };
+}
+function syncTagLabelWithPrice(currentTagLabel, priceType, price, salePrice) {
+  if (!currentTagLabel || !currentTagLabel.trim()) return currentTagLabel;
+  const raw = currentTagLabel.trim();
+  if (priceType === "inquire") {
+    if (/(?:特價\s*)?\$[\d,]+(?:\.\d+)?(?:\/[^\s]+)?/.test(raw)) {
+      return raw.replace(/(?:特價\s*)?\$[\d,]+(?:\.\d+)?(?:\/[^\s]+)?/, "\u67E5\u8A62").slice(0, 120);
+    }
+    if (raw.includes("\u67E5\u8A62")) return raw;
+    return `${raw} \u67E5\u8A62`.slice(0, 120);
+  }
+  const effectiveNum = priceType === "sale" && salePrice != null ? salePrice : price;
+  if (effectiveNum == null || !Number.isFinite(effectiveNum) || effectiveNum <= 0) {
+    return syncTagLabelWithPrice(raw, "inquire", null, null);
+  }
+  const formatted = `$${Math.round(effectiveNum) === effectiveNum ? effectiveNum.toLocaleString() : effectiveNum.toLocaleString()}`;
+  if (/\$[\d,]+(?:\.\d+)?/.test(raw)) {
+    return raw.replace(/\$[\d,]+(?:\.\d+)?/, formatted).slice(0, 120);
+  }
+  if (raw.includes("\u67E5\u8A62")) {
+    return raw.replace("\u67E5\u8A62", formatted).slice(0, 120);
+  }
+  return `${raw} ${formatted}`.slice(0, 120);
+}
+function syncPriceDisplayWithPrice(currentPriceDisplay, priceType, price, salePrice) {
+  if (priceType === "inquire") return null;
+  if (priceType === "sale" && salePrice != null && salePrice > 0) {
+    return `\u7279\u50F9 $${salePrice.toLocaleString()}`;
+  }
+  if (priceType === "fixed" && price != null && price > 0) {
+    const formatted = `$${price.toLocaleString()}`;
+    if (currentPriceDisplay && /\$[\d,]+(?:\.\d+)?/.test(currentPriceDisplay)) {
+      return currentPriceDisplay.replace(/\$[\d,]+(?:\.\d+)?/, formatted).slice(0, 120);
+    }
+    return formatted;
+  }
+  return null;
+}
+async function merchantUpdateVirtualShopItem(params) {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT id, status, priceType, price, salePrice, priceDisplay, tagLabel, isDualPrice
+     FROM virtual_shop_items
+     WHERE id = ?
+     LIMIT 1`,
+    [auth.itemId]
+  );
+  const cur = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!cur) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u8CA8\u54C1" };
+  }
+  let nextStatus = cur.status === "sold" || cur.status === "reserved" ? cur.status : "available";
+  if (params.status) {
+    nextStatus = params.status;
+  }
+  let nextPriceType = cur.priceType === "fixed" || cur.priceType === "sale" || cur.priceType === "dual" ? cur.priceType : "inquire";
+  let nextPrice = cur.price != null ? Number(cur.price) : null;
+  let nextSalePrice = cur.salePrice != null ? Number(cur.salePrice) : null;
+  let nextPriceDisplay = cur.priceDisplay ? String(cur.priceDisplay) : null;
+  let nextTagLabel = cur.tagLabel ? String(cur.tagLabel) : null;
+  let nextIsDualPrice = Number(cur.isDualPrice ?? 0) === 1;
+  const priceChanged = params.priceType !== void 0 || params.price !== void 0 || params.salePrice !== void 0;
+  if (priceChanged) {
+    const requestedType = params.priceType ?? (nextPriceType === "dual" ? "fixed" : nextPriceType);
+    if (requestedType === "inquire") {
+      nextPriceType = "inquire";
+      nextPrice = null;
+      nextSalePrice = null;
+      nextIsDualPrice = false;
+    } else if (requestedType === "fixed") {
+      const pVal = params.price !== void 0 ? params.price : nextPrice;
+      if (pVal == null || !Number.isFinite(pVal) || pVal <= 0) {
+        nextPriceType = "inquire";
+        nextPrice = null;
+        nextSalePrice = null;
+        nextIsDualPrice = false;
+      } else {
+        nextPriceType = "fixed";
+        nextPrice = pVal;
+        nextSalePrice = null;
+        nextIsDualPrice = false;
+      }
+    } else if (requestedType === "sale") {
+      const spVal = params.salePrice !== void 0 ? params.salePrice : nextSalePrice;
+      const pVal = params.price !== void 0 ? params.price : nextPrice;
+      if (spVal == null || !Number.isFinite(spVal) || spVal <= 0) {
+        return { ok: false, code: "BAD_REQUEST", message: "\u8ACB\u8F38\u5165\u6709\u6548\u7684\u7279\u50F9\u91D1\u984D" };
+      }
+      nextPriceType = "sale";
+      nextSalePrice = spVal;
+      nextPrice = pVal != null && Number.isFinite(pVal) && pVal > 0 ? pVal : null;
+      nextIsDualPrice = false;
+    }
+    nextPriceDisplay = syncPriceDisplayWithPrice(
+      nextPriceDisplay,
+      nextPriceType,
+      nextPrice,
+      nextSalePrice
+    );
+    nextTagLabel = syncTagLabelWithPrice(
+      nextTagLabel,
+      nextPriceType,
+      nextPrice,
+      nextSalePrice
+    );
+  }
+  await pool.execute(
+    `UPDATE virtual_shop_items
+     SET status = ?,
+         priceType = ?,
+         price = ?,
+         salePrice = ?,
+         priceDisplay = ?,
+         tagLabel = ?,
+         isDualPrice = ?
+     WHERE id = ?`,
+    [
+      nextStatus,
+      nextPriceType,
+      nextPrice,
+      nextSalePrice,
+      nextPriceDisplay,
+      nextTagLabel,
+      nextIsDualPrice ? 1 : 0,
+      auth.itemId
+    ]
+  );
+  invalidateVirtualShopCache(auth.shopId);
+  return {
+    ok: true,
+    item: {
+      id: auth.itemId,
+      status: nextStatus,
+      priceType: nextPriceType,
+      price: nextPrice,
+      salePrice: nextSalePrice,
+      priceDisplay: nextPriceDisplay,
+      tagLabel: nextTagLabel,
+      isDualPrice: nextIsDualPrice
+    }
+  };
+}
+var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES;
+var init_virtualShop = __esm({
+  "server/virtualShop.ts"() {
+    "use strict";
+    init_db();
+    init_storage();
+    VIRTUAL_SHOP_CATEGORIES = [
+      "\u73FE\u4EE3\u5E63",
+      "\u6A5F\u5236\u5E63",
+      "\u4E2D\u6E2F\u6FB3\u7D19\u5E63",
+      "\u5916\u570B\u786C\u5E63\u7D19\u5E63",
+      "\u9F8D\u73E0\u5361\u724C",
+      "Pokemon\u5361\u724C",
+      "\u5176\u4ED6\u985E\u5225\u5361\u724C",
+      "\u4E2D\u6E2F\u6FB3\u7D00\u5FF5\u9214"
+    ];
+    DEFAULT_STOCK_NOTICE = "\u6240\u6709\u8CA8\u54C1\u4EE5\u5E97\u5167\u5B58\u8CA8\u70BA\u6E96\uFF0C\u4F86\u5E97\u524D\u8ACB\u5148\u7DB2\u4E0A\u67E5\u8A62\u78BA\u8A8D\u3002";
+    MEMBER_LEVEL_RANK = {
+      bronze: 1,
+      silver: 2,
+      gold: 3,
+      vip: 4
+    };
+    _tablesEnsured = false;
+    VIRTUAL_SHOP_CACHE_CONTROL = "public, max-age=31536000, immutable";
+    SHOP_CACHE_TTL_MS = 6e4;
+    _shopCasesCache = /* @__PURE__ */ new Map();
+    _caseDetailsCache = /* @__PURE__ */ new Map();
+    _itemDetailCache = /* @__PURE__ */ new Map();
+    ALLOWED_PHOTO_MIME_EXT = {
+      "image/jpeg": { ext: "jpg", mime: "image/jpeg" },
+      "image/jpg": { ext: "jpg", mime: "image/jpeg" },
+      "image/png": { ext: "png", mime: "image/png" },
+      "image/webp": { ext: "webp", mime: "image/webp" }
+    };
+    MAX_UPLOAD_PHOTO_BYTES = 20 * 1024 * 1024;
+  }
+});
+
 // server/backup.ts
 var backup_exports = {};
 __export(backup_exports, {
@@ -13916,7 +15591,7 @@ var init_context = __esm({
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { drizzle as drizzle2 } from "drizzle-orm/mysql2";
 import { createPool as createPool2 } from "mysql2/promise";
-import path4 from "path";
+import path5 from "path";
 import express2 from "express";
 import helmet from "helmet";
 import compression from "compression";
@@ -16684,10 +18359,11 @@ var appRouter = router({
       monthlyVideoQuota: z2.number().int().min(0).max(1e3).optional(),
       maxVideoSeconds: z2.number().int().min(1).max(3600).optional(),
       fbRefreshPreviewEnabled: z2.number().int().min(0).max(1).optional(),
-      allowBroadcastAll: z2.number().int().min(0).max(1).optional()
+      allowBroadcastAll: z2.number().int().min(0).max(1).optional(),
+      virtualShopEnabled: z2.number().int().min(0).max(1).optional()
     })).mutation(async ({ input, ctx }) => {
       if (ctx.user.role !== "admin") throw new TRPCError3({ code: "FORBIDDEN" });
-      const { userId, memberLevel, isBanned, monthlyVideoQuota, maxVideoSeconds, fbRefreshPreviewEnabled, allowBroadcastAll, ...profileData } = input;
+      const { userId, memberLevel, isBanned, monthlyVideoQuota, maxVideoSeconds, fbRefreshPreviewEnabled, allowBroadcastAll, virtualShopEnabled, ...profileData } = input;
       const userUpdate = { ...profileData };
       if (isBanned !== void 0) userUpdate.isBanned = isBanned;
       if (monthlyVideoQuota !== void 0) userUpdate.monthlyVideoQuota = monthlyVideoQuota;
@@ -16707,6 +18383,10 @@ var appRouter = router({
       if (allowBroadcastAll !== void 0) {
         const ok = await adminSetMerchantBroadcastAll(userId, allowBroadcastAll);
         if (!ok) throw new TRPCError3({ code: "INTERNAL_SERVER_ERROR", message: "\u66F4\u65B0\u5168\u7AD9\u5EE3\u64AD\u8A2D\u5B9A\u5931\u6557" });
+      }
+      if (virtualShopEnabled !== void 0) {
+        const { adminSetMerchantVirtualShopEnabled: adminSetMerchantVirtualShopEnabled2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+        await adminSetMerchantVirtualShopEnabled2(userId, virtualShopEnabled);
       }
       return { success: true };
     }),
@@ -28610,7 +30290,189 @@ EXAMPLE OUTPUT (exact format):
         return disconnectCardFbPage2(input.mode === "admin" ? 0 : ctx.user.id);
       })
     });
-  })()
+  })(),
+  // ─── 虛擬商店（Virtual Shop）──────────────────────────────────────────────
+  virtualShop: router({
+    getShopStatusByMerchant: publicProcedure.input(z2.object({ merchantUserId: z2.number().int().positive() })).query(async ({ input }) => {
+      const { getVirtualShopStatusForMerchant: getVirtualShopStatusForMerchant2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      return getVirtualShopStatusForMerchant2(input.merchantUserId);
+    }),
+    listAccessibleShops: protectedProcedure.query(async ({ ctx }) => {
+      const { listAccessibleVirtualShops: listAccessibleVirtualShops2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      return listAccessibleVirtualShops2({
+        id: ctx.user.id,
+        role: ctx.user.role,
+        memberLevel: ctx.user.memberLevel ?? "bronze"
+      });
+    }),
+    getShopData: protectedProcedure.input(z2.object({ merchantUserId: z2.number().int().positive().optional() }).optional()).query(async ({ input, ctx }) => {
+      const { getVirtualShopFullData: getVirtualShopFullData2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await getVirtualShopFullData2({
+        merchantUserId: input?.merchantUserId,
+        user: {
+          id: ctx.user.id,
+          role: ctx.user.role,
+          memberLevel: ctx.user.memberLevel ?? "bronze"
+        },
+        lightweight: true
+      });
+      if (!res.ok) {
+        throw new TRPCError3({
+          code: res.code === "FORBIDDEN" ? "FORBIDDEN" : "NOT_FOUND",
+          message: res.message
+        });
+      }
+      return { shop: res.shop, cases: res.cases, unassignedItems: res.unassignedItems };
+    }),
+    getCaseItemDetails: protectedProcedure.input(z2.object({ caseId: z2.number().int().positive() })).query(async ({ input, ctx }) => {
+      const { getVirtualShopCaseDetails: getVirtualShopCaseDetails2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await getVirtualShopCaseDetails2({
+        caseId: input.caseId,
+        user: {
+          id: ctx.user.id,
+          role: ctx.user.role,
+          memberLevel: ctx.user.memberLevel ?? "bronze"
+        }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({
+          code: res.code === "FORBIDDEN" ? "FORBIDDEN" : "NOT_FOUND",
+          message: res.message
+        });
+      }
+      return res.details;
+    }),
+    getItemDetail: protectedProcedure.input(z2.object({ itemId: z2.number().int().positive() })).query(async ({ input, ctx }) => {
+      const { getVirtualShopItemDetail: getVirtualShopItemDetail2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await getVirtualShopItemDetail2({
+        itemId: input.itemId,
+        user: {
+          id: ctx.user.id,
+          role: ctx.user.role,
+          memberLevel: ctx.user.memberLevel ?? "bronze"
+        }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({
+          code: res.code === "FORBIDDEN" ? "FORBIDDEN" : "NOT_FOUND",
+          message: res.message
+        });
+      }
+      return res.detail;
+    }),
+    adminListShops: adminProcedure.query(async () => {
+      const { listAllVirtualShops: listAllVirtualShops2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      return listAllVirtualShops2();
+    }),
+    adminSetMerchantShop: adminProcedure.input(z2.object({
+      merchantUserId: z2.number().int().positive(),
+      enabled: z2.boolean(),
+      accessMode: z2.enum(["all_members", "whitelist", "min_level"]).optional(),
+      minMemberLevel: z2.enum(["bronze", "silver", "gold", "vip"]).nullable().optional(),
+      allowedUserIds: z2.array(z2.number().int().positive()).optional(),
+      whatsapp: z2.string().max(40).nullable().optional(),
+      messengerUrl: z2.string().max(500).nullable().optional(),
+      introVideoUrl: z2.string().max(500).nullable().optional(),
+      introPosterUrl: z2.string().max(500).nullable().optional()
+    })).mutation(async ({ input }) => {
+      const { adminSetMerchantVirtualShopEnabled: adminSetMerchantVirtualShopEnabled2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      await adminSetMerchantVirtualShopEnabled2(input.merchantUserId, input.enabled, {
+        accessMode: input.accessMode,
+        minMemberLevel: input.minMemberLevel,
+        allowedUserIds: input.allowedUserIds,
+        whatsapp: input.whatsapp,
+        messengerUrl: input.messengerUrl,
+        introVideoUrl: input.introVideoUrl,
+        introPosterUrl: input.introPosterUrl
+      });
+      return { success: true };
+    }),
+    adminUpdateItem: adminProcedure.input(z2.object({
+      itemId: z2.number().int().positive(),
+      name: z2.string().min(1).max(255).optional(),
+      category: z2.string().min(1).max(64).optional(),
+      priceType: z2.enum(["fixed", "sale", "inquire", "dual"]).optional(),
+      price: z2.number().nonnegative().nullable().optional(),
+      salePrice: z2.number().nonnegative().nullable().optional(),
+      priceDisplay: z2.string().max(120).nullable().optional(),
+      isMerged: z2.boolean().optional(),
+      isDualPrice: z2.boolean().optional(),
+      status: z2.enum(["available", "reserved", "sold"]).optional(),
+      dotX: z2.number().min(0).max(100).optional(),
+      dotY: z2.number().min(0).max(100).optional(),
+      boxX: z2.number().min(0).max(100).nullable().optional(),
+      boxY: z2.number().min(0).max(100).nullable().optional(),
+      boxW: z2.number().min(0).max(100).nullable().optional(),
+      boxH: z2.number().min(0).max(100).nullable().optional(),
+      infoText: z2.string().max(4e3).nullable().optional()
+    })).mutation(async ({ input }) => {
+      const { itemId, ...patch } = input;
+      const { adminUpdateVirtualShopItem: adminUpdateVirtualShopItem2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await adminUpdateVirtualShopItem2(itemId, patch);
+      if (!res.ok) {
+        throw new TRPCError3({ code: "BAD_REQUEST", message: res.error });
+      }
+      return res;
+    }),
+    uploadItemPhoto: protectedProcedure.input(z2.object({
+      itemId: z2.number().int().positive(),
+      base64Data: z2.string().min(1),
+      mimeType: z2.string().min(1).max(64)
+    })).mutation(async ({ input, ctx }) => {
+      const { uploadVirtualShopItemPhoto: uploadVirtualShopItemPhoto2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await uploadVirtualShopItemPhoto2({
+        itemId: input.itemId,
+        base64Data: input.base64Data,
+        mimeType: input.mimeType,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { photoUrl: res.photoUrl, bytes: res.bytes };
+    }),
+    saveItemPhotos: protectedProcedure.input(z2.object({
+      itemId: z2.number().int().positive(),
+      photos: z2.array(z2.object({
+        id: z2.number().int().positive().nullable().optional(),
+        photoUrl: z2.string().min(1).max(500),
+        photoType: z2.enum(["merged", "closeup"]).optional(),
+        caption: z2.string().max(200).nullable().optional()
+      })).max(30)
+    })).mutation(async ({ input, ctx }) => {
+      const { saveVirtualShopItemPhotos: saveVirtualShopItemPhotos2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await saveVirtualShopItemPhotos2({
+        itemId: input.itemId,
+        photos: input.photos,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { photos: res.photos, caseId: res.caseId };
+    }),
+    merchantUpdateItem: protectedProcedure.input(z2.object({
+      itemId: z2.number().int().positive(),
+      status: z2.enum(["available", "reserved", "sold"]).optional(),
+      priceType: z2.enum(["fixed", "sale", "inquire"]).optional(),
+      price: z2.number().nonnegative().nullable().optional(),
+      salePrice: z2.number().nonnegative().nullable().optional()
+    })).mutation(async ({ input, ctx }) => {
+      const { merchantUpdateVirtualShopItem: merchantUpdateVirtualShopItem2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await merchantUpdateVirtualShopItem2({
+        itemId: input.itemId,
+        status: input.status,
+        priceType: input.priceType,
+        price: input.price,
+        salePrice: input.salePrice,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { item: res.item };
+    })
+  })
 });
 function normaliseArr(rows) {
   if (Array.isArray(rows) && Array.isArray(rows[0])) return rows[0];
@@ -29230,34 +31092,34 @@ init_context();
 
 // server/_core/vite.ts
 import express from "express";
-import fs2 from "fs";
+import fs3 from "fs";
 import { nanoid } from "nanoid";
-import path3 from "path";
+import path4 from "path";
 import { createServer as createViteServer } from "vite";
 
 // vite.config.ts
 import { jsxLocPlugin } from "@builder.io/vite-plugin-jsx-loc";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import fs from "node:fs";
-import path2 from "node:path";
+import fs2 from "node:fs";
+import path3 from "node:path";
 import { defineConfig } from "vite";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 var PROJECT_ROOT = import.meta.dirname;
-var LOG_DIR = path2.join(PROJECT_ROOT, ".manus-logs");
+var LOG_DIR = path3.join(PROJECT_ROOT, ".manus-logs");
 var MAX_LOG_SIZE_BYTES = 1 * 1024 * 1024;
 var TRIM_TARGET_BYTES = Math.floor(MAX_LOG_SIZE_BYTES * 0.6);
 function ensureLogDir() {
-  if (!fs.existsSync(LOG_DIR)) {
-    fs.mkdirSync(LOG_DIR, { recursive: true });
+  if (!fs2.existsSync(LOG_DIR)) {
+    fs2.mkdirSync(LOG_DIR, { recursive: true });
   }
 }
 function trimLogFile(logPath, maxSize) {
   try {
-    if (!fs.existsSync(logPath) || fs.statSync(logPath).size <= maxSize) {
+    if (!fs2.existsSync(logPath) || fs2.statSync(logPath).size <= maxSize) {
       return;
     }
-    const lines = fs.readFileSync(logPath, "utf-8").split("\n");
+    const lines = fs2.readFileSync(logPath, "utf-8").split("\n");
     const keptLines = [];
     let keptBytes = 0;
     const targetSize = TRIM_TARGET_BYTES;
@@ -29268,19 +31130,19 @@ function trimLogFile(logPath, maxSize) {
       keptLines.unshift(lines[i]);
       keptBytes += lineBytes;
     }
-    fs.writeFileSync(logPath, keptLines.join("\n"), "utf-8");
+    fs2.writeFileSync(logPath, keptLines.join("\n"), "utf-8");
   } catch {
   }
 }
 function writeToLogFile(source, entries) {
   if (entries.length === 0) return;
   ensureLogDir();
-  const logPath = path2.join(LOG_DIR, `${source}.log`);
+  const logPath = path3.join(LOG_DIR, `${source}.log`);
   const lines = entries.map((entry) => {
     const ts = (/* @__PURE__ */ new Date()).toISOString();
     return `[${ts}] ${JSON.stringify(entry)}`;
   });
-  fs.appendFileSync(logPath, `${lines.join("\n")}
+  fs2.appendFileSync(logPath, `${lines.join("\n")}
 `, "utf-8");
   trimLogFile(logPath, MAX_LOG_SIZE_BYTES);
 }
@@ -29356,16 +31218,16 @@ var vite_config_default = defineConfig({
   plugins,
   resolve: {
     alias: {
-      "@": path2.resolve(import.meta.dirname, "client", "src"),
-      "@shared": path2.resolve(import.meta.dirname, "shared"),
-      "@assets": path2.resolve(import.meta.dirname, "attached_assets")
+      "@": path3.resolve(import.meta.dirname, "client", "src"),
+      "@shared": path3.resolve(import.meta.dirname, "shared"),
+      "@assets": path3.resolve(import.meta.dirname, "attached_assets")
     }
   },
-  envDir: path2.resolve(import.meta.dirname),
-  root: path2.resolve(import.meta.dirname, "client"),
-  publicDir: path2.resolve(import.meta.dirname, "client", "public"),
+  envDir: path3.resolve(import.meta.dirname),
+  root: path3.resolve(import.meta.dirname, "client"),
+  publicDir: path3.resolve(import.meta.dirname, "client", "public"),
   build: {
-    outDir: path2.resolve(import.meta.dirname, "dist/public"),
+    outDir: path3.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true
   },
   server: {
@@ -30389,13 +32251,13 @@ async function setupVite(app, server) {
   app.use("*", async (req, res, next) => {
     const url = req.originalUrl;
     try {
-      const clientTemplate = path3.resolve(
+      const clientTemplate = path4.resolve(
         import.meta.dirname,
         "../..",
         "client",
         "index.html"
       );
-      let template = await fs2.promises.readFile(clientTemplate, "utf-8");
+      let template = await fs3.promises.readFile(clientTemplate, "utf-8");
       template = template.replace(
         `src="/src/main.tsx"`,
         `src="/src/main.tsx?v=${nanoid()}"`
@@ -30425,16 +32287,16 @@ async function setupVite(app, server) {
 }
 function serveStatic(app) {
   const possiblePaths = [
-    path3.resolve(import.meta.dirname, "public"),
+    path4.resolve(import.meta.dirname, "public"),
     // Relative to dist/index.js
-    path3.resolve(process.cwd(), "dist", "public"),
+    path4.resolve(process.cwd(), "dist", "public"),
     // Relative to project root
-    path3.resolve(process.cwd(), "public")
+    path4.resolve(process.cwd(), "public")
   ];
   let distPath = "";
   for (const p of possiblePaths) {
     console.log(`[Static] Checking path: ${p}`);
-    if (fs2.existsSync(p) && fs2.existsSync(path3.join(p, "index.html"))) {
+    if (fs3.existsSync(p) && fs3.existsSync(path4.join(p, "index.html"))) {
       distPath = p;
       console.log(`[Static] Found valid public directory at: ${distPath}`);
       break;
@@ -30447,8 +32309,8 @@ function serveStatic(app) {
     );
   }
   app.get("/robots.txt", (req, res) => {
-    const robotsPath = path3.resolve(distPath, "robots.txt");
-    if (!fs2.existsSync(robotsPath)) {
+    const robotsPath = path4.resolve(distPath, "robots.txt");
+    if (!fs3.existsSync(robotsPath)) {
       const defaultRobots = "User-agent: *\nAllow: /\n";
       const buf = Buffer.from(defaultRobots, "utf-8");
       const rangeHeader2 = req.headers.range;
@@ -30478,7 +32340,7 @@ function serveStatic(app) {
       }).end(buf);
       return;
     }
-    const content = fs2.readFileSync(robotsPath);
+    const content = fs3.readFileSync(robotsPath);
     const rangeHeader = req.headers.range;
     if (rangeHeader) {
       const match = rangeHeader.match(/bytes=(\d+)-(\d*)/);
@@ -30507,7 +32369,7 @@ function serveStatic(app) {
     res.write(content);
     res.end();
   });
-  app.use("/assets", express.static(path3.join(distPath, "assets"), {
+  app.use("/assets", express.static(path4.join(distPath, "assets"), {
     maxAge: "1y",
     immutable: true,
     etag: false,
@@ -30518,8 +32380,8 @@ function serveStatic(app) {
     if (req.path.startsWith("/api")) {
       return next();
     }
-    const indexPath = path3.resolve(distPath, "index.html");
-    if (!fs2.existsSync(indexPath)) {
+    const indexPath = path4.resolve(distPath, "index.html");
+    if (!fs3.existsSync(indexPath)) {
       console.error(`[Static] index.html not found at: ${indexPath}`);
       res.status(500).send("Server error: index.html not found");
       return;
@@ -30542,7 +32404,7 @@ function serveStatic(app) {
     };
     const base = `${protocol}://${host}`;
     const cleanPath = req.path.split("?")[0].replace(/\/+$/, "") || "/";
-    let html = await fs2.promises.readFile(indexPath, "utf-8");
+    let html = await fs3.promises.readFile(indexPath, "utf-8");
     const ogHtml = await injectOgMeta(html, cleanPath, protocol, host) ?? await injectProductOgMeta(html, cleanPath, protocol, host) ?? await injectCollectionPostOgMeta(html, cleanPath, protocol, host) ?? await injectGuideArticleMeta(html, cleanPath, protocol, host) ?? await injectCardZzzzOgMeta(html, cleanPath, protocol, host) ?? await injectGroupAuctionItemOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectGalleryOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectCardMarketListingOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectCardMarketWTBOgMeta(html, cleanPath, req.query, protocol, host) ?? injectCardMarketBrowseOgMeta(html, cleanPath, req.query, protocol, host) ?? injectStaticPageMeta(html, cleanPath, base);
     const indexedHtml = applyIndexingPolicy(ogHtml ?? html, cleanPath);
     if (ogHtml || indexedHtml !== html) {
@@ -31468,6 +33330,12 @@ async function bootstrapMissingColumns() {
       "Added allowBroadcastAll to merchant_settings"
     );
   }
+  try {
+    const { ensureVirtualShopTables: ensureVirtualShopTables2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+    await ensureVirtualShopTables2();
+  } catch (err) {
+    console.error("[Bootstrap] ensureVirtualShopTables failed:", err?.message);
+  }
   await alter(`CREATE TABLE IF NOT EXISTS \`groupAuctionRounds\` (
     \`id\` int NOT NULL AUTO_INCREMENT,
     \`merchantUserId\` int NOT NULL,
@@ -31641,7 +33509,7 @@ async function runMigrations() {
       multipleStatements: true
     });
     const db = drizzle2(pool);
-    const migrationsFolder = path4.resolve(process.cwd(), "drizzle");
+    const migrationsFolder = path5.resolve(process.cwd(), "drizzle");
     console.log("[Migration] Running migrations from:", migrationsFolder);
     await migrate(db, { migrationsFolder });
     console.log("[Migration] Migrations completed successfully");
@@ -32679,6 +34547,81 @@ Output ONLY the JSON, nothing else.`;
       res.send(buf);
     } catch {
       res.status(502).send("Fetch failed");
+    }
+  });
+  const VS_MEDIA_LRU_MAX_BYTES = 40 * 1024 * 1024;
+  const vsMediaLru = /* @__PURE__ */ new Map();
+  let vsMediaLruBytes = 0;
+  const vsMediaPutLru = (key, entry) => {
+    if (entry.buf.length > 4 * 1024 * 1024) return;
+    if (vsMediaLru.has(key)) {
+      vsMediaLruBytes -= vsMediaLru.get(key).buf.length;
+      vsMediaLru.delete(key);
+    }
+    while (vsMediaLruBytes + entry.buf.length > VS_MEDIA_LRU_MAX_BYTES && vsMediaLru.size > 0) {
+      const oldestKey = vsMediaLru.keys().next().value;
+      if (!oldestKey) break;
+      vsMediaLruBytes -= vsMediaLru.get(oldestKey).buf.length;
+      vsMediaLru.delete(oldestKey);
+    }
+    vsMediaLru.set(key, entry);
+    vsMediaLruBytes += entry.buf.length;
+  };
+  app.get(/^\/vs-media\/(virtual-shop\/.+\.(?:webp|jpg|jpeg|png))$/i, async (req, res) => {
+    const rawKey = req.params[0] || "";
+    if (!rawKey || rawKey.includes("..") || rawKey.includes("\\") || /[\x00-\x1f]/.test(rawKey)) {
+      res.status(400).send("Invalid media key");
+      return;
+    }
+    const bucket = (process.env.S3_BUCKET || "").trim();
+    if (!bucket) {
+      res.status(503).send("Storage not configured");
+      return;
+    }
+    const setImmutableHeaders = (contentType, etag, byteLength) => {
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Content-Length", String(byteLength));
+      res.setHeader("ETag", etag);
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("CDN-Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("Cloudflare-CDN-Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+    };
+    const cached2 = vsMediaLru.get(rawKey);
+    if (cached2) {
+      vsMediaLru.delete(rawKey);
+      vsMediaLru.set(rawKey, cached2);
+      setImmutableHeaders(cached2.contentType, cached2.etag, cached2.buf.length);
+      if (req.headers["if-none-match"] === cached2.etag) {
+        res.status(304).end();
+        return;
+      }
+      res.status(200).send(cached2.buf);
+      return;
+    }
+    const endpoint = (process.env.S3_ENDPOINT || "").trim();
+    const encodedKey = rawKey.split("/").map(encodeURIComponent).join("/");
+    const upstreamUrl = endpoint && !endpoint.includes("amazonaws.com") ? `${endpoint.replace(/\/+$/, "")}/${bucket}/${encodedKey}` : `https://${bucket}.s3.ap-southeast-1.amazonaws.com/${encodedKey}`;
+    try {
+      const upstream = await fetch(upstreamUrl);
+      if (!upstream.ok) {
+        res.status(upstream.status === 404 ? 404 : 502).send("Media not found");
+        return;
+      }
+      const ext = rawKey.split(".").pop()?.toLowerCase();
+      const fallbackCt = ext === "webp" ? "image/webp" : ext === "png" ? "image/png" : "image/jpeg";
+      const contentType = upstream.headers.get("content-type") || fallbackCt;
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      const etag = upstream.headers.get("etag") || `"vs-${buf.length}-${rawKey.slice(-16)}"`;
+      vsMediaPutLru(rawKey, { buf, contentType, etag });
+      setImmutableHeaders(contentType, etag, buf.length);
+      if (req.headers["if-none-match"] === etag) {
+        res.status(304).end();
+        return;
+      }
+      res.status(200).send(buf);
+    } catch {
+      res.status(502).send("Upstream fetch failed");
     }
   });
   app.use(

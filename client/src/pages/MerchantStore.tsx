@@ -659,6 +659,7 @@ function AuctionImageOverlay({ endTime }: { endTime: Date | string }) {
 
 export default function MerchantStore() {
   const { user } = useAuth();
+  const [, navigate] = useLocation();
   const params = useParams<{ userId: string }>();
   const userId = parseInt(params.userId ?? "0", 10);
 
@@ -708,6 +709,10 @@ export default function MerchantStore() {
   );
   const { data: publicGalleries = [] } = trpc.productGalleries.listPublicByMerchant.useQuery(
     { merchantId: userId },
+    { enabled: userId > 0 }
+  );
+  const { data: virtualShopStatus } = trpc.virtualShop.getShopStatusByMerchant.useQuery(
+    { merchantUserId: userId },
     { enabled: userId > 0 }
   );
 
@@ -943,6 +948,28 @@ export default function MerchantStore() {
                     </span>
                   ))}
                 </div>
+              )}
+
+              {virtualShopStatus?.enabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = `/virtual-store/${userId}`;
+                    if (!user) {
+                      toast.info("請先登入會員以進入虛擬商店", { className: "bb-toast-info", duration: 4000 });
+                      navigate(`/login?from=${encodeURIComponent(target)}`);
+                      return;
+                    }
+                    navigate(target);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold text-white bg-gradient-to-r from-slate-800 via-slate-900 to-pink-900 hover:opacity-95 shadow-sm transition-all cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <Store className="w-4 h-4 text-pink-300 shrink-0" />
+                    <span>進入「{sanitizeUserText(merchant.merchantName)}」虛擬商店</span>
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-pink-200 shrink-0" />
+                </button>
               )}
 
               {/* 專場 tabs — 進行中 / 往屆（永遠顯示兩個 tab） */}

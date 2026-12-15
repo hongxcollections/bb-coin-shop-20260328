@@ -1,0 +1,2076 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { getRawPool } from "./db";
+import { storagePut } from "./storage";
+
+export const VIRTUAL_SHOP_CATEGORIES = [
+  "現代幣",
+  "機制幣",
+  "中港澳紙幣",
+  "外國硬幣紙幣",
+  "龍珠卡牌",
+  "Pokemon卡牌",
+  "其他類別卡牌",
+  "中港澳紀念鈔",
+] as const;
+
+export type VirtualShopCategory = (typeof VIRTUAL_SHOP_CATEGORIES)[number];
+export type VirtualShopAccessMode = "all_members" | "whitelist" | "min_level";
+export type VirtualShopPriceType = "fixed" | "sale" | "inquire" | "dual";
+export type VirtualShopItemStatus = "available" | "reserved" | "sold";
+export type VirtualShopPhotoType = "merged" | "closeup";
+
+export const DEFAULT_STOCK_NOTICE =
+  "所有貨品以店內存貨為準，來店前請先網上查詢確認。";
+
+const MEMBER_LEVEL_RANK: Record<string, number> = {
+  bronze: 1,
+  silver: 2,
+  gold: 3,
+  vip: 4,
+};
+
+export interface VirtualShopRecord {
+  id: number;
+  merchantUserId: number;
+  shopName: string;
+  enabled: boolean;
+  accessMode: VirtualShopAccessMode;
+  minMemberLevel: string | null;
+  allowedUserIds: number[];
+  introVideoUrl: string | null;
+  introPosterUrl: string | null;
+  whatsapp: string | null;
+  messengerUrl: string | null;
+  stockNotice: string;
+}
+
+export interface VirtualShopPhotoRecord {
+  id: number;
+  itemId: number;
+  photoUrl: string;
+  photoType: VirtualShopPhotoType;
+  caption: string | null;
+  sortOrder: number;
+}
+
+export interface VirtualShopItemRecord {
+  id: number;
+  shopId: number;
+  caseId: number | null;
+  itemCode: string;
+  itemNumber: number;
+  name: string;
+  tagLabel: string | null;
+  category: string;
+  priceType: VirtualShopPriceType;
+  price: number | null;
+  salePrice: number | null;
+  priceDisplay: string | null;
+  isMerged: boolean;
+  isDualPrice: boolean;
+  status: VirtualShopItemStatus;
+  dotX: number;
+  dotY: number;
+  boxX: number | null;
+  boxY: number | null;
+  boxW: number | null;
+  boxH: number | null;
+  infoText: string | null;
+  sortOrder: number;
+  photos: VirtualShopPhotoRecord[];
+}
+
+export interface VirtualShopCaseRecord {
+  id: number;
+  shopId: number;
+  caseCode: string;
+  title: string;
+  sortOrder: number;
+  wideImageUrl: string;
+  wideImageWidth: number | null;
+  wideImageHeight: number | null;
+  items: VirtualShopItemRecord[];
+}
+
+let _tablesEnsured = false;
+
+export async function ensureVirtualShopTables(): Promise<void> {
+  if (_tablesEnsured) return;
+  const pool = await getRawPool();
+
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shops (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      merchantUserId INT NOT NULL,
+      shopName VARCHAR(120) NOT NULL,
+      enabled TINYINT(1) NOT NULL DEFAULT 0,
+      accessMode ENUM('all_members','whitelist','min_level') NOT NULL DEFAULT 'all_members',
+      minMemberLevel VARCHAR(20) NULL,
+      allowedUserIdsJson TEXT NULL,
+      introVideoUrl VARCHAR(500) NULL,
+      introPosterUrl VARCHAR(500) NULL,
+      whatsapp VARCHAR(40) NULL,
+      messengerUrl VARCHAR(500) NULL,
+      stockNotice VARCHAR(300) NOT NULL DEFAULT '所有貨品以店內存貨為準，來店前請先網上查詢確認。',
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_virtual_shops_merchant (merchantUserId)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_cases (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      caseCode VARCHAR(64) NOT NULL,
+      title VARCHAR(160) NOT NULL,
+      sortOrder INT NOT NULL DEFAULT 0,
+      wideImageUrl VARCHAR(500) NOT NULL,
+      wideImageWidth INT NULL,
+      wideImageHeight INT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_vsc_shop_code (shopId, caseCode),
+      KEY idx_vsc_shop_sort (shopId, sortOrder)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_items (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      caseId INT NULL,
+      itemCode VARCHAR(64) NOT NULL,
+      itemNumber INT NOT NULL DEFAULT 1,
+      name VARCHAR(255) NOT NULL,
+      category VARCHAR(64) NOT NULL DEFAULT '現代幣',
+      priceType ENUM('fixed','sale','inquire','dual') NOT NULL DEFAULT 'inquire',
+      price DECIMAL(12,2) NULL,
+      salePrice DECIMAL(12,2) NULL,
+      priceDisplay VARCHAR(120) NULL,
+      isMerged TINYINT(1) NOT NULL DEFAULT 0,
+      isDualPrice TINYINT(1) NOT NULL DEFAULT 0,
+      status ENUM('available','reserved','sold') NOT NULL DEFAULT 'available',
+      dotX DECIMAL(6,3) NOT NULL DEFAULT 50.000,
+      dotY DECIMAL(6,3) NOT NULL DEFAULT 50.000,
+      boxX DECIMAL(6,3) NULL,
+      boxY DECIMAL(6,3) NULL,
+      boxW DECIMAL(6,3) NULL,
+      boxH DECIMAL(6,3) NULL,
+      infoText TEXT NULL,
+      sortOrder INT NOT NULL DEFAULT 0,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_vsi_shop_code (shopId, itemCode),
+      KEY idx_vsi_shop_case (shopId, caseId, sortOrder),
+      KEY idx_vsi_category (shopId, category)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  // Ensure caseId is nullable & unique key on (shopId, itemCode) exists on pre-existing UAT tables
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items MODIFY COLUMN caseId INT NULL`);
+  } catch { /* ignore if already nullable */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD UNIQUE KEY uq_vsi_shop_code (shopId, itemCode)`);
+  } catch { /* ignore if index already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN tagLabel VARCHAR(120) NULL AFTER name`);
+  } catch { /* ignore if column already exists */ }
+
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_item_photos (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      itemId INT NOT NULL,
+      photoUrl VARCHAR(500) NOT NULL,
+      photoType ENUM('merged','closeup') NOT NULL DEFAULT 'closeup',
+      caption VARCHAR(200) NULL,
+      sortOrder INT NOT NULL DEFAULT 0,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_vsip_item_sort (itemId, photoType, sortOrder)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  _tablesEnsured = true;
+
+  // Ensure the flagship merchant ("大BB錢幣店") has an enabled virtual_shops row by default (no fake items)
+  try {
+    const [mRows]: any = await pool.execute(
+      `SELECT userId, merchantName, whatsapp, facebook
+       FROM merchantApplications
+       WHERE status = 'approved' AND (merchantName LIKE '%大BB%' OR merchantName LIKE '%BB%')
+       ORDER BY id ASC
+       LIMIT 1`
+    );
+    const list = Array.isArray(mRows[0]) ? mRows[0] : mRows;
+    const flagship = list?.[0];
+    if (flagship?.userId) {
+      await pool.execute(
+        `INSERT IGNORE INTO virtual_shops
+           (merchantUserId, shopName, enabled, accessMode, whatsapp, messengerUrl, stockNotice)
+         VALUES (?, ?, 1, 'all_members', ?, ?, ?)`,
+        [
+          Number(flagship.userId),
+          String(flagship.merchantName || "大BB錢幣店"),
+          flagship.whatsapp ? String(flagship.whatsapp) : null,
+          flagship.facebook ? String(flagship.facebook) : null,
+          DEFAULT_STOCK_NOTICE,
+        ]
+      );
+      // Idempotent initial snapshot seed (only runs when flagship shop has 0 cases yet; never overwrites existing data)
+      const [shopRows]: any = await pool.execute(
+        `SELECT id FROM virtual_shops WHERE merchantUserId = ? LIMIT 1`,
+        [Number(flagship.userId)]
+      );
+      const shopList = Array.isArray(shopRows[0]) ? shopRows[0] : shopRows;
+      const flagshipShopId = Number(shopList?.[0]?.id || 0);
+      if (flagshipShopId > 0) {
+        await seedVirtualShopSnapshotIfEmpty(pool, flagshipShopId);
+      }
+    }
+  } catch (err) {
+    console.warn("[VirtualShop] Default flagship shop seed skipped:", (err as Error)?.message);
+  }
+}
+
+async function seedVirtualShopSnapshotIfEmpty(pool: any, shopId: number): Promise<void> {
+  const [cntRows]: any = await pool.execute(
+    `SELECT COUNT(*) AS cnt FROM virtual_shop_cases WHERE shopId = ?`,
+    [shopId]
+  );
+  const cntList = Array.isArray(cntRows[0]) ? cntRows[0] : cntRows;
+  if (Number(cntList?.[0]?.cnt || 0) > 0) {
+    return; // Already seeded — 100% idempotent no-op
+  }
+
+  const candidatePaths = [
+    path.resolve(process.cwd(), "dist/virtual-shop-seed-snapshot.json"),
+    path.resolve(process.cwd(), "server/virtual-shop-seed-snapshot.json"),
+  ];
+  const snapshotPath = candidatePaths.find((p) => fs.existsSync(p));
+  if (!snapshotPath) {
+    console.warn("[VirtualShop] Seed snapshot JSON not found, skipping auto-seed.");
+    return;
+  }
+
+  const snapshot = JSON.parse(fs.readFileSync(snapshotPath, "utf8"));
+  if (!snapshot || !Array.isArray(snapshot.cases) || !Array.isArray(snapshot.items)) {
+    return;
+  }
+
+  // Update shop metadata (intro video/poster, contact, notice) without touching merchantUserId
+  if (snapshot.shop) {
+    await pool.execute(
+      `UPDATE virtual_shops
+         SET shopName = COALESCE(?, shopName),
+             enabled = 1,
+             accessMode = COALESCE(?, 'all_members'),
+             introVideoUrl = COALESCE(introVideoUrl, ?),
+             introPosterUrl = COALESCE(introPosterUrl, ?),
+             whatsapp = COALESCE(whatsapp, ?),
+             messengerUrl = COALESCE(messengerUrl, ?),
+             stockNotice = COALESCE(stockNotice, ?)
+       WHERE id = ?`,
+      [
+        snapshot.shop.shopName || null,
+        snapshot.shop.accessMode || "all_members",
+        snapshot.shop.introVideoUrl || null,
+        snapshot.shop.introPosterUrl || null,
+        snapshot.shop.whatsapp || null,
+        snapshot.shop.messengerUrl || null,
+        snapshot.shop.stockNotice || DEFAULT_STOCK_NOTICE,
+        shopId,
+      ]
+    );
+  }
+
+  // Insert cases idempotently and resolve caseCode -> caseId
+  const caseIdByCode = new Map<string, number>();
+  for (const c of snapshot.cases) {
+    await pool.execute(
+      `INSERT IGNORE INTO virtual_shop_cases
+         (shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        shopId,
+        c.caseCode,
+        c.title,
+        Number(c.sortOrder || 0),
+        c.wideImageUrl,
+        c.wideImageWidth ?? null,
+        c.wideImageHeight ?? null,
+      ]
+    );
+    const [cRows]: any = await pool.execute(
+      `SELECT id FROM virtual_shop_cases WHERE shopId = ? AND caseCode = ? LIMIT 1`,
+      [shopId, c.caseCode]
+    );
+    const cList = Array.isArray(cRows[0]) ? cRows[0] : cRows;
+    if (cList?.[0]?.id) {
+      caseIdByCode.set(c.caseCode, Number(cList[0].id));
+    }
+  }
+
+  // Insert items & photos idempotently
+  let seededItems = 0;
+  let seededPhotos = 0;
+  for (const it of snapshot.items) {
+    const resolvedCaseId = it.caseCode ? (caseIdByCode.get(it.caseCode) ?? null) : null;
+    await pool.execute(
+      `INSERT IGNORE INTO virtual_shop_items
+         (shopId, caseId, itemCode, itemNumber, name, tagLabel, category, priceType, price, salePrice, priceDisplay, isMerged, isDualPrice, status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        shopId,
+        resolvedCaseId,
+        it.itemCode,
+        Number(it.itemNumber || 0),
+        it.name,
+        it.tagLabel ?? null,
+        it.category || "中港澳紙幣",
+        it.priceType || "fixed",
+        it.price != null ? Number(it.price) : null,
+        it.salePrice != null ? Number(it.salePrice) : null,
+        it.priceDisplay ?? null,
+        it.isMerged ? 1 : 0,
+        it.isDualPrice ? 1 : 0,
+        it.status || "available",
+        Number(it.dotX ?? 50),
+        Number(it.dotY ?? 50),
+        it.boxX != null ? Number(it.boxX) : null,
+        it.boxY != null ? Number(it.boxY) : null,
+        it.boxW != null ? Number(it.boxW) : null,
+        it.boxH != null ? Number(it.boxH) : null,
+        it.infoText ?? null,
+        Number(it.sortOrder ?? it.itemNumber ?? 0),
+      ]
+    );
+    const [iRows]: any = await pool.execute(
+      `SELECT id FROM virtual_shop_items WHERE shopId = ? AND itemCode = ? LIMIT 1`,
+      [shopId, it.itemCode]
+    );
+    const iList = Array.isArray(iRows[0]) ? iRows[0] : iRows;
+    const itemId = Number(iList?.[0]?.id || 0);
+    if (!itemId) continue;
+    seededItems++;
+
+    if (Array.isArray(it.photos) && it.photos.length > 0) {
+      const [pCntRows]: any = await pool.execute(
+        `SELECT COUNT(*) AS cnt FROM virtual_shop_item_photos WHERE itemId = ?`,
+        [itemId]
+      );
+      const pCntList = Array.isArray(pCntRows[0]) ? pCntRows[0] : pCntRows;
+      if (Number(pCntList?.[0]?.cnt || 0) === 0) {
+        for (const p of it.photos) {
+          await pool.execute(
+            `INSERT INTO virtual_shop_item_photos (itemId, photoUrl, photoType, caption, sortOrder)
+             VALUES (?, ?, ?, ?, ?)`,
+            [
+              itemId,
+              p.photoUrl,
+              p.photoType === "merged" ? "merged" : "closeup",
+              p.caption ?? null,
+              Number(p.sortOrder || 0),
+            ]
+          );
+          seededPhotos++;
+        }
+      }
+    }
+  }
+  console.log(`[VirtualShop] Seeded initial snapshot for shopId=${shopId}: ${caseIdByCode.size} cases, ${seededItems} items, ${seededPhotos} photos.`);
+}
+
+function parseNumberList(raw: unknown): number[] {
+  if (!raw || typeof raw !== "string") return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 將虛擬商店 S3 圖片網址轉為同源 Cloudflare Edge 快取路徑（/vs-media/...）
+ * - 零額外 DNS / TLS 握手、經 Cloudflare HKG 邊緣節點快取 1 年
+ * - 原圖位元組無損直出（不降解像度、不再壓縮）
+ * - MP4 影片與外部連結維持原樣
+ */
+export function toVirtualShopCdnUrl(rawUrl: string): string {
+  const s = (rawUrl || "").trim();
+  if (!s) return s;
+  if (s.startsWith("/vs-media/")) return s;
+  const match = s.match(/^https?:\/\/[^/]+\/(?:[^/]+\/)?(virtual-shop\/.+\.(?:webp|jpg|jpeg|png))(?:\?.*)?$/i);
+  if (match?.[1]) {
+    return `/vs-media/${match[1]}`;
+  }
+  return s;
+}
+
+function mapShopRow(r: any): VirtualShopRecord {
+  return {
+    id: Number(r.id),
+    merchantUserId: Number(r.merchantUserId),
+    shopName: String(r.shopName || r.merchantName || "虛擬商店"),
+    enabled: Number(r.enabled ?? 0) === 1,
+    accessMode:
+      r.accessMode === "whitelist" || r.accessMode === "min_level"
+        ? r.accessMode
+        : "all_members",
+    minMemberLevel: r.minMemberLevel ? String(r.minMemberLevel) : null,
+    allowedUserIds: parseNumberList(r.allowedUserIdsJson),
+    introVideoUrl: r.introVideoUrl ? String(r.introVideoUrl) : null,
+    introPosterUrl: r.introPosterUrl ? toVirtualShopCdnUrl(String(r.introPosterUrl)) : null,
+    whatsapp: r.whatsapp ? String(r.whatsapp) : r.merchantWhatsapp ? String(r.merchantWhatsapp) : null,
+    messengerUrl: r.messengerUrl
+      ? String(r.messengerUrl)
+      : r.merchantFacebook
+        ? String(r.merchantFacebook)
+        : null,
+    stockNotice: r.stockNotice ? String(r.stockNotice) : DEFAULT_STOCK_NOTICE,
+  };
+}
+
+export function canMemberAccessShop(
+  shop: VirtualShopRecord,
+  user: { id: number; role?: string | null; memberLevel?: string | null }
+): boolean {
+  if (user.role === "admin") return true;
+  if (user.id === shop.merchantUserId && shop.enabled) return true;
+  if (!shop.enabled) return false;
+
+  if (shop.accessMode === "all_members") return true;
+  if (shop.accessMode === "whitelist") {
+    return shop.allowedUserIds.includes(user.id);
+  }
+  if (shop.accessMode === "min_level") {
+    const reqRank = MEMBER_LEVEL_RANK[shop.minMemberLevel || "bronze"] ?? 1;
+    const userRank = MEMBER_LEVEL_RANK[user.memberLevel || "bronze"] ?? 1;
+    return userRank >= reqRank;
+  }
+  return true;
+}
+
+export async function getVirtualShopStatusForMerchant(
+  merchantUserId: number
+): Promise<{ enabled: boolean; shopName: string | null }> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows]: any = await pool.execute(
+    `SELECT enabled, shopName FROM virtual_shops WHERE merchantUserId = ? LIMIT 1`,
+    [merchantUserId]
+  );
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!r) return { enabled: false, shopName: null };
+  return {
+    enabled: Number(r.enabled ?? 0) === 1,
+    shopName: r.shopName ? String(r.shopName) : null,
+  };
+}
+
+export async function listAllVirtualShops(): Promise<
+  Array<VirtualShopRecord & { merchantIcon: string | null; caseCount: number; itemCount: number }>
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows]: any = await pool.execute(`
+    SELECT vs.*,
+           ma.merchantName,
+           ma.merchantIcon,
+           ma.whatsapp AS merchantWhatsapp,
+           ma.facebook AS merchantFacebook,
+           (SELECT COUNT(*) FROM virtual_shop_cases c WHERE c.shopId = vs.id) AS caseCount,
+           (SELECT COUNT(*) FROM virtual_shop_items i WHERE i.shopId = vs.id) AS itemCount
+    FROM virtual_shops vs
+    LEFT JOIN merchantApplications ma
+      ON ma.userId = vs.merchantUserId AND ma.status = 'approved'
+    ORDER BY vs.id ASC
+  `);
+  const list = Array.isArray(rows[0]) ? rows[0] : rows;
+  return (list || []).map((r: any) => ({
+    ...mapShopRow(r),
+    merchantIcon: r.merchantIcon ? String(r.merchantIcon) : null,
+    caseCount: Number(r.caseCount ?? 0),
+    itemCount: Number(r.itemCount ?? 0),
+  }));
+}
+
+export async function listAccessibleVirtualShops(user: {
+  id: number;
+  role?: string | null;
+  memberLevel?: string | null;
+}) {
+  const all = await listAllVirtualShops();
+  return all.filter((s) => s.enabled && canMemberAccessShop(s, user));
+}
+
+export async function getVirtualShopByMerchant(
+  merchantUserId: number
+): Promise<(VirtualShopRecord & { merchantIcon: string | null }) | null> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows]: any = await pool.execute(
+    `SELECT vs.*,
+            ma.merchantName,
+            ma.merchantIcon,
+            ma.whatsapp AS merchantWhatsapp,
+            ma.facebook AS merchantFacebook
+     FROM virtual_shops vs
+     LEFT JOIN merchantApplications ma
+       ON ma.userId = vs.merchantUserId AND ma.status = 'approved'
+     WHERE vs.merchantUserId = ?
+     LIMIT 1`,
+    [merchantUserId]
+  );
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!r) return null;
+  return {
+    ...mapShopRow(r),
+    merchantIcon: r.merchantIcon ? String(r.merchantIcon) : null,
+  };
+}
+
+export const VIRTUAL_SHOP_CACHE_CONTROL = "public, max-age=31536000, immutable";
+
+// In-memory short-TTL cache for lightweight shop payload (invalidated on admin edits / imports)
+const SHOP_CACHE_TTL_MS = 60_000;
+const _shopCasesCache = new Map<
+  number,
+  { expiresAt: number; cases: VirtualShopCaseRecord[]; unassignedItems: VirtualShopItemRecord[] }
+>();
+const _caseDetailsCache = new Map<
+  number,
+  {
+    expiresAt: number;
+    shopMerchantUserId: number;
+    details: Record<number, { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] }>;
+  }
+>();
+const _itemDetailCache = new Map<
+  number,
+  {
+    expiresAt: number;
+    shopMerchantUserId: number;
+    detail: { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] };
+  }
+>();
+
+export function invalidateVirtualShopCache(shopId?: number): void {
+  if (shopId != null) _shopCasesCache.delete(shopId);
+  else _shopCasesCache.clear();
+  _caseDetailsCache.clear();
+  _itemDetailCache.clear();
+}
+
+export async function getVirtualShopFullData(params: {
+  merchantUserId?: number;
+  user: { id: number; role?: string | null; memberLevel?: string | null };
+  lightweight?: boolean;
+}): Promise<
+  | {
+      ok: true;
+      shop: VirtualShopRecord & { merchantIcon: string | null };
+      cases: VirtualShopCaseRecord[];
+      unassignedItems: VirtualShopItemRecord[];
+    }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  let shop: (VirtualShopRecord & { merchantIcon: string | null }) | null = null;
+
+  if (params.merchantUserId) {
+    shop = await getVirtualShopByMerchant(params.merchantUserId);
+    if (!shop) {
+      return { ok: false, code: "NOT_FOUND", message: "此商戶尚未開通虛擬商店" };
+    }
+  } else {
+    const accessible = await listAccessibleVirtualShops(params.user);
+    if (accessible.length === 0) {
+      return { ok: false, code: "NOT_FOUND", message: "目前尚未有已開通的虛擬商店" };
+    }
+    shop = accessible[0];
+  }
+
+  if (!canMemberAccessShop(shop, params.user)) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: shop.enabled
+        ? "你目前的會員權限暫未能進入此虛擬商店，請聯絡管理員或商戶"
+        : "此商戶的虛擬商店目前暫停開放",
+    };
+  }
+
+  const lightweight = Boolean(params.lightweight);
+  if (lightweight) {
+    const cached = _shopCasesCache.get(shop.id);
+    if (cached && cached.expiresAt > Date.now()) {
+      return { ok: true, shop, cases: cached.cases, unassignedItems: cached.unassignedItems };
+    }
+  }
+
+  const pool = await getRawPool();
+  const [[caseRowsRaw], [itemRowsRaw]]: any = await Promise.all([
+    pool.execute(
+      `SELECT id, shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight
+       FROM virtual_shop_cases
+       WHERE shopId = ?
+       ORDER BY sortOrder ASC, id ASC`,
+      [shop.id]
+    ),
+    pool.execute(
+      lightweight
+        ? `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
+                  priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
+                  status, dotX, dotY, boxX, boxY, boxW, boxH, sortOrder
+           FROM virtual_shop_items
+           WHERE shopId = ?
+           ORDER BY sortOrder ASC, itemNumber ASC, id ASC`
+        : `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
+                  priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
+                  status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder
+           FROM virtual_shop_items
+           WHERE shopId = ?
+           ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      [shop.id]
+    ),
+  ]);
+  const caseRows = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw) || [];
+  const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
+
+  const itemIds = itemRows.map((it: any) => Number(it.id));
+  const photoMap = new Map<number, VirtualShopPhotoRecord[]>();
+
+  if (!lightweight && itemIds.length > 0) {
+    const placeholders = itemIds.map(() => "?").join(",");
+    const [photoRowsRaw]: any = await pool.execute(
+      `SELECT id, itemId, photoUrl, photoType, caption, sortOrder
+       FROM virtual_shop_item_photos
+       WHERE itemId IN (${placeholders})
+       ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
+      itemIds
+    );
+    const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+    for (const p of photoRows) {
+      const iid = Number(p.itemId);
+      if (!photoMap.has(iid)) photoMap.set(iid, []);
+      photoMap.get(iid)!.push({
+        id: Number(p.id),
+        itemId: iid,
+        photoUrl: toVirtualShopCdnUrl(String(p.photoUrl)),
+        photoType: p.photoType === "merged" ? "merged" : "closeup",
+        caption: p.caption ? String(p.caption) : null,
+        sortOrder: Number(p.sortOrder ?? 0),
+      });
+    }
+  }
+
+  const itemsByCase = new Map<number, VirtualShopItemRecord[]>();
+  const unassignedItems: VirtualShopItemRecord[] = [];
+  for (const r of itemRows) {
+    const cid = r.caseId != null ? Number(r.caseId) : null;
+    const iid = Number(r.id);
+    const mapped: VirtualShopItemRecord = {
+      id: iid,
+      shopId: Number(r.shopId),
+      caseId: cid,
+      itemCode: String(r.itemCode),
+      itemNumber: Number(r.itemNumber ?? 1),
+      name: String(r.name),
+      tagLabel: r.tagLabel ? String(r.tagLabel) : null,
+      category: String(r.category || "現代幣"),
+      priceType:
+        r.priceType === "fixed" || r.priceType === "sale" || r.priceType === "dual"
+          ? r.priceType
+          : "inquire",
+      price: r.price != null ? Number(r.price) : null,
+      salePrice: r.salePrice != null ? Number(r.salePrice) : null,
+      priceDisplay: r.priceDisplay ? String(r.priceDisplay) : null,
+      isMerged: Number(r.isMerged ?? 0) === 1,
+      isDualPrice: Number(r.isDualPrice ?? 0) === 1,
+      status:
+        r.status === "sold" || r.status === "reserved" ? r.status : "available",
+      dotX: Number(r.dotX ?? 50),
+      dotY: Number(r.dotY ?? 50),
+      boxX: r.boxX != null ? Number(r.boxX) : null,
+      boxY: r.boxY != null ? Number(r.boxY) : null,
+      boxW: r.boxW != null ? Number(r.boxW) : null,
+      boxH: r.boxH != null ? Number(r.boxH) : null,
+      infoText: !lightweight && r.infoText ? String(r.infoText) : null,
+      sortOrder: Number(r.sortOrder ?? 0),
+      photos: photoMap.get(iid) ?? [],
+    };
+    if (cid === null) {
+      unassignedItems.push(mapped);
+    } else {
+      if (!itemsByCase.has(cid)) itemsByCase.set(cid, []);
+      itemsByCase.get(cid)!.push(mapped);
+    }
+  }
+
+  const cases: VirtualShopCaseRecord[] = caseRows.map((c: any) => ({
+    id: Number(c.id),
+    shopId: Number(c.shopId),
+    caseCode: String(c.caseCode),
+    title: String(c.title),
+    sortOrder: Number(c.sortOrder ?? 0),
+    wideImageUrl: toVirtualShopCdnUrl(String(c.wideImageUrl)),
+    wideImageWidth: c.wideImageWidth != null ? Number(c.wideImageWidth) : null,
+    wideImageHeight: c.wideImageHeight != null ? Number(c.wideImageHeight) : null,
+    items: itemsByCase.get(Number(c.id)) ?? [],
+  }));
+
+  if (lightweight) {
+    _shopCasesCache.set(shop.id, {
+      expiresAt: Date.now() + SHOP_CACHE_TTL_MS,
+      cases,
+      unassignedItems,
+    });
+  }
+
+  return { ok: true, shop, cases, unassignedItems };
+}
+
+export async function getVirtualShopCaseDetails(params: {
+  caseId: number;
+  user: { id: number; role?: string | null; memberLevel?: string | null };
+}): Promise<
+  | {
+      ok: true;
+      details: Record<number, { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] }>;
+    }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+
+  const cached = _caseDetailsCache.get(params.caseId);
+  if (cached && cached.expiresAt > Date.now()) {
+    const shop = await getVirtualShopByMerchant(cached.shopMerchantUserId);
+    if (!shop || !canMemberAccessShop(shop, params.user)) {
+      return { ok: false, code: "FORBIDDEN", message: "你目前的會員權限暫未能查看此展櫃" };
+    }
+    return { ok: true, details: cached.details };
+  }
+
+  const pool = await getRawPool();
+  const [caseRowsRaw]: any = await pool.execute(
+    `SELECT c.id, c.shopId, vs.merchantUserId
+     FROM virtual_shop_cases c
+     INNER JOIN virtual_shops vs ON vs.id = c.shopId
+     WHERE c.id = ?
+     LIMIT 1`,
+    [params.caseId]
+  );
+  const caseRow = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw)?.[0];
+  if (!caseRow) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該展櫃" };
+  }
+  const merchantUserId = Number(caseRow.merchantUserId);
+  const shop = await getVirtualShopByMerchant(merchantUserId);
+  if (!shop || !canMemberAccessShop(shop, params.user)) {
+    return { ok: false, code: "FORBIDDEN", message: "你目前的會員權限暫未能查看此展櫃" };
+  }
+
+  const [[itemRowsRaw], [photoRowsRaw]]: any = await Promise.all([
+    pool.execute(
+      `SELECT id, infoText FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      [params.caseId]
+    ),
+    pool.execute(
+      `SELECT p.id, p.itemId, p.photoUrl, p.photoType, p.caption, p.sortOrder
+       FROM virtual_shop_item_photos p
+       INNER JOIN virtual_shop_items i ON i.id = p.itemId
+       WHERE i.caseId = ?
+       ORDER BY p.itemId ASC, p.sortOrder ASC, FIELD(p.photoType, 'merged', 'closeup') ASC, p.id ASC`,
+      [params.caseId]
+    ),
+  ]);
+
+  const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
+  const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+
+  const details: Record<number, { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] }> = {};
+  for (const r of itemRows) {
+    const iid = Number(r.id);
+    details[iid] = {
+      itemId: iid,
+      infoText: r.infoText ? String(r.infoText) : null,
+      photos: [],
+    };
+  }
+  for (const p of photoRows) {
+    const iid = Number(p.itemId);
+    if (!details[iid]) continue;
+    details[iid].photos.push({
+      id: Number(p.id),
+      itemId: iid,
+      photoUrl: toVirtualShopCdnUrl(String(p.photoUrl)),
+      photoType: p.photoType === "merged" ? "merged" : "closeup",
+      caption: p.caption ? String(p.caption) : null,
+      sortOrder: Number(p.sortOrder ?? 0),
+    });
+  }
+
+  const expiresAt = Date.now() + SHOP_CACHE_TTL_MS;
+  _caseDetailsCache.set(params.caseId, { expiresAt, shopMerchantUserId: merchantUserId, details });
+  for (const d of Object.values(details)) {
+    _itemDetailCache.set(d.itemId, { expiresAt, shopMerchantUserId: merchantUserId, detail: d });
+  }
+
+  return { ok: true, details };
+}
+
+export async function getVirtualShopItemDetail(params: {
+  itemId: number;
+  user: { id: number; role?: string | null; memberLevel?: string | null };
+}): Promise<
+  | { ok: true; detail: { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] } }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+
+  const cached = _itemDetailCache.get(params.itemId);
+  if (cached && cached.expiresAt > Date.now()) {
+    const shop = await getVirtualShopByMerchant(cached.shopMerchantUserId);
+    if (!shop || !canMemberAccessShop(shop, params.user)) {
+      return { ok: false, code: "FORBIDDEN", message: "你目前的會員權限暫未能查看此貨品" };
+    }
+    return { ok: true, detail: cached.detail };
+  }
+
+  const pool = await getRawPool();
+  const [[itemRowsRaw], [photoRowsRaw]]: any = await Promise.all([
+    pool.execute(
+      `SELECT i.id, i.shopId, i.infoText, vs.merchantUserId
+       FROM virtual_shop_items i
+       INNER JOIN virtual_shops vs ON vs.id = i.shopId
+       WHERE i.id = ?
+       LIMIT 1`,
+      [params.itemId]
+    ),
+    pool.execute(
+      `SELECT id, itemId, photoUrl, photoType, caption, sortOrder
+       FROM virtual_shop_item_photos
+       WHERE itemId = ?
+       ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
+      [params.itemId]
+    ),
+  ]);
+  const itemRow = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw)?.[0];
+  if (!itemRow) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該虛擬商店貨品" };
+  }
+  const merchantUserId = Number(itemRow.merchantUserId);
+  const shop = await getVirtualShopByMerchant(merchantUserId);
+  if (!shop || !canMemberAccessShop(shop, params.user)) {
+    return { ok: false, code: "FORBIDDEN", message: "你目前的會員權限暫未能查看此貨品" };
+  }
+
+  const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+  const photos: VirtualShopPhotoRecord[] = photoRows.map((p: any) => ({
+    id: Number(p.id),
+    itemId: Number(p.itemId),
+    photoUrl: toVirtualShopCdnUrl(String(p.photoUrl)),
+    photoType: p.photoType === "merged" ? "merged" : "closeup",
+    caption: p.caption ? String(p.caption) : null,
+    sortOrder: Number(p.sortOrder ?? 0),
+  }));
+
+  const detail = {
+    itemId: Number(itemRow.id),
+    infoText: itemRow.infoText ? String(itemRow.infoText) : null,
+    photos,
+  };
+  _itemDetailCache.set(params.itemId, {
+    expiresAt: Date.now() + SHOP_CACHE_TTL_MS,
+    shopMerchantUserId: merchantUserId,
+    detail,
+  });
+
+  return { ok: true, detail };
+}
+
+export async function adminSetMerchantVirtualShopEnabled(
+  merchantUserId: number,
+  enabled: boolean | number,
+  extra?: {
+    accessMode?: VirtualShopAccessMode;
+    minMemberLevel?: string | null;
+    allowedUserIds?: number[];
+    whatsapp?: string | null;
+    messengerUrl?: string | null;
+    introVideoUrl?: string | null;
+    introPosterUrl?: string | null;
+  }
+): Promise<boolean> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const enabledVal = enabled ? 1 : 0;
+
+  // Lookup merchant name & contact defaults if creating row for first time
+  const [mRows]: any = await pool.execute(
+    `SELECT merchantName, whatsapp, facebook
+     FROM merchantApplications
+     WHERE userId = ? AND status = 'approved'
+     ORDER BY id DESC LIMIT 1`,
+    [merchantUserId]
+  );
+  const m = (Array.isArray(mRows[0]) ? mRows[0] : mRows)?.[0];
+  const shopName = m?.merchantName ? String(m.merchantName) : `商戶 #${merchantUserId}`;
+
+  await pool.execute(
+    `INSERT INTO virtual_shops
+       (merchantUserId, shopName, enabled, accessMode, minMemberLevel, allowedUserIdsJson, whatsapp, messengerUrl, stockNotice)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       enabled = VALUES(enabled),
+       shopName = COALESCE(NULLIF(VALUES(shopName), ''), shopName)`,
+    [
+      merchantUserId,
+      shopName,
+      enabledVal,
+      extra?.accessMode ?? "all_members",
+      extra?.minMemberLevel ?? null,
+      extra?.allowedUserIds ? JSON.stringify(extra.allowedUserIds) : null,
+      extra?.whatsapp !== undefined ? extra.whatsapp : m?.whatsapp ?? null,
+      extra?.messengerUrl !== undefined ? extra.messengerUrl : m?.facebook ?? null,
+      DEFAULT_STOCK_NOTICE,
+    ]
+  );
+
+  if (extra) {
+    const sets: string[] = [];
+    const vals: any[] = [];
+    if (extra.accessMode !== undefined) {
+      sets.push("accessMode = ?");
+      vals.push(extra.accessMode);
+    }
+    if (extra.minMemberLevel !== undefined) {
+      sets.push("minMemberLevel = ?");
+      vals.push(extra.minMemberLevel);
+    }
+    if (extra.allowedUserIds !== undefined) {
+      sets.push("allowedUserIdsJson = ?");
+      vals.push(JSON.stringify(extra.allowedUserIds));
+    }
+    if (extra.whatsapp !== undefined) {
+      sets.push("whatsapp = ?");
+      vals.push(extra.whatsapp);
+    }
+    if (extra.messengerUrl !== undefined) {
+      sets.push("messengerUrl = ?");
+      vals.push(extra.messengerUrl);
+    }
+    if (extra.introVideoUrl !== undefined) {
+      sets.push("introVideoUrl = ?");
+      vals.push(extra.introVideoUrl);
+    }
+    if (extra.introPosterUrl !== undefined) {
+      sets.push("introPosterUrl = ?");
+      vals.push(extra.introPosterUrl);
+    }
+    if (sets.length > 0) {
+      vals.push(merchantUserId);
+      await pool.execute(
+        `UPDATE virtual_shops SET ${sets.join(", ")} WHERE merchantUserId = ?`,
+        vals
+      );
+    }
+  }
+  invalidateVirtualShopCache();
+
+  return true;
+}
+
+export async function adminUpdateVirtualShopItem(
+  itemId: number,
+  patch: {
+    name?: string;
+    category?: string;
+    priceType?: VirtualShopPriceType;
+    price?: number | null;
+    salePrice?: number | null;
+    priceDisplay?: string | null;
+    isMerged?: boolean;
+    isDualPrice?: boolean;
+    status?: VirtualShopItemStatus;
+    dotX?: number;
+    dotY?: number;
+    boxX?: number | null;
+    boxY?: number | null;
+    boxW?: number | null;
+    boxH?: number | null;
+    infoText?: string | null;
+  }
+): Promise<{ ok: true; itemId: number } | { ok: false; error: string }> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+
+  const sets: string[] = [];
+  const vals: any[] = [];
+  const push = (col: string, val: any) => {
+    sets.push(`${col} = ?`);
+    vals.push(val);
+  };
+
+  if (patch.name !== undefined) push("name", patch.name.trim());
+  if (patch.category !== undefined) push("category", patch.category.trim());
+  if (patch.priceType !== undefined) push("priceType", patch.priceType);
+  if (patch.price !== undefined) push("price", patch.price);
+  if (patch.salePrice !== undefined) push("salePrice", patch.salePrice);
+  if (patch.priceDisplay !== undefined) push("priceDisplay", patch.priceDisplay);
+  if (patch.isMerged !== undefined) push("isMerged", patch.isMerged ? 1 : 0);
+  if (patch.isDualPrice !== undefined) push("isDualPrice", patch.isDualPrice ? 1 : 0);
+  if (patch.status !== undefined) push("status", patch.status);
+  if (patch.dotX !== undefined) push("dotX", patch.dotX);
+  if (patch.dotY !== undefined) push("dotY", patch.dotY);
+  if (patch.boxX !== undefined) push("boxX", patch.boxX);
+  if (patch.boxY !== undefined) push("boxY", patch.boxY);
+  if (patch.boxW !== undefined) push("boxW", patch.boxW);
+  if (patch.boxH !== undefined) push("boxH", patch.boxH);
+  if (patch.infoText !== undefined) push("infoText", patch.infoText);
+
+  if (sets.length === 0) {
+    return { ok: false, error: "未提供任何更新欄位" };
+  }
+
+  vals.push(itemId);
+  const [res]: any = await pool.execute(
+    `UPDATE virtual_shop_items SET ${sets.join(", ")} WHERE id = ?`,
+    vals
+  );
+  const affected = Number(res?.affectedRows ?? res?.[0]?.affectedRows ?? 0);
+  if (affected === 0) {
+    return { ok: false, error: `找不到貨品 #${itemId}` };
+  }
+  invalidateVirtualShopCache();
+  return { ok: true, itemId };
+}
+
+// ─── Zip / Directory Package Importer (S3 + MySQL Idempotent Upsert) ──────────
+
+function guessContentType(filename: string): string {
+  const ext = path.extname(filename).toLowerCase();
+  switch (ext) {
+    case ".jpg":
+    case ".jpeg":
+      return "image/jpeg";
+    case ".png":
+      return "image/png";
+    case ".webp":
+      return "image/webp";
+    case ".gif":
+      return "image/gif";
+    case ".mp4":
+      return "video/mp4";
+    case ".mov":
+      return "video/quicktime";
+    case ".webm":
+      return "video/webm";
+    default:
+      return "application/octet-stream";
+  }
+}
+
+function normalizeCategory(raw: unknown): string {
+  const s = String(raw || "").trim();
+  if (!s) return "現代幣";
+  const exact = VIRTUAL_SHOP_CATEGORIES.find((c) => c === s);
+  if (exact) return exact;
+  if (/pokemon|寶可夢|精靈寶可夢/i.test(s)) return "Pokemon卡牌";
+  if (/龍珠|dragon\s*ball/i.test(s)) return "龍珠卡牌";
+  if (/卡牌|card/i.test(s)) return "其他類別卡牌";
+  if (/紀念鈔/i.test(s)) return "中港澳紀念鈔";
+  if (/中港澳.*紙幣|紙幣.*中港澳/i.test(s)) return "中港澳紙幣";
+  if (/外國/i.test(s)) return "外國硬幣紙幣";
+  if (/機制/i.test(s)) return "機制幣";
+  return s;
+}
+
+export interface VirtualShopImportSummary {
+  shopId: number;
+  merchantUserId: number;
+  shopName: string;
+  casesImported: number;
+  itemsImported: number;
+  photosImported: number;
+  mediaUploaded: number;
+  dryRun: boolean;
+}
+
+/**
+ * Imports a `virtual-shop-import.zip` or extracted folder into S3 + UAT MySQL.
+ * Idempotent: re-running updates existing cases/items/photos cleanly without duplicates.
+ */
+export async function importVirtualShopPackage(params: {
+  sourcePath: string;
+  merchantUserId?: number;
+  merchantName?: string;
+  dryRun?: boolean;
+}): Promise<VirtualShopImportSummary> {
+  const { sourcePath, dryRun = false } = params;
+  if (!fs.existsSync(sourcePath)) {
+    throw new Error(`找不到匯入檔案或目錄：${sourcePath}`);
+  }
+
+  // Build normalized virtual file map (relative POSIX path -> Buffer)
+  const fileMap = new Map<string, Buffer>();
+  const stat = fs.statSync(sourcePath);
+
+  if (stat.isFile()) {
+    const { unzipSync } = await import("fflate");
+    const zipBytes = fs.readFileSync(sourcePath);
+    const unzipped = unzipSync(new Uint8Array(zipBytes));
+    for (const [entryName, data] of Object.entries(unzipped)) {
+      if (entryName.endsWith("/") || entryName.includes("__MACOSX/")) continue;
+      const clean = entryName.replace(/\\/g, "/").replace(/^\/+/, "");
+      fileMap.set(clean, Buffer.from(data));
+    }
+  } else if (stat.isDirectory()) {
+    const walk = (dir: string, relBase = "") => {
+      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (ent.name === "__MACOSX" || ent.name.startsWith(".")) continue;
+        const full = path.join(dir, ent.name);
+        const rel = relBase ? `${relBase}/${ent.name}` : ent.name;
+        if (ent.isDirectory()) walk(full, rel);
+        else fileMap.set(rel, fs.readFileSync(full));
+      }
+    };
+    walk(sourcePath);
+  } else {
+    throw new Error(`不支援的匯入來源：${sourcePath}`);
+  }
+
+  // Locate manifest JSON (pilot-data.json / manifest.json / data.json / shop.json / cases.json)
+  const manifestCandidates = [
+    "pilot-data.json",
+    "manifest.json",
+    "data.json",
+    "shop.json",
+    "cases.json",
+  ];
+  let manifestEntry: string | null = null;
+  let rootPrefix = "";
+
+  for (const key of Array.from(fileMap.keys())) {
+    const base = path.posix.basename(key).toLowerCase();
+    if (manifestCandidates.includes(base)) {
+      manifestEntry = key;
+      const dir = path.posix.dirname(key);
+      rootPrefix = dir === "." ? "" : `${dir}/`;
+      break;
+    }
+  }
+  if (!manifestEntry) {
+    throw new Error(
+      "資料包內找不到 manifest.json（或 data.json / shop.json / cases.json）"
+    );
+  }
+
+  const manifest: any = JSON.parse(fileMap.get(manifestEntry)!.toString("utf8"));
+
+  // Resolve file buffer by relative path (tolerant to rootPrefix or basename)
+  const findFile = (ref: string | null | undefined): { key: string; buf: Buffer } | null => {
+    if (!ref || typeof ref !== "string") return null;
+    if (/^https?:\/\//i.test(ref)) return null;
+    const norm = ref.replace(/\\/g, "/").replace(/^\.?\//, "");
+    const tries = [
+      rootPrefix ? `${rootPrefix}${norm}` : norm,
+      norm,
+    ];
+    for (const t of tries) {
+      if (fileMap.has(t)) return { key: t, buf: fileMap.get(t)! };
+    }
+    const lowerTarget = norm.toLowerCase();
+    for (const [k, buf] of Array.from(fileMap.entries())) {
+      if (k.toLowerCase() === lowerTarget || k.toLowerCase().endsWith(`/${lowerTarget}`)) {
+        return { key: k, buf };
+      }
+    }
+    return null;
+  };
+
+  let mediaUploaded = 0;
+  const uploadedUrlCache = new Map<string, string>();
+
+  const resolveMediaUrl = async (
+    ref: string | null | undefined,
+    s3SubPath: string,
+    merchantUserId: number
+  ): Promise<string | null> => {
+    if (!ref || typeof ref !== "string" || !ref.trim()) return null;
+    if (/^https?:\/\//i.test(ref.trim())) return ref.trim();
+    const found = findFile(ref);
+    if (!found) {
+      throw new Error(`資料包內找不到媒體檔案：${ref}`);
+    }
+    if (uploadedUrlCache.has(found.key)) {
+      return uploadedUrlCache.get(found.key)!;
+    }
+    const rawExt = (path.extname(found.key) || ".bin").toLowerCase();
+    const isCompressibleImage = [".jpg", ".jpeg", ".png"].includes(rawExt);
+    let uploadBuf = found.buf;
+    let uploadExt = rawExt;
+    let uploadContentType = guessContentType(found.key);
+
+    if (!dryRun && isCompressibleImage) {
+      try {
+        const sharpMod = await import("sharp");
+        const sharp = sharpMod.default;
+        // Preserve original full resolution (NO downscaling), high-quality WebP (q=92) for crisp pinch-zoom
+        uploadBuf = await sharp(found.buf)
+          .rotate()
+          .webp({ quality: 92, smartSubsample: true, effort: 4 })
+          .toBuffer();
+        uploadExt = ".webp";
+        uploadContentType = "image/webp";
+      } catch {
+        // fallback to original buffer if sharp fails
+      }
+    }
+
+    const safeName = path.basename(found.key, rawExt).replace(/[^a-zA-Z0-9_-]/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "media";
+    const keyHash = crypto.createHash("sha256").update(found.key).digest("hex").slice(0, 8);
+    const relKey = `virtual-shop/${merchantUserId}/${s3SubPath}/${safeName}_${keyHash}_hq${uploadExt}`;
+    if (dryRun) {
+      const fakeUrl = `[dry-run] s3://${relKey}`;
+      uploadedUrlCache.set(found.key, fakeUrl);
+      mediaUploaded++;
+      return fakeUrl;
+    }
+    const { url } = await storagePut(relKey, uploadBuf, uploadContentType, VIRTUAL_SHOP_CACHE_CONTROL);
+    uploadedUrlCache.set(found.key, url);
+    mediaUploaded++;
+    return url;
+  };
+
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+
+  // Resolve target merchantUserId
+  let merchantUserId = params.merchantUserId ?? (manifest.merchantUserId ? Number(manifest.merchantUserId) : 0);
+  let shopName = String(
+    manifest.shopName || params.merchantName || "大BB錢幣店"
+  ).trim();
+
+  if (!merchantUserId) {
+    const searchName = params.merchantName || manifest.merchantName || shopName;
+    const [mRows]: any = await pool.execute(
+      `SELECT userId, merchantName FROM merchantApplications
+       WHERE status = 'approved' AND merchantName LIKE ?
+       ORDER BY id ASC LIMIT 1`,
+      [`%${searchName}%`]
+    );
+    const m = (Array.isArray(mRows[0]) ? mRows[0] : mRows)?.[0];
+    if (!m?.userId) {
+      throw new Error(`找不到已核准商戶「${searchName}」，請以 --merchant-id 指定商戶 userId`);
+    }
+    merchantUserId = Number(m.userId);
+    shopName = String(manifest.shopName || m.merchantName || shopName);
+  }
+
+  const introVideoUrl = await resolveMediaUrl(
+    manifest.introVideo ||
+      manifest.introVideoUrl ||
+      manifest.video ||
+      manifest.siteAssets?.entranceVideo?.file,
+    "intro",
+    merchantUserId
+  );
+  const introPosterUrl = await resolveMediaUrl(
+    manifest.introPoster ||
+      manifest.introPosterUrl ||
+      manifest.poster ||
+      manifest.siteAssets?.entrancePoster?.file,
+    "intro",
+    merchantUserId
+  );
+
+  let shopId = 0;
+  if (!dryRun) {
+    await adminSetMerchantVirtualShopEnabled(merchantUserId, true, {
+      whatsapp: manifest.whatsapp ?? undefined,
+      messengerUrl: manifest.messengerUrl ?? manifest.messenger ?? undefined,
+      introVideoUrl: introVideoUrl ?? undefined,
+      introPosterUrl: introPosterUrl ?? undefined,
+    });
+    const [sRows]: any = await pool.execute(
+      `SELECT id FROM virtual_shops WHERE merchantUserId = ? LIMIT 1`,
+      [merchantUserId]
+    );
+    shopId = Number(((Array.isArray(sRows[0]) ? sRows[0] : sRows)?.[0])?.id ?? 0);
+    if (!shopId) throw new Error("無法建立或讀取 virtual_shops 紀錄");
+
+    if (manifest.shopName || manifest.siteCopy?.shopName) {
+      const targetShopName = String(manifest.shopName || manifest.siteCopy?.shopName || shopName).trim();
+      await pool.execute(
+        `UPDATE virtual_shops SET shopName = ? WHERE id = ?`,
+        [targetShopName, shopId]
+      );
+      shopName = targetShopName;
+    }
+    if (manifest.stockNotice) {
+      await pool.execute(
+        `UPDATE virtual_shops SET stockNotice = ? WHERE id = ?`,
+        [String(manifest.stockNotice), shopId]
+      );
+    }
+  }
+
+  // Normalize cases + unassigned items (supports both pilot-data.json {cabinets, items} and nested {cases: [{items}]})
+  const rawCases: Array<{
+    caseCode: string;
+    title: string;
+    sortOrder: number;
+    wideRef: string | null;
+    width: number | null;
+    height: number | null;
+    fallbackCategory: string;
+    items: any[];
+  }> = [];
+  const rawUnassignedItems: any[] = [];
+
+  if (Array.isArray(manifest.cabinets) && Array.isArray(manifest.items)) {
+    const itemsByCabinet = new Map<number, any[]>();
+    for (const it of manifest.items) {
+      if (it.cabinet == null) {
+        rawUnassignedItems.push(it);
+      } else {
+        const cabNo = Number(it.cabinet);
+        if (!itemsByCabinet.has(cabNo)) itemsByCabinet.set(cabNo, []);
+        itemsByCabinet.get(cabNo)!.push(it);
+      }
+    }
+    for (let idx = 0; idx < manifest.cabinets.length; idx++) {
+      const cab = manifest.cabinets[idx];
+      const cabNo = Number(cab.cabinet ?? idx + 1);
+      const fallbackCat =
+        Array.isArray(cab.categories) && cab.categories[0]?.name
+          ? String(cab.categories[0].name)
+          : "現代幣";
+      rawCases.push({
+        caseCode: `cabinet-${cabNo}`,
+        title: String(cab.caption || (cab.description ? `${cab.name}：${cab.description}` : cab.name) || `展櫃 ${cabNo}`).trim(),
+        sortOrder: cabNo,
+        wideRef: cab.image?.file || cab.wideImage || cab.image || null,
+        width: cab.image?.width ? Number(cab.image.width) : null,
+        height: cab.image?.height ? Number(cab.image.height) : null,
+        fallbackCategory: fallbackCat,
+        items: itemsByCabinet.get(cabNo) ?? [],
+      });
+    }
+  } else {
+    const nestedCases: any[] = Array.isArray(manifest.cases)
+      ? manifest.cases
+      : Array.isArray(manifest.showcases)
+        ? manifest.showcases
+        : [];
+    for (let idx = 0; idx < nestedCases.length; idx++) {
+      const c = nestedCases[idx];
+      rawCases.push({
+        caseCode: String(c.caseCode || c.code || c.id || `case-${idx + 1}`).trim(),
+        title: String(c.title || c.name || `展櫃 ${idx + 1}`).trim(),
+        sortOrder: Number.isFinite(Number(c.sortOrder)) ? Number(c.sortOrder) : idx + 1,
+        wideRef: c.wideImage || c.wideImageUrl || c.image || c.photo || null,
+        width: c.width ? Number(c.width) : null,
+        height: c.height ? Number(c.height) : null,
+        fallbackCategory: "現代幣",
+        items: Array.isArray(c.items) ? c.items : Array.isArray(c.products) ? c.products : [],
+      });
+    }
+  }
+
+  let casesImported = 0;
+  let itemsImported = 0;
+  let photosImported = 0;
+
+  const formatInfoFields = (it: any): string | null => {
+    if (typeof it.infoText === "string" && it.infoText.trim()) return it.infoText.trim();
+    if (typeof it.info === "string" && it.info.trim()) return it.info.trim();
+    if (it.info && typeof it.info === "object" && it.info.fields && typeof it.info.fields === "object") {
+      const lines: string[] = [];
+      for (const [k, v] of Object.entries(it.info.fields)) {
+        if (v != null && String(v).trim()) {
+          lines.push(`${k}：${String(v).trim()}`);
+        }
+      }
+      return lines.length > 0 ? lines.join("\n") : null;
+    }
+    if (typeof it.background === "string" && it.background.trim()) return it.background.trim();
+    return null;
+  };
+
+  const parseItemPrice = (it: any): {
+    priceType: VirtualShopPriceType;
+    price: number | null;
+    salePrice: number | null;
+    priceDisplay: string | null;
+    isDualPrice: boolean;
+  } => {
+    const parseSafeNum = (v: unknown): number | null => {
+      if (v == null || v === "") return null;
+      const cleaned = typeof v === "string" ? v.replace(/HKD|HK\$|\$|,|\s/gi, "") : v;
+      const n = Number(cleaned);
+      return Number.isFinite(n) && n >= 0 ? n : null;
+    };
+
+    const rawPriceStr = typeof it.price === "string" ? it.price.trim() : "";
+    const explicitDisplay = it.priceDisplay ? String(it.priceDisplay).trim() : rawPriceStr || null;
+
+    // Detect inquiry-only strings ("價錢請查詢", "見橙牌價目", "查詢")
+    const dollarMatches = rawPriceStr.match(/\$\s*([0-9][0-9,]*(?:\.[0-9]+)?)/g) || [];
+    const isInquireText =
+      rawPriceStr.length > 0 &&
+      dollarMatches.length === 0 &&
+      (/查詢|價目|面議/.test(rawPriceStr) || parseSafeNum(rawPriceStr) === null);
+
+    // Detect dual/multi-price merged items (2+ distinct $ prices in one string)
+    const isDualPrice = Boolean(
+      it.isDualPrice || it.dualPrice || it.priceType === "dual" || dollarMatches.length >= 2
+    );
+
+    const rawSalePrice = parseSafeNum(it.salePrice);
+    let numericPrice: number | null = null;
+    if (!isDualPrice && !isInquireText) {
+      if (dollarMatches.length === 1) {
+        numericPrice = parseSafeNum(dollarMatches[0]);
+      } else {
+        numericPrice = parseSafeNum(it.price);
+      }
+    }
+
+    let priceType: VirtualShopPriceType = "inquire";
+    if (it.priceType === "fixed" || it.priceType === "sale" || it.priceType === "inquire" || it.priceType === "dual") {
+      priceType = it.priceType;
+    } else if (isDualPrice) {
+      priceType = "dual";
+    } else if (isInquireText) {
+      priceType = "inquire";
+    } else if (rawSalePrice != null && rawSalePrice > 0) {
+      priceType = "sale";
+    } else if (numericPrice != null && numericPrice > 0) {
+      priceType = "fixed";
+    }
+
+    return {
+      priceType,
+      price: numericPrice,
+      salePrice: rawSalePrice,
+      priceDisplay: explicitDisplay,
+      isDualPrice,
+    };
+  };
+
+  const upsertSingleItem = async (
+    it: any,
+    caseId: number | null,
+    caseCodeForS3: string,
+    indexInCase: number,
+    fallbackCategory: string
+  ) => {
+    const itemNumber = Number.isFinite(Number(it.itemNumber ?? it.number ?? it.no))
+      ? Number(it.itemNumber ?? it.number ?? it.no)
+      : indexInCase + 1;
+    const itemCode = String(it.itemCode || it.code || it.id || `item-${itemNumber}`).trim();
+    const name = String(it.name || it.title || `貨品 #${itemNumber}`).trim();
+
+    let rawCat: unknown = it.category;
+    if (!rawCat && Array.isArray(it.categories) && it.categories.length > 0) {
+      rawCat = it.categories[0]?.name || it.categories[0];
+    }
+    if (!rawCat) {
+      rawCat = /pokemon|寶可夢/i.test(`${name} ${itemCode}`) ? "Pokemon卡牌" : fallbackCategory;
+    }
+    const category = normalizeCategory(rawCat);
+
+    const parsedPrice = parseItemPrice(it);
+
+    // Collect photos: preserve merged-first order
+    const photoSpecs: Array<{ ref: string; type: VirtualShopPhotoType; caption?: string }> = [];
+    if (typeof it.mergedPhoto === "string" && it.mergedPhoto.trim()) {
+      photoSpecs.push({ ref: it.mergedPhoto.trim(), type: "merged" });
+    }
+    if (Array.isArray(it.mergedPhotos)) {
+      for (const p of it.mergedPhotos) {
+        if (typeof p === "string" && p.trim()) photoSpecs.push({ ref: p.trim(), type: "merged" });
+        else if (p?.url || p?.file) photoSpecs.push({ ref: String(p.url || p.file), type: "merged", caption: p.caption || p.label });
+      }
+    }
+    const closeupList = Array.isArray(it.images)
+      ? it.images
+      : Array.isArray(it.closeups)
+        ? it.closeups
+        : Array.isArray(it.photos)
+          ? it.photos
+          : typeof it.photo === "string"
+            ? [it.photo]
+            : [];
+    for (const p of closeupList) {
+      if (typeof p === "string" && p.trim()) {
+        photoSpecs.push({ ref: p.trim(), type: "closeup" });
+      } else if (p && (p.url || p.file || p.src)) {
+        const cap = p.caption ?? p.label ?? undefined;
+        const isMergedPic =
+          p.type === "merged" ||
+          p.photoType === "merged" ||
+          (typeof cap === "string" && cap.includes("合併"));
+        photoSpecs.push({
+          ref: String(p.url || p.file || p.src),
+          type: isMergedPic ? "merged" : "closeup",
+          caption: cap ? String(cap) : undefined,
+        });
+      }
+    }
+
+    const hasMergedPhoto = photoSpecs.some((p) => p.type === "merged");
+    const isMerged = Boolean(it.isMerged || it.merged || parsedPrice.isDualPrice || hasMergedPhoto);
+
+    const status: VirtualShopItemStatus =
+      it.status === "sold" || it.status === "reserved" ? it.status : "available";
+
+    const dotX = Number(it.dotX ?? it.hotspot?.xPercent ?? it.dot?.x ?? it.x ?? 50);
+    const dotY = Number(it.dotY ?? it.hotspot?.yPercent ?? it.dot?.y ?? it.y ?? 50);
+    const boxX = it.boxX ?? it.box?.x ?? it.bbox?.x ?? null;
+    const boxY = it.boxY ?? it.box?.y ?? it.bbox?.y ?? null;
+    const boxW = it.boxW ?? it.box?.w ?? it.bbox?.w ?? null;
+    const boxH = it.boxH ?? it.box?.h ?? it.bbox?.h ?? null;
+    const infoText = formatInfoFields(it);
+
+    let itemId = indexInCase + 1;
+    if (!dryRun) {
+      await pool.execute(
+        `INSERT INTO virtual_shop_items
+           (shopId, caseId, itemCode, itemNumber, name, category, priceType, price, salePrice, priceDisplay,
+            isMerged, isDualPrice, status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           caseId = VALUES(caseId),
+           itemNumber = VALUES(itemNumber),
+           name = VALUES(name),
+           category = VALUES(category),
+           priceType = VALUES(priceType),
+           price = VALUES(price),
+           salePrice = VALUES(salePrice),
+           priceDisplay = VALUES(priceDisplay),
+           isMerged = VALUES(isMerged),
+           isDualPrice = VALUES(isDualPrice),
+           status = VALUES(status),
+           dotX = VALUES(dotX),
+           dotY = VALUES(dotY),
+           boxX = VALUES(boxX),
+           boxY = VALUES(boxY),
+           boxW = VALUES(boxW),
+           boxH = VALUES(boxH),
+           infoText = VALUES(infoText),
+           sortOrder = VALUES(sortOrder)`,
+        [
+          shopId,
+          caseId,
+          itemCode,
+          itemNumber,
+          name,
+          category,
+          parsedPrice.priceType,
+          parsedPrice.price,
+          parsedPrice.salePrice,
+          parsedPrice.priceDisplay,
+          isMerged ? 1 : 0,
+          parsedPrice.isDualPrice ? 1 : 0,
+          status,
+          dotX,
+          dotY,
+          boxX != null ? Number(boxX) : null,
+          boxY != null ? Number(boxY) : null,
+          boxW != null ? Number(boxW) : null,
+          boxH != null ? Number(boxH) : null,
+          infoText,
+          indexInCase + 1,
+        ]
+      );
+      const [iRows]: any = await pool.execute(
+        `SELECT id FROM virtual_shop_items WHERE shopId = ? AND itemCode = ? LIMIT 1`,
+        [shopId, itemCode]
+      );
+      itemId = Number(((Array.isArray(iRows[0]) ? iRows[0] : iRows)?.[0])?.id ?? 0);
+    }
+    itemsImported++;
+
+    if (!dryRun && itemId) {
+      await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [itemId]);
+    }
+    photoSpecs.sort((a, b) => (a.type === b.type ? 0 : a.type === "merged" ? -1 : 1));
+    for (let pIdx = 0; pIdx < photoSpecs.length; pIdx++) {
+      const spec = photoSpecs[pIdx];
+      const url = await resolveMediaUrl(
+        spec.ref,
+        `cases/${caseCodeForS3}/${itemCode}`,
+        merchantUserId
+      );
+      if (!url) continue;
+      if (!dryRun && itemId) {
+        await pool.execute(
+          `INSERT INTO virtual_shop_item_photos (itemId, photoUrl, photoType, caption, sortOrder)
+           VALUES (?, ?, ?, ?, ?)`,
+          [itemId, url, spec.type, spec.caption ?? null, pIdx + 1]
+        );
+      }
+      photosImported++;
+    }
+  };
+
+  for (let cIdx = 0; cIdx < rawCases.length; cIdx++) {
+    const c = rawCases[cIdx];
+    const wideImageUrl =
+      (await resolveMediaUrl(c.wideRef, `cases/${c.caseCode}`, merchantUserId)) || "";
+
+    let caseId = cIdx + 1;
+    if (!dryRun) {
+      await pool.execute(
+        `INSERT INTO virtual_shop_cases (shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           title = VALUES(title),
+           sortOrder = VALUES(sortOrder),
+           wideImageUrl = VALUES(wideImageUrl),
+           wideImageWidth = VALUES(wideImageWidth),
+           wideImageHeight = VALUES(wideImageHeight)`,
+        [
+          shopId,
+          c.caseCode,
+          c.title,
+          c.sortOrder,
+          wideImageUrl,
+          c.width,
+          c.height,
+        ]
+      );
+      const [cRows]: any = await pool.execute(
+        `SELECT id FROM virtual_shop_cases WHERE shopId = ? AND caseCode = ? LIMIT 1`,
+        [shopId, c.caseCode]
+      );
+      caseId = Number(((Array.isArray(cRows[0]) ? cRows[0] : cRows)?.[0])?.id ?? 0);
+    }
+    casesImported++;
+
+    for (let iIdx = 0; iIdx < c.items.length; iIdx++) {
+      await upsertSingleItem(c.items[iIdx], caseId, c.caseCode, iIdx, c.fallbackCategory);
+    }
+  }
+
+  // Import unassigned items (cabinet: null) with caseId = NULL — do NOT place in any cabinet
+  for (let uIdx = 0; uIdx < rawUnassignedItems.length; uIdx++) {
+    await upsertSingleItem(rawUnassignedItems[uIdx], null, "unassigned", uIdx, "龍珠卡牌");
+  }
+
+  if (!dryRun) invalidateVirtualShopCache(shopId);
+  return {
+    shopId,
+    merchantUserId,
+    shopName,
+    casesImported,
+    itemsImported,
+    photosImported,
+    mediaUploaded,
+    dryRun,
+  };
+}
+
+// ─── 商戶相片管理（超級管理員可管理全部商店，普通商戶只可管理自己商店）────────────────
+
+const ALLOWED_PHOTO_MIME_EXT: Record<string, { ext: string; mime: string }> = {
+  "image/jpeg": { ext: "jpg", mime: "image/jpeg" },
+  "image/jpg": { ext: "jpg", mime: "image/jpeg" },
+  "image/png": { ext: "png", mime: "image/png" },
+  "image/webp": { ext: "webp", mime: "image/webp" },
+};
+
+const MAX_UPLOAD_PHOTO_BYTES = 20 * 1024 * 1024; // 20MB per photo, original HD resolution preserved
+
+export async function assertCanManageVirtualShopItem(
+  itemId: number,
+  user: { id: number; role?: string | null }
+): Promise<
+  | { ok: true; itemId: number; shopId: number; caseId: number | null; merchantUserId: number }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rows]: any = await pool.execute(
+    `SELECT i.id, i.shopId, i.caseId, vs.merchantUserId
+     FROM virtual_shop_items i
+     INNER JOIN virtual_shops vs ON vs.id = i.shopId
+     WHERE i.id = ?
+     LIMIT 1`,
+    [itemId]
+  );
+  const row = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該虛擬商店貨品" };
+  }
+  const merchantUserId = Number(row.merchantUserId);
+  const isAdmin = user.role === "admin";
+  const isOwner = Number(user.id) === merchantUserId;
+  if (!isAdmin && !isOwner) {
+    return { ok: false, code: "FORBIDDEN", message: "你沒有權限管理此商店的貨品相片" };
+  }
+  return {
+    ok: true,
+    itemId: Number(row.id),
+    shopId: Number(row.shopId),
+    caseId: row.caseId != null ? Number(row.caseId) : null,
+    merchantUserId,
+  };
+}
+
+/**
+ * 原解像度無損上載單張相片至 S3，經同源 /vs-media/ CDN 派送。
+ * 不壓縮、不縮放、不降低解像度。
+ */
+export async function uploadVirtualShopItemPhoto(params: {
+  itemId: number;
+  base64Data: string;
+  mimeType: string;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; photoUrl: string; rawUrl: string; bytes: number }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+
+  const cleanMime = params.mimeType.split(";")[0].trim().toLowerCase();
+  const mapped = ALLOWED_PHOTO_MIME_EXT[cleanMime];
+  if (!mapped) {
+    return {
+      ok: false,
+      code: "BAD_REQUEST",
+      message: "只支援 JPG、PNG 或 WebP 格式相片",
+    };
+  }
+
+  const stripped = params.base64Data.replace(/^data:[^;]+;base64,/, "").trim();
+  if (!stripped) {
+    return { ok: false, code: "BAD_REQUEST", message: "相片內容不能為空" };
+  }
+  const buf = Buffer.from(stripped, "base64");
+  if (buf.length === 0) {
+    return { ok: false, code: "BAD_REQUEST", message: "無效的相片資料" };
+  }
+  if (buf.length > MAX_UPLOAD_PHOTO_BYTES) {
+    return { ok: false, code: "BAD_REQUEST", message: "單張相片不可超過 20MB" };
+  }
+
+  const rand = crypto.randomBytes(6).toString("hex");
+  const key = `virtual-shop/shop-${auth.shopId}/items/item-${auth.itemId}-${Date.now()}-${rand}.${mapped.ext}`;
+  const { url } = await storagePut(key, buf, mapped.mime, VIRTUAL_SHOP_CACHE_CONTROL);
+  return {
+    ok: true,
+    photoUrl: toVirtualShopCdnUrl(url),
+    rawUrl: url,
+    bytes: buf.length,
+  };
+}
+
+/**
+ * 儲存貨品相片清單（支援新增已上載相片、刪除、排序、設為第一張）。
+ * 儲存後即時清除伺服器端快取並回傳最新相片列。
+ */
+export async function saveVirtualShopItemPhotos(params: {
+  itemId: number;
+  photos: Array<{
+    id?: number | null;
+    photoUrl: string;
+    photoType?: VirtualShopPhotoType;
+    caption?: string | null;
+  }>;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; photos: VirtualShopPhotoRecord[]; caseId: number | null }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+
+  for (const p of params.photos) {
+    const u = (p.photoUrl || "").trim();
+    const isValid =
+      u.startsWith("/vs-media/virtual-shop/") ||
+      /^https:\/\/[^/]+\/.+/i.test(u);
+    if (!isValid) {
+      return { ok: false, code: "BAD_REQUEST", message: "包含無效的相片網址" };
+    }
+  }
+
+  const pool = await getRawPool();
+  const [existingRowsRaw]: any = await pool.execute(
+    `SELECT id FROM virtual_shop_item_photos WHERE itemId = ?`,
+    [auth.itemId]
+  );
+  const existingRows = (Array.isArray(existingRowsRaw[0]) ? existingRowsRaw[0] : existingRowsRaw) || [];
+  const existingIdSet = new Set<number>(existingRows.map((r: any) => Number(r.id)));
+
+  const keepIds: number[] = [];
+  for (const p of params.photos) {
+    if (p.id != null && existingIdSet.has(Number(p.id))) {
+      keepIds.push(Number(p.id));
+    }
+  }
+
+  // Delete removed photos belonging to this item
+  if (keepIds.length === 0) {
+    await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [auth.itemId]);
+  } else {
+    const placeholders = keepIds.map(() => "?").join(",");
+    await pool.execute(
+      `DELETE FROM virtual_shop_item_photos WHERE itemId = ? AND id NOT IN (${placeholders})`,
+      [auth.itemId, ...keepIds]
+    );
+  }
+
+  // Update sortOrder for kept photos and insert newly uploaded photos in exact order
+  for (let idx = 0; idx < params.photos.length; idx++) {
+    const p = params.photos[idx];
+    const sortOrder = idx + 1;
+    if (p.id != null && existingIdSet.has(Number(p.id))) {
+      await pool.execute(
+        `UPDATE virtual_shop_item_photos SET sortOrder = ? WHERE id = ? AND itemId = ?`,
+        [sortOrder, Number(p.id), auth.itemId]
+      );
+    } else {
+      const normalizedUrl = toVirtualShopCdnUrl(p.photoUrl.trim());
+      const photoType: VirtualShopPhotoType = p.photoType === "merged" ? "merged" : "closeup";
+      await pool.execute(
+        `INSERT INTO virtual_shop_item_photos (itemId, photoUrl, photoType, caption, sortOrder)
+         VALUES (?, ?, ?, ?, ?)`,
+        [auth.itemId, normalizedUrl, photoType, p.caption ?? null, sortOrder]
+      );
+    }
+  }
+
+  invalidateVirtualShopCache(auth.shopId);
+
+  const [freshRowsRaw]: any = await pool.execute(
+    `SELECT id, itemId, photoUrl, photoType, caption, sortOrder
+     FROM virtual_shop_item_photos
+     WHERE itemId = ?
+     ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
+    [auth.itemId]
+  );
+  const freshRows = (Array.isArray(freshRowsRaw[0]) ? freshRowsRaw[0] : freshRowsRaw) || [];
+  const photos: VirtualShopPhotoRecord[] = freshRows.map((r: any) => ({
+    id: Number(r.id),
+    itemId: Number(r.itemId),
+    photoUrl: toVirtualShopCdnUrl(String(r.photoUrl)),
+    photoType: r.photoType === "merged" ? "merged" : "closeup",
+    caption: r.caption ? String(r.caption) : null,
+    sortOrder: Number(r.sortOrder ?? 0),
+  }));
+
+  return { ok: true, photos, caseId: auth.caseId };
+}
+
+function syncTagLabelWithPrice(
+  currentTagLabel: string | null,
+  priceType: VirtualShopPriceType,
+  price: number | null,
+  salePrice: number | null
+): string | null {
+  if (!currentTagLabel || !currentTagLabel.trim()) return currentTagLabel;
+  const raw = currentTagLabel.trim();
+
+  if (priceType === "inquire") {
+    // Replace "$123/張" or "$123" or "特價 $123" with "查詢"
+    if (/(?:特價\s*)?\$[\d,]+(?:\.\d+)?(?:\/[^\s]+)?/.test(raw)) {
+      return raw.replace(/(?:特價\s*)?\$[\d,]+(?:\.\d+)?(?:\/[^\s]+)?/, "查詢").slice(0, 120);
+    }
+    if (raw.includes("查詢")) return raw;
+    return `${raw} 查詢`.slice(0, 120);
+  }
+
+  const effectiveNum = priceType === "sale" && salePrice != null ? salePrice : price;
+  if (effectiveNum == null || !Number.isFinite(effectiveNum) || effectiveNum <= 0) {
+    return syncTagLabelWithPrice(raw, "inquire", null, null);
+  }
+  const formatted = `$${Math.round(effectiveNum) === effectiveNum ? effectiveNum.toLocaleString() : effectiveNum.toLocaleString()}`;
+
+  if (/\$[\d,]+(?:\.\d+)?/.test(raw)) {
+    return raw.replace(/\$[\d,]+(?:\.\d+)?/, formatted).slice(0, 120);
+  }
+  if (raw.includes("查詢")) {
+    return raw.replace("查詢", formatted).slice(0, 120);
+  }
+  return `${raw} ${formatted}`.slice(0, 120);
+}
+
+function syncPriceDisplayWithPrice(
+  currentPriceDisplay: string | null,
+  priceType: VirtualShopPriceType,
+  price: number | null,
+  salePrice: number | null
+): string | null {
+  if (priceType === "inquire") return null;
+  if (priceType === "sale" && salePrice != null && salePrice > 0) {
+    return `特價 $${salePrice.toLocaleString()}`;
+  }
+  if (priceType === "fixed" && price != null && price > 0) {
+    const formatted = `$${price.toLocaleString()}`;
+    if (currentPriceDisplay && /\$[\d,]+(?:\.\d+)?/.test(currentPriceDisplay)) {
+      return currentPriceDisplay.replace(/\$[\d,]+(?:\.\d+)?/, formatted).slice(0, 120);
+    }
+    return formatted;
+  }
+  return null;
+}
+
+/**
+ * 商戶（僅限自己商店）或超級管理員（全部商店）更新貨品狀態與售價。
+ * 售價更新時自動同步 priceDisplay 與 tagLabel，確保詳情、標籤、列表、搜尋及查詢清單小計一致。
+ */
+export async function merchantUpdateVirtualShopItem(params: {
+  itemId: number;
+  status?: VirtualShopItemStatus;
+  priceType?: "fixed" | "sale" | "inquire";
+  price?: number | null;
+  salePrice?: number | null;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | {
+      ok: true;
+      item: {
+        id: number;
+        status: VirtualShopItemStatus;
+        priceType: VirtualShopPriceType;
+        price: number | null;
+        salePrice: number | null;
+        priceDisplay: string | null;
+        tagLabel: string | null;
+        isDualPrice: boolean;
+      };
+    }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, status, priceType, price, salePrice, priceDisplay, tagLabel, isDualPrice
+     FROM virtual_shop_items
+     WHERE id = ?
+     LIMIT 1`,
+    [auth.itemId]
+  );
+  const cur = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!cur) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該貨品" };
+  }
+
+  let nextStatus: VirtualShopItemStatus =
+    cur.status === "sold" || cur.status === "reserved" ? cur.status : "available";
+  if (params.status) {
+    nextStatus = params.status;
+  }
+
+  let nextPriceType: VirtualShopPriceType =
+    cur.priceType === "fixed" || cur.priceType === "sale" || cur.priceType === "dual"
+      ? cur.priceType
+      : "inquire";
+  let nextPrice: number | null = cur.price != null ? Number(cur.price) : null;
+  let nextSalePrice: number | null = cur.salePrice != null ? Number(cur.salePrice) : null;
+  let nextPriceDisplay: string | null = cur.priceDisplay ? String(cur.priceDisplay) : null;
+  let nextTagLabel: string | null = cur.tagLabel ? String(cur.tagLabel) : null;
+  let nextIsDualPrice = Number(cur.isDualPrice ?? 0) === 1;
+
+  const priceChanged =
+    params.priceType !== undefined ||
+    params.price !== undefined ||
+    params.salePrice !== undefined;
+
+  if (priceChanged) {
+    const requestedType = params.priceType ?? (nextPriceType === "dual" ? "fixed" : nextPriceType);
+    if (requestedType === "inquire") {
+      nextPriceType = "inquire";
+      nextPrice = null;
+      nextSalePrice = null;
+      nextIsDualPrice = false;
+    } else if (requestedType === "fixed") {
+      const pVal = params.price !== undefined ? params.price : nextPrice;
+      if (pVal == null || !Number.isFinite(pVal) || pVal <= 0) {
+        nextPriceType = "inquire";
+        nextPrice = null;
+        nextSalePrice = null;
+        nextIsDualPrice = false;
+      } else {
+        nextPriceType = "fixed";
+        nextPrice = pVal;
+        nextSalePrice = null;
+        nextIsDualPrice = false;
+      }
+    } else if (requestedType === "sale") {
+      const spVal = params.salePrice !== undefined ? params.salePrice : nextSalePrice;
+      const pVal = params.price !== undefined ? params.price : nextPrice;
+      if (spVal == null || !Number.isFinite(spVal) || spVal <= 0) {
+        return { ok: false, code: "BAD_REQUEST", message: "請輸入有效的特價金額" };
+      }
+      nextPriceType = "sale";
+      nextSalePrice = spVal;
+      nextPrice = pVal != null && Number.isFinite(pVal) && pVal > 0 ? pVal : null;
+      nextIsDualPrice = false;
+    }
+
+    nextPriceDisplay = syncPriceDisplayWithPrice(
+      nextPriceDisplay,
+      nextPriceType,
+      nextPrice,
+      nextSalePrice
+    );
+    nextTagLabel = syncTagLabelWithPrice(
+      nextTagLabel,
+      nextPriceType,
+      nextPrice,
+      nextSalePrice
+    );
+  }
+
+  await pool.execute(
+    `UPDATE virtual_shop_items
+     SET status = ?,
+         priceType = ?,
+         price = ?,
+         salePrice = ?,
+         priceDisplay = ?,
+         tagLabel = ?,
+         isDualPrice = ?
+     WHERE id = ?`,
+    [
+      nextStatus,
+      nextPriceType,
+      nextPrice,
+      nextSalePrice,
+      nextPriceDisplay,
+      nextTagLabel,
+      nextIsDualPrice ? 1 : 0,
+      auth.itemId,
+    ]
+  );
+
+  invalidateVirtualShopCache(auth.shopId);
+
+  return {
+    ok: true,
+    item: {
+      id: auth.itemId,
+      status: nextStatus,
+      priceType: nextPriceType,
+      price: nextPrice,
+      salePrice: nextSalePrice,
+      priceDisplay: nextPriceDisplay,
+      tagLabel: nextTagLabel,
+      isDualPrice: nextIsDualPrice,
+    },
+  };
+}

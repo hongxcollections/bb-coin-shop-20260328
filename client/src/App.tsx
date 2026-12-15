@@ -252,6 +252,7 @@ function Router() {
         <Route path={"/guides/:slug"} component={GuideDetail} />
         <Route path={"/records"} component={AuctionSearch} />
         <Route path={"/virtual-store"} component={VirtualStore} />
+        <Route path={"/virtual-store/:merchantUserId"} component={VirtualStore} />
         <Route path={"/merchants"} component={Merchants} />
         <Route path={"/merchants/:userId"} component={MerchantStore} />
         <Route path={"/merchant-products/:id"} component={MerchantProductDetail} />

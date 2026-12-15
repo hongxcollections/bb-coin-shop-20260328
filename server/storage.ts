@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, CopyObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { ENV } from './_core/env';
 
@@ -23,7 +23,8 @@ function buildPublicUrl(key: string): string {
 export async function storagePut(
   relKey: string,
   data: Buffer | Uint8Array | string,
-  contentType = "application/octet-stream"
+  contentType = "application/octet-stream",
+  cacheControl?: string
 ): Promise<{ key: string; url: string }> {
   const key = relKey.replace(/^\/+/, "");
   const bucket = ENV.s3Bucket || '';
@@ -33,6 +34,7 @@ export async function storagePut(
     Key: key,
     Body: data,
     ContentType: contentType,
+    ...(cacheControl ? { CacheControl: cacheControl } : {}),
   });
 
   try {
@@ -42,6 +44,24 @@ export async function storagePut(
     console.error("S3 upload error:", error);
     throw new Error(`Storage upload failed: ${(error as Error).message}`);
   }
+}
+
+export async function storageSetCacheControl(
+  relKey: string,
+  contentType: string,
+  cacheControl: string
+): Promise<void> {
+  const key = relKey.replace(/^\/+/, "");
+  const bucket = ENV.s3Bucket || '';
+  const command = new CopyObjectCommand({
+    Bucket: bucket,
+    CopySource: `${bucket}/${encodeURIComponent(key).replace(/%2F/g, "/")}`,
+    Key: key,
+    ContentType: contentType,
+    CacheControl: cacheControl,
+    MetadataDirective: "REPLACE",
+  });
+  await s3Client.send(command);
 }
 
 export async function storageGet(relKey: string): Promise<{ key: string; url: string }> {

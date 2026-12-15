@@ -1,744 +1,2855 @@
-import React, { Suspense, useRef, useMemo, useState, useEffect } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { OrbitControls, Html, PerspectiveCamera } from "@react-three/drei";
-import * as THREE from "three";
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from "react";
+import { useParams, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
 import Header from "@/components/Header";
-import { useLocation } from "wouter";
-import { ChevronLeft, ChevronRight, ArrowLeft, LogOut } from "lucide-react";
-import { parseCategories } from "@/lib/utils";
+import { useConfirm } from "@/components/ui/confirm-provider";
+import { toast } from "sonner";
+import { QRCodeSVG } from "qrcode.react";
+import { buildWhatsAppUrl } from "@/lib/utils";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  SlidersHorizontal,
+  ShoppingBag,
+  HelpCircle,
+  Play,
+  Lock,
+  Store,
+  Trash2,
+  Check,
+  MessageCircle,
+  Bot,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpRight,
+  Loader2,
+  Info,
+  Images,
+  Upload,
+  Star,
+} from "lucide-react";
 
-// ─── Types ────────────────────────────────────────────────────
-type SceneView =
-  | { mode: "corridor"; slot: number }
-  | { mode: "entering"; merchant: any }
-  | { mode: "shop"; merchant: any };
+const MORE_INFO_LINKS = [
+  {
+    label: "大BB錢幣店® | FB拍賣",
+    url: "https://www.facebook.com/share/g/1BtsCT2xjc/",
+  },
+  {
+    label: "大BB錢幣店® | 網上拍賣",
+    url: "https://hongxcollections.com/",
+  },
+  {
+    label: "CardZx® 卡牌網店",
+    url: "https://hongxcollections.com/cardzx/market",
+  },
+  {
+    label: "hongX Collections® 卡牌專頁",
+    url: "https://www.facebook.com/100054307897484/",
+  },
+] as const;
 
-// ─── Constants ────────────────────────────────────────────────
-const CORRIDOR_W = 3.4;   // half-width of corridor
-const SHOP_SLOT_Z = 7;    // spacing between shop slots
-const CORRIDOR_H = 4.2;
+const VIRTUAL_SHOP_CATEGORIES = [
+  "全部類別",
+  "現代幣",
+  "機制幣",
+  "中港澳紙幣",
+  "外國硬幣紙幣",
+  "龍珠卡牌",
+  "Pokemon卡牌",
+  "其他類別卡牌",
+  "中港澳紀念鈔",
+] as const;
 
-// Category → display colour + emoji
-const CAT_INFO: Record<string, { color: string; emoji: string }> = {
-  "香港硬幣": { color: "#f59e0b", emoji: "🪙" },
-  "中國硬幣": { color: "#ef4444", emoji: "🪙" },
-  "外國硬幣": { color: "#3b82f6", emoji: "🌍" },
-  "紀念幣":   { color: "#8b5cf6", emoji: "🏅" },
-  "銀幣":     { color: "#94a3b8", emoji: "⚪" },
-  "金幣":     { color: "#eab308", emoji: "🥇" },
-  "紙幣":     { color: "#10b981", emoji: "💵" },
-  "古錢":     { color: "#f97316", emoji: "⚱️" },
-  "CardZx":  { color: "#e11d48", emoji: "🃏" },
-};
-function catInfo(c: string) { return CAT_INFO[c.trim()] ?? { color: "#94a3b8", emoji: "💎" }; }
+type SortMode = "default" | "price_asc" | "price_desc";
 
-// ─── Animated entry arrow ─────────────────────────────────────
-function EntryArrow({ position }: { position: [number, number, number] }) {
-  const ref = useRef<THREE.Group>(null);
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.position.y = position[1] + Math.sin(clock.elapsedTime * 2.2) * 0.12;
-  });
-  return (
-    <group ref={ref} position={position}>
-      <mesh rotation={[0, 0, -Math.PI / 2]}>
-        <coneGeometry args={[0.18, 0.38, 8]} />
-        <meshStandardMaterial color="#f59e0b" emissive="#f59e0b" emissiveIntensity={0.8} />
-      </mesh>
-    </group>
-  );
+interface ShopPhoto {
+  id: number;
+  itemId: number;
+  photoUrl: string;
+  photoType: "merged" | "closeup";
+  caption: string | null;
+  sortOrder: number;
 }
 
-// ─── Floor tile pattern ───────────────────────────────────────
-function CorridorFloor({ length }: { length: number }) {
-  return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -(length / 2 - SHOP_SLOT_Z * 0.5)]}>
-      <planeGeometry args={[CORRIDOR_W * 2, length + 6]} />
-      <meshStandardMaterial color="#ddd5c5" roughness={0.18} metalness={0.22} />
-    </mesh>
-  );
+interface ShopItem {
+  id: number;
+  shopId: number;
+  caseId: number | null;
+  itemCode: string;
+  itemNumber: number;
+  name: string;
+  tagLabel?: string | null;
+  category: string;
+  priceType: "fixed" | "sale" | "inquire" | "dual";
+  price: number | null;
+  salePrice: number | null;
+  priceDisplay: string | null;
+  isMerged: boolean;
+  isDualPrice: boolean;
+  status: "available" | "reserved" | "sold";
+  dotX: number;
+  dotY: number;
+  boxX: number | null;
+  boxY: number | null;
+  boxW: number | null;
+  boxH: number | null;
+  infoText: string | null;
+  sortOrder: number;
+  photos: ShopPhoto[];
 }
 
-// ─── Corridor ceiling ─────────────────────────────────────────
-function CorridorCeiling({ length }: { length: number }) {
-  return (
-    <>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, CORRIDOR_H, -(length / 2 - SHOP_SLOT_Z * 0.5)]}>
-        <planeGeometry args={[CORRIDOR_W * 2 + 6, length + 6]} />
-        <meshStandardMaterial color="#f5f0e8" roughness={1} />
-      </mesh>
-      {/* Track lights */}
-      {Array.from({ length: Math.ceil(length / 3.5) }).map((_, i) => {
-        const z = -(i * 3.5 + 0.5);
-        return (
-          <group key={i} position={[0, CORRIDOR_H - 0.08, z]}>
-            <mesh>
-              <boxGeometry args={[5, 0.06, 0.3]} />
-              <meshStandardMaterial color="#fffde4" emissive="#fffde4" emissiveIntensity={1.5} />
-            </mesh>
-            <pointLight color="#fff8e0" intensity={12} distance={7} decay={2} position={[0, -0.1, 0]} />
-          </group>
-        );
-      })}
-    </>
-  );
+interface ShopCase {
+  id: number;
+  shopId: number;
+  caseCode: string;
+  title: string;
+  sortOrder: number;
+  wideImageUrl: string;
+  wideImageWidth: number | null;
+  wideImageHeight: number | null;
+  items: ShopItem[];
 }
 
-// ─── Shop front (storefront in corridor wall) ─────────────────
-function ShopFront({
-  merchant,
-  side,
-  zPos,
-  onEnter,
+interface ShopMeta {
+  id: number;
+  merchantUserId: number;
+  shopName: string;
+  enabled: boolean;
+  introVideoUrl: string | null;
+  introPosterUrl: string | null;
+  whatsapp: string | null;
+  messengerUrl: string | null;
+  stockNotice: string;
+  merchantIcon: string | null;
+}
+
+const WhatsAppIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.15-.174.2-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+  </svg>
+);
+
+const MessengerIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M12 0C5.373 0 0 4.974 0 11.111c0 3.498 1.744 6.614 4.469 8.652V24l4.088-2.242c1.092.301 2.246.464 3.443.464 6.627 0 12-4.974 12-11.111S18.627 0 12 0zm1.191 14.963l-3.055-3.26-5.963 3.26L10.732 8l3.13 3.26L19.752 8l-6.561 6.963z" />
+  </svg>
+);
+
+function getNumericPrice(item: ShopItem): number | null {
+  if (item.isDualPrice || item.priceType === "dual" || item.priceType === "inquire") {
+    return null;
+  }
+  if (item.priceType === "sale" && item.salePrice != null && item.salePrice > 0) {
+    return item.salePrice;
+  }
+  if (item.price != null && item.price > 0) {
+    return item.price;
+  }
+  return null;
+}
+
+function formatPriceShort(item: ShopItem): string {
+  if (item.priceDisplay) return item.priceDisplay;
+  if (item.priceType === "inquire") return "查詢";
+  if (item.priceType === "dual" || item.isDualPrice) {
+    if (item.price != null && item.salePrice != null) {
+      return `$${item.price.toLocaleString()} / $${item.salePrice.toLocaleString()}`;
+    }
+    return item.price != null ? `$${item.price.toLocaleString()}（雙價）` : "查詢";
+  }
+  if (item.priceType === "sale" && item.salePrice != null) {
+    return `特價 $${item.salePrice.toLocaleString()}`;
+  }
+  if (item.price != null && item.price > 0) {
+    return `$${item.price.toLocaleString()}`;
+  }
+  return "查詢";
+}
+
+function formatStatusLabel(status: ShopItem["status"]): string {
+  if (status === "sold") return "已售出";
+  if (status === "reserved") return "預留中";
+  return "有貨";
+}
+
+function buildMessengerLink(raw: string | null): string | null {
+  if (!raw || !raw.trim()) return null;
+  const s = raw.trim();
+  if (/^https?:\/\/(m\.me|www\.messenger\.com|messenger\.com)/i.test(s)) return s;
+  const fbMatch = s.match(/facebook\.com\/([^/?#]+)/i);
+  if (fbMatch?.[1] && fbMatch[1] !== "profile.php" && fbMatch[1] !== "share") {
+    return `https://m.me/${fbMatch[1]}`;
+  }
+  if (/^https?:\/\//i.test(s)) return s;
+  return `https://m.me/${s.replace(/^@/, "")}`;
+}
+
+async function copyTextSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 強引用預載與已解碼快取：避免手機瀏覽器提前 GC 取消背景預載，並於開啟詳情時 0ms 辨識已就緒高清圖
+const _loadedImageUrls = new Set<string>();
+const _inflightImages = new Map<string, HTMLImageElement>();
+
+function markImageLoaded(url: string): void {
+  if (!url) return;
+  _loadedImageUrls.add(url);
+  _inflightImages.delete(url);
+}
+
+function prefetchImageUrl(url: string, highPriority = false): void {
+  if (!url || _loadedImageUrls.has(url) || _inflightImages.has(url)) return;
+  const img = new Image();
+  img.decoding = "async";
+  if (highPriority && "fetchPriority" in img) {
+    (img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = "high";
+  }
+  _inflightImages.set(url, img);
+  img.onload = () => {
+    if (typeof img.decode === "function") {
+      img.decode().catch(() => {}).finally(() => markImageLoaded(url));
+    } else {
+      markImageLoaded(url);
+    }
+  };
+  img.onerror = () => {
+    _inflightImages.delete(url);
+  };
+  img.src = url;
+  if (img.complete && img.naturalWidth > 0) {
+    markImageLoaded(url);
+  }
+}
+
+interface CabinetCropFallback {
+  wideImageUrl: string;
+  dotX: number;
+  dotY: number;
+  boxX: number | null;
+  boxY: number | null;
+  boxW: number | null;
+  boxH: number | null;
+}
+
+function CabinetCropPreview({
+  crop,
+  alt,
+  badgeText,
 }: {
-  merchant: any;
-  side: -1 | 1;    // -1 = left wall, +1 = right wall
-  zPos: number;
-  onEnter: () => void;
+  crop: CabinetCropFallback;
+  alt: string;
+  badgeText?: string;
 }) {
-  const [hovered, setHovered] = useState(false);
-  const cats = useMemo(() => parseCategories(merchant.categories ?? "").slice(0, 3), [merchant.categories]);
-  const firstCat = catInfo(cats[0] ?? "");
-  const shopColor = firstCat.color;
-  const SHOP_W = 5.2;
-  const doorW = 1.8;
-  const doorH = 2.8;
-  const xPos = side * (CORRIDOR_W + SHOP_W / 2 - 0.3);
+  // 以貨品圓點／框選中心即時裁切放大已載入嘅展櫃闊相，零等待、絕不黑底空白
+  const cx = crop.boxX != null && crop.boxW != null ? crop.boxX + crop.boxW / 2 : crop.dotX;
+  const cy = crop.boxY != null && crop.boxH != null ? crop.boxY + crop.boxH / 2 : crop.dotY;
+  const clampedX = Math.max(8, Math.min(92, cx));
+  const clampedY = Math.max(8, Math.min(92, cy));
+  const zoomScale =
+    crop.boxW != null && crop.boxW > 0
+      ? Math.max(1.8, Math.min(3.5, 78 / crop.boxW))
+      : 2.6;
 
   return (
-    <group position={[xPos, 0, zPos]}>
-      {/* Back wall of storefront (facade) */}
-      <mesh position={[0, CORRIDOR_H / 2, 0]}>
-        <boxGeometry args={[SHOP_W, CORRIDOR_H, 0.12]} />
-        <meshStandardMaterial color="#e8dfd0" roughness={0.9} />
-      </mesh>
-
-      {/* Sign fascia (above door) */}
-      <mesh position={[0, doorH + 0.55, 0.08]}>
-        <boxGeometry args={[SHOP_W - 0.1, 1.05, 0.1]} />
-        <meshStandardMaterial color={shopColor} roughness={0.4} metalness={0.3}
-          emissive={new THREE.Color(shopColor)} emissiveIntensity={0.35} />
-      </mesh>
-
-      {/* Shop name on sign */}
-      <Html transform occlude={false} scale={0.095}
-        position={[0, doorH + 0.52, 0.2]}>
-        <div style={{
-          width: 460, textAlign: "center",
-          color: "#fff", fontWeight: 800, fontSize: 22,
-          textShadow: "0 1px 4px rgba(0,0,0,0.5)",
-          letterSpacing: "0.06em",
-          pointerEvents: "none", userSelect: "none",
-        }}>
-          {merchant.merchantName}
+    <div className="absolute inset-0 overflow-hidden bg-slate-900">
+      <img
+        src={crop.wideImageUrl}
+        alt={alt}
+        loading="eager"
+        decoding="sync"
+        className="w-full h-full object-cover"
+        style={{
+          transformOrigin: `${clampedX}% ${clampedY}%`,
+          transform: `scale(${zoomScale})`,
+        }}
+        draggable={false}
+      />
+      {badgeText && (
+        <div className="absolute top-3 left-3 z-20 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/60 text-white backdrop-blur-sm pointer-events-none">
+          <Loader2 className="w-3 h-3 animate-spin text-pink-300" />
+          <span>{badgeText}</span>
         </div>
-      </Html>
-
-      {/* Glass side panels (flanking door) */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (doorW / 2 + (SHOP_W - doorW) / 4), doorH / 2, 0.06]}>
-          <boxGeometry args={[(SHOP_W - doorW) / 2 - 0.1, doorH, 0.04]} />
-          <meshPhysicalMaterial color="#d0e8f0" transparent opacity={0.35}
-            roughness={0} transmission={0.7} thickness={0.2} />
-        </mesh>
-      ))}
-
-      {/* Door frame */}
-      {/* Top bar */}
-      <mesh position={[0, doorH + 0.06, 0.07]}>
-        <boxGeometry args={[doorW + 0.18, 0.12, 0.14]} />
-        <meshStandardMaterial color="#4a3020" roughness={0.5} metalness={0.4} />
-      </mesh>
-      {/* Side bars */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (doorW / 2 + 0.06), doorH / 2, 0.07]}>
-          <boxGeometry args={[0.12, doorH + 0.12, 0.14]} />
-          <meshStandardMaterial color="#4a3020" roughness={0.5} metalness={0.4} />
-        </mesh>
-      ))}
-
-      {/* Glass door (interactive) */}
-      <mesh
-        position={[0, doorH / 2, 0.1]}
-        onPointerOver={(e) => { e.stopPropagation(); setHovered(true); document.body.style.cursor = "pointer"; }}
-        onPointerOut={() => { setHovered(false); document.body.style.cursor = "default"; }}
-        onClick={(e) => { e.stopPropagation(); onEnter(); }}
-      >
-        <boxGeometry args={[doorW - 0.04, doorH - 0.04, 0.04]} />
-        <meshPhysicalMaterial
-          color={hovered ? "#a0d8ef" : "#c8e8f8"}
-          transparent opacity={hovered ? 0.55 : 0.35}
-          roughness={0} transmission={0.85} thickness={0.3}
-        />
-      </mesh>
-
-      {/* Arrow indicator above door */}
-      <EntryArrow position={[0, doorH + 1.15, 0.15]} />
-
-      {/* "進入" text */}
-      <Html transform occlude={false} scale={0.07} position={[0, doorH / 2 - 0.35, 0.2]}>
-        <div style={{
-          textAlign: "center", color: hovered ? "#f59e0b" : "rgba(80,60,40,0.7)",
-          fontWeight: 700, fontSize: 18, letterSpacing: "0.1em",
-          pointerEvents: "none", userSelect: "none",
-          transition: "color 0.2s",
-          textShadow: "0 1px 3px rgba(0,0,0,0.3)",
-        }}>
-          {hovered ? "點擊進入" : "歡迎光臨"}
-        </div>
-      </Html>
-
-      {/* Category tags in glass panel */}
-      <Html transform occlude={false} scale={0.07} position={[side * -1.4, doorH / 2, 0.15]}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 5, pointerEvents: "none", userSelect: "none" }}>
-          {cats.map((c: string) => {
-            const ci = catInfo(c);
-            return (
-              <div key={c} style={{
-                background: `${ci.color}dd`,
-                color: "#fff",
-                fontWeight: 700,
-                fontSize: 13,
-                padding: "3px 8px",
-                borderRadius: 6,
-                whiteSpace: "nowrap",
-                boxShadow: "0 1px 4px rgba(0,0,0,0.2)",
-              }}>{ci.emoji} {c}</div>
-            );
-          })}
-        </div>
-      </Html>
-
-      {/* Merchant icon in window display */}
-      {merchant.merchantIcon && (
-        <Html transform occlude={false} scale={0.09} position={[side * 1.35, 0.9, 0.15]}>
-          <img src={merchant.merchantIcon} alt=""
-            style={{ width: 64, height: 64, borderRadius: 12, objectFit: "cover",
-              border: "2px solid rgba(255,255,255,0.8)", boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
-              pointerEvents: "none", userSelect: "none",
-            }} />
-        </Html>
       )}
-    </group>
+    </div>
   );
 }
 
-// ─── Staff figure (inside shop) ───────────────────────────────
-function StaffFigure({ position, emoji = "👩‍💼", name = "歡迎光臨！" }: { position: [number, number, number]; emoji?: string; name?: string }) {
-  return (
-    <Html transform occlude={false} scale={0.13} position={position} style={{ pointerEvents: "none" }}>
-      <div style={{ textAlign: "center", userSelect: "none" }}>
-        <div style={{
-          fontSize: 64, lineHeight: 1, marginBottom: 2,
-          filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.3))",
-        }}>{emoji}</div>
-        <div style={{
-          background: "rgba(255,255,255,0.92)",
-          border: "1.5px solid rgba(200,180,150,0.6)",
-          borderRadius: 10,
-          padding: "4px 10px",
-          fontSize: 12, fontWeight: 600,
-          color: "#3a2810",
-          boxShadow: "0 2px 6px rgba(0,0,0,0.15)",
-          whiteSpace: "nowrap",
-        }}>{name}</div>
-      </div>
-    </Html>
+// ─── Pinch-to-Zoom Photo Viewer（即時顯示展櫃裁切或已快取高清圖，無縫切換高清原圖並以原圖放大） ──
+function PinchZoomPhoto({
+  src,
+  alt,
+  fallbackCrop,
+  infoOpen,
+  infoText,
+  onToggleInfo,
+}: {
+  src: string;
+  alt: string;
+  fallbackCrop?: CabinetCropFallback | null;
+  infoOpen: boolean;
+  infoText: string | null;
+  onToggleInfo: () => void;
+}) {
+  const [scale, setScale] = useState(1);
+  const [translate, setTranslate] = useState({ x: 0, y: 0 });
+  // 用 loadedSrc === src 判斷是否已載入，完全避免 useEffect 重設導致已快取圖片卡死喺載入畫面
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(() =>
+    src && _loadedImageUrls.has(src) ? src : null
   );
-}
+  const [erroredSrc, setErroredSrc] = useState<string | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  const pinchStartDist = useRef<number | null>(null);
+  const pinchStartScale = useRef(1);
+  const panStart = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  const lastTap = useRef(0);
 
-// ─── Product display on shop back wall ────────────────────────
-function ProductWall({ merchant }: { merchant: any }) {
-  const cats = useMemo(() => parseCategories(merchant.categories ?? ""), [merchant.categories]);
-  // Product tiles – based on categories + generic items
-  const tiles = useMemo(() => {
-    const base = [
-      ...cats.map((c: string) => ({ label: c, ...catInfo(c) })),
-      { label: "評級幣", color: "#6366f1", emoji: "🏆" },
-      { label: "精選收藏", color: "#06b6d4", emoji: "💎" },
-      { label: "套幣", color: "#84cc16", emoji: "📦" },
-      { label: "限量版", color: "#ec4899", emoji: "⭐" },
-    ].slice(0, 8);
-    return base;
-  }, [cats]);
+  const isLoaded = loadedSrc === src;
+  const isErrored = erroredSrc === src;
+
+  useLayoutEffect(() => {
+    setScale(1);
+    setTranslate({ x: 0, y: 0 });
+    if (!src) return;
+    if (_loadedImageUrls.has(src)) {
+      setLoadedSrc(src);
+      return;
+    }
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      markImageLoaded(src);
+      setLoadedSrc(src);
+    }
+  }, [src, retryTick]);
+
+  const toggleDoubleZoom = () => {
+    if (scale > 1.1) {
+      setScale(1);
+      setTranslate({ x: 0, y: 0 });
+    } else {
+      setScale(2.2);
+    }
+  };
+
+  const getTouchDist = (touches: React.TouchList) => {
+    const dx = touches[0].clientX - touches[1].clientX;
+    const dy = touches[0].clientY - touches[1].clientY;
+    return Math.hypot(dx, dy);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      e.stopPropagation();
+      pinchStartDist.current = getTouchDist(e.touches);
+      pinchStartScale.current = scale;
+      panStart.current = null;
+    } else if (e.touches.length === 1) {
+      const now = Date.now();
+      if (now - lastTap.current < 280) {
+        toggleDoubleZoom();
+        lastTap.current = 0;
+        return;
+      }
+      lastTap.current = now;
+      if (scale > 1.05) {
+        e.stopPropagation();
+        panStart.current = {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+          tx: translate.x,
+          ty: translate.y,
+        };
+      }
+    }
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && pinchStartDist.current) {
+      e.stopPropagation();
+      const dist = getTouchDist(e.touches);
+      const next = Math.max(1, Math.min(4, pinchStartScale.current * (dist / pinchStartDist.current)));
+      setScale(next);
+      if (next <= 1.02) setTranslate({ x: 0, y: 0 });
+    } else if (e.touches.length === 1 && panStart.current && scale > 1.05) {
+      e.stopPropagation();
+      const dx = e.touches[0].clientX - panStart.current.x;
+      const dy = e.touches[0].clientY - panStart.current.y;
+      setTranslate({ x: panStart.current.tx + dx, y: panStart.current.ty + dy });
+    }
+  };
+
+  const handleTouchEnd = () => {
+    pinchStartDist.current = null;
+    panStart.current = null;
+    if (scale <= 1.05) {
+      setScale(1);
+      setTranslate({ x: 0, y: 0 });
+    }
+  };
 
   return (
-    <Html transform occlude={false} scale={0.155} position={[0, 2.1, 0]} style={{ pointerEvents: "none" }}>
-      <div style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(4, 1fr)",
-        gap: 8,
-        width: 360,
-      }}>
-        {tiles.map((t, i) => (
-          <div key={i} style={{
-            background: `linear-gradient(135deg, ${t.color}dd, ${t.color}88)`,
-            borderRadius: 10,
-            padding: "10px 6px 8px",
-            textAlign: "center",
-            boxShadow: "0 2px 8px rgba(0,0,0,0.3)",
-            border: "1px solid rgba(255,255,255,0.2)",
-          }}>
-            <div style={{ fontSize: 24, lineHeight: 1, marginBottom: 4 }}>{t.emoji}</div>
-            <div style={{ fontSize: 10, fontWeight: 600, color: "#fff",
-              textShadow: "0 1px 3px rgba(0,0,0,0.4)", lineHeight: 1.3 }}>
-              {t.label}
-            </div>
-          </div>
-        ))}
-      </div>
-    </Html>
-  );
-}
+    <div
+      className="relative w-full bg-slate-950 overflow-hidden select-none"
+      style={{ height: 280, touchAction: scale > 1.05 ? "none" : "pan-y" }}
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onDoubleClick={toggleDoubleZoom}
+    >
+      {/* 即時畫面底層：高清圖未完成前顯示已載入嘅展櫃相裁切（0ms 即時見圖，絕不黑底空白） */}
+      {!isLoaded && fallbackCrop && (
+        <CabinetCropPreview
+          crop={fallbackCrop}
+          alt={`${alt}（展櫃即時預覽）`}
+          badgeText={isErrored ? undefined : "高清載入中..."}
+        />
+      )}
 
-// ─── Shop Interior Scene ──────────────────────────────────────
-function ShopInteriorScene({ merchant }: { merchant: any }) {
-  const cats = useMemo(() => parseCategories(merchant.categories ?? ""), [merchant.categories]);
-  const accentColor = catInfo(cats[0] ?? "").color;
+      {/* 無展櫃相可裁切時（例如未分配展櫃搜尋貨品）才顯示輕量骨架 */}
+      {!isLoaded && !fallbackCrop && !isErrored && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-900">
+          <Loader2 className="w-6 h-6 animate-spin text-pink-400" />
+          <span className="mt-2 text-[11px] text-slate-300">載入高清近照中...</span>
+        </div>
+      )}
 
-  return (
-    <>
-      <PerspectiveCamera makeDefault position={[0, 1.8, 4.5]} fov={65} near={0.1} far={60} />
-      <OrbitControls
-        target={[0, 1.5, 0]}
-        minDistance={2} maxDistance={6}
-        minPolarAngle={0.25} maxPolarAngle={Math.PI * 0.68}
-        enablePan={false}
-        rotateSpeed={0.45}
-        enableDamping dampingFactor={0.08}
+      {/* 載入失敗可重試（不卡死） */}
+      {isErrored && !isLoaded && (
+        <div className="absolute bottom-2.5 right-3 z-20">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setErroredSrc(null);
+              setRetryTick((n) => n + 1);
+            }}
+            className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-pink-600 text-white shadow cursor-pointer"
+          >
+            重試高清圖
+          </button>
+        </div>
+      )}
+
+      {/* 原解像度高清 WebP（quality 92），載入完成無縫覆蓋，雙指／雙擊放大全程用高清原圖 */}
+      <img
+        ref={imgRef}
+        key={`${src}-${retryTick}`}
+        src={src}
+        alt={alt}
+        loading="eager"
+        fetchPriority="high"
+        decoding="async"
+        onLoad={() => {
+          markImageLoaded(src);
+          setErroredSrc(null);
+          setLoadedSrc(src);
+        }}
+        onError={() => {
+          _inflightImages.delete(src);
+          setErroredSrc(src);
+        }}
+        className={`relative z-10 w-full h-full object-contain transition-opacity duration-150 ${
+          isLoaded ? "opacity-100" : "opacity-0"
+        }`}
+        style={{
+          transform: `translate3d(${translate.x}px, ${translate.y}px, 0) scale(${scale})`,
+        }}
+        draggable={false}
       />
 
-      {/* Lighting */}
-      <ambientLight color="#fff8f0" intensity={2.2} />
-      <pointLight color="#fff5e0" intensity={20} distance={12} decay={2} position={[0, 4.5, 0]} />
-      <pointLight color={accentColor} intensity={8} distance={6} decay={2} position={[0, 3, -3]} />
+      {/* 右上角「？資訊」按鈕 */}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onToggleInfo();
+        }}
+        className="absolute top-3 right-3 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-black/70 hover:bg-black/85 text-white border border-white/25 backdrop-blur-sm cursor-pointer"
+      >
+        <HelpCircle className="w-3.5 h-3.5 text-pink-300" />
+        資訊
+      </button>
 
-      {/* Floor — warm wood */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-        <planeGeometry args={[10, 10]} />
-        <meshStandardMaterial color="#c49a6c" roughness={0.5} metalness={0.05} />
-      </mesh>
+      {/* 雙指放大提示 */}
+      <div className="absolute bottom-2.5 left-3 z-20 px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/55 text-white/90 pointer-events-none">
+        {scale > 1.05 ? `${scale.toFixed(1)}x（雙擊還原）` : "支援雙指放大 / 雙擊放大"}
+      </div>
 
-      {/* Back wall */}
-      <mesh position={[0, 2.5, -4.8]}>
-        <boxGeometry args={[10, 5.5, 0.12]} />
-        <meshStandardMaterial color="#f5ede0" roughness={0.95} />
-      </mesh>
-
-      {/* Side walls */}
-      {[-4.8, 4.8].map((x, i) => (
-        <mesh key={i} position={[x, 2.5, -2]}>
-          <boxGeometry args={[0.12, 5.5, 9.6]} />
-          <meshStandardMaterial color="#eee4d4" roughness={0.95} />
-        </mesh>
-      ))}
-
-      {/* Ceiling */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 5, -2]}>
-        <planeGeometry args={[10, 9.6]} />
-        <meshStandardMaterial color="#fffdf8" roughness={1} />
-      </mesh>
-
-      {/* Accent wall border along top */}
-      <mesh position={[0, 4.85, -4.75]}>
-        <boxGeometry args={[10, 0.22, 0.12]} />
-        <meshStandardMaterial color={accentColor} roughness={0.4} metalness={0.3}
-          emissive={new THREE.Color(accentColor)} emissiveIntensity={0.5} />
-      </mesh>
-
-      {/* Counter */}
-      {/* Main counter body */}
-      <mesh position={[0, 0.6, 1.2]}>
-        <boxGeometry args={[6, 1.2, 1.0]} />
-        <meshStandardMaterial color="#5c3d1e" roughness={0.4} metalness={0.1} />
-      </mesh>
-      {/* Counter top surface */}
-      <mesh position={[0, 1.22, 1.2]}>
-        <boxGeometry args={[6.08, 0.06, 1.08]} />
-        <meshStandardMaterial color="#3d2a12" roughness={0.25} metalness={0.2} />
-      </mesh>
-      {/* Glass panel on counter */}
-      <mesh position={[0, 1.55, 0.75]}>
-        <boxGeometry args={[5.8, 0.65, 0.04]} />
-        <meshPhysicalMaterial color="#a8d8f0" transparent opacity={0.3}
-          roughness={0} transmission={0.8} thickness={0.1} />
-      </mesh>
-
-      {/* Display shelf unit on back wall */}
-      {/* 2 horizontal shelves */}
-      {[1.6, 3.0].map((sy, i) => (
-        <mesh key={i} position={[0, sy, -4.6]}>
-          <boxGeometry args={[9.2, 0.06, 0.42]} />
-          <meshStandardMaterial color="#8b6540" roughness={0.4} metalness={0.1} />
-        </mesh>
-      ))}
-      {/* Shelf side supports */}
-      {[-4.5, -1.5, 1.5, 4.5].map((sx, i) => (
-        <mesh key={i} position={[sx, 2.3, -4.65]}>
-          <boxGeometry args={[0.06, 1.55, 0.38]} />
-          <meshStandardMaterial color="#6b4e2e" roughness={0.5} />
-        </mesh>
-      ))}
-
-      {/* Products on back wall shelves */}
-      <ProductWall merchant={merchant} />
-
-      {/* Staff figures */}
-      <StaffFigure position={[-1.5, 1.25, 0.65]} emoji="👩‍💼" name="歡迎光臨！" />
-      <StaffFigure position={[1.5, 1.25, 0.65]} emoji="🧑‍💼" name="有什麼需要？" />
-
-      {/* Shop name banner */}
-      <Html transform occlude={false} scale={0.14} position={[0, 4.0, -4.65]}>
-        <div style={{
-          textAlign: "center",
-          color: "#2a1a08",
-          fontWeight: 800,
-          fontSize: 20,
-          letterSpacing: "0.08em",
-          padding: "6px 20px",
-          background: "rgba(255,248,235,0.9)",
-          borderRadius: 8,
-          border: `2px solid ${accentColor}88`,
-          boxShadow: "0 2px 12px rgba(0,0,0,0.15)",
-          whiteSpace: "nowrap",
-          pointerEvents: "none",
-          userSelect: "none",
-        }}>
-          {merchant.merchantName}
+      {/* 「？資訊」背景覆蓋層（僅顯示品種背景，無市場價） */}
+      {infoOpen && (
+        <div
+          className="absolute inset-0 z-30 bg-slate-950/90 text-white p-4 flex flex-col justify-between overflow-y-auto overscroll-contain"
+          style={{ WebkitOverflowScrolling: "touch" }}
+          onClick={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+        >
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-300">
+                <Info className="w-3.5 h-3.5" />
+                品種背景資訊
+              </span>
+              <button
+                type="button"
+                onClick={onToggleInfo}
+                className="text-xs font-semibold text-white/80 hover:text-white px-2 py-0.5 rounded bg-white/10"
+              >
+                返回相片
+              </button>
+            </div>
+            <p className="text-sm leading-relaxed text-slate-100 whitespace-pre-line">
+              {infoText && infoText.trim()
+                ? infoText.trim()
+                : "資料待補／請向店主查詢"}
+            </p>
+          </div>
+          <p className="text-[11px] text-slate-400 pt-3 border-t border-white/10 mt-3">
+            僅提供藏品背景簡介，不包含市場估價。
+          </p>
         </div>
-      </Html>
-    </>
+      )}
+    </div>
   );
 }
 
-// ─── Corridor Scene ───────────────────────────────────────────
-function CorridorScene({
-  merchants,
-  slot,
-  targetSlot,
-  onEnterShop,
-}: {
-  merchants: any[];
-  slot: number;
-  targetSlot: number;
-  onEnterShop: (m: any) => void;
-}) {
-  const camRef = useRef<THREE.PerspectiveCamera>(null);
-  const targetZ = useRef(0);
-  const currentZ = useRef(0);
+// ─── Ref-counted Body Scroll Lock（徹底鎖定 iOS Safari & Android Chrome 背景頁面，關閉時無跳位還原）─
+let _vsScrollLockCount = 0;
+let _vsSavedScrollY = 0;
+let _vsPrevStyles: {
+  htmlOverflow: string;
+  htmlOverscroll: string;
+  bodyOverflow: string;
+  bodyOverscroll: string;
+  bodyPosition: string;
+  bodyTop: string;
+  bodyLeft: string;
+  bodyRight: string;
+  bodyWidth: string;
+} | null = null;
 
+function useBodyScrollLock(locked: boolean): void {
   useEffect(() => {
-    targetZ.current = -(targetSlot * SHOP_SLOT_Z * 0.5);
-  }, [targetSlot]);
-
-  useFrame(() => {
-    if (camRef.current) {
-      const tz = -(targetSlot * SHOP_SLOT_Z * 0.5);
-      currentZ.current += (tz - currentZ.current) * 0.07;
-      camRef.current.position.z = currentZ.current + 2.5;
+    if (!locked) return;
+    if (_vsScrollLockCount === 0) {
+      _vsSavedScrollY = window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+      const html = document.documentElement;
+      const body = document.body;
+      _vsPrevStyles = {
+        htmlOverflow: html.style.overflow,
+        htmlOverscroll: html.style.overscrollBehavior,
+        bodyOverflow: body.style.overflow,
+        bodyOverscroll: body.style.overscrollBehavior,
+        bodyPosition: body.style.position,
+        bodyTop: body.style.top,
+        bodyLeft: body.style.left,
+        bodyRight: body.style.right,
+        bodyWidth: body.style.width,
+      };
+      html.style.overflow = "hidden";
+      html.style.overscrollBehavior = "none";
+      body.style.overflow = "hidden";
+      body.style.overscrollBehavior = "none";
+      body.style.position = "fixed";
+      body.style.top = `-${_vsSavedScrollY}px`;
+      body.style.left = "0";
+      body.style.right = "0";
+      body.style.width = "100%";
     }
-  });
+    _vsScrollLockCount += 1;
+    return () => {
+      _vsScrollLockCount = Math.max(0, _vsScrollLockCount - 1);
+      if (_vsScrollLockCount === 0 && _vsPrevStyles) {
+        const html = document.documentElement;
+        const body = document.body;
+        html.style.overflow = _vsPrevStyles.htmlOverflow;
+        html.style.overscrollBehavior = _vsPrevStyles.htmlOverscroll;
+        body.style.overflow = _vsPrevStyles.bodyOverflow;
+        body.style.overscrollBehavior = _vsPrevStyles.bodyOverscroll;
+        body.style.position = _vsPrevStyles.bodyPosition;
+        body.style.top = _vsPrevStyles.bodyTop;
+        body.style.left = _vsPrevStyles.bodyLeft;
+        body.style.right = _vsPrevStyles.bodyRight;
+        body.style.width = _vsPrevStyles.bodyWidth;
+        _vsPrevStyles = null;
+        window.scrollTo({ top: _vsSavedScrollY, left: 0, behavior: "instant" as ScrollBehavior });
+      }
+    };
+  }, [locked]);
+}
 
-  // Distribute merchants: left/right alternating, every SHOP_SLOT_Z units
-  const slots = useMemo(() => {
-    const result: Array<{ left?: any; right?: any; z: number }> = [];
-    for (let i = 0; i < Math.ceil(merchants.length / 2); i++) {
-      result.push({
-        left:  merchants[i * 2],
-        right: merchants[i * 2 + 1],
-        z: -(i * SHOP_SLOT_Z),
+// ─── 商戶相片管理底層彈窗（簡單版：多張原解像度上載、刪除確認、上移/下移、設為第一張、儲存）───
+interface DraftPhoto {
+  localKey: string;
+  id: number | null;
+  photoUrl: string;
+  photoType: "merged" | "closeup";
+  caption: string | null;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("讀取相片失敗"));
+    reader.readAsDataURL(file);
+  });
+}
+
+interface MerchantItemPatch {
+  status: ShopItem["status"];
+  priceType: ShopItem["priceType"];
+  price: number | null;
+  salePrice: number | null;
+  priceDisplay: string | null;
+  tagLabel: string | null;
+  isDualPrice: boolean;
+}
+
+function PhotoManagerSheet({
+  item,
+  initialPhotos,
+  onSaved,
+  onClose,
+}: {
+  item: ShopItem;
+  initialPhotos: ShopPhoto[];
+  onSaved: (result: { photos?: ShopPhoto[]; itemPatch?: MerchantItemPatch }) => void;
+  onClose: () => void;
+}) {
+  useBodyScrollLock(true);
+  const confirm = useConfirm();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 狀態編輯 state
+  const [statusDraft, setStatusDraft] = useState<ShopItem["status"]>(item.status);
+
+  // 售價編輯 state（string-backed，跟從 replit.md 規則）
+  const initialPriceMode: "fixed" | "sale" | "inquire" =
+    item.priceType === "sale"
+      ? "sale"
+      : item.priceType === "inquire" || (item.price == null && item.salePrice == null)
+        ? "inquire"
+        : "fixed";
+  const [priceMode, setPriceMode] = useState<"fixed" | "sale" | "inquire">(initialPriceMode);
+  const [priceStr, setPriceStr] = useState<string>(
+    item.price != null && item.price > 0 ? String(item.price) : ""
+  );
+  const [salePriceStr, setSalePriceStr] = useState<string>(
+    item.salePrice != null && item.salePrice > 0 ? String(item.salePrice) : ""
+  );
+  const [priceTouched, setPriceTouched] = useState(false);
+
+  // 相片草稿 state
+  const [drafts, setDrafts] = useState<DraftPhoto[]>(() =>
+    initialPhotos.map((p, idx) => ({
+      localKey: `existing-${p.id}-${idx}`,
+      id: p.id,
+      photoUrl: p.photoUrl,
+      photoType: p.photoType,
+      caption: p.caption,
+    }))
+  );
+  const [photosTouched, setPhotosTouched] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
+
+  const uploadMutation = trpc.virtualShop.uploadItemPhoto.useMutation();
+  const savePhotosMutation = trpc.virtualShop.saveItemPhotos.useMutation();
+  const updateItemMutation = trpc.virtualShop.merchantUpdateItem.useMutation();
+
+  const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fileList = e.target.files;
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    e.target.value = "";
+
+    const allowed = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+    setUploadProgress({ current: 0, total: files.length });
+    let uploadedCount = 0;
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setUploadProgress({ current: i + 1, total: files.length });
+        const mime = (file.type || "").toLowerCase();
+        if (!allowed.has(mime)) {
+          toast.error(`「${file.name}」格式不支援，只接受 JPG、PNG 或 WebP`, {
+            className: "bb-toast-err",
+            duration: 4000,
+          });
+          continue;
+        }
+        if (file.size > 20 * 1024 * 1024) {
+          toast.error(`「${file.name}」超過 20MB 上限`, {
+            className: "bb-toast-err",
+            duration: 4000,
+          });
+          continue;
+        }
+        // 原解像度直接讀取並上載至 S3，絕不壓縮或縮細解像度
+        const dataUrl = await readFileAsDataUrl(file);
+        const res = await uploadMutation.mutateAsync({
+          itemId: item.id,
+          base64Data: dataUrl,
+          mimeType: mime,
+        });
+        setDrafts((prev) => [
+          ...prev,
+          {
+            localKey: `new-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}`,
+            id: null,
+            photoUrl: res.photoUrl,
+            photoType: "closeup",
+            caption: null,
+          },
+        ]);
+        setPhotosTouched(true);
+        uploadedCount++;
+      }
+      if (uploadedCount > 0) {
+        toast.success(`已上載 ${uploadedCount} 張原解像度相片，按「儲存設定」即可生效`, {
+          className: "bb-toast-success",
+          duration: 3500,
+        });
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "上載相片失敗，請稍後再試", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    } finally {
+      setUploadProgress(null);
+    }
+  };
+
+  const movePhoto = (index: number, delta: -1 | 1) => {
+    const target = index + delta;
+    if (target < 0 || target >= drafts.length) return;
+    setPhotosTouched(true);
+    setDrafts((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(index, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  };
+
+  const setAsFirst = (index: number) => {
+    if (index <= 0 || index >= drafts.length) return;
+    setPhotosTouched(true);
+    setDrafts((prev) => {
+      const next = [...prev];
+      const [picked] = next.splice(index, 1);
+      next.unshift(picked);
+      return next;
+    });
+  };
+
+  const handleDeletePhoto = async (index: number) => {
+    const ok = await confirm({
+      title: "確定刪除此相片？",
+      description: "刪除後按「儲存設定」即會從貨品詳情移除此相片。",
+      confirmText: "確定刪除",
+      cancelText: "取消",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setPhotosTouched(true);
+    setDrafts((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSave = async () => {
+    try {
+      const statusChanged = statusDraft !== item.status;
+      let parsedPrice: number | null = null;
+      let parsedSalePrice: number | null = null;
+
+      if (priceTouched) {
+        if (priceMode === "fixed") {
+          const trimmed = priceStr.trim();
+          if (trimmed !== "") {
+            const num = Number(trimmed);
+            if (!Number.isFinite(num) || num < 0) {
+              toast.error("請輸入有效的售價金額", { className: "bb-toast-err", duration: 3500 });
+              return;
+            }
+            parsedPrice = num > 0 ? num : null;
+          }
+        } else if (priceMode === "sale") {
+          const spNum = Number(salePriceStr.trim());
+          if (!salePriceStr.trim() || !Number.isFinite(spNum) || spNum <= 0) {
+            toast.error("請輸入有效的特價金額", { className: "bb-toast-err", duration: 3500 });
+            return;
+          }
+          parsedSalePrice = spNum;
+          const pTrim = priceStr.trim();
+          if (pTrim !== "") {
+            const pNum = Number(pTrim);
+            if (Number.isFinite(pNum) && pNum > 0) parsedPrice = pNum;
+          }
+        }
+      }
+
+      let updatedItemPatch: MerchantItemPatch | undefined;
+      if (statusChanged || priceTouched) {
+        const res = await updateItemMutation.mutateAsync({
+          itemId: item.id,
+          status: statusDraft,
+          ...(priceTouched
+            ? {
+                priceType: priceMode === "fixed" && parsedPrice == null ? "inquire" : priceMode,
+                price: priceMode === "inquire" ? null : parsedPrice,
+                salePrice: priceMode === "sale" ? parsedSalePrice : null,
+              }
+            : {}),
+        });
+        updatedItemPatch = res.item;
+      }
+
+      let freshPhotos: ShopPhoto[] | undefined;
+      if (photosTouched) {
+        const res = await savePhotosMutation.mutateAsync({
+          itemId: item.id,
+          photos: drafts.map((d) => ({
+            id: d.id,
+            photoUrl: d.photoUrl,
+            photoType: d.photoType,
+            caption: d.caption,
+          })),
+        });
+        freshPhotos = res.photos;
+      }
+
+      toast.success("貨品設定已儲存並即時更新", {
+        className: "bb-toast-success",
+        duration: 3000,
+      });
+      onSaved({ photos: freshPhotos, itemPatch: updatedItemPatch });
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "儲存失敗，請稍後再試", {
+        className: "bb-toast-err",
+        duration: 4000,
       });
     }
-    return result;
-  }, [merchants]);
+  };
 
-  const totalLen = slots.length * SHOP_SLOT_Z + SHOP_SLOT_Z;
+  const isBusy =
+    Boolean(uploadProgress) || savePhotosMutation.isPending || updateItemMutation.isPending;
 
   return (
-    <>
-      <PerspectiveCamera ref={camRef} makeDefault position={[0, 1.8, 2.5]} fov={68} near={0.1} far={80} />
-
-      {/* Only allow Y rotation, no pan */}
-      <OrbitControls
-        target={[0, 1.8, currentZ.current]}
-        minDistance={0.5} maxDistance={0.5}
-        minPolarAngle={Math.PI * 0.36} maxPolarAngle={Math.PI * 0.62}
-        enablePan={false} enableZoom={false}
-        rotateSpeed={0.4}
-        enableDamping dampingFactor={0.1}
-      />
-
-      {/* Lighting */}
-      <ambientLight color="#fff5e0" intensity={1.8} />
-      <directionalLight color="#ffffff" intensity={1.5} position={[0, 8, 5]} />
-
-      {/* Environment */}
-      <CorridorFloor length={totalLen} />
-      <CorridorCeiling length={totalLen} />
-
-      {/* Side corridor walls (above shop fronts) */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (CORRIDOR_W + 4.5), CORRIDOR_H * 0.75, -(totalLen / 2 - SHOP_SLOT_Z * 0.5)]}>
-          <boxGeometry args={[0.12, CORRIDOR_H * 0.5, totalLen + 6]} />
-          <meshStandardMaterial color="#e8e0d0" roughness={0.9} />
-        </mesh>
-      ))}
-
-      {/* Shop fronts */}
-      {slots.map((s, i) => (
-        <React.Fragment key={i}>
-          {s.left && (
-            <ShopFront merchant={s.left} side={-1} zPos={s.z} onEnter={() => onEnterShop(s.left)} />
-          )}
-          {s.right && (
-            <ShopFront merchant={s.right} side={1} zPos={s.z} onEnter={() => onEnterShop(s.right)} />
-          )}
-        </React.Fragment>
-      ))}
-
-      {/* Entrance arch */}
-      <mesh position={[0, CORRIDOR_H / 2, 4]}>
-        <boxGeometry args={[CORRIDOR_W * 2 + 0.2, CORRIDOR_H + 0.2, 0.25]} />
-        <meshStandardMaterial color="#c8b89a" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, CORRIDOR_H / 2, 4]}>
-        <boxGeometry args={[CORRIDOR_W * 1.45, CORRIDOR_H - 0.25, 0.3]} />
-        <meshStandardMaterial color="#0d0a06" />
-      </mesh>
-      {/* Welcome sign */}
-      <Html transform occlude={false} scale={0.12} position={[0, CORRIDOR_H - 0.2, 4.18]}>
-        <div style={{
-          color: "#f5c842", fontWeight: 800, fontSize: 18,
-          letterSpacing: "0.1em", textShadow: "0 0 8px rgba(245,200,66,0.8)",
-          pointerEvents: "none", userSelect: "none", whiteSpace: "nowrap",
-        }}>大BB 虛擬商店場景</div>
-      </Html>
-    </>
-  );
-}
-
-// ─── Loading placeholder scene ────────────────────────────────
-function LoadingScene() {
-  return (
-    <>
-      <PerspectiveCamera makeDefault position={[0, 1.8, 4]} fov={68} />
-      <ambientLight intensity={0.8} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[14, 20]} />
-        <meshStandardMaterial color="#ddd5c5" />
-      </mesh>
-      <Html center>
-        <div style={{ color: "#8b6540", fontSize: 14, fontWeight: 600,
-          display: "flex", alignItems: "center", gap: 8, userSelect: "none" }}>
-          <span style={{
-            display: "inline-block", width: 20, height: 20,
-            border: "2px solid rgba(139,101,64,0.3)",
-            borderTopColor: "#8b6540", borderRadius: "50%",
-            animation: "vspin 0.8s linear infinite",
-          }} />
-          載入商場場景...
+    <div
+      className="fixed inset-0 z-[9999] flex items-end overscroll-none"
+      onClick={() => {
+        if (!isBusy) onClose();
+      }}
+    >
+      <div className="absolute inset-0 bg-black/60 touch-none" />
+      <div
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{ maxHeight: "90vh" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
         </div>
-      </Html>
-    </>
-  );
-}
 
-// ─── Main component ───────────────────────────────────────────
-export default function VirtualStore() {
-  const { data: merchants = [], isLoading } = trpc.merchants.listApprovedMerchants.useQuery();
-  const [, navigate] = useLocation();
-  const [view, setView] = useState<SceneView>({ mode: "corridor", slot: 0 });
-  const [targetSlot, setTargetSlot] = useState(0);
-  const [transitioning, setTransitioning] = useState(false);
-
-  const totalSlots = Math.ceil(merchants.length / 2);
-
-  function enterShop(merchant: any) {
-    setTransitioning(true);
-    setTimeout(() => {
-      setView({ mode: "shop", merchant });
-      setTransitioning(false);
-    }, 300);
-  }
-
-  function exitShop() {
-    setTransitioning(true);
-    setTimeout(() => {
-      setView({ mode: "corridor", slot: targetSlot });
-      setTransitioning(false);
-    }, 300);
-  }
-
-  function prevSlot() {
-    if (targetSlot > 0) setTargetSlot(s => s - 1);
-  }
-
-  function nextSlot() {
-    if (targetSlot < totalSlots - 1) setTargetSlot(s => s + 1);
-  }
-
-  const isShop = view.mode === "shop";
-  const merchant = isShop ? (view as any).merchant : null;
-
-  return (
-    <div style={{ height: "100dvh", display: "flex", flexDirection: "column",
-      background: "#0a0806", overflow: "hidden" }}>
-      <Header />
-
-      {/* Top bar */}
-      <div style={{
-        display: "flex", alignItems: "center", justifyContent: "space-between",
-        padding: "7px 14px 6px",
-        background: "rgba(0,0,0,0.55)",
-        borderBottom: "1px solid rgba(200,170,100,0.2)",
-        flexShrink: 0, zIndex: 10,
-      }}>
-        <button
-          onClick={isShop ? exitShop : () => navigate("/merchants")}
-          style={{
-            display: "flex", alignItems: "center", gap: 4,
-            color: "rgba(255,255,255,0.6)", fontSize: 12,
-            background: "none", border: "none", cursor: "pointer", padding: 0,
-          }}
-        >
-          {isShop ? <LogOut style={{ width: 14, height: 14 }} /> : <ChevronLeft style={{ width: 14, height: 14 }} />}
-          {isShop ? "返回走廊" : "返回商戶列表"}
-        </button>
-        <div style={{
-          fontSize: 13, fontWeight: 700,
-          color: "rgba(245,200,80,0.95)",
-          letterSpacing: "0.05em",
-        }}>
-          {isShop ? `🏪 ${merchant?.merchantName}` : "🛍️ 虛擬商店場景"}
+        {/* 標題 */}
+        <div className="px-4 pb-3 border-b border-gray-100 flex-shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-gray-900 flex items-center gap-1.5">
+                <SlidersHorizontal className="w-4 h-4 text-[#D81B60]" />
+                商戶管理
+              </h3>
+              <p className="text-xs text-gray-500 truncate mt-0.5">
+                #{item.itemNumber} {item.name}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={onClose}
+              className="text-xs font-semibold text-gray-500 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              返回
+            </button>
+          </div>
         </div>
-        <div style={{ width: 80 }} />
-      </div>
 
-      {/* Fade overlay during transition */}
-      {transitioning && (
-        <div style={{
-          position: "absolute", inset: 0, zIndex: 50,
-          background: "rgba(0,0,0,0.85)",
-          transition: "opacity 0.3s",
-        }} />
-      )}
-
-      {/* 3D Canvas */}
-      <div style={{ flex: 1, position: "relative" }}>
-        <Canvas
-          key={view.mode}
-          dpr={[1, 1.5]}
-          gl={{ antialias: true, alpha: false }}
-          style={{ width: "100%", height: "100%" }}
-          onCreated={({ gl }) => gl.setClearColor(new THREE.Color(isShop ? "#f5ede0" : "#c8baa0"))}
+        {/* 單一可滾動內容：1. 貨品狀態  2. 貨品售價  3. 相片管理 */}
+        <div
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4"
+          style={{ WebkitOverflowScrolling: "touch" }}
         >
-          <Suspense fallback={<LoadingScene />}>
-            {isShop ? (
-              <ShopInteriorScene merchant={merchant} />
-            ) : !isLoading && merchants.length > 0 ? (
-              <CorridorScene
-                merchants={merchants}
-                slot={targetSlot}
-                targetSlot={targetSlot}
-                onEnterShop={enterShop}
-              />
-            ) : (
-              <LoadingScene />
-            )}
-          </Suspense>
-        </Canvas>
+          {/* 1. 貨品狀態 */}
+          <div className="space-y-2">
+            <p className="text-xs font-bold text-slate-700">貨品狀態</p>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { value: "available", label: "有貨", activeCls: "bg-emerald-600 text-white border-emerald-600" },
+                  { value: "reserved", label: "預留中", activeCls: "bg-amber-500 text-white border-amber-500" },
+                  { value: "sold", label: "已售出", activeCls: "bg-gray-700 text-white border-gray-700" },
+                ] as const
+              ).map((opt) => {
+                const active = statusDraft === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => setStatusDraft(opt.value)}
+                    className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer active:scale-95 ${
+                      active
+                        ? opt.activeCls
+                        : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-        {/* Corridor navigation arrows */}
-        {!isShop && (
-          <>
-            {targetSlot > 0 && (
-              <button
-                onClick={prevSlot}
-                style={{
-                  position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)",
-                  zIndex: 20, background: "rgba(0,0,0,0.55)",
-                  border: "1px solid rgba(255,200,80,0.35)",
-                  borderRadius: "50%", width: 42, height: 42,
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  cursor: "pointer", color: "#f5c842",
-                }}
-              >
-                <ChevronLeft style={{ width: 22, height: 22 }} />
-              </button>
-            )}
-            {targetSlot < totalSlots - 1 && (
-              <button
-                onClick={nextSlot}
-                style={{
-                  position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)",
-                  zIndex: 20, background: "rgba(0,0,0,0.55)",
-                  border: "1px solid rgba(255,200,80,0.35)",
-                  borderRadius: "50%", width: 42, height: 42,
-                  display: "flex", alignItems: "center", justifyContent: "center",
-                  cursor: "pointer", color: "#f5c842",
-                }}
-              >
-                <ChevronRight style={{ width: 22, height: 22 }} />
-              </button>
-            )}
-            {/* Slot indicator */}
-            {totalSlots > 1 && (
-              <div style={{
-                position: "absolute", bottom: 72, left: "50%", transform: "translateX(-50%)",
-                zIndex: 20, display: "flex", gap: 5,
-              }}>
-                {Array.from({ length: totalSlots }).map((_, i) => (
-                  <div key={i} onClick={() => setTargetSlot(i)}
-                    style={{
-                      width: i === targetSlot ? 20 : 6, height: 6,
-                      borderRadius: 3, cursor: "pointer",
-                      background: i === targetSlot ? "#f5c842" : "rgba(255,255,255,0.35)",
-                      transition: "all 0.3s",
-                    }} />
-                ))}
+          {/* 2. 貨品售價 */}
+          <div className="space-y-2 pt-3 border-t border-gray-100">
+            <p className="text-xs font-bold text-slate-700">貨品售價（HKD）</p>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { value: "fixed", label: "定價" },
+                  { value: "sale", label: "特價" },
+                  { value: "inquire", label: "查詢／無售價" },
+                ] as const
+              ).map((opt) => {
+                const active = priceMode === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => {
+                      setPriceMode(opt.value);
+                      setPriceTouched(true);
+                    }}
+                    className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer active:scale-95 ${
+                      active
+                        ? "bg-[#D81B60] text-white border-[#D81B60]"
+                        : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {priceMode === "fixed" && (
+              <div className="space-y-1">
+                <label className="block text-[11px] font-medium text-slate-500">
+                  售價（HKD，留空則視為「查詢」）
+                </label>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0"
+                  step="any"
+                  disabled={isBusy}
+                  value={priceStr}
+                  onChange={(e) => {
+                    setPriceStr(e.target.value);
+                    setPriceTouched(true);
+                  }}
+                  placeholder="例如：350"
+                  className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+                  style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+                />
               </div>
             )}
-          </>
-        )}
 
-        {/* Enter shop button in shop view */}
-        {isShop && (
+            {priceMode === "sale" && (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-medium text-pink-700">特價（HKD）</label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
+                    disabled={isBusy}
+                    value={salePriceStr}
+                    onChange={(e) => {
+                      setSalePriceStr(e.target.value);
+                      setPriceTouched(true);
+                    }}
+                    placeholder="例如：280"
+                    className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+                    style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-medium text-slate-500">原牌價（選填）</label>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="any"
+                    disabled={isBusy}
+                    value={priceStr}
+                    onChange={(e) => {
+                      setPriceStr(e.target.value);
+                      setPriceTouched(true);
+                    }}
+                    placeholder="例如：350"
+                    className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+                    style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {priceMode === "inquire" && (
+              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2">
+                儲存後將顯示「查詢」（無售價），且不計入查詢清單金額小計。
+              </p>
+            )}
+          </div>
+
+          {/* 3. 相片管理 */}
+          <div className="space-y-2.5 pt-3 border-t border-gray-100">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                <Images className="w-3.5 h-3.5 text-[#D81B60]" />
+                貨品相片（{drafts.length} 張）
+              </p>
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="hidden"
+              onChange={handleFilesSelected}
+            />
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#FCE4EC] hover:bg-[#F8BBD0] border border-[#F4A7C3] text-[#AD1457] text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
+            >
+              {uploadProgress ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  原解像度上載中（{uploadProgress.current}/{uploadProgress.total}）...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-4 h-4" />
+                  上載新相（可一次揀多張・保持原高清）
+                </>
+              )}
+            </button>
+
+            <div className="space-y-2.5">
+          {drafts.length === 0 ? (
+            <div className="py-12 text-center text-gray-400 text-xs">
+              暫無相片，請按上方「上載新相」從手機揀選相片。
+            </div>
+          ) : (
+            drafts.map((photo, idx) => {
+              const isFirst = idx === 0;
+              const isLast = idx === drafts.length - 1;
+              return (
+                <div
+                  key={photo.localKey}
+                  className={`flex items-center gap-3 p-2.5 rounded-xl border ${
+                    isFirst
+                      ? "bg-[#FFF8FA] border-[#D81B60]/50"
+                      : "bg-slate-50 border-slate-200/80"
+                  }`}
+                >
+                  <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-slate-200">
+                    <img
+                      src={photo.photoUrl}
+                      alt={`相片 ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    <span
+                      className={`absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold leading-none ${
+                        isFirst
+                          ? "bg-[#D81B60] text-white"
+                          : "bg-black/70 text-white"
+                      }`}
+                    >
+                      {isFirst ? "第一張" : `#${idx + 1}`}
+                    </span>
+                  </div>
+
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-xs font-bold text-gray-800">
+                        {isFirst ? "第一張（封面主圖）" : `第 ${idx + 1} 張`}
+                      </span>
+                      {photo.id === null && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold">
+                          新上載
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {!isFirst && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => setAsFirst(idx)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-pink-300 text-pink-700 text-[11px] font-bold active:scale-95 disabled:opacity-40 cursor-pointer"
+                        >
+                          <Star className="w-3 h-3" />
+                          設為第一張
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={isBusy || isFirst}
+                        onClick={() => movePhoto(idx, -1)}
+                        aria-label={`上移第 ${idx + 1} 張`}
+                        className="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-semibold active:scale-95 disabled:opacity-35 cursor-pointer"
+                      >
+                        <ArrowUp className="w-3 h-3" />
+                        上移
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy || isLast}
+                        onClick={() => movePhoto(idx, 1)}
+                        aria-label={`下移第 ${idx + 1} 張`}
+                        className="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-white border border-slate-300 text-slate-700 text-[11px] font-semibold active:scale-95 disabled:opacity-35 cursor-pointer"
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                        下移
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleDeletePhoto(idx)}
+                        aria-label={`刪除第 ${idx + 1} 張`}
+                        className="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-white border border-red-200 text-red-600 text-[11px] font-semibold active:scale-95 disabled:opacity-40 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        刪除
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+            </div>
+          </div>
+        </div>
+
+        {/* 底部儲存 / 取消按鈕 */}
+        <div className="px-4 pt-3 pb-1 border-t border-gray-100 bg-white flex-shrink-0 grid grid-cols-2 gap-2.5">
           <button
-            onClick={() => navigate(`/merchants/${merchant?.userId}`)}
-            style={{
-              position: "absolute", bottom: 80, left: "50%", transform: "translateX(-50%)",
-              zIndex: 20,
-              background: "linear-gradient(135deg, #d97706, #92400e)",
-              color: "#fff", fontWeight: 700, fontSize: 14,
-              padding: "12px 28px", borderRadius: 24,
-              border: "none", cursor: "pointer",
-              boxShadow: "0 4px 20px rgba(217,119,6,0.5)",
-              letterSpacing: "0.05em",
-              whiteSpace: "nowrap",
-            }}
+            type="button"
+            disabled={isBusy}
+            onClick={onClose}
+            className="py-2.5 rounded-xl border border-gray-300 bg-white text-gray-700 text-sm font-bold disabled:opacity-50 cursor-pointer"
           >
-            進入 {merchant?.merchantName} 商戶主頁 →
+            取消
           </button>
+          <button
+            type="button"
+            disabled={isBusy}
+            onClick={handleSave}
+            className="py-2.5 rounded-xl bg-[#D81B60] hover:bg-[#C2185B] text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 cursor-pointer"
+          >
+            {savePhotosMutation.isPending || updateItemMutation.isPending ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                儲存中...
+              </>
+            ) : (
+              <>
+                <Check className="w-4 h-4" />
+                儲存設定
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* 底部固定空位 — 嚴格依循 bottom-sheet-modal-pattern.md */}
+        <div className="h-6 flex-shrink-0" />
+      </div>
+    </div>
+  );
+}
+
+// ─── Item Detail Bottom Sheet (嚴格跟從 bottom-sheet-modal-pattern.md，無右上角 X，支援向下拉關閉) ─
+function ItemDetailSheet({
+  item,
+  caseTitle,
+  caseWideImageUrl,
+  shop,
+  prefetchedDetail,
+  canManagePhotos,
+  onItemManaged,
+  inInquiry,
+  onToggleInquiry,
+  onClose,
+}: {
+  item: ShopItem;
+  caseTitle: string;
+  caseWideImageUrl?: string | null;
+  shop: ShopMeta;
+  prefetchedDetail?: { itemId: number; infoText: string | null; photos: ShopPhoto[] } | null;
+  canManagePhotos: boolean;
+  onItemManaged: (result: { photos?: ShopPhoto[]; itemPatch?: MerchantItemPatch }) => void;
+  inInquiry: boolean;
+  onToggleInquiry: () => void;
+  onClose: () => void;
+}) {
+  useBodyScrollLock(true);
+  const [localPhotos, setLocalPhotos] = useState<ShopPhoto[] | null>(null);
+  const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
+  const fallbackCrop: CabinetCropFallback | null = useMemo(
+    () =>
+      caseWideImageUrl
+        ? {
+            wideImageUrl: caseWideImageUrl,
+            dotX: item.dotX,
+            dotY: item.dotY,
+            boxX: item.boxX,
+            boxY: item.boxY,
+            boxW: item.boxW,
+            boxH: item.boxH,
+          }
+        : null,
+    [caseWideImageUrl, item.dotX, item.dotY, item.boxX, item.boxY, item.boxW, item.boxH]
+  );
+  // 若所屬展櫃已於背景預載詳情則 0ms 立即顯示；未預載（如搜尋無展櫃貨品）才單件按需查詢
+  const hasPrefetched = Boolean(prefetchedDetail);
+  const detailQuery = trpc.virtualShop.getItemDetail.useQuery(
+    { itemId: item.id },
+    {
+      enabled: item.photos.length === 0 && !hasPrefetched,
+      staleTime: 5 * 60 * 1000,
+    }
+  );
+  const resolvedPhotos =
+    localPhotos !== null
+      ? localPhotos
+      : item.photos.length > 0
+        ? item.photos
+        : (prefetchedDetail?.photos ?? detailQuery.data?.photos ?? []);
+  const resolvedInfoText =
+    item.infoText ?? prefetchedDetail?.infoText ?? detailQuery.data?.infoText ?? null;
+
+  // 嚴格依商戶設定之 sortOrder 排序（預設舊資料合併相已為 sortOrder=1）
+  const orderedPhotos = useMemo(() => {
+    return [...resolvedPhotos].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+  }, [resolvedPhotos]);
+
+  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [dragY, setDragY] = useState(0);
+  const dragStartY = useRef<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setLocalPhotos(null);
+    setPhotoManagerOpen(false);
+    setActivePhotoIdx(0);
+    setInfoOpen(false);
+    setDragY(0);
+  }, [item.id]);
+
+  useEffect(() => {
+    if (activePhotoIdx >= orderedPhotos.length && orderedPhotos.length > 0) {
+      setActivePhotoIdx(0);
+    }
+  }, [orderedPhotos.length, activePhotoIdx]);
+
+  const handleSheetTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    const atTop = !scrollRef.current || scrollRef.current.scrollTop <= 2;
+    if (atTop) {
+      dragStartY.current = e.touches[0].clientY;
+    } else {
+      dragStartY.current = null;
+    }
+  };
+
+  const handleSheetTouchMove = (e: React.TouchEvent) => {
+    if (dragStartY.current === null || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - dragStartY.current;
+    if (dy > 0) {
+      setDragY(dy);
+    }
+  };
+
+  const handleSheetTouchEnd = () => {
+    if (dragY > 85) {
+      onClose();
+    } else {
+      setDragY(0);
+    }
+    dragStartY.current = null;
+  };
+
+  const activePhoto = orderedPhotos[activePhotoIdx] ?? null;
+  const priceText = formatPriceShort(item);
+  const waMessage = [
+    `你好，我想查詢「${shop.shopName}」虛擬商店貨品：`,
+    `展櫃：${caseTitle}`,
+    `編號：#${item.itemNumber}`,
+    `名稱：${item.name}`,
+    `價錢：${priceText}${item.isDualPrice ? "（雙價錢合併貨，請確認所選件數）" : ""}`,
+  ].join("\n");
+
+  const waUrl = shop.whatsapp ? buildWhatsAppUrl(shop.whatsapp, waMessage) : null;
+  const messengerUrl = buildMessengerLink(shop.messengerUrl);
+
+  const handleMessengerOrder = async () => {
+    if (!messengerUrl) {
+      toast.info("此商戶尚未設定 Messenger 連結，請使用 WhatsApp 聯繫", {
+        className: "bb-toast-info",
+        duration: 4000,
+      });
+      return;
+    }
+    await copyTextSafe(waMessage);
+    toast.success("貨品查詢內容已複製，請於 Messenger 貼上傳送", {
+      className: "bb-toast-success",
+      duration: 4000,
+    });
+    window.open(messengerUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const isSold = item.status === "sold";
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-end overscroll-none" onClick={onClose}>
+      {/* 背景遮罩 — 獨立 absolute 層，禁止觸控捲動穿透 */}
+      <div className="absolute inset-0 bg-black/55 touch-none" />
+
+      {/* Sheet 主體 — relative z-10，不加 paddingLeft/Right */}
+      <div
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{
+          maxHeight: "88vh",
+          transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
+          transition: dragStartY.current ? "none" : "transform 0.2s ease-out",
+        }}
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={handleSheetTouchStart}
+        onTouchMove={handleSheetTouchMove}
+        onTouchEnd={handleSheetTouchEnd}
+      >
+        {/* Drag handle（向下拉關閉，刻意不設右上角 X） */}
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
+        </div>
+
+        {/* 可滾動內容（overscroll-contain 避免捲動穿透至背景） */}
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto overscroll-contain"
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
+          {/* 近照大圖（支援雙指放大 + 右上角「？資訊」+ 展櫃裁切即時畫面） */}
+          {activePhoto ? (
+            <PinchZoomPhoto
+              src={activePhoto.photoUrl}
+              alt={item.name}
+              fallbackCrop={activePhotoIdx === 0 ? fallbackCrop : null}
+              infoOpen={infoOpen}
+              infoText={resolvedInfoText}
+              onToggleInfo={() => setInfoOpen((v) => !v)}
+            />
+          ) : detailQuery.isLoading ? (
+            <div className="relative w-full bg-slate-950 overflow-hidden" style={{ height: 280 }}>
+              {fallbackCrop ? (
+                <CabinetCropPreview
+                  crop={fallbackCrop}
+                  alt={`${item.name}（展櫃即時預覽）`}
+                  badgeText="高清載入中..."
+                />
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900">
+                  <Loader2 className="w-6 h-6 animate-spin text-pink-400" />
+                  <span className="text-[11px] text-slate-300">載入貨品近照中...</span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="relative w-full h-56 bg-slate-100 flex flex-col items-center justify-center text-slate-400">
+              <Store className="w-10 h-10 mb-1.5 opacity-50" />
+              <span className="text-xs">暫無近照相片</span>
+              <button
+                type="button"
+                onClick={() => setInfoOpen((v) => !v)}
+                className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-white"
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-pink-300" />
+                資訊
+              </button>
+              {infoOpen && (
+                <div
+                  className="absolute inset-0 bg-slate-950/90 text-white p-4 overflow-y-auto overscroll-contain"
+                  style={{ WebkitOverflowScrolling: "touch" }}
+                  onClick={(e) => e.stopPropagation()}
+                  onTouchStart={(e) => e.stopPropagation()}
+                  onTouchMove={(e) => e.stopPropagation()}
+                >
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-xs font-bold text-pink-300">品種背景資訊</span>
+                    <button
+                      type="button"
+                      onClick={() => setInfoOpen(false)}
+                      className="text-xs px-2 py-0.5 rounded bg-white/10"
+                    >
+                      返回
+                    </button>
+                  </div>
+                  <p className="text-sm leading-relaxed whitespace-pre-line">
+                    {resolvedInfoText?.trim() || "資料待補／請向店主查詢"}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 相片縮圖列（合併相打橫排第一張，後接單張近照） */}
+          {orderedPhotos.length > 1 && (
+            <div className="px-4 py-2.5 bg-slate-50 border-b border-gray-100 flex items-center gap-2 overflow-x-auto">
+              {orderedPhotos.map((p, idx) => {
+                const isMergedPhoto = p.photoType === "merged";
+                const active = idx === activePhotoIdx;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setActivePhotoIdx(idx);
+                      setInfoOpen(false);
+                    }}
+                    className={`relative shrink-0 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
+                      isMergedPhoto ? "w-24 h-14" : "w-14 h-14"
+                    } ${active ? "border-pink-500 ring-2 ring-pink-200" : "border-gray-200 opacity-75 hover:opacity-100"}`}
+                  >
+                    <img
+                      src={p.photoUrl}
+                      alt={p.caption || item.name}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
+                    {isMergedPhoto && (
+                      <span className="absolute bottom-0.5 left-0.5 px-1 py-px text-[9px] font-bold bg-pink-600/90 text-white rounded">
+                        合併相
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* 貨品資訊主體 */}
+          <div className="px-4 py-3.5 space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                      isSold ? "bg-gray-200 text-gray-600" : "bg-pink-100 text-pink-700"
+                    }`}
+                  >
+                    {caseTitle} · #{item.itemNumber}
+                  </span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
+                    {item.category}
+                  </span>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                      isSold
+                        ? "bg-gray-200 text-gray-600"
+                        : item.status === "reserved"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-emerald-100 text-emerald-700"
+                    }`}
+                  >
+                    {formatStatusLabel(item.status)}
+                  </span>
+                </div>
+                <h3 className={`text-base font-bold leading-snug ${isSold ? "text-gray-500 line-through" : "text-gray-900"}`}>
+                  {item.name}
+                </h3>
+              </div>
+              {canManagePhotos && (
+                <button
+                  type="button"
+                  onClick={() => setPhotoManagerOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FCE4EC] hover:bg-[#F8BBD0] border border-[#F4A7C3] text-[#AD1457] text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  商戶管理
+                </button>
+              )}
+            </div>
+
+            {/* 價錢顯示區 */}
+            <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+              {item.priceType === "sale" && item.salePrice != null ? (
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <span className="text-xl font-extrabold text-pink-600">
+                    HKD ${item.salePrice.toLocaleString()}
+                  </span>
+                  {item.price != null && item.price > 0 && (
+                    <span className="text-xs text-gray-400 line-through">
+                      牌價 HKD ${item.price.toLocaleString()}
+                    </span>
+                  )}
+                  <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-pink-100 text-pink-700">
+                    頁面特價
+                  </span>
+                </div>
+              ) : item.priceType === "inquire" ? (
+                <div className="flex items-center justify-between">
+                  <span className="text-lg font-extrabold text-amber-700">查詢</span>
+                  <span className="text-[11px] text-gray-500">請向店主查詢最新報價</span>
+                </div>
+              ) : item.isDualPrice || item.priceType === "dual" ? (
+                <div className="space-y-1">
+                  <div className="text-base font-extrabold text-slate-900 whitespace-pre-line leading-relaxed">{priceText}</div>
+                  <p className="text-[11px] text-amber-700">
+                    多價錢合併貨：加入查詢清單時不計入總額，請向店主確認所選件數與價錢。
+                  </p>
+                </div>
+              ) : (
+                <span className="text-xl font-extrabold text-slate-900">
+                  {item.price != null ? `HKD $${item.price.toLocaleString()}` : priceText}
+                </span>
+              )}
+            </div>
+
+            {/* 操作按鈕：加入查詢清單 + 聯繫落單（WhatsApp / Messenger） */}
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                disabled={isSold}
+                onClick={onToggleInquiry}
+                className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+                  isSold
+                    ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                    : inInquiry
+                      ? "bg-pink-50 text-pink-700 border border-pink-300"
+                      : "bg-pink-600 hover:bg-pink-700 text-white shadow-sm"
+                }`}
+              >
+                {inInquiry ? <Check className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
+                {isSold ? "此貨品已售出" : inInquiry ? "已加入查詢清單（點此移除）" : "加入查詢清單"}
+              </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                {waUrl ? (
+                  <a
+                    href={waUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-[#25D366] hover:bg-[#1ebe5d] text-white transition-colors"
+                  >
+                    <WhatsAppIcon className="w-4 h-4" />
+                    WhatsApp 聯繫落單
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      toast.info("此商戶尚未設定 WhatsApp 號碼", { className: "bb-toast-info", duration: 3500 })
+                    }
+                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-500"
+                  >
+                    <WhatsAppIcon className="w-4 h-4" />
+                    WhatsApp 聯繫落單
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleMessengerOrder}
+                  className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-[#0084FF] hover:bg-[#0073e6] text-white transition-colors cursor-pointer"
+                >
+                  <MessengerIcon className="w-4 h-4" />
+                  Messenger 聯繫落單
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* 底部固定空位 — 嚴格依循 bottom-sheet-modal-pattern.md */}
+        <div className="h-6 flex-shrink-0" />
+      </div>
+
+      {/* 商戶管理彈窗（狀態＋售價＋相片，僅超級管理員或該商店商戶開啟） */}
+      {canManagePhotos && photoManagerOpen && (
+        <PhotoManagerSheet
+          item={item}
+          initialPhotos={orderedPhotos}
+          onSaved={(result) => {
+            if (result.photos) {
+              setLocalPhotos(result.photos);
+              setActivePhotoIdx(0);
+            }
+            onItemManaged(result);
+          }}
+          onClose={() => setPhotoManagerOpen(false)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ─── Inquiry List Bottom Sheet ───────────────────────────────────────────────
+function InquiryListSheet({
+  items,
+  caseTitleById,
+  shop,
+  onRemove,
+  onClear,
+  onClose,
+}: {
+  items: ShopItem[];
+  caseTitleById: Map<number, string>;
+  shop: ShopMeta;
+  onRemove: (itemId: number) => void;
+  onClear: () => void;
+  onClose: () => void;
+}) {
+  useBodyScrollLock(true);
+  const [dragY, setDragY] = useState(0);
+  const dragStartY = useRef<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const { totalAmount, countedItems, excludedDualOrInquire } = useMemo(() => {
+    let total = 0;
+    let counted = 0;
+    let excluded = 0;
+    for (const it of items) {
+      const p = getNumericPrice(it);
+      if (p != null && !it.isDualPrice) {
+        total += p;
+        counted++;
+      } else {
+        excluded++;
+      }
+    }
+    return { totalAmount: total, countedItems: counted, excludedDualOrInquire: excluded };
+  }, [items]);
+
+  const buildBatchWaMessage = () => {
+    const lines = [`你好，我想查詢「${shop.shopName}」虛擬商店以下貨品：`];
+    items.forEach((it, idx) => {
+                  const cTitle = it.caseId != null ? (caseTitleById.get(it.caseId) || "展櫃") : "未分配展櫃";
+      const note = it.isDualPrice ? "（雙價錢合併貨，請向店主確認所選件數）" : "";
+      lines.push(`${idx + 1}. [${cTitle} #${it.itemNumber}] ${it.name} — ${formatPriceShort(it)}${note}`);
+    });
+    if (countedItems > 0) {
+      lines.push(`參考小計（已定價 ${countedItems} 件）：HKD $${totalAmount.toLocaleString()}`);
+    }
+    if (items.some((it) => it.isDualPrice)) {
+      lines.push("註：雙價錢合併貨未計入總數，請與店主確認所選件數與價錢。");
+    }
+    return lines.join("\n");
+  };
+
+  const waBatchUrl = shop.whatsapp ? buildWhatsAppUrl(shop.whatsapp, buildBatchWaMessage()) : null;
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    const atTop = !scrollRef.current || scrollRef.current.scrollTop <= 2;
+    dragStartY.current = atTop ? e.touches[0].clientY : null;
+  };
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (dragStartY.current === null || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - dragStartY.current;
+    if (dy > 0) setDragY(dy);
+  };
+  const handleTouchEnd = () => {
+    if (dragY > 85) onClose();
+    else setDragY(0);
+    dragStartY.current = null;
+  };
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-end overscroll-none" onClick={onClose}>
+      <div className="absolute inset-0 bg-black/55 touch-none" />
+      <div
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{
+          maxHeight: "82vh",
+          transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
+          transition: dragStartY.current ? "none" : "transform 0.2s ease-out",
+        }}
+        onClick={(e) => e.stopPropagation()}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
+        </div>
+
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 flex-shrink-0">
+          <h3 className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
+            <ShoppingBag className="w-4 h-4 text-pink-600" />
+            查詢清單（{items.length} 件）
+          </h3>
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={onClear}
+              className="text-xs text-gray-500 hover:text-red-600 cursor-pointer"
+            >
+              清空清單
+            </button>
+          )}
+        </div>
+
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-2.5"
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
+          {items.length === 0 ? (
+            <div className="py-10 text-center text-gray-400 text-xs">
+              尚未加入任何貨品，點擊展櫃圓點或標籤可將貨品加入查詢清單。
+            </div>
+          ) : (
+            items.map((it) => (
+              <div
+                key={it.id}
+                className="flex items-start justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-[11px] text-pink-700 font-semibold">
+                    <span>{it.caseId != null ? (caseTitleById.get(it.caseId) || "展櫃") : "未分配展櫃"}</span>
+                    <span>#{it.itemNumber}</span>
+                  </div>
+                  <p className="text-sm font-bold text-gray-900 leading-snug">{it.name}</p>
+                  <p className="text-xs font-semibold text-slate-700 mt-0.5 whitespace-pre-line leading-relaxed">{formatPriceShort(it)}</p>
+                  {it.isDualPrice && (
+                    <p className="text-[11px] text-amber-700 mt-0.5">
+                      多價錢合併貨不計入總額，請向店主確認所選件數與價錢
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemove(it.id)}
+                  className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 cursor-pointer"
+                  aria-label="移除貨品"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+
+        {items.length > 0 && (
+          <div className="flex-shrink-0 px-4 py-3 border-t border-gray-100 bg-slate-50 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-gray-600">
+                已定價小計（{countedItems} 件
+                {excludedDualOrInquire > 0 ? `，另有 ${excludedDualOrInquire} 件查詢／多價合併貨未計入總額` : ""}）
+              </span>
+              <span className="text-base font-extrabold text-slate-900">
+                HKD ${totalAmount.toLocaleString()}
+              </span>
+            </div>
+            {waBatchUrl ? (
+              <a
+                href={waBatchUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-sm transition-colors"
+              >
+                <WhatsAppIcon className="w-4 h-4" />
+                一次透過 WhatsApp 傳送查詢清單予商戶
+              </a>
+            ) : (
+              <button
+                type="button"
+                onClick={async () => {
+                  await copyTextSafe(buildBatchWaMessage());
+                  toast.success("查詢清單文字已複製，請直接傳送給商戶", {
+                    className: "bb-toast-success",
+                    duration: 4000,
+                  });
+                }}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold bg-slate-800 text-white"
+              >
+                <MessageCircle className="w-4 h-4" />
+                複製查詢清單內容
+              </button>
+            )}
+          </div>
         )}
 
-        {/* Hint text */}
-        <div style={{
-          position: "absolute", bottom: isShop ? 128 : 78, left: "50%",
-          transform: "translateX(-50%)",
-          zIndex: 20,
-          background: "rgba(0,0,0,0.5)",
-          border: "1px solid rgba(255,200,80,0.2)",
-          borderRadius: 16, padding: "4px 12px",
-          fontSize: 10, color: "rgba(255,220,100,0.65)",
-          pointerEvents: "none", whiteSpace: "nowrap",
-        }}>
-          {isShop ? "拖動旋轉環視店舖" : "拖動環視 · 左右箭頭移動 · 點門口進入"}
+        <div className="h-6 flex-shrink-0" />
+      </div>
+    </div>
+  );
+}
+
+// ─── Main VirtualStore Page ──────────────────────────────────────────────────
+export default function VirtualStore() {
+  const params = useParams<{ merchantUserId?: string }>();
+  const [, navigate] = useLocation();
+  const { user, loading: authLoading } = useAuth();
+  const trpcUtils = trpc.useUtils();
+
+  const merchantUserId = params?.merchantUserId ? Number(params.merchantUserId) : undefined;
+  const validMerchantId = merchantUserId && Number.isInteger(merchantUserId) && merchantUserId > 0 ? merchantUserId : undefined;
+
+  const shopQuery = trpc.virtualShop.getShopData.useQuery(
+    validMerchantId ? { merchantUserId: validMerchantId } : undefined,
+    {
+      enabled: Boolean(user),
+      retry: false,
+    }
+  );
+
+  const [caseIdx, setCaseIdx] = useState(0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortMode, setSortMode] = useState<SortMode>("default");
+  const [selectedCategory, setSelectedCategory] = useState<string>("全部類別");
+  const [catMenuOpen, setCatMenuOpen] = useState(false);
+
+  // Highlighted tag on wide photo (pink box + arrow + unnumbered label)
+  const [highlightedItemId, setHighlightedItemId] = useState<number | null>(null);
+  // Zoom-in transition before opening detail sheet
+  const [zoomTarget, setZoomTarget] = useState<{ x: number; y: number } | null>(null);
+  const [detailItem, setDetailItem] = useState<{ item: ShopItem; caseTitle: string } | null>(null);
+
+  // Inquiry list state
+  const [inquiryIds, setInquiryIds] = useState<number[]>([]);
+  const [inquiryOpen, setInquiryOpen] = useState(false);
+  // 「更多資訊...」展開收起狀態（預設收起）
+  const [moreInfoOpen, setMoreInfoOpen] = useState(false);
+
+  // Intro video click-to-play state
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const showcaseSectionRef = useRef<HTMLDivElement>(null);
+
+  // Horizontal swipe & two-finger pinch-to-zoom state for cabinet wide photo
+  const swipeStartX = useRef<number | null>(null);
+  const [caseZoomScale, setCaseZoomScale] = useState(1);
+  const [caseZoomTranslate, setCaseZoomTranslate] = useState({ x: 0, y: 0 });
+  const casePinchDist = useRef<number | null>(null);
+  const casePinchStartScale = useRef(1);
+  const casePanStart = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
+  const caseLastTap = useRef(0);
+
+  const shop = shopQuery.data?.shop as ShopMeta | undefined;
+  const cases = (shopQuery.data?.cases ?? []) as ShopCase[];
+  const unassignedItems = ((shopQuery.data as any)?.unassignedItems ?? []) as ShopItem[];
+
+  useEffect(() => {
+    if (caseIdx >= cases.length && cases.length > 0) {
+      setCaseIdx(0);
+    }
+  }, [cases.length, caseIdx]);
+
+  useEffect(() => {
+    setHighlightedItemId(null);
+    setCaseZoomScale(1);
+    setCaseZoomTranslate({ x: 0, y: 0 });
+  }, [caseIdx]);
+
+  const cabinetItems = useMemo(() => cases.flatMap((c) => c.items), [cases]);
+  const allItems = useMemo(() => [...cabinetItems, ...unassignedItems], [cabinetItems, unassignedItems]);
+  const matchingUnassignedItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    return unassignedItems.filter((it) => {
+      if (selectedCategory !== "全部類別" && it.category !== selectedCategory) return false;
+      const hay = `${it.itemCode} ${it.name} ${it.category} ${it.infoText ?? ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [unassignedItems, searchQuery, selectedCategory]);
+  const caseTitleById = useMemo(() => {
+    const m = new Map<number, string>();
+    for (const c of cases) m.set(c.id, c.title);
+    return m;
+  }, [cases]);
+
+  const inquiryItems = useMemo(
+    () => inquiryIds.map((id) => allItems.find((it) => it.id === id)).filter(Boolean) as ShopItem[],
+    [inquiryIds, allItems]
+  );
+
+  const toggleInquiry = (itemId: number) => {
+    setInquiryIds((prev) =>
+      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
+    );
+  };
+
+  const currentCase = cases[caseIdx] ?? null;
+
+  // 背景預載「目前正在瀏覽的展櫃」全部貨品高清近照（先載入每件首張高清相，再載入其餘近照 + 下一個展櫃闊相）
+  const caseDetailsQuery = trpc.virtualShop.getCaseItemDetails.useQuery(
+    { caseId: currentCase?.id ?? 1 },
+    {
+      enabled: Boolean(currentCase?.id) && Boolean(user),
+      staleTime: 5 * 60 * 1000,
+    }
+  );
+
+  useEffect(() => {
+    const details = caseDetailsQuery.data;
+    if (!details) return;
+    const primaryUrls: string[] = [];
+    const secondaryUrls: string[] = [];
+    for (const d of Object.values(details)) {
+      const ordered = [...d.photos].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+      if (ordered[0]?.photoUrl) primaryUrls.push(ordered[0].photoUrl);
+      for (let k = 1; k < ordered.length; k++) {
+        if (ordered[k]?.photoUrl) secondaryUrls.push(ordered[k].photoUrl);
+      }
+    }
+    const allUrls = [...primaryUrls, ...secondaryUrls];
+    let cancelled = false;
+    const timers: number[] = [];
+    // 經同源 Cloudflare HTTP/2 多工派送，每批 6 張高速預載全部貨品高清近照
+    const batchSize = 6;
+    for (let i = 0; i < allUrls.length; i += batchSize) {
+      const batch = allUrls.slice(i, i + batchSize);
+      const delayMs = i === 0 ? 0 : Math.floor(i / batchSize) * 60;
+      const t = window.setTimeout(() => {
+        if (cancelled) return;
+        for (const u of batch) prefetchImageUrl(u, i === 0);
+      }, delayMs);
+      timers.push(t);
+    }
+    // 順帶預載下一個展櫃嘅闊相，令滑動切換展櫃同樣即時顯示
+    const nextCase = cases[caseIdx + 1];
+    if (nextCase?.wideImageUrl) {
+      const tNext = window.setTimeout(() => {
+        if (!cancelled) prefetchImageUrl(nextCase.wideImageUrl);
+      }, 300);
+      timers.push(tNext);
+    }
+    return () => {
+      cancelled = true;
+      for (const t of timers) window.clearTimeout(t);
+    };
+  }, [caseDetailsQuery.data, cases, caseIdx]);
+
+  const filteredAndSortedItems = useMemo(() => {
+    if (!currentCase) return [];
+    const q = searchQuery.trim().toLowerCase();
+    let list = currentCase.items.filter((it) => {
+      if (selectedCategory !== "全部類別" && it.category !== selectedCategory) return false;
+      if (q) {
+        const hay = `${it.itemNumber} ${it.name} ${it.category} ${it.infoText ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sortMode === "price_asc") {
+      list = [...list].sort((a, b) => {
+        const pa = getNumericPrice(a) ?? Number.MAX_SAFE_INTEGER;
+        const pb = getNumericPrice(b) ?? Number.MAX_SAFE_INTEGER;
+        return pa - pb || a.itemNumber - b.itemNumber;
+      });
+    } else if (sortMode === "price_desc") {
+      list = [...list].sort((a, b) => {
+        const pa = getNumericPrice(a) ?? -1;
+        const pb = getNumericPrice(b) ?? -1;
+        return pb - pa || a.itemNumber - b.itemNumber;
+      });
+    }
+    return list;
+  }, [currentCase, searchQuery, selectedCategory, sortMode]);
+
+  const highlightedItem = useMemo(
+    () => (highlightedItemId ? currentCase?.items.find((it) => it.id === highlightedItemId) ?? null : null),
+    [highlightedItemId, currentCase]
+  );
+
+  const openDetailWithZoom = (item: ShopItem, caseTitle: string) => {
+    // 立即以最高優先級預載該貨品所有高清圖（若尚未命中快取）
+    const pref = caseDetailsQuery.data?.[item.id];
+    if (pref?.photos?.length) {
+      const merged = pref.photos.filter((p) => p.photoType === "merged");
+      const closeups = pref.photos.filter((p) => p.photoType !== "merged");
+      const ordered = [...merged, ...closeups];
+      ordered.forEach((p, idx) => prefetchImageUrl(p.photoUrl, idx === 0));
+    }
+    setZoomTarget({ x: item.dotX, y: item.dotY });
+    window.setTimeout(() => {
+      setDetailItem({ item, caseTitle });
+      setZoomTarget(null);
+    }, 80);
+  };
+
+  const handlePlayIntroVideo = () => {
+    const v = videoRef.current;
+    if (!v) return;
+    v.muted = true;
+    v.play()
+      .then(() => setVideoPlaying(true))
+      .catch(() => {});
+  };
+
+  const handleEnterShowcase = () => {
+    showcaseSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  const handleCaseTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      swipeStartX.current = null;
+      casePanStart.current = null;
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      casePinchDist.current = Math.hypot(dx, dy);
+      casePinchStartScale.current = caseZoomScale;
+    } else if (e.touches.length === 1) {
+      if (caseZoomScale > 1.05) {
+        const now = Date.now();
+        if (now - caseLastTap.current < 280) {
+          setCaseZoomScale(1);
+          setCaseZoomTranslate({ x: 0, y: 0 });
+          caseLastTap.current = 0;
+          return;
+        }
+        caseLastTap.current = now;
+        swipeStartX.current = null;
+        casePanStart.current = {
+          x: e.touches[0].clientX,
+          y: e.touches[0].clientY,
+          tx: caseZoomTranslate.x,
+          ty: caseZoomTranslate.y,
+        };
+      } else {
+        swipeStartX.current = e.touches[0].clientX;
+      }
+    }
+  };
+  const handleCaseTouchMove = (e: React.TouchEvent) => {
+    if (e.touches.length === 2 && casePinchDist.current) {
+      const dx = e.touches[0].clientX - e.touches[1].clientX;
+      const dy = e.touches[0].clientY - e.touches[1].clientY;
+      const dist = Math.hypot(dx, dy);
+      const next = Math.max(1, Math.min(3.5, casePinchStartScale.current * (dist / casePinchDist.current)));
+      setCaseZoomScale(next);
+      if (next <= 1.03) setCaseZoomTranslate({ x: 0, y: 0 });
+    } else if (e.touches.length === 1 && casePanStart.current && caseZoomScale > 1.05) {
+      const dx = e.touches[0].clientX - casePanStart.current.x;
+      const dy = e.touches[0].clientY - casePanStart.current.y;
+      setCaseZoomTranslate({ x: casePanStart.current.tx + dx, y: casePanStart.current.ty + dy });
+    }
+  };
+  const handleCaseTouchEnd = (e: React.TouchEvent) => {
+    casePinchDist.current = null;
+    casePanStart.current = null;
+    if (caseZoomScale <= 1.05) {
+      setCaseZoomScale(1);
+      setCaseZoomTranslate({ x: 0, y: 0 });
+      if (swipeStartX.current !== null && e.changedTouches.length > 0) {
+        const dx = e.changedTouches[0].clientX - swipeStartX.current;
+        swipeStartX.current = null;
+        if (dx < -45 && caseIdx < cases.length - 1) setCaseIdx((i) => i + 1);
+        else if (dx > 45 && caseIdx > 0) setCaseIdx((i) => i - 1);
+      }
+    } else {
+      swipeStartX.current = null;
+    }
+  };
+
+  // Compute bounding box & arrow + floating label coordinates for highlighted item
+  const highlightGeometry = useMemo(() => {
+    if (!highlightedItem) return null;
+    const w = highlightedItem.boxW ?? 14;
+    const h = highlightedItem.boxH ?? 16;
+    const bx = highlightedItem.boxX ?? Math.max(1, Math.min(99 - w, highlightedItem.dotX - w / 2));
+    const by = highlightedItem.boxY ?? Math.max(1, Math.min(99 - h, highlightedItem.dotY - h / 2));
+    const cx = bx + w / 2;
+    const cy = by + h / 2;
+    // Place floating label in nearby open space away from edges
+    const placeRight = cx < 55;
+    const placeBelow = cy < 32;
+    const lx = placeRight ? Math.min(72, bx + w + 8) : Math.max(4, bx - 28);
+    const ly = placeBelow ? Math.min(82, by + h + 10) : Math.max(6, by - 14);
+    const arrowStartX = placeRight ? lx : lx + 22;
+    const arrowStartY = ly + 4;
+    const arrowEndX = placeRight ? bx + w : bx;
+    const arrowEndY = cy;
+    return { bx, by, w, h, lx, ly, arrowStartX, arrowStartY, arrowEndX, arrowEndY };
+  }, [highlightedItem]);
+
+  // ── 1. Loading Auth ──
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 pb-20">
+        <Header />
+        <div className="flex items-center justify-center py-24">
+          <Loader2 className="w-6 h-6 animate-spin text-pink-600" />
+        </div>
+      </div>
+    );
+  }
+
+  // ── 2. Unauthenticated Gate (嚴禁未登入存取任何虛擬商店資料) ──
+  if (!user) {
+    const returnUrl = validMerchantId ? `/virtual-store/${validMerchantId}` : "/virtual-store";
+    return (
+      <div className="min-h-screen bg-slate-50 pb-20">
+        <Header />
+        <div className="container max-w-md mx-auto px-4 py-14">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-pink-50 border border-pink-100 flex items-center justify-center mx-auto">
+              <Lock className="w-6 h-6 text-pink-600" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-lg font-bold text-gray-900">會員專屬虛擬商店</h1>
+              <p className="text-xs text-gray-500 leading-relaxed">
+                虛擬商店只開放予已登入會員瀏覽。請先登入你的帳號再進入展櫃。
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => navigate(`/login?from=${encodeURIComponent(returnUrl)}`)}
+                className="w-full py-2.5 rounded-xl text-sm font-bold bg-pink-600 hover:bg-pink-700 text-white cursor-pointer"
+              >
+                前往登入
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate("/merchants")}
+                className="w-full py-2 rounded-xl text-xs font-semibold text-gray-500 hover:bg-gray-100 cursor-pointer"
+              >
+                返回商戶頁
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── 3. Loading Shop Data ──
+  if (shopQuery.isLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 pb-20">
+        <Header />
+        <div className="flex flex-col items-center justify-center py-24 gap-2 text-gray-500 text-xs">
+          <Loader2 className="w-6 h-6 animate-spin text-pink-600" />
+          載入虛擬商店展櫃中...
+        </div>
+      </div>
+    );
+  }
+
+  // ── 4. Not Found / Forbidden Gate ──
+  if (shopQuery.error || !shop) {
+    return (
+      <div className="min-h-screen bg-slate-50 pb-20">
+        <Header />
+        <div className="container max-w-md mx-auto px-4 py-14">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 text-center space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto">
+              <Store className="w-6 h-6 text-slate-500" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-base font-bold text-gray-900">暫未能進入虛擬商店</h1>
+              <p className="text-xs text-gray-500 leading-relaxed">
+                {shopQuery.error?.message || "此商戶尚未開通虛擬商店，或你的會員權限暫未能存取。"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/merchants")}
+              className="w-full py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white cursor-pointer"
+            >
+              返回商戶頁
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#F5F6FA] pb-32">
+      <Header />
+
+      {/* 頂部商戶標題列 + 右上角八大類別篩選 + 詢問AI客服 + 查詢清單 */}
+      <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
+        <div className="container max-w-3xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate("/merchants")}
+              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 shrink-0 cursor-pointer"
+              aria-label="返回商戶頁"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold text-slate-900 truncate">{shop.shopName} · 虛擬商店</h1>
+              <p className="text-[11px] text-slate-500">
+                {cases.length > 0 ? `共 ${cases.length} 個展櫃 · ${allItems.length} 件貨品` : "展櫃資料待匯入"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* 詢問AI客服（依規格：只彈出「功能有待開發中。。。」） */}
+            <button
+              type="button"
+              onClick={() =>
+                toast.info("功能有待開發中。。。", {
+                  className: "bb-toast-info",
+                  duration: 3500,
+                })
+              }
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+            >
+              <Bot className="w-3.5 h-3.5 text-slate-600" />
+              <span className="hidden sm:inline">詢問AI客服</span>
+              <span className="sm:hidden">AI客服</span>
+            </button>
+
+            {/* 查詢清單按鈕 */}
+            <button
+              type="button"
+              onClick={() => setInquiryOpen(true)}
+              className="relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-pink-600 hover:bg-pink-700 text-white cursor-pointer"
+            >
+              <ShoppingBag className="w-3.5 h-3.5" />
+              <span>清單</span>
+              {inquiryIds.length > 0 && (
+                <span className="ml-0.5 px-1.5 py-px rounded-full bg-white text-pink-700 text-[10px] font-extrabold">
+                  {inquiryIds.length}
+                </span>
+              )}
+            </button>
+
+            {/* 右上角八大類別篩選 */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setCatMenuOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold border cursor-pointer ${
+                  selectedCategory !== "全部類別"
+                    ? "bg-pink-50 text-pink-700 border-pink-300"
+                    : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span className="max-w-[72px] truncate">{selectedCategory === "全部類別" ? "類別" : selectedCategory}</span>
+              </button>
+
+              {catMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-40" onClick={() => setCatMenuOpen(false)} />
+                  <div className="absolute right-0 mt-1.5 z-50 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5">
+                    {VIRTUAL_SHOP_CATEGORIES.map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory(cat);
+                          setCatMenuOpen(false);
+                        }}
+                        className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between cursor-pointer ${
+                          selectedCategory === cat
+                            ? "bg-pink-50 text-pink-700 font-bold"
+                            : "text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <span>{cat}</span>
+                        {selectedCategory === cat && <Check className="w-3.5 h-3.5" />}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
-      <style>{`
-        @keyframes vspin { to { transform: rotate(360deg); } }
-      `}</style>
+      <div className="container max-w-3xl mx-auto px-3 pt-3 space-y-4">
+        {/* 首頁頂部入店影片（poster 先行，未點播放不下載 5MB 影片檔；點擊才載入並靜音播放）＋ 進入展櫃按鈕 */}
+        <section className="rounded-2xl overflow-hidden bg-white border border-slate-200/90 shadow-sm">
+          {shop.introVideoUrl ? (
+            <div className="relative w-full bg-slate-950 aspect-video">
+              {videoPlaying ? (
+                <video
+                  ref={videoRef}
+                  src={shop.introVideoUrl}
+                  poster={shop.introPosterUrl || undefined}
+                  preload="auto"
+                  autoPlay
+                  muted
+                  playsInline
+                  controls
+                  onPause={() => setVideoPlaying(false)}
+                  onEnded={() => setVideoPlaying(false)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <>
+                  {shop.introPosterUrl ? (
+                    <img
+                      src={shop.introPosterUrl}
+                      alt={`${shop.shopName} 入店封面`}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-slate-900" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setVideoPlaying(true)}
+                    className="absolute inset-0 flex flex-col items-center justify-center bg-black/25 hover:bg-black/35 transition-colors cursor-pointer"
+                    aria-label="播放入店影片"
+                  >
+                    <span className="w-14 h-14 rounded-full bg-white/90 text-pink-600 flex items-center justify-center shadow-lg">
+                      <Play className="w-6 h-6 fill-current ml-0.5" />
+                    </span>
+                    <span className="mt-2 px-3 py-1 rounded-full bg-black/60 text-white text-xs font-semibold">
+                      點擊播放入店影片（靜音）
+                    </span>
+                  </button>
+                </>
+              )}
+            </div>
+          ) : (
+            <div className="w-full py-8 px-4 bg-gradient-to-br from-slate-900 via-slate-800 to-pink-950 text-white text-center space-y-1.5">
+              <p className="text-base font-bold">{shop.shopName} 虛擬商店</p>
+              <p className="text-xs text-slate-300">
+                {cases.length > 0 ? "瀏覽店內實景展櫃，點擊圓點或標籤查看近照與價錢" : "入店影片與展櫃資料待匯入"}
+              </p>
+            </div>
+          )}
+
+          <div className="p-3 flex items-center justify-between gap-2 bg-white">
+            <span className="text-xs text-slate-500">
+              {cases.length > 0 ? "橫向滑動切換展櫃，點擊粉紅圓點查看詳情" : "資料包匯入後將即時顯示全部展櫃"}
+            </span>
+            <button
+              type="button"
+              onClick={handleEnterShowcase}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-pink-600 hover:bg-pink-700 text-white shadow-sm shrink-0 cursor-pointer"
+            >
+              進入展櫃
+              <ArrowDown className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </section>
+
+        {/* 試點版「更多資訊...」按鈕＋展開四條粉紅連結卡與 QR code */}
+        <section className="space-y-3">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setMoreInfoOpen((v) => !v)}
+              aria-expanded={moreInfoOpen}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D81B60] hover:bg-[#C2185B] text-white text-sm font-extrabold shadow-md transition-colors cursor-pointer"
+            >
+              <span>更多資訊...</span>
+              <span className="text-[10px] leading-none" aria-hidden="true">
+                {moreInfoOpen ? "▲" : "▼"}
+              </span>
+            </button>
+          </div>
+
+          {moreInfoOpen && (
+            <div className="rounded-2xl bg-white border border-slate-200/85 shadow-md p-4 space-y-2.5">
+              {MORE_INFO_LINKS.map((link) => (
+                <a
+                  key={link.url}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-xl bg-[#FCE8F0] hover:bg-[#F9D8E6] transition-colors"
+                >
+                  <span className="text-sm font-extrabold text-slate-900">{link.label}</span>
+                  <ArrowUpRight className="w-4 h-4 text-[#D81B60] shrink-0" />
+                </a>
+              ))}
+
+              <div className="pt-4 pb-1 flex flex-col items-center text-center space-y-2.5">
+                <a
+                  href="https://hongxcollections.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="前往 hongxcollections.com"
+                  className="inline-block p-3.5 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-[#F4A7C3] transition-colors"
+                >
+                  <QRCodeSVG
+                    value="https://hongxcollections.com/"
+                    size={168}
+                    fgColor="#191D38"
+                    bgColor="#ffffff"
+                    level="M"
+                  />
+                </a>
+                <p className="text-sm font-extrabold text-slate-900">
+                  掃碼去 hongxcollections.com
+                </p>
+                <p className="text-xs text-slate-500 leading-relaxed max-w-xs">
+                  舖面／Facebook 貼呢個 QR code，客人掃一掃就入到網站。虛擬店搬入網站之後，會換做虛擬店嘅正式連結。
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 搜尋列 + 價錢排序 */}
+        <section ref={showcaseSectionRef} className="space-y-3 scroll-mt-16">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="搜尋貨品名稱、編號或類別..."
+                className="w-full pl-9 pr-3 py-2 text-sm outline-none"
+                style={{
+                  background: "#fff",
+                  border: "1px solid #E5E5E5",
+                  borderRadius: "12px",
+                }}
+              />
+            </div>
+
+            <select
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as SortMode)}
+              className="px-3 py-2 text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+              style={{
+                background: "#fff",
+                border: "1px solid #E5E5E5",
+                borderRadius: "12px",
+              }}
+              aria-label="價錢排序"
+            >
+              <option value="default">排序：預設編號</option>
+              <option value="price_asc">價錢：由低至高</option>
+              <option value="price_desc">價錢：由高至低</option>
+            </select>
+          </div>
+
+          {/* 尚未匯入資料包時的乾淨待匯入狀態（不虛構任何貨品與價錢） */}
+          {cases.length === 0 ? (
+            <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-8 text-center space-y-2">
+              <Store className="w-10 h-10 text-slate-300 mx-auto" />
+              <h2 className="text-sm font-bold text-slate-800">展櫃資料待匯入</h2>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+                「{shop.shopName}」虛擬商店已開通並完成系統架設，待匯入 virtual-shop-import.zip 資料包後即會呈現全部展櫃、實物相片與標註圓點。
+              </p>
+            </div>
+          ) : currentCase ? (
+            <div className="space-y-3">
+              {/* 展櫃快速切換 Tabs（橫向捲動） */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                {cases.map((c, idx) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCaseIdx(idx)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+                      idx === caseIdx
+                        ? "bg-[#D81B60] text-white shadow-sm"
+                        : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    展櫃{idx + 1}（{c.items.length}）
+                  </button>
+                ))}
+              </div>
+
+              {/* 展櫃主卡片：深藍底白字標題＋粉紅底線喺相上面，相入面只有細粉紅編號圓點 */}
+              <div
+                className="rounded-2xl overflow-hidden shadow-md bg-[#191D38]"
+                onTouchStart={handleCaseTouchStart}
+                onTouchMove={handleCaseTouchMove}
+                onTouchEnd={handleCaseTouchEnd}
+              >
+                {/* 深藍底白字展櫃標題欄（位於展櫃闊相上方，底部粉紅分隔線） */}
+                <div className="px-4 py-3 bg-[#191D38] border-b-[3px] border-[#D81B60] flex items-center justify-between gap-2">
+                  <h2 className="text-[15px] font-bold leading-snug text-white">
+                    {currentCase.title}
+                  </h2>
+                  {caseZoomScale > 1.05 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCaseZoomScale(1);
+                        setCaseZoomTranslate({ x: 0, y: 0 });
+                      }}
+                      className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-white border border-white/25 cursor-pointer"
+                    >
+                      {caseZoomScale.toFixed(1)}x 還原
+                    </button>
+                  )}
+                </div>
+
+                {/* 展櫃闊相（支援兩隻手指放大＋細粉紅編號圓點＋點擊標籤後粉紅框與箭咀） */}
+                <div
+                  className="relative w-full bg-slate-900 overflow-hidden select-none"
+                  style={{ touchAction: caseZoomScale > 1.05 ? "none" : "pan-y" }}
+                  onClick={() => setHighlightedItemId(null)}
+                >
+                  <div
+                    className={`relative w-full ${
+                      caseZoomScale > 1.05 ? "" : "transition-transform duration-200 ease-out"
+                    }`}
+                    style={
+                      zoomTarget
+                        ? {
+                            transformOrigin: `${zoomTarget.x}% ${zoomTarget.y}%`,
+                            transform: "scale(1.22)",
+                          }
+                        : caseZoomScale > 1.05
+                          ? {
+                              transform: `translate3d(${caseZoomTranslate.x}px, ${caseZoomTranslate.y}px, 0) scale(${caseZoomScale})`,
+                            }
+                          : undefined
+                    }
+                  >
+                    <img
+                      key={currentCase.id}
+                      src={currentCase.wideImageUrl}
+                      alt={currentCase.title}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                      onLoad={() => markImageLoaded(currentCase.wideImageUrl)}
+                      className="w-full h-auto block"
+                      draggable={false}
+                    />
+
+                    {/* 相入面只有細粉紅編號圓點（已售出變灰） */}
+                    {filteredAndSortedItems.map((it) => {
+                      const isSold = it.status === "sold";
+                      const isHighlighted = it.id === highlightedItemId;
+                      return (
+                        <button
+                          key={it.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDetailWithZoom(it, currentCase.title);
+                          }}
+                          style={{ left: `${it.dotX}%`, top: `${it.dotY}%` }}
+                          className={`absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shadow-md transition-transform cursor-pointer border-[1.5px] ${
+                            isSold
+                              ? "bg-gray-400/90 text-white border-white/80"
+                              : isHighlighted
+                                ? "bg-[#D81B60] text-white border-white scale-125 ring-2 ring-pink-300 z-20"
+                                : "bg-[#D81B60]/95 hover:bg-[#C2185B] text-white border-white z-10"
+                          }`}
+                          aria-label={`查看 #${it.itemNumber} ${it.name}`}
+                        >
+                          {it.itemNumber}
+                        </button>
+                      );
+                    })}
+
+                    {/* 點擊下方標籤後：粉紅框 + 箭咀 + 不帶編號數字的懸浮標籤 */}
+                    {highlightedItem && highlightGeometry && (
+                      <>
+                        {/* 粉紅框 */}
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDetailWithZoom(highlightedItem, currentCase.title);
+                          }}
+                          style={{
+                            left: `${highlightGeometry.bx}%`,
+                            top: `${highlightGeometry.by}%`,
+                            width: `${highlightGeometry.w}%`,
+                            height: `${highlightGeometry.h}%`,
+                          }}
+                          className="absolute z-20 border-2 border-[#D81B60] rounded-md bg-pink-500/10 shadow-[0_0_0_2px_rgba(255,255,255,0.7)] cursor-pointer"
+                        />
+
+                        {/* SVG 箭咀連線 */}
+                        <svg
+                          viewBox="0 0 100 100"
+                          preserveAspectRatio="none"
+                          className="absolute inset-0 w-full h-full pointer-events-none z-20"
+                        >
+                          <defs>
+                            <marker
+                              id="vs-pink-arrow"
+                              viewBox="0 0 10 10"
+                              refX="8"
+                              refY="5"
+                              markerWidth="6"
+                              markerHeight="6"
+                              orient="auto-start-reverse"
+                            >
+                              <path d="M 0 1 L 10 5 L 0 9 z" fill="#D81B60" />
+                            </marker>
+                          </defs>
+                          <line
+                            x1={highlightGeometry.arrowStartX}
+                            y1={highlightGeometry.arrowStartY}
+                            x2={highlightGeometry.arrowEndX}
+                            y2={highlightGeometry.arrowEndY}
+                            stroke="#D81B60"
+                            strokeWidth="0.7"
+                            markerEnd="url(#vs-pink-arrow)"
+                          />
+                        </svg>
+
+                        {/* 附近空位標籤（不帶編號數字；點擊推近入詳情） */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDetailWithZoom(highlightedItem, currentCase.title);
+                          }}
+                          style={{
+                            left: `${highlightGeometry.lx}%`,
+                            top: `${highlightGeometry.ly}%`,
+                          }}
+                          className="absolute z-30 max-w-[46%] text-left px-2.5 py-1 rounded-lg bg-white/95 border-2 border-[#D81B60] shadow-lg cursor-pointer"
+                        >
+                          <p className="text-[11px] font-bold text-slate-900 truncate">
+                            {highlightedItem.name}
+                          </p>
+                          <p className="text-[10px] font-extrabold text-[#D81B60]">
+                            {formatPriceShort(highlightedItem)} · 點擊看近鏡
+                          </p>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* 展櫃分頁圓點（居中，目前展櫃粉紅長膠囊） */}
+              <div className="flex items-center justify-center gap-2 pt-0.5">
+                {cases.map((c, idx) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCaseIdx(idx)}
+                    aria-label={`切換至展櫃 ${idx + 1}`}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      idx === caseIdx
+                        ? "w-7 bg-[#D81B60]"
+                        : "w-2 bg-slate-300/80 hover:bg-slate-400"
+                    }`}
+                  />
+                ))}
+              </div>
+
+              {/* 相下面說明文字（與試點版一致） */}
+              <p className="text-xs text-slate-600 text-center leading-relaxed px-2">
+                相上面只有細圓點，唔遮貨・撳下面標籤會框住件貨加箭咀指住，再撳個牌或者圓點睇近鏡・兩隻手指放大展櫃
+              </p>
+
+              {/* 下面白色卡「展櫃X標籤（N件）」＋粉紅邊自動換行細字標籤牌 */}
+              <div className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-extrabold text-slate-900 shrink-0">
+                    展櫃{caseIdx + 1}標籤（{filteredAndSortedItems.length}件）
+                  </h3>
+                  <span className="text-[11px] text-slate-500 truncate">
+                    撳標籤，展櫃相入面會框住件貨
+                  </span>
+                </div>
+
+                {filteredAndSortedItems.length === 0 ? (
+                  <p className="text-center text-xs text-slate-400 py-3">
+                    此展櫃沒有符合搜尋或類別篩選的貨品
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {filteredAndSortedItems.map((it) => {
+                      const isSold = it.status === "sold";
+                      const isHighlighted = it.id === highlightedItemId;
+                      const pillLabel =
+                        it.tagLabel && it.tagLabel.trim()
+                          ? it.tagLabel.trim()
+                          : `${it.name} ${formatPriceShort(it)}`;
+                      return (
+                        <button
+                          key={it.id}
+                          type="button"
+                          onClick={() => {
+                            if (isHighlighted) {
+                              openDetailWithZoom(it, currentCase.title);
+                            } else {
+                              setHighlightedItemId(it.id);
+                              const pref = caseDetailsQuery.data?.[it.id];
+                              pref?.photos?.forEach((p, idx) => prefetchImageUrl(p.photoUrl, idx === 0));
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold leading-tight transition-all cursor-pointer ${
+                            isSold
+                              ? "bg-gray-100 border-gray-200 text-gray-400 line-through"
+                              : isHighlighted
+                                ? "bg-[#FCE4EC] border-[#D81B60] text-[#AD1457] ring-1 ring-[#D81B60]/35"
+                                : "bg-[#FFF8FA] border-[#F4A7C3] text-slate-800 hover:border-[#D81B60]"
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full text-[9px] font-extrabold inline-flex items-center justify-center shrink-0 ${
+                              isSold ? "bg-gray-400 text-white" : "bg-[#D81B60] text-white"
+                            }`}
+                          >
+                            {it.itemNumber}
+                          </span>
+                          <span className="max-w-[230px] truncate">{pillLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {/* 搜尋命中無展櫃貨品時顯示（不擅自放入任何展櫃） */}
+          {matchingUnassignedItems.length > 0 && (
+            <div className="rounded-2xl bg-white border border-slate-200 shadow-sm p-3 space-y-2">
+              <p className="text-xs font-bold text-slate-700">搜尋結果（暫未分配展櫃）</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {matchingUnassignedItems.map((it) => (
+                  <button
+                    key={it.id}
+                    type="button"
+                    onClick={() => setDetailItem({ item: it, caseTitle: "暫未分配展櫃" })}
+                    className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-pink-300 text-left cursor-pointer"
+                  >
+                    <span className="text-xs font-semibold text-slate-800 truncate">{it.name}</span>
+                    <span className="text-xs font-bold text-slate-900 shrink-0">{formatPriceShort(it)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* 存貨提示（依規格保留） */}
+        <footer className="rounded-xl bg-amber-50/80 border border-amber-200/80 px-3.5 py-2.5 text-center">
+          <p className="text-xs font-medium text-amber-900">
+            {shop.stockNotice || "所有貨品以店內存貨為準，來店前請先網上查詢確認。"}
+          </p>
+        </footer>
+      </div>
+
+      {/* 右下粉紅「查詢清單」浮動掣連數量（位於 BottomNav 上方不遮擋） */}
+      <button
+        type="button"
+        onClick={() => setInquiryOpen(true)}
+        className="fixed right-4 bottom-20 z-40 inline-flex items-center gap-2.5 pl-4 pr-3 py-2.5 rounded-full bg-[#D81B60] hover:bg-[#C2185B] text-white text-sm font-extrabold shadow-[0_6px_20px_rgba(216,27,96,0.42)] transition-transform active:scale-95 cursor-pointer"
+        aria-label={`開啟查詢清單（目前 ${inquiryIds.length} 件）`}
+      >
+        <span>查詢清單</span>
+        <span className="w-6 h-6 rounded-full bg-white text-[#D81B60] text-xs font-extrabold inline-flex items-center justify-center">
+          {inquiryIds.length}
+        </span>
+      </button>
+
+      {/* 貨品詳情底層彈窗 */}
+      {detailItem && (() => {
+        const liveItem = allItems.find((x) => x.id === detailItem.item.id) ?? detailItem.item;
+        return (
+          <ItemDetailSheet
+            item={liveItem}
+            caseTitle={detailItem.caseTitle}
+            caseWideImageUrl={
+              liveItem.caseId != null
+                ? cases.find((c) => c.id === liveItem.caseId)?.wideImageUrl ?? null
+                : null
+            }
+            shop={shop}
+            prefetchedDetail={caseDetailsQuery.data?.[liveItem.id] ?? null}
+            canManagePhotos={Boolean(
+              user && (user.role === "admin" || user.id === shop.merchantUserId)
+            )}
+            onItemManaged={({ photos, itemPatch }) => {
+              if (itemPatch) {
+                setDetailItem((prev) =>
+                  prev && prev.item.id === liveItem.id
+                    ? { ...prev, item: { ...prev.item, ...itemPatch } }
+                    : prev
+                );
+                void trpcUtils.virtualShop.getShopData.invalidate();
+              }
+              if (photos) {
+                void trpcUtils.virtualShop.getItemDetail.invalidate({ itemId: liveItem.id });
+                if (liveItem.caseId != null) {
+                  void trpcUtils.virtualShop.getCaseItemDetails.invalidate({
+                    caseId: liveItem.caseId,
+                  });
+                }
+              }
+            }}
+            inInquiry={inquiryIds.includes(liveItem.id)}
+            onToggleInquiry={() => toggleInquiry(liveItem.id)}
+            onClose={() => setDetailItem(null)}
+          />
+        );
+      })()}
+
+      {/* 查詢清單底層彈窗 */}
+      {inquiryOpen && (
+        <InquiryListSheet
+          items={inquiryItems}
+          caseTitleById={caseTitleById}
+          shop={shop}
+          onRemove={(id) => setInquiryIds((prev) => prev.filter((x) => x !== id))}
+          onClear={() => setInquiryIds([])}
+          onClose={() => setInquiryOpen(false)}
+        />
+      )}
     </div>
   );
 }

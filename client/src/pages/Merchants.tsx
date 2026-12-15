@@ -5,6 +5,7 @@ import { sanitizeUserText, parseCategories } from "@/lib/utils";
 import Header from "@/components/Header";
 import ImageLightbox from "@/components/ImageLightbox";
 import ChatRoomDialog from "@/components/ChatRoomDialog";
+import VirtualShopIntroSheet from "@/components/VirtualShopIntroSheet";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Store, ChevronRight, Gavel, Package, Search, X, CalendarClock, MessageCircle } from "lucide-react";
 import { useLocation } from "wouter";
@@ -83,6 +84,7 @@ export default function Merchants() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [, navigate] = useLocation();
   const [showMerchantFlow, setShowMerchantFlow] = useState(false);
+  const [showVirtualShopIntro, setShowVirtualShopIntro] = useState(false);
   const [chatRoomId, setChatRoomId] = useState<number | null>(null);
   const [chatOpeningFor, setChatOpeningFor] = useState<number | null>(null);
   const chatUtils = trpc.useUtils();
@@ -134,21 +136,27 @@ export default function Merchants() {
         <FeaturedProductSideCard products={featuredProducts} onBuy={(p) => setBuyingFeaturedProduct(p)} currentUserId={user?.id} />
       )}
 
-      {/* 商戶申請流程 + 虛擬格仔鋪 入口 */}
+      {/* 商戶申請流程 + 虛擬商店場景應用介紹 */}
       <div className="container max-w-2xl mx-auto pt-2 pb-0 flex justify-end gap-2">
         <button
-          onClick={() => toast.info("🛍️ 虛擬商店場景 — 再開發中，請密切留意！", { className: "bb-toast-info", duration: 4000 })}
+          type="button"
+          onClick={() => setShowVirtualShopIntro(true)}
           className="inline-flex items-center gap-1.5 bg-gradient-to-br from-slate-700 to-slate-900 hover:from-slate-600 hover:to-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm shadow-slate-400/20 transition-all cursor-pointer select-none border border-slate-600/50"
         >
-          🛍️ 虛擬商店場景
+          虛擬商店場景應用
         </button>
         <button
+          type="button"
           onClick={() => setShowMerchantFlow(true)}
           className="inline-flex items-center gap-1.5 bg-gradient-to-br from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm shadow-amber-200 transition-all cursor-pointer select-none"
         >
           📋 商戶申請流程
         </button>
       </div>
+
+      {showVirtualShopIntro && (
+        <VirtualShopIntroSheet onClose={() => setShowVirtualShopIntro(false)} />
+      )}
 
       {showMerchantFlow && (
         <ImageLightbox

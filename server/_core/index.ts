@@ -1051,6 +1051,14 @@ async function bootstrapMissingColumns() {
     );
   }
 
+  // Ensure Virtual Shop tables & default flagship merchant shop row exist
+  try {
+    const { ensureVirtualShopTables } = await import('../virtualShop');
+    await ensureVirtualShopTables();
+  } catch (err) {
+    console.error('[Bootstrap] ensureVirtualShopTables failed:', (err as Error)?.message);
+  }
+
   // ─── 團購拍賣（Group Auction）──────────────────────────────────────────────
   await alter(`CREATE TABLE IF NOT EXISTS \`groupAuctionRounds\` (
     \`id\` int NOT NULL AUTO_INCREMENT,
@@ -2219,6 +2227,93 @@ Output ONLY the JSON, nothing else.`;
       const buf = Buffer.from(await upstream.arrayBuffer());
       res.send(buf);
     } catch { res.status(502).send('Fetch failed'); }
+  });
+
+  // ── 虛擬商店同源 CDN 快取圖片路由（經 Cloudflare Edge 快取 + Railway 記憶體 LRU，原圖無損直出）──
+  const VS_MEDIA_LRU_MAX_BYTES = 40 * 1024 * 1024;
+  const vsMediaLru = new Map<string, { buf: Buffer; contentType: string; etag: string }>();
+  let vsMediaLruBytes = 0;
+  const vsMediaPutLru = (key: string, entry: { buf: Buffer; contentType: string; etag: string }) => {
+    if (entry.buf.length > 4 * 1024 * 1024) return;
+    if (vsMediaLru.has(key)) {
+      vsMediaLruBytes -= vsMediaLru.get(key)!.buf.length;
+      vsMediaLru.delete(key);
+    }
+    while (vsMediaLruBytes + entry.buf.length > VS_MEDIA_LRU_MAX_BYTES && vsMediaLru.size > 0) {
+      const oldestKey = vsMediaLru.keys().next().value;
+      if (!oldestKey) break;
+      vsMediaLruBytes -= vsMediaLru.get(oldestKey)!.buf.length;
+      vsMediaLru.delete(oldestKey);
+    }
+    vsMediaLru.set(key, entry);
+    vsMediaLruBytes += entry.buf.length;
+  };
+
+  app.get(/^\/vs-media\/(virtual-shop\/.+\.(?:webp|jpg|jpeg|png))$/i, async (req, res) => {
+    const rawKey = req.params[0] || "";
+    if (!rawKey || rawKey.includes("..") || rawKey.includes("\\") || /[\x00-\x1f]/.test(rawKey)) {
+      res.status(400).send("Invalid media key");
+      return;
+    }
+    const bucket = (process.env.S3_BUCKET || "").trim();
+    if (!bucket) {
+      res.status(503).send("Storage not configured");
+      return;
+    }
+
+    const setImmutableHeaders = (contentType: string, etag: string, byteLength: number) => {
+      res.setHeader("Content-Type", contentType);
+      res.setHeader("Content-Length", String(byteLength));
+      res.setHeader("ETag", etag);
+      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("CDN-Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("Cloudflare-CDN-Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+    };
+
+    const cached = vsMediaLru.get(rawKey);
+    if (cached) {
+      // Refresh LRU position
+      vsMediaLru.delete(rawKey);
+      vsMediaLru.set(rawKey, cached);
+      setImmutableHeaders(cached.contentType, cached.etag, cached.buf.length);
+      if (req.headers["if-none-match"] === cached.etag) {
+        res.status(304).end();
+        return;
+      }
+      res.status(200).send(cached.buf);
+      return;
+    }
+
+    const endpoint = (process.env.S3_ENDPOINT || "").trim();
+    const encodedKey = rawKey.split("/").map(encodeURIComponent).join("/");
+    const upstreamUrl =
+      endpoint && !endpoint.includes("amazonaws.com")
+        ? `${endpoint.replace(/\/+$/, "")}/${bucket}/${encodedKey}`
+        : `https://${bucket}.s3.ap-southeast-1.amazonaws.com/${encodedKey}`;
+
+    try {
+      const upstream = await fetch(upstreamUrl);
+      if (!upstream.ok) {
+        res.status(upstream.status === 404 ? 404 : 502).send("Media not found");
+        return;
+      }
+      const ext = rawKey.split(".").pop()?.toLowerCase();
+      const fallbackCt =
+        ext === "webp" ? "image/webp" : ext === "png" ? "image/png" : "image/jpeg";
+      const contentType = upstream.headers.get("content-type") || fallbackCt;
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      const etag = upstream.headers.get("etag") || `"vs-${buf.length}-${rawKey.slice(-16)}"`;
+      vsMediaPutLru(rawKey, { buf, contentType, etag });
+      setImmutableHeaders(contentType, etag, buf.length);
+      if (req.headers["if-none-match"] === etag) {
+        res.status(304).end();
+        return;
+      }
+      res.status(200).send(buf);
+    } catch {
+      res.status(502).send("Upstream fetch failed");
+    }
   });
 
   // tRPC API

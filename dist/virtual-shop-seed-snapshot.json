@@ -1,0 +1,3154 @@
+{
+  "version": 1,
+  "exportedAt": "2026-12-15T10:25:36.612Z",
+  "shop": {
+    "shopName": "大BB錢幣店®",
+    "enabled": 1,
+    "accessMode": "all_members",
+    "minMemberLevel": null,
+    "allowedUserIdsJson": null,
+    "introVideoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/intro/entrance_37f529a4_hq.mp4",
+    "introPosterUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/intro/entrance-poster_6614d5a8_hq.webp",
+    "whatsapp": "97927793",
+    "messengerUrl": "https://m.me/davis.yee",
+    "stockNotice": "所有貨品以店內存貨為準，來店前請先網上查詢確認。"
+  },
+  "cases": [
+    {
+      "caseCode": "cabinet-1",
+      "title": "展櫃1：Pokemon卡 · CP卡組 · 特典卡 · 舊版龍珠卡",
+      "sortOrder": 1,
+      "wideImageUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/cabinet-1_608efb0a_hq.webp",
+      "wideImageWidth": 1400,
+      "wideImageHeight": 1054
+    },
+    {
+      "caseCode": "cabinet-2",
+      "title": "展櫃2：龍珠卡散包區",
+      "sortOrder": 2,
+      "wideImageUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-2/cabinet-2_bdd6f4d6_hq.webp",
+      "wideImageWidth": 1400,
+      "wideImageHeight": 1054
+    },
+    {
+      "caseCode": "cabinet-3",
+      "title": "展櫃3：機制幣 · 現代幣 · 中港澳紙幣 · 外國硬幣紙幣 · 龍珠卡牌",
+      "sortOrder": 3,
+      "wideImageUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/cabinet-3_3c0f1d4b_hq.webp",
+      "wideImageWidth": 1400,
+      "wideImageHeight": 1054
+    },
+    {
+      "caseCode": "cabinet-4",
+      "title": "展櫃4：中港澳紙幣",
+      "sortOrder": 4,
+      "wideImageUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cabinet-4_46540c16_hq.webp",
+      "wideImageWidth": 1400,
+      "wideImageHeight": 1054
+    },
+    {
+      "caseCode": "cabinet-5",
+      "title": "展櫃5：現代幣 · 機制幣 · 中港澳紙幣 · 中港澳紀念鈔 · 外國硬幣紙幣 · 龍珠卡牌",
+      "sortOrder": 5,
+      "wideImageUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/cabinet-5_5d7d1f6c_hq.webp",
+      "wideImageWidth": 1400,
+      "wideImageHeight": 1054
+    },
+    {
+      "caseCode": "cabinet-6",
+      "title": "展櫃6：現代幣 · 中港澳紙幣 · 機制幣",
+      "sortOrder": 6,
+      "wideImageUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/cabinet-6_31c0f47e_hq.webp",
+      "wideImageWidth": 1400,
+      "wideImageHeight": 1054
+    },
+    {
+      "caseCode": "cabinet-7",
+      "title": "展櫃7：中港澳紙幣 · 中港澳紀念鈔 · 外國硬幣紙幣",
+      "sortOrder": 7,
+      "wideImageUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-00.jpg",
+      "wideImageWidth": 2048,
+      "wideImageHeight": 1542
+    }
+  ],
+  "items": [
+    {
+      "caseCode": "cabinet-1",
+      "itemCode": "pokemon",
+      "itemNumber": 1,
+      "name": "Pokemon卡（復刻版）",
+      "tagLabel": "Pokemon $60/張",
+      "category": "Pokemon卡牌",
+      "priceType": "fixed",
+      "price": 60,
+      "salePrice": null,
+      "priceDisplay": "$60 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 50,
+      "dotY": 31,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Pokemon 卡牌（復刻版）\n出處由來：店內價牌標明係「復刻版」，即係後來再印製嘅版本，唔係當年原版首印。實際復刻批次同發行年份：資料待補／請向店主查詢。\n發行背景：Pokemon 卡牌源自日本，圖案同玩法跟住遊戲同動畫角色發展；呢批復刻卡嘅確實發行背景資料待補。\n角色／款式：相入面見到比卡超、噴火龍等款；可以揀邊張以店內存貨為準。\n稀有度：每張卡面嘅稀有度標示唔同，呢批未逐張標明：資料待補／請向店主查詢。留意復刻版唔可以同原版首印混為一談。\n收藏重點：先確認卡面係復刻版、睇卡號同品相；適合鍾意圖案同角色嘅收藏，唔好當原版舊卡咁理解。",
+      "sortOrder": 1,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/pokemon/item-c1-pokemon-1_7832aee0_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/pokemon/item-c1-pokemon-2_7a88b30b_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-1",
+      "itemCode": "cpx8",
+      "itemNumber": 2,
+      "name": "龍珠 CP 卡 ×8",
+      "tagLabel": "CP×8 $350",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 350,
+      "salePrice": null,
+      "priceDisplay": "$350",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 18,
+      "dotY": 54,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Super Dragon Ball Heroes（SDBH）SH3 CP 卡，一組 8 張\n出處由來：日本街機卡系列嘅 CP（Campaign）活動卡，唔係普通抽卡款；卡面係藍色漩渦拼圖式閃面，8 張排埋一齊先睇到完整效果。\n發行背景：屬於 SDBH SH3 時期嘅活動卡組；確實發行日期資料待補／請向店主查詢。\n角色／款式：以魔神系角色為主嘅一組 8 張，個別角色名以每張卡面為準。\n稀有度：CP 活動卡，唔用普通星級標示；發行量資料待補，唔好估。\n收藏重點：成組齊 8 張、拼圖閃面對得齊、邊角同閃面冇花，先係呢組卡嘅收藏重點。",
+      "sortOrder": 2,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/cpx8/item-c1-cpx8-1_6d52de68_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-1",
+      "itemCode": "cpx6",
+      "itemNumber": 3,
+      "name": "龍珠 CP 卡 ×6（MM4-CP1 至 CP6）",
+      "tagLabel": "CP×6 $300",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 300,
+      "salePrice": null,
+      "priceDisplay": "$300",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 45,
+      "dotY": 64,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Super Dragon Ball Heroes（SDBH）Meteor Mission 4（MM4）CP 卡，MM4-CP1 至 CP6 共 6 張\n出處由來：日本街機卡 MM4 嘅 CP（Campaign）活動卡組，主題係「連結未來嘅戰士」，講未來世界嘅故事線。\n發行背景：MM4 喺 2024 年 4 月 25 日喺日本推出，呢組 CP 卡係同期活動卡。\n角色／款式：CP1 未來杜拉格斯、CP2 小舞、CP3 孫悟空、CP4 比達、CP5 未來孫悟飯、CP6 杜拉格斯。\n稀有度：CP 活動卡，唔用普通星級標示；發行量資料待補。\n收藏重點：齊 CP1 至 CP6 一套、編號連續、閃面同邊角品相好，收藏價值主要喺成套完整度。",
+      "sortOrder": 3,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/cpx6/item-c1-cpx6-1_5deab01a_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-1",
+      "itemCode": "vjump",
+      "itemNumber": 4,
+      "name": "V Jump 月刊附錄 PR 卡（2018年）· 悟吉達 BM",
+      "tagLabel": "PR $150",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 150,
+      "salePrice": null,
+      "priceDisplay": "$150",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 68,
+      "dotY": 51,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Super Dragon Ball Heroes（SDBH）V Jump 月刊附錄 PR 卡，卡號 BMPJ-52\n出處由來：日本《V Jump》月刊附錄／宣傳特典卡，唔係街機抽卡或者卡包入面嘅款。\n發行背景：店內價牌標示 2018 年；卡號屬 BM（Big Bang Mission）時期，確實期數同年份請向店主再確認，資料待補。\n角色／款式：悟吉達：BM，超級撒亞人藍形態，必殺技「神之流星打擊」。\n稀有度：PR 宣傳卡；發行量資料待補，唔好估。\n收藏重點：核對卡號 BMPJ-52 同卡面印刷、邊角品相；附錄卡保存得好唔好差好遠。",
+      "sortOrder": 4,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/vjump/item-c1-vjump-1_939d52fd_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-1",
+      "itemCode": "movie",
+      "itemNumber": 5,
+      "name": "電影限定特典卡 · 布洛尼 BR",
+      "tagLabel": "電影 $130",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 130,
+      "salePrice": null,
+      "priceDisplay": "$130 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "sold",
+      "dotX": 89,
+      "dotY": 64,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Super Dragon Ball Heroes（SDBH）電影限定特典卡\n出處由來：配合龍珠電影推出嘅限定特典卡，角色名後面嘅「BR」指電影《龍珠超：布洛尼》版本嘅布洛尼。\n發行背景：電影《龍珠超：布洛尼》2018 年 12 月喺日本上映；呢張卡確實嘅配布方式（入場特典定其他渠道）資料待補／請向店主查詢。\n角色／款式：布洛尼：BR，怒髮衝冠嘅爆發形態，綠色火焰閃面。\n稀有度：卡面見到 HR 標示；屬於電影特典來源，發行量資料待補。\n收藏重點：特典卡主要睇來源係咪清楚、閃面有冇花、邊角品相；同普通街機卡分開理解。",
+      "sortOrder": 5,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/movie/item-c1-movie-1_2fe454e6_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-1",
+      "itemCode": "nichi60",
+      "itemNumber": 6,
+      "name": "日初龍珠Z卡（布歐等）",
+      "tagLabel": "日初 $60/張",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 60,
+      "salePrice": null,
+      "priceDisplay": "$60 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 20,
+      "dotY": 86,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：日初舊版龍珠Z卡（確實系列資料待補）\n出處由來：「日初」係本地收藏圈對早期日本版龍珠卡嘅叫法。日本早期龍珠卡以 Bandai Carddass 扭卡機卡為主，1988 年推出、去到 1997 年；呢批每張嘅確實系列同年份資料待補／請向店主查詢。\n發行背景：嗰個年代嘅卡主要經扭卡機逐張出，閃卡（Prism）係每彈入面嘅追捧款；呢批係邊一彈要睇卡面編號先確認到。\n角色／款式：相入面以布歐等龍珠Z角色為主，實際款式以店內存貨為準。\n稀有度：舊卡多數冇現代稀有度標示，閃面定普通面、邊個編號先分到高低：資料待補，唔好估。\n收藏重點：睇閃面有冇花、邊角有冇白、編號係邊個，同埋係原版定後來復刻，買之前最好逐張核對。",
+      "sortOrder": 6,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/nichi60/item-c1-nichi60-1_9447472f_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-1",
+      "itemCode": "max90",
+      "itemNumber": 7,
+      "name": "日初 MAX 卡（超三悟空、悟天格斯、比達）",
+      "tagLabel": "MAX $90/張",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 90,
+      "salePrice": null,
+      "priceDisplay": "$90 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 51,
+      "dotY": 86,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：日初龍珠Z MAX 閃卡\n出處由來：早期日本版龍珠Z卡，卡面大大隻「MAX」字加菱格閃面，係嗰個年代閃卡嘅一種款式；確實系列同彈數資料待補／請向店主查詢。\n發行背景：屬於扭卡機年代嘅舊卡（Carddass 時期 1988–1997 年）；呢幾張嘅確實年份要睇編號確認。\n角色／款式：相入面見到超三悟空、悟天格斯等款，第三張以卡面為準；實際存貨款式請向店主查詢。\n稀有度：舊卡冇現代稀有度標示：資料待補，唔好估。\n收藏重點：菱格閃面最怕花痕同邊角白；有啲舊卡係雙層設計，撕唔撕會影響收藏，唔肯定就先問店主，唔好自己撕。",
+      "sortOrder": 7,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/max90/item-c1-max90-1_ccddb5e4_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-1",
+      "itemCode": "gt90",
+      "itemNumber": 8,
+      "name": "日初燙金龍珠GT卡",
+      "tagLabel": "GT燙金 $90/張",
+      "category": "龍珠卡牌",
+      "priceType": "sale",
+      "price": 130,
+      "salePrice": 90,
+      "priceDisplay": "特價 $90",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 82,
+      "dotY": 86,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：日初燙金龍珠GT卡\n出處由來：早期日本版龍珠GT卡，燙金字／燙金面係賣點；確實系列同彈數資料待補／請向店主查詢。\n發行背景：龍珠GT動畫喺 1996–1997 年播出，同期 Carddass 亦出過 GT 篇；呢批係咪嗰期原版要睇卡面編號確認，唔好斷定。\n角色／款式：龍珠GT角色款，實際款式以店內存貨為準。\n稀有度：舊卡冇現代稀有度標示：資料待補，唔好估。\n收藏重點：燙金面最怕磨損同氧化變色，睇金面完整度、邊角同編號；原版定復刻要核對清楚。",
+      "sortOrder": 8,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-1/gt90/item-c1-gt90-1_a2daa808_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "/vs-media/virtual-shop/shop-1/items/item-8-1797312624427-f7ec967e530e.jpg",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-2",
+      "itemCode": "types29",
+      "itemNumber": 1,
+      "name": "龍珠卡 29 款（封面：孫悟空:DA）",
+      "tagLabel": "29款 $60",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 60,
+      "salePrice": null,
+      "priceDisplay": "$60",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 52,
+      "dotY": 29,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Dragon Ball Super Divers（SDV2）卡，一包 29 款\n出處由來：日本街機卡 Divers 系列，係 Dragon Ball Heroes 嘅後繼作，2024 年 11 月喺日本推出；店主將 29 款齊款包埋一包賣。\n發行背景：封面卡編號 SDV2-059，屬 Divers 第 2 彈時期；包內其餘款式以實物為準。\n角色／款式：封面係孫悟空：DA，「DA」指《龍珠 DAIMA》嘅小悟空造型，武器如意棒。\n稀有度：封面卡係 R（Rare）；包內每張稀有度以卡面標示為準。\n收藏重點：齊 29 款唔使逐張抽，啱想一次過儲齊一套嘅收藏者；買之前核對款數同編號有冇重複。",
+      "sortOrder": 1,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-2/types29/item-c2-types29-1_a619d82a_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-2",
+      "itemCode": "divers",
+      "itemNumber": 2,
+      "name": "Divers 銀卡 18 款（封面：孫悟飯:SH）",
+      "tagLabel": "銀卡 $90",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 90,
+      "salePrice": null,
+      "priceDisplay": "$90",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 73,
+      "dotY": 43,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Dragon Ball Super Divers 銀卡，一包 18 款\n出處由來：日本街機卡 Divers 系列（2024 年 11 月推出，Heroes 後繼作）嘅銀卡款，店主將 18 款包埋一包。\n發行背景：封面卡編號 SDV1-048 附近，屬 Divers 初期彈數；包內其餘款式以實物為準，確實彈數資料待補。\n角色／款式：封面係孫悟飯：SH，「SH」指電影《龍珠超：超級英雄》版本嘅悟飯，超級撒亞人形態。\n稀有度：封面卡係 R（Rare）；「銀卡」指卡面銀閃效果，包內每張以卡面標示為準。\n收藏重點：銀閃面怕花痕，睇表面同邊角；齊 18 款成包，啱儲套裝。",
+      "sortOrder": 2,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-2/divers/item-c2-divers-1_7dfde58e_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-2",
+      "itemCode": "cards30",
+      "itemNumber": 3,
+      "name": "龍珠卡 30 張不同款（封面：孫悟空）",
+      "tagLabel": "30張 $60",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 60,
+      "salePrice": null,
+      "priceDisplay": "$60",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 90,
+      "dotY": 25,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Dragon Ball Super Divers 卡，一包 30 張不同款\n出處由來：日本街機卡 Divers 系列（2024 年 11 月推出）嘅散卡，店主包成 30 張不同款一包。\n發行背景：封面卡編號 SDV1-001，係 Divers 第 1 彈嘅孫悟空；包內款式以實物為準。\n角色／款式：封面係孫悟空（龜仙流道服、龜波氣功）；包內 30 張款式唔同。\n稀有度：封面卡係 N（Normal）；包內每張稀有度以卡面標示為準，唔保證有高稀有度卡。\n收藏重點：啱新手入門或者儲角色圖鑑；想要特定角色或者高稀有度，就要逐張揀，唔好期望一包齊晒。",
+      "sortOrder": 3,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-2/cards30/item-c2-cards30-1_0ac2b482_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-2",
+      "itemCode": "scatter",
+      "itemNumber": 4,
+      "name": "散包區（$3／$5／R卡$10／FB02-1-19）",
+      "tagLabel": "散包區",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 3,
+      "salePrice": null,
+      "priceDisplay": "$3 起",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 38,
+      "dotY": 66,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：散包區（多個系列混合）\n出處由來：店內散卡／散包區，唔同系列、唔同稀有度嘅卡逐張揀；價牌見到 R 卡同 FB02 字樣，確實每張來源以卡面編號為準。\n發行背景：混合來源，冇單一發行背景：資料待補／請向店主查詢。\n角色／款式：款式以店內現場存貨為準，揀邊張講邊張。\n稀有度：每張唔同，睇卡面標示（例如 R 卡）；唔肯定就問店主，唔好估。\n收藏重點：散卡最緊要逐張睇卡號、稀有度同品相，閃面有冇花、邊角有冇白，揀啱先買。",
+      "sortOrder": 4,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-2/cabinet-2_bdd6f4d6_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "liuyun1987",
+      "itemNumber": 1,
+      "name": "1987年六運會1角紀念幣 3枚",
+      "tagLabel": "六運會 $550",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 550,
+      "salePrice": null,
+      "priceDisplay": "$550",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 14,
+      "dotY": 17,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：第六屆全國運動會紀念幣，1987 年 11 月 20 日發行，一套 3 枚：體操、排球、足球。\n發行機構：中國人民銀行\n年份：1987年\n面值：1角\n材質：銅鋅合金（早期流通紀念幣入面唯一用銅鋅合金嘅一套）\n規格：直徑 20 毫米\n發行背景：1987 年第六屆全國運動會喺廣州舉行，呢套係普通紀念幣（流通紀念幣），可以同面額人民幣等值流通；正面運動員圖案，背面會徽。\n稀有度：發行量大，唔算罕有；原光未流通品相先難得。\n收藏重點：齊體操、排球、足球 3 枚一套；銅鋅合金易氧化，睇表面有冇黑斑同指紋。",
+      "sortOrder": 1,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/liuyun1987/item-c3-liuyun1987-1_b39367b2_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "jianguo450",
+      "itemNumber": 2,
+      "name": "1984年建國35周年壹圓紀念幣 3枚（華表／開國大典）",
+      "tagLabel": "建國35 $450",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 450,
+      "salePrice": null,
+      "priceDisplay": "$450",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 25,
+      "dotY": 17,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：中華人民共和國成立三十五周年紀念幣，1984 年 10 月 1 日發行，一套 3 枚：開國大典、華表仙鶴、民族大團結。呢袋相入面見到華表仙鶴同開國大典圖案。\n發行機構：中國人民銀行\n年份：1984年（1949—1984）\n面值：壹圓（1元）\n材質：銅鎳合金\n規格：直徑 30 毫米，約 9.3 克\n發行背景：中國第一套普通紀念幣（流通紀念幣），紀念建國 35 周年；正面國徽、天安門廣場同禮花，背面三款唔同圖案。\n稀有度：發行量大；齊套原光品相較受收藏者歡迎，確實品相以實物為準。\n收藏重點：確認齊開國大典、華表、民族大團結 3 款；睇表面花痕、氧化同邊齒。",
+      "sortOrder": 2,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/jianguo450/item-c3-jianguo450-1_5d3a60e0_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "jianguo530",
+      "itemNumber": 3,
+      "name": "1984年建國35周年壹圓紀念幣 3枚（民族大團結舞蹈）",
+      "tagLabel": "建國35 $530",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 530,
+      "salePrice": null,
+      "priceDisplay": "$530",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 36,
+      "dotY": 17,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：中華人民共和國成立三十五周年紀念幣，1984 年 10 月 1 日發行，一套 3 枚：開國大典、華表仙鶴、民族大團結。呢袋相入面見到民族大團結舞蹈圖案。\n發行機構：中國人民銀行\n年份：1984年（1949—1984）\n面值：壹圓（1元）\n材質：銅鎳合金\n規格：直徑 30 毫米，約 9.3 克\n發行背景：中國第一套普通紀念幣（流通紀念幣），紀念建國 35 周年；正面國徽、天安門廣場同禮花，背面三款唔同圖案。\n稀有度：發行量大；齊套原光品相較受收藏者歡迎，確實品相以實物為準。\n收藏重點：確認齊開國大典、華表、民族大團結 3 款；睇表面花痕、氧化同邊齒。",
+      "sortOrder": 3,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/jianguo530/item-c3-jianguo530-1_eadd22bd_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "ngc1929",
+      "itemNumber": 4,
+      "name": "NGC評級廣東20仙 1929年（MS62／MS64／MS61）",
+      "tagLabel": "NGC廣東20仙 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 64,
+      "dotY": 15,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：民國十八年（1929年）廣東省造孫中山像貳毫銀幣，俗稱廣東雙毫；NGC 評級盒標示 YR18(1929) CHINA 20C KWANGTUNG L&M-158。\n發行機構：廣東省造幣廠（廣州）\n年份：1929年（民國十八年）\n面值：貳毫（20仙）\n材質：銀幣；確實成色資料待補，唔好估。\n規格：約 5.3 克，直徑約 23 毫米（圖錄數字略有出入，以實物為準）。\n發行背景：民國時期各省自鑄輔幣，廣東銀毫係華南日常流通嘅小額銀幣，鑄量大；正面孫中山像，背面嘉禾紋圍住「貳毫」。\n稀有度：存世量多，唔算罕有；高分原光品相先難得。呢三枚 NGC 分數 MS62、MS64、MS61。\n收藏重點：睇評級分數、原光同包漿、髮絲細節有冇打足；核對評級盒編號，唔好淨係睇年份。",
+      "sortOrder": 4,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/ngc1929/item-c3-ngc1929-1_786e65ba_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "greece1964",
+      "itemNumber": 5,
+      "name": "1964年希臘銀幣（12克，84%銀）",
+      "tagLabel": "希臘 $350",
+      "category": "外國硬幣紙幣",
+      "priceType": "fixed",
+      "price": 350,
+      "salePrice": null,
+      "priceDisplay": "$350",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 86,
+      "dotY": 17,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：希臘王國 1964 年 30 德拉克馬銀幣，紀念國王康斯坦丁二世同丹麥安妮-瑪麗公主大婚，幣面係兩人側面像。\n發行機構：希臘王國（伯恩／康斯堡造幣廠鑄造，邊款以實物為準）\n年份：1964年\n面值：30 德拉克馬（30 Drachmai）\n材質：銀幣，成色約 83.5%（價牌寫 84%）\n規格：12 克，直徑約 30.3 毫米\n發行背景：1964 年希臘王室婚禮紀念幣，背面係加冕雙頭鷹同面值；德拉克馬已經停用，呢枚而家只作收藏。\n稀有度：發行量約二百萬枚，唔算罕有；品相好嘅較受歡迎。\n收藏重點：睇表面花痕同包漿、邊緣文字；銀幣唔好自己擦，擦走原光反而跌收藏價值。",
+      "sortOrder": 5,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/greece1964/item-c3-greece1964-1_c92e4a4c_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "singapore1976",
+      "itemNumber": 6,
+      "name": "1976年新加坡10 Dollars銀幣（31.1克，50%銀）",
+      "tagLabel": "新加坡 $350",
+      "category": "外國硬幣紙幣",
+      "priceType": "fixed",
+      "price": 350,
+      "salePrice": null,
+      "priceDisplay": "$350",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 94,
+      "dotY": 17,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：新加坡 1976 年 10 Dollars 銀幣，幣面係貨船泊喺碼頭，屬新加坡獨立紀念系列。\n發行機構：新加坡金融管理局／新加坡造幣廠\n年份：1976年\n面值：10 Dollars（新加坡元）\n材質：銀幣，成色 50%（.500 銀）\n規格：31.1 克，直徑約 40–41 毫米\n發行背景：1975 年新加坡獨立十周年出咗貨船圖案 10 元銀幣，1976、1977 年繼續發行同一圖案；有普通版同精製版，呢枚邊款請向店主查詢。\n稀有度：普通版發行量約十五萬枚；精製版少好多，唔好估呢枚係邊款。\n收藏重點：分清普通版定精製版、睇鏡面有冇花同氧化；大銀幣保存要避免指紋。",
+      "sortOrder": 6,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/singapore1976/item-c3-singapore1976-1_924cf697_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "c3pcgs1929ms63",
+      "itemNumber": 7,
+      "name": "PCGS廣東20仙 1929年 MS63（四盒）",
+      "tagLabel": "1929 MS63四盒 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": true,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 26,
+      "dotY": 37,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：1929年（民國十八年）廣東省造孫中山像貳毫銀幣，俗稱廣東雙毫；PCGS 評級盒四枚，全部 MS63，證書尾號80381442、83399529、86194920、83399515，標籤 Y-426 LM-158。\n發行機構：廣東省造幣廠（廣州）\n年份：1929年（民國十八年）\n面值：貳毫（20仙）\n材質：銀幣；確實成色資料待補，唔好估。\n規格：約 5.3 克，直徑約 23 毫米（以實物為準）。\n發行背景：民國時期廣東自鑄銀毫輔幣，係華南日常流通小額銀幣；1929年版正面係孫中山像，背面嘉禾紋圍住「貳毫」。\n稀有度：廣東20仙存世量多，唔算罕有；高分原光品相先難得。呢四枚 PCGS MS63。\n收藏重點：逐盒核對證書尾號，睇原光、包漿同打壓深淺；查詢時請講明邊一盒嘅證書尾號。",
+      "sortOrder": 7,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1929ms63/item-c3-c3pcgs1929ms63-1_67b6c253_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（四盒）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1929ms63/item-c3-c3pcgs1929ms63-2_12ca6d45_hq.webp",
+          "photoType": "closeup",
+          "caption": "尾號80381442",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1929ms63/item-c3-c3pcgs1929ms63-3_7da08930_hq.webp",
+          "photoType": "closeup",
+          "caption": "尾號83399529",
+          "sortOrder": 3
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1929ms63/item-c3-c3pcgs1929ms63-4_a9e725c7_hq.webp",
+          "photoType": "closeup",
+          "caption": "尾號86194920",
+          "sortOrder": 4
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1929ms63/item-c3-c3pcgs1929ms63-5_19007fb2_hq.webp",
+          "photoType": "closeup",
+          "caption": "尾號83399515",
+          "sortOrder": 5
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "c3copper1903",
+      "itemNumber": 8,
+      "name": "中國帝國20文銅幣 PCGS MS61BN（約1903年，證書尾號87033827）",
+      "tagLabel": "20文銅幣 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 55,
+      "dotY": 37,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：約1903年中國帝國20文銅幣，PCGS 評級盒 MS61BN，標籤 nd(1903) 20 Csh China Empire CL-HB.08 Y-5，證書尾號87033827。\n發行機構：清末地方造幣廠（標籤代號HB，確實省份資料待補／請向店主查詢）\n年份：約1903年（標籤寫 nd(1903)，即冇標年份、約1903年）\n面值：二十文（20 Cash）\n材質：銅幣；BN 即啡色包漿。\n規格：資料待補／請向店主查詢\n發行背景：清末銅元系統嘅當二十銅幣，係當時日常流通輔幣。\n稀有度：銅幣保存到 MS 狀態唔易；呢枚 PCGS MS61BN。確實存世量資料待補，唔好估。\n收藏重點：睇包漿均唔均勻、有冇腐蝕點；核對證書尾號87033827。",
+      "sortOrder": 8,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3copper1903/item-c3-c3copper1903-1_2f4a091a_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "c3ox1985",
+      "itemNumber": 9,
+      "name": "1985年央視春晚銅牛／銀牛2枚",
+      "tagLabel": "春晚牛 $680",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 680,
+      "salePrice": null,
+      "priceDisplay": "$680",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 92,
+      "dotY": 37,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：1985年中央電視台春節聯歡晚會紀念章2枚，黃牌寫銅牛5千／銀牛50千，2枚 $680；相入面前面嗰枚係牧童騎牛（孺子牛）圖案。\n發行機構：中國中央電視台主辦、中國造幣公司鑄造\n年份：1985年\n面值：紀念章，冇面值（唔係流通幣）\n材質：黃牌寫銅牛／銀牛，確實材質以實物為準，請向店主查詢，唔好當純銀理解。\n規格：資料待補／請向店主查詢\n發行背景：1985年春晚央視同工行賣贊助紀念券籌款，晚會現場抽獎，金、銀、銅章係獎品，冇中獎可以換鋁章，係央視春晚唯一一次咁做。\n稀有度：春晚章鋁章最常見，銀章同銅章數量少好多；呢2枚邊種材質要核對清楚，唔好估。\n收藏重點：分清金、銀、銅、鋁材質，睇表面氧化同邊齒；落單請講明係展櫃3春晚牛2枚 $680。",
+      "sortOrder": 9,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3ox1985/item-c3-c3ox1985-1_10adc644_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "c3pcgs1921five",
+      "itemNumber": 10,
+      "name": "PCGS廣東20仙 1921年 MS64／MS63+（五盒）",
+      "tagLabel": "1921五盒 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": true,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 30.5,
+      "dotY": 57,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：1921年（民國十年）廣東省造貳毫銀幣，PCGS 評級盒五枚：MS64四枚，證書尾號87023218、86248268、26266972、86257821，標籤 (1921) 20C China-Kwangtung Y-423 LM-151；MS63+一枚，證書尾號87588103，標籤 (1921)+ 20C China-Kwangtung LM-151 K-730。\n發行機構：廣東省造幣廠（廣州）\n年份：1921年（民國十年）\n面值：貳毫（20仙）\n材質：銀幣；確實成色資料待補，唔好估。\n規格：約 5.3 克，直徑約 23 毫米（以實物為準）。\n發行背景：民國初期廣東自鑄銀毫輔幣，係華南日常流通幣；呢幾年嘅貳毫正面係「貳毫」字同嘉禾紋設計，同1929年孫像版唔同，幣面有英文 KWANG-TUNG PROVINCE TWENTY CENTS。\n稀有度：廣東20仙存世量多，唔算罕有；高分原光品相先難得。呢五枚係 PCGS MS64四枚、MS63+一枚。\n收藏重點：逐盒核對分數同證書尾號，睇原光、包漿同打壓深淺；查詢時請講明邊一盒嘅分數同證書尾號。",
+      "sortOrder": 10,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1921five/item-c3-c3pcgs1921five-1_4da491ee_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（五盒）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1921five/item-c3-c3pcgs1921five-2_d5094b1f_hq.webp",
+          "photoType": "closeup",
+          "caption": "MS64 尾號87023218",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1921five/item-c3-c3pcgs1921five-3_1f302295_hq.webp",
+          "photoType": "closeup",
+          "caption": "MS64 尾號86248268",
+          "sortOrder": 3
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1921five/item-c3-c3pcgs1921five-4_609352cb_hq.webp",
+          "photoType": "closeup",
+          "caption": "MS64 尾號26266972",
+          "sortOrder": 4
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1921five/item-c3-c3pcgs1921five-5_6512596f_hq.webp",
+          "photoType": "closeup",
+          "caption": "MS64 尾號86257821",
+          "sortOrder": 5
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3pcgs1921five/item-c3-c3pcgs1921five-6_91affbcc_hq.webp",
+          "photoType": "closeup",
+          "caption": "MS63+ 尾號87588103",
+          "sortOrder": 6
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "pcgs1920",
+      "itemNumber": 11,
+      "name": "PCGS廣東20仙 1920年 MS63+（證書尾號86709205）",
+      "tagLabel": "1920 MS63+ 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 61,
+      "dotY": 57,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：1920年（民國九年）廣東省造貳毫銀幣，PCGS 評級盒，證書尾號 86709205。\n發行機構：廣東省造幣廠（廣州）\n年份：1920年（民國九年）\n面值：貳毫（20仙）\n材質：銀幣；確實成色資料待補，唔好估。\n規格：約 5.3 克，直徑約 23 毫米（以實物為準）。\n發行背景：民國初期廣東自鑄銀毫輔幣，係華南日常流通幣；呢幾年嘅貳毫正面係「貳毫」字同嘉禾紋設計，同 1929 年孫像版唔同，幣面有英文 KWANG-TUNG PROVINCE TWENTY CENTS。\n稀有度：廣東20仙存世量多，唔算罕有；高分原光品相先難得。呢枚 PCGS MS63+。\n收藏重點：睇原光同包漿、打壓深淺；核對評級盒證書尾號 86709205，唔好淨係睇年份。",
+      "sortOrder": 11,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/pcgs1920/item-c3-pcgs1920-1_65a32b50_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "pcgs1919",
+      "itemNumber": 12,
+      "name": "PCGS廣東20仙 1919年 MS63（證書尾號83398996）",
+      "tagLabel": "1919 MS63 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 70,
+      "dotY": 57,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：1919年（民國八年）廣東省造貳毫銀幣，PCGS 評級盒，證書尾號 83398996。\n發行機構：廣東省造幣廠（廣州）\n年份：1919年（民國八年）\n面值：貳毫（20仙）\n材質：銀幣；確實成色資料待補，唔好估。\n規格：約 5.3 克，直徑約 23 毫米（以實物為準）。\n發行背景：民國初期廣東自鑄銀毫輔幣，係華南日常流通幣；呢幾年嘅貳毫正面係「貳毫」字同嘉禾紋設計，同 1929 年孫像版唔同，幣面有英文 KWANG-TUNG PROVINCE TWENTY CENTS。\n稀有度：廣東20仙存世量多，唔算罕有；高分原光品相先難得。呢枚 PCGS MS63。\n收藏重點：睇原光同包漿、打壓深淺；核對評級盒證書尾號 83398996，唔好淨係睇年份。",
+      "sortOrder": 12,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/pcgs1919/item-c3-pcgs1919-1_5511e8bf_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "gt1997",
+      "itemNumber": 13,
+      "name": "日初1997龍珠GT卡 184孫悟空",
+      "tagLabel": "GT卡 $30/張",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 30,
+      "salePrice": null,
+      "priceDisplay": "$30 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 87,
+      "dotY": 57,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：日初龍珠GT卡（1997年）\n出處由來：「日初」係本地收藏圈對早期日本版龍珠卡嘅叫法；龍珠GT動畫喺 1996–1997 年播出，同期日本 Carddass 出過 GT 篇扭卡。\n發行背景：1997 年前後嘅舊卡；確實系列同彈數以卡面編號為準，資料待補／請向店主查詢。\n角色／款式：相入面封面係 184 孫悟空（GT造型）；實際款式以店內存貨為準。\n稀有度：舊卡冇現代稀有度標示：資料待補，唔好估。\n收藏重點：睇閃面有冇花、邊角有冇白、編號係邊個；原版定後來復刻要核對清楚。",
+      "sortOrder": 13,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/gt1997/item-c3-gt1997-1_eedf68fb_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "c3zodiacsix",
+      "itemNumber": 14,
+      "name": "NGC生肖銅章（六盒：1984鼠／1983豬／1982狗／1981雞）",
+      "tagLabel": "生肖章六盒 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": true,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 36.5,
+      "dotY": 74,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：中國官方鑄造生肖紀念章（NGC 標示 OFFICIAL MINT MEDAL、LUNAR SERIES）六盒：1984年鼠年章 PF65、1984年鼠年章 PF67（證書編號 3877820-012）、1983年豬年章 PF67 RD（證書編號 6756999-016）、1982年狗年章 PF66 RD（證書編號 6419958-054）、1981年雞年章 PF68 RD（證書編號 6752111-007）、1981年雞年章 PF66 RD，全部 ULTRA CAMEO。\n發行機構：中國造幣廠系統鑄造（確實邊間造幣廠資料待補）\n年份：1981年至1984年（雞1981、狗1982、豬1983、鼠1984）\n面值：紀念章，冇面值（唔係流通幣；唔好同有面值嘅生肖金銀幣混淆）\n材質：鼠年章黃銅（Brass）；豬、狗、雞年章銅（Copper）\n規格：鼠年章直徑 23 毫米，PF65／PF67 ULTRA CAMEO；豬、狗、雞年章直徑 24 毫米，PF67 RD／PF66 RD／PF68 RD／PF66 RD ULTRA CAMEO；精製（Proof）工藝。\n發行背景：1981 年起中國開始鑄生肖主題紀念幣章，呢六盒係早期生肖章，圖案用傳統生肖造型。\n稀有度：早期生肖章存世唔多，高分精製面更難；呢六盒 PF65 至 PF68。確實發行量資料待補，唔好估。\n收藏重點：銅／黃銅章最怕氧化同指紋，評級盒保護好重要；逐盒核對年份、生肖、材質同分數，儲齊十二生肖係長線玩法。查詢時請講明邊一盒嘅年份、生肖同分數。",
+      "sortOrder": 14,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3zodiacsix/item-c3-c3zodiacsix-1_9952bffb_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（六盒）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3zodiacsix/item-c3-c3zodiacsix-2_7af8012d_hq.webp",
+          "photoType": "closeup",
+          "caption": "1984鼠 PF65",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3zodiacsix/item-c3-c3zodiacsix-3_ece5cb2b_hq.webp",
+          "photoType": "closeup",
+          "caption": "1984鼠 PF67",
+          "sortOrder": 3
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3zodiacsix/item-c3-c3zodiacsix-4_85553b59_hq.webp",
+          "photoType": "closeup",
+          "caption": "1983豬 PF67",
+          "sortOrder": 4
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3zodiacsix/item-c3-c3zodiacsix-5_346f54b4_hq.webp",
+          "photoType": "closeup",
+          "caption": "1982狗 PF66",
+          "sortOrder": 5
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3zodiacsix/item-c3-c3zodiacsix-6_cb5938db_hq.webp",
+          "photoType": "closeup",
+          "caption": "1981雞 PF68",
+          "sortOrder": 6
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3zodiacsix/item-c3-c3zodiacsix-7_6654fa26_hq.webp",
+          "photoType": "closeup",
+          "caption": "1981雞 PF66",
+          "sortOrder": 7
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "rmb1",
+      "itemNumber": 15,
+      "name": "一元紙幣 NG／MB冠號 MB55555801（27全同號／佰連號）",
+      "tagLabel": "一元 $680",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 680,
+      "salePrice": null,
+      "priceDisplay": "$680",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 82,
+      "dotY": 76,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：中國人民銀行一元紙幣，綠牌寫 NG／MB 冠號，首號 MB55555801，27全同號／佰連號；版別年份資料待補／請向店主查詢。\n發行機構：中國人民銀行\n年份：版別年份資料待補／請向店主查詢（唔好估版別）\n面值：壹圓（1元）\n材質：紙幣（鈔票紙）\n規格：資料待補／請向店主查詢\n發行背景：人民幣紙幣收藏好講冠號同號碼：靚號、連號、補號都影響收藏興趣。呢組賣點係 27全同號／佰連號，買之前逐張核對號碼。\n稀有度：確實稀有程度要睇版別、冠號、號碼組合同品相，資料待補，唔好估。\n收藏重點：核對冠號、首尾號碼、版別年份同品相（摺痕、污漬、邊角）；連號嘅話要逐張對號碼。",
+      "sortOrder": 15,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/rmb1/item-c3-rmb1-1_41fe3e73_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-3",
+      "itemCode": "c3rmb5three",
+      "itemNumber": 16,
+      "name": "四版五角紙幣三刀（KQ00004401／KQ00004801／KQ00007801）",
+      "tagLabel": "五角 $180/刀",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 180,
+      "salePrice": null,
+      "priceDisplay": "$180 / 每刀",
+      "isMerged": true,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 56,
+      "dotY": 91,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：第四套（四版）人民幣五角紙幣三刀，正面苗族、壯族人物頭像，背面國徽、民族圖案，紫紅色調；三刀首號分別係 KQ00004401、KQ00004801、KQ00007801。\n發行機構：中國人民銀行\n年份：1980年版，1987年4月27日發行\n面值：伍角（5角）\n材質：紙幣（鈔票紙）\n規格：125×58 毫米\n發行背景：第四套人民幣 1987 年起分批發行，五角係輔幣面值之一；2018 年第四套大部分面額停止流通時，呢隻輔幣紙幣不在停止之列。\n稀有度：普通冠號存世多；低號碼、連號同靚號先有收藏趣味。三刀確實號碼組合以實物為準，資料待補／請向店主查詢。\n收藏重點：粉紅牌寫明百連號、獅頭／獅尾，$180／每刀；睇冠號、首尾號碼、係咪連號、品相有冇摺痕污漬，逐刀核對首號。查詢時請講明邊一刀嘅冠號首號。",
+      "sortOrder": 16,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3rmb5three/item-c3-c3rmb5three-1_415c5caa_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（三刀）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3rmb5three/item-c3-c3rmb5three-2_ef03cedb_hq.webp",
+          "photoType": "closeup",
+          "caption": "KQ00004401",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3rmb5three/item-c3-c3rmb5three-3_4042af29_hq.webp",
+          "photoType": "closeup",
+          "caption": "KQ00004801",
+          "sortOrder": 3
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-3/c3rmb5three/item-c3-c3rmb5three-4_17639220_hq.webp",
+          "photoType": "closeup",
+          "caption": "KQ00007801",
+          "sortOrder": 4
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-4",
+      "itemCode": "cab4rmb5two",
+      "itemNumber": 1,
+      "name": "四版五角紙幣兩刀（KQ00005501／P3K3337701，邊黃）",
+      "tagLabel": "五角 $130/刀",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 130,
+      "salePrice": null,
+      "priceDisplay": "$130 / 每刀",
+      "isMerged": true,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 24.5,
+      "dotY": 40,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：第四套（四版）人民幣五角紙幣兩刀，正面苗族、壯族人物頭像，背面國徽、民族圖案，紫紅色調；兩刀首號分別係 KQ00005501 同 P3K3337701，價牌都註明（邊黃）。\n發行機構：中國人民銀行\n年份：1980年版，1987年4月27日發行\n面值：伍角（5角）\n材質：紙幣（鈔票紙）\n規格：125×58 毫米\n發行背景：第四套人民幣 1987 年起分批發行，五角係輔幣面值之一；2018 年第四套大部分面額停止流通時，呢隻輔幣紙幣不在停止之列。\n稀有度：普通冠號存世多；低號碼、連號同靚號先有收藏趣味。兩刀確實號碼組合以實物為準，資料待補／請向店主查詢。\n收藏重點：兩刀都係 $130／每刀，價牌註明邊黃；左刀藍字有 555，右刀藍字見 777在，其餘睇唔清。睇冠號、首尾號碼、係咪連號、品相有冇摺痕污漬，逐刀核對首號。查詢時請講明邊一刀嘅冠號首號。",
+      "sortOrder": 1,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb5two/item-c4-cab4rmb5two-1_d439e6c2_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（兩刀）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb5two/item-c4-cab4rmb5two-2_5fc8bb4d_hq.webp",
+          "photoType": "closeup",
+          "caption": "KQ00005501",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb5two/item-c4-cab4rmb5two-3_aef2243e_hq.webp",
+          "photoType": "closeup",
+          "caption": "P3K3337701",
+          "sortOrder": 3
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-4",
+      "itemCode": "cab4rmb1jiaotwo",
+      "itemNumber": 2,
+      "name": "四版一角紙幣兩刀（左刀／XX22222101）",
+      "tagLabel": "一角 $150/刀",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 150,
+      "salePrice": null,
+      "priceDisplay": "$150 / 每刀",
+      "isMerged": true,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 77.5,
+      "dotY": 42,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：第四套（四版）人民幣一角紙幣兩刀，正面高山族、滿族人物頭像，背面國徽、民族圖案，深棕色調；左刀冠號睇唔清，右刀首號 XX22222101。\n發行機構：中國人民銀行\n年份：1980年版，1988年9月22日發行\n面值：壹角（1角）\n材質：紙幣（鈔票紙）\n規格：115×52 毫米\n發行背景：第四套人民幣 1987 年起分批發行，一角係輔幣面值之一；2018 年第四套大部分面額停止流通時，呢隻輔幣紙幣不在停止之列。人民幣紙幣收藏好講冠號同號碼：靚號、連號、補號都影響收藏興趣。\n稀有度：確實稀有程度要睇版別、冠號、號碼組合同品相，資料待補，唔好估。\n收藏重點：兩刀都係 $150／每刀。核對冠號、首尾號碼、版別年份同品相（摺痕、污漬、邊角）；連號嘅話要逐張對號碼。查詢時請講明左刀定 XX22222101。",
+      "sortOrder": 2,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb1jiaotwo/item-c4-cab4rmb1jiaotwo-1_ba4e1568_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（兩刀）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb1jiaotwo/item-c4-cab4rmb1jiaotwo-2_0488e929_hq.webp",
+          "photoType": "closeup",
+          "caption": "左刀 $150",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb1jiaotwo/item-c4-cab4rmb1jiaotwo-3_370092ba_hq.webp",
+          "photoType": "closeup",
+          "caption": "XX22222101",
+          "sortOrder": 3
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-4",
+      "itemCode": "cab4rmb1lower",
+      "itemNumber": 3,
+      "name": "1元紙幣多刀（連橙牌價目表）",
+      "tagLabel": "1元 見橙牌",
+      "category": "中港澳紙幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "見橙牌價目",
+      "isMerged": true,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 50,
+      "dotY": 70,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：中國人民銀行綠色蓮花圖案 1 元紙幣多刀連橙牌價目表：左邊 N88888501（上層 M8R8888501）、中間 M8R8888301（後面 SN8888301）、右邊三刀 SN8888201／M8R8888201／SN8888401；版別年份資料待補。\n發行機構：中國人民銀行\n年份：版別年份資料待補／請向店主查詢（唔好估版別）\n面值：壹圓（1元）\n材質：紙幣（鈔票紙）\n規格：資料待補／請向店主查詢\n發行背景：人民幣紙幣收藏好講冠號同號碼：靚號、連號、補號都影響收藏興趣。橙牌價目照牌寫：①2刀501 $600 ②2刀201 $500 ③2刀301 $500 ④2刀701 $450；邊項對應邊刀唔自行解讀，請向店主查詢。\n稀有度：確實稀有程度要睇版別、冠號、號碼組合同品相，資料待補，唔好估。\n收藏重點：核對冠號、首尾號碼、版別年份同品相（摺痕、污漬、邊角）；連號嘅話要逐張對號碼。查詢時請講明橙牌①②③④邊項，或者首號。",
+      "sortOrder": 3,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb1lower/item-c4-cab4rmb1lower-1_9b1ae3ba_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（多刀連橙牌）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb1lower/item-c4-cab4rmb1lower-2_f153fd81_hq.webp",
+          "photoType": "closeup",
+          "caption": "N88888501",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb1lower/item-c4-cab4rmb1lower-3_8934efa8_hq.webp",
+          "photoType": "closeup",
+          "caption": "M8R8888301連橙牌",
+          "sortOrder": 3
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-4/cab4rmb1lower/item-c4-cab4rmb1lower-4_6fea08a6_hq.webp",
+          "photoType": "closeup",
+          "caption": "右邊三刀",
+          "sortOrder": 4
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5pmg15",
+      "itemNumber": 1,
+      "name": "PMG成立15周年紀念鈔（雙連體鈔 10g 0.999銀鈔）",
+      "tagLabel": "PMG15周年 $550",
+      "category": "中港澳紀念鈔",
+      "priceType": "fixed",
+      "price": 550,
+      "salePrice": null,
+      "priceDisplay": "$550",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 29,
+      "dotY": 10,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：PMG（Paper Money Guaranty）成立15周年紀念鈔，手寫牌標明雙連體鈔、10g 0.999銀鈔；鈔面有麒麟圖案。\n發行機構：PMG紀念發行（確實發行方資料待補／請向店主查詢）\n年份：資料待補／請向店主查詢\n面值：紀念鈔（面額以鈔面為準，資料待補／請向店主查詢）\n材質：0.999銀（據店內手寫牌）\n規格：10g（據店內手寫牌）；尺寸資料待補／請向店主查詢\n發行背景：評級機構周年紀念品，唔係流通鈔票；確實發行背景資料待補／請向店主查詢。\n稀有度：資料待補／請向店主查詢，唔好估發行量。\n收藏重點：核對連體鈔編號、銀鈔重量標示同保存狀況；同流通紀念鈔分開理解。",
+      "sortOrder": 1,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5pmg15/item-c5-c5pmg15-1_315989b6_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5ox1985",
+      "itemNumber": 2,
+      "name": "1985年央視春晚銅牛／銀牛",
+      "tagLabel": "銅牛$650 銀牛$50/枚",
+      "category": "現代幣",
+      "priceType": "dual",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "銅牛 $650／銀牛 $50/枚",
+      "isMerged": true,
+      "isDualPrice": true,
+      "status": "available",
+      "dotX": 30.3,
+      "dotY": 19.3,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：1985年中央電視台春節聯歡晚會紀念章兩款：左邊銅牛（牧童騎牛／孺子牛圖案，$650），右邊銀牛（全新，背面中央電視台台徽，$50／枚）。\n發行機構：中央電視台（春晚紀念章）\n年份：1985年\n面值：紀念章（冇面值）\n材質：銅牛：銅質（據店內價牌「銅牛」）；銀牛：銀色金屬（係咪純銀資料待補／請向店主查詢，唔好當純銀理解）\n規格：資料待補／請向店主查詢\n發行背景：1985年係牛年，央視春晚推出銅、銀兩款紀念章；確實鑄造單位同發行量資料待補／請向店主查詢。\n稀有度：資料待補／請向店主查詢，唔好估。\n收藏重點：銅牛睇表面氧化、邊齒同原盒／證書有冇齊，銅章最怕黑斑；銀牛先問清楚材質成色，睇表面有冇氧化變色同指紋。落單請講明要銅牛定銀牛。",
+      "sortOrder": 2,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5ox1985/item-c5-c5ox1985-1_fcb190a1_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（銅牛／銀牛）",
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5dragon2026",
+      "itemNumber": 3,
+      "name": "2026中國龍銀幣香港城市版 NGC MS69（1887/3000）",
+      "tagLabel": "中國龍 MS69 $2900",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 2900,
+      "salePrice": null,
+      "priceDisplay": "$2900",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 51,
+      "dotY": 12.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：2026版中國龍銀質紀念幣，香港城市版卡裝，NGC評級MS69，編號1887/3000。\n發行機構：中國人民銀行\n年份：2026年\n面值：10元\n材質：銀幣（成色以幣面／證書為準，資料待補／請向店主查詢）\n規格：1盎司（NGC標籤標示1oz）\n發行背景：中國龍銀幣城市版系列，香港版卡面有天際線圖案；確實發行量以官方公布為準，資料待補／請向店主查詢。\n稀有度：編號1887/3000，MS69分；確實稀有程度資料待補／請向店主查詢。\n收藏重點：核對編號、評級分數、證書號碼同卡裝完整度。",
+      "sortOrder": 3,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5dragon2026/item-c5-c5dragon2026-1_0278310e_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5pandahk",
+      "itemNumber": 4,
+      "name": "2026熊貓銀幣香港卡版 NGC MS70 #0852",
+      "tagLabel": "熊貓 MS70 $5000",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 5000,
+      "salePrice": null,
+      "priceDisplay": "$5000",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 71.5,
+      "dotY": 12.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：2026版熊貓銀質紀念幣，香港卡版，NGC評級MS70，編號#0852，卡面係香港維港同帆船圖案。\n發行機構：中國人民銀行\n年份：2026年\n面值：10元\n材質：銀幣（幣面標示30g Ag.999）\n規格：30克\n發行背景：熊貓銀幣係中國人民銀行每年發行嘅投資／收藏銀幣，香港卡版係地區限定卡裝；確實發行量資料待補／請向店主查詢。\n稀有度：MS70滿分、編號#0852；確實稀有程度資料待補／請向店主查詢。\n收藏重點：核對編號、評級分數、證書號碼；MS70最緊要盒同卡冇損傷。",
+      "sortOrder": 4,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5pandahk/item-c5-c5pandahk-1_9658c910_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5gd1920ms65",
+      "itemNumber": 5,
+      "name": "廣東／廣西20仙 PCGS評級幣（七盒）",
+      "tagLabel": "廣東廣西20仙 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": true,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 24,
+      "dotY": 40,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：七盒 PCGS 評級20仙銀幣：1920年廣東 MS65兩盒（證書尾號86985151、86272843）、1922年廣東 MS65（86137740）、1914年廣東 MS62（86550098）、1929年廣東 MS64+（27952228）、1929年廣東 MS65（37226577）、1924年廣西 MS62（40135381，黃牌寫「廣西13年」）。\n發行機構：廣東省造幣廠／廣西省造幣廠（民國時期）\n年份：1914、1920（兩盒）、1922、1929（兩盒）廣東；1924年（民國十三年）廣西\n面值：貳毫（20仙）\n材質：銀幣（成色以實物／評級盒為準，資料待補／請向店主查詢）\n規格：資料待補／請向店主查詢\n發行背景：民國時期廣東、廣西省地方銀毫；廣東早期版別有龍圖，1929年兩盒係孫中山像版，廣西1924年版別標籤寫 Y-415a LM-169 w/Dot。\n稀有度：高分原光品相較受追捧；確實存世量資料待補／請向店主查詢，唔好估。\n收藏重點：逐盒核對年份、省別、評級分數、證書號碼同幣面原光；評級盒有冇裂痕。廣西舊價$700已劃走，全部價錢以店主確認為準。",
+      "sortOrder": 5,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5gd1920ms65/item-c5-c5gd1920ms65-1_059888bb_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（七盒）",
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5plum1999",
+      "itemNumber": 6,
+      "name": "梅花五角 PCGS MS68（三盒：1999／2001／1998年）",
+      "tagLabel": "梅花五角MS68 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": true,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 28,
+      "dotY": 59.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：三盒梅花五角硬幣，全部 PCGS 評級 MS68：1999年（證書尾號89168079）、2001年（證書尾號89168189）、1998年（證書尾號89195247）。\n發行機構：中國人民銀行\n年份：1998、1999、2001年（三盒）\n面值：伍角（5角）\n材質：銅鋅合金（梅花五角）\n規格：資料待補／請向店主查詢\n發行背景：第四套人民幣硬幣入面嘅梅花五角，1991至2001年發行，2001年係最後一年，之後改荷花五角；1998、1999年屬後期年份。\n稀有度：三盒都係 MS68 高分，2001年係尾年年份；確實存世量資料待補／請向店主查詢。\n收藏重點：逐盒核對年份、評級分數、證書號碼同幣面原光；梅花五角易氧化。查詢時請講明要邊一年。",
+      "sortOrder": 6,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5plum1999/item-c5-c5plum1999-1_e8bf67ee_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（三盒）",
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5rmb1jiao",
+      "itemNumber": 7,
+      "name": "四版一角紙幣多刀（連伍角券）",
+      "tagLabel": "一角多刀 查詢",
+      "category": "中港澳紙幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 15,
+      "dotY": 67,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：第四套人民幣一角紙幣多刀，右邊底下另有伍角券；冠號以實物為準。\n發行機構：中國人民銀行\n年份：1980年版，1988年9月22日發行\n面值：壹角（1角）\n材質：紙幣（鈔票紙）\n規格：115×52 毫米\n發行背景：第四套人民幣輔幣紙幣；人民幣收藏好講冠號、連號同靚號。伍角券確實品種資料待補／請向店主查詢。\n稀有度：確實稀有程度要睇冠號、號碼組合同品相，資料待補／請向店主查詢。\n收藏重點：逐刀核對冠號、首尾號碼、係咪連號，同品相有冇摺痕污漬。",
+      "sortOrder": 7,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5plum1999/item-c5-c5plum1999-1_e8bf67ee_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5taiwan1949",
+      "itemNumber": 8,
+      "name": "NGC台灣一角 YR38（1949年）MS65 RD 一疊",
+      "tagLabel": "台灣一角 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 13,
+      "dotY": 83,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：台灣一角銅幣，NGC評級MS65 RD，標籤寫 YR38 (1949) TAIWAN CHIAO；店內有一疊評級盒。\n發行機構：台灣（民國三十八年）\n年份：1949年（民國三十八年）\n面值：壹角\n材質：銅幣（RD指紅銅原色）\n規格：資料待補／請向店主查詢\n發行背景：1949年台灣發行嘅一角銅幣；確實版別同發行背景資料待補／請向店主查詢。\n稀有度：MS65 RD高分原色；一疊入面每盒分數係咪一樣資料待補／請向店主查詢。\n收藏重點：逐盒核對年份、分數同證書；紅銅幣最怕氧化變色。",
+      "sortOrder": 8,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5taiwan1949/item-c5-c5taiwan1949-1_63a2f375_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5taiwan1949/item-c5-c5taiwan1949-2_1ea2db1e_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5fen2011",
+      "itemNumber": 9,
+      "name": "2011年1分幣（每卷 $35）",
+      "tagLabel": "1分幣 $35/卷",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 35,
+      "salePrice": null,
+      "priceDisplay": "$35 / 每卷",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 33,
+      "dotY": 83,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：2011年1分硬幣，紙卷包裝，價牌每卷$35。\n發行機構：中國人民銀行\n年份：2011年\n面值：壹分（1分）\n材質：鋁合金（1分幣）\n規格：每卷枚數資料待補／請向店主查詢\n發行背景：人民幣分幣近年主要供收藏同找續，2011年1分幣以卷裝出售；確實發行量資料待補／請向店主查詢。\n稀有度：資料待補／請向店主查詢，唔好估。\n收藏重點：確認每卷枚數、紙卷包裝有冇拆過、幣面有冇氧化。",
+      "sortOrder": 9,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5fen2011/item-c5-c5fen2011-1_2e3c73e6_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5taiwan1949/item-c5-c5taiwan1949-2_1ea2db1e_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5rmb5jiao",
+      "itemNumber": 10,
+      "name": "四版五角紙幣一刀",
+      "tagLabel": "五角 $180/刀",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 180,
+      "salePrice": null,
+      "priceDisplay": "$180 / 每刀",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 32,
+      "dotY": 92,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：第四套人民幣五角紙幣一刀，價牌$180／刀；冠號以店內存貨為準。\n發行機構：中國人民銀行\n年份：1980年版，1987年4月27日發行\n面值：伍角（5角）\n材質：紙幣（鈔票紙）\n規格：125×58 毫米\n發行背景：第四套人民幣輔幣紙幣；收藏好講冠號、連號同靚號。\n稀有度：確實稀有程度要睇冠號、號碼組合同品相，資料待補／請向店主查詢。\n收藏重點：逐刀核對冠號、首尾號碼、係咪連號，同品相。",
+      "sortOrder": 10,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5fen2011/item-c5-c5fen2011-1_2e3c73e6_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5taiwan1949/item-c5-c5taiwan1949-2_1ea2db1e_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5guanghui",
+      "itemNumber": 11,
+      "name": "光輝印記紀念卡（江澤民誕辰100周年／毛澤東）",
+      "tagLabel": "光輝印記 $160/張",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 160,
+      "salePrice": null,
+      "priceDisplay": "$160 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 50,
+      "dotY": 42,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：「光輝印記」紀念卡兩張：江澤民誕辰100周年（1926-2026）NO.00659同毛澤東 NO.01865，長城圖案卡裝，卡內嵌紀念章。\n發行機構：卡面標示評級（CSIS）；確實發行方資料待補／請向店主查詢\n年份：江澤民款標示1926-2026；毛澤東款年份資料待補／請向店主查詢\n面值：紀念卡（卡內章面額以實物為準，資料待補／請向店主查詢）\n材質：材質資料待補／請向店主查詢，唔好當貴金屬理解\n規格：資料待補／請向店主查詢\n發行背景：人物誕辰紀念卡裝產品；確實發行背景同發行量資料待補／請向店主查詢。\n稀有度：資料待補／請向店主查詢，唔好估。\n收藏重點：核對編號、卡面印刷同章面狀況；價錢$160／張，每張計。",
+      "sortOrder": 11,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5guanghui/item-c5-c5guanghui-1_c35255c4_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5macaumonkey",
+      "itemNumber": 12,
+      "name": "澳門中國銀行猴年10元生肖鈔（全同尾）",
+      "tagLabel": "猴年鈔 $30/對",
+      "category": "中港澳紀念鈔",
+      "priceType": "fixed",
+      "price": 30,
+      "salePrice": null,
+      "priceDisplay": "$30 / 每對",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 66.5,
+      "dotY": 45.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：澳門中國銀行猴年生肖鈔10元，丙申0306099，價牌寫全同尾、每對$30。\n發行機構：中國銀行（澳門）\n年份：2016年（丙申猴年）\n面值：澳門幣拾圓（10元）\n材質：紙幣（鈔票紙）\n規格：資料待補／請向店主查詢\n發行背景：澳門兩間發鈔行每年推出生肖紀念鈔，猴年係2016年；「全同尾」指一對鈔尾號相同，確實配對方式以店主講法為準。\n稀有度：確實稀有程度要睇號碼同品相，資料待補／請向店主查詢。\n收藏重點：核對一對鈔嘅號碼尾數係咪相同、品相有冇摺痕。",
+      "sortOrder": 12,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5macaumonkey/item-c5-c5macaumonkey-1_99fb3128_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5fu2016",
+      "itemNumber": 13,
+      "name": "2016年福字3元 PCGS MS70 兩盒",
+      "tagLabel": "福字3元 $780/盒",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 780,
+      "salePrice": null,
+      "priceDisplay": "$780 / 盒",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 67,
+      "dotY": 35.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：2016年賀歲「福」字3元銀幣，PCGS評級MS70 First Strike，兩盒，證書尾號80343912同80344048。\n發行機構：中國人民銀行\n年份：2016年\n面值：3元\n材質：銀幣（成色以證書為準，資料待補／請向店主查詢）\n規格：資料待補／請向店主查詢\n發行背景：中國人民銀行賀歲銀幣系列，幣面大「福」字配傳統紋樣；確實規格同發行量資料待補／請向店主查詢。\n稀有度：MS70滿分；確實稀有程度資料待補／請向店主查詢。\n收藏重點：核對評級分數、證書號碼；價錢$780／盒，每盒計。",
+      "sortOrder": 13,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5fu2016/item-c5-c5fu2016-1_ba550b65_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5sun1927",
+      "itemNumber": 14,
+      "name": "1927年孫中山開國紀念壹圓 PCGS XF40 錯體",
+      "tagLabel": "開國壹圓 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 78.5,
+      "dotY": 45.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：孫中山開國紀念壹圓銀幣，PCGS評級XF40，標籤寫 Mint Error、Reverse Lamination，證書尾號89647163。\n發行機構：中華民國（南京造幣廠時期）\n年份：1927年（標籤年份）\n面值：壹圓\n材質：銀幣（成色以實物為準，資料待補／請向店主查詢）\n規格：資料待補／請向店主查詢\n發行背景：開國紀念幣紀念中華民國成立，孫中山像；呢枚有背面分層（lamination）鑄造錯體，PCGS喺標籤註明。\n稀有度：錯體幣稀有程度要睇錯體明顯程度同品相，資料待補／請向店主查詢，唔好估。\n收藏重點：核對錯體位置、評級分數同證書號碼；錯體幣買之前最好睇清楚實物。",
+      "sortOrder": 14,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5sun1927/item-c5-c5sun1927-1_579dcd30_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5yuan8",
+      "itemNumber": 15,
+      "name": "袁大頭八年 PCGS Chop Mark-F Detail",
+      "tagLabel": "袁大頭八年 查詢",
+      "category": "機制幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 84.5,
+      "dotY": 45.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：中華民國八年袁世凱像壹圓銀幣（袁大頭八年），PCGS評級Genuine Chop Mark-F Detail，證書尾號90618508。\n發行機構：中華民國造幣廠\n年份：1919年（民國八年）\n面值：壹圓\n材質：銀幣（成色以實物為準，資料待補／請向店主查詢）\n規格：資料待補／請向店主查詢\n發行背景：袁大頭係民國時期主要流通銀圓，八年版鑄造量較少；Chop Mark指幣面有商號戳記，Detail指有損傷評級。\n稀有度：八年版相對其他年份少；戳記同品相影響收藏興趣，確實程度資料待補／請向店主查詢。\n收藏重點：核對年份、戳記位置、證書號碼；Detail評級要問清楚損傷情況。",
+      "sortOrder": 15,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5yuan8/item-c5-c5yuan8-1_7eb83752_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5uk10p1968",
+      "itemNumber": 16,
+      "name": "英國1968年10便士25枚／1971年1便士50枚 UNC",
+      "tagLabel": "10便士$780 1便士$680",
+      "category": "外國硬幣紙幣",
+      "priceType": "dual",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "10便士25枚 $780／1便士50枚 $680",
+      "isMerged": true,
+      "isDualPrice": true,
+      "status": "available",
+      "dotX": 88.8,
+      "dotY": 38.3,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：英國十進制新幣兩款：左邊1968年10新便士25枚（$780），右邊1971年1新便士50枚（$680），價牌標明UNC，連紅色幣筒。\n發行機構：英國皇家鑄幣廠\n年份：1968年（10便士）；1971年（1便士）\n面值：10 New Pence（左）；1 New Penny（右）\n材質：10便士：銅鎳合金；1便士：銅質（青銅）\n規格：10便士25枚一筒、1便士50枚一筒（據價牌）\n發行背景：英國1968年推出十進制新幣，10便士係其中一隻，幣面係獅子圖案；1971年英國正式十進制化，1新便士同年推出，幣面係威爾斯親王羽毛徽章。\n稀有度：UNC未流通品相；確實存世量資料待補／請向店主查詢。\n收藏重點：確認枚數、年份係咪全部1968年／1971年、幣面有冇氧化；銅幣易變色。落單請講明要10便士定1便士。",
+      "sortOrder": 16,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5uk10p1968/item-c5-c5uk10p1968-1_96e790a0_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（10便士／1便士）",
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5horse2026",
+      "itemNumber": 17,
+      "name": "2026年馬年紀念幣 銀盾MS69 首日標",
+      "tagLabel": "馬年幣 $60/枚",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 60,
+      "salePrice": null,
+      "priceDisplay": "$60 / 枚",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 42.8,
+      "dotY": 44.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：2026年第二輪賀歲生肖馬年紀念幣，銀盾評級MS69首日標，編號85259122。\n發行機構：中國人民銀行\n年份：2026年（丙午馬年）\n面值：10元（賀歲生肖幣面額以幣面為準，資料待補／請向店主查詢）\n材質：雙色銅合金（賀歲生肖幣常見材質，以實物為準）\n規格：資料待補／請向店主查詢\n發行背景：第二輪賀歲生肖紀念幣系列，馬年係2026年；首日標指發行首日送評嘅標籤。\n稀有度：MS69分；確實稀有程度資料待補／請向店主查詢。\n收藏重點：核對評級分數、編號同首日標標籤；價錢$60／枚，每枚計。",
+      "sortOrder": 17,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5horse2026/item-c5-c5horse2026-1_80aa9114_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5pandas",
+      "itemNumber": 18,
+      "name": "熊貓銀幣10元30克兩枚 連廣東龍銀",
+      "tagLabel": "熊貓銀幣 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 43.5,
+      "dotY": 70,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：熊貓銀幣10元30克兩枚（幣面見氧化彩色），連一枚廣東龍銀（KWANG-TUNG PROVINCE）。\n發行機構：中國人民銀行（熊貓銀幣）；廣東省造（龍銀）\n年份：熊貓銀幣年份資料待補／請向店主查詢；龍銀年份資料待補／請向店主查詢\n面值：10元（熊貓銀幣）；龍銀面額資料待補／請向店主查詢\n材質：熊貓銀幣30g Ag.999（幣面標示）；龍銀銀幣\n規格：熊貓銀幣30克；龍銀規格資料待補／請向店主查詢\n發行背景：熊貓銀幣每年換圖案，年份唔同收藏興趣唔同；廣東龍銀係清末民初地方銀幣。\n稀有度：要睇熊貓年份、龍銀版別同品相，資料待補／請向店主查詢，唔好估。\n收藏重點：逐枚核對年份、重量標示同氧化情況；氧化彩色有人鍾意有人唔鍾意，睇實物先決定。",
+      "sortOrder": 18,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5pandas/item-c5-c5pandas-1_7e10cdff_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5dbstars",
+      "itemNumber": 19,
+      "name": "龍珠卡 2星／1星中低",
+      "tagLabel": "2星1星 查詢",
+      "category": "龍珠卡牌",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 58,
+      "dotY": 67.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Super Dragon Ball Heroes（SDBH）日版卡，2星／1星中低款\n出處由來：日本街機卡，店主按星級分類成排出售；卡面手寫「2星中低」「1星中低」。\n發行背景：SDBH唔同彈數嘅中低星卡；確實彈數同年份以每張卡面編號為準，資料待補／請向店主查詢。\n角色／款式：相入面見到基紐、迪斯波等角色；實際款式以店內存貨為準。\n稀有度：1星／2星屬中低稀有度；每張以卡面星級為準。\n收藏重點：逐張睇卡號、星級同品相；冇價牌，價錢先問店主。",
+      "sortOrder": 19,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5dbstars/item-c5-c5dbstars-1_b2921d81_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5fp095",
+      "itemNumber": 20,
+      "name": "FP-095 PR卡／V Jump月刊附錄PR超閃卡",
+      "tagLabel": "FP-095 $120 月刊PR $130",
+      "category": "龍珠卡牌",
+      "priceType": "dual",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "FP-095 PR $120/張／月刊附錄PR超閃卡 $130/張",
+      "isMerged": true,
+      "isDualPrice": true,
+      "status": "available",
+      "dotX": 81,
+      "dotY": 67.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：左邊FP-095 PR卡（Dragon Ball Super Card Game Fusion World PR卡）；中間同右邊V Jump月刊附錄PR超閃卡\n出處由來：FP-095係宣傳／活動PR卡，卡面係Dragon Ball Legends嘅夏洛特，確實派發渠道資料待補／請向店主查詢；月刊附錄PR係日本《V Jump》月刊特別限定付錄卡，唔係卡包或者街機抽卡款。\n發行背景：Fusion World係2024年推出嘅龍珠卡牌遊戲，FP編號屬PR宣傳卡系列，確實年份資料待補／請向店主查詢；月刊附錄PR兩款分別係比達同杜拉格斯：青年期，確實期數同年份以付錄包裝為準，資料待補／請向店主查詢。\n角色／款式：左：夏洛特（シャロット），賽亞人，閃面，$120／張；中：比達，超閃面；右：杜拉格斯：青年期，超閃面，月刊附錄PR $130／張。\n稀有度：兩款都係PR卡；發行量資料待補／請向店主查詢，唔好估。\n收藏重點：FP-095核對卡號、閃面有冇花、邊角品相；月刊附錄PR核對卡號、付錄包裝齊唔齊、閃面品相。落單請講明要邊款。",
+      "sortOrder": 20,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5fp095/item-c5-c5fp095-1_c9cd6d73_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（兩款PR卡）",
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5macaudragon",
+      "itemNumber": 21,
+      "name": "澳門大西洋銀行龍年10元生肖鈔一刀",
+      "tagLabel": "龍年鈔 $3800/刀",
+      "category": "中港澳紀念鈔",
+      "priceType": "fixed",
+      "price": 3800,
+      "salePrice": null,
+      "priceDisplay": "$3800 / 一刀",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 58.5,
+      "dotY": 91.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：澳門大西洋銀行龍年生肖鈔10元一刀，壬辰99999200，2012年1月1日版。\n發行機構：大西洋銀行（澳門）\n年份：2012年（壬辰龍年）\n面值：澳門幣拾圓（10元）\n材質：紙幣（鈔票紙）\n規格：一刀（張數以店主確認為準）\n發行背景：澳門生肖紀念鈔系列，龍年係2012年，係生肖鈔入面較受追捧嘅年份；確實發行量資料待補／請向店主查詢。\n稀有度：龍年鈔相對其他生肖年份受歡迎；確實稀有程度要睇號碼同品相，資料待補／請向店主查詢。\n收藏重點：核對一刀張數、首尾號碼係咪連號、品相有冇摺痕。",
+      "sortOrder": 21,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5macaudragon/item-c5-c5macaudragon-1_76bf7b83_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5macauzodiac",
+      "itemNumber": 22,
+      "name": "澳門生肖10元鈔",
+      "tagLabel": "生肖鈔 $50/張",
+      "category": "中港澳紀念鈔",
+      "priceType": "fixed",
+      "price": 50,
+      "salePrice": null,
+      "priceDisplay": "$50 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 43.5,
+      "dotY": 88.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：澳門生肖鈔10元，粉紅牌$50一張；相入面面頭一張見「福」字。\n發行機構：澳門發鈔行（中國銀行／大西洋銀行，以實物為準）\n年份：年份款式資料待補／請向店主查詢\n面值：澳門幣拾圓（10元）\n材質：紙幣（鈔票紙）\n規格：資料待補／請向店主查詢\n發行背景：澳門每年推出生肖紀念鈔，唔同年份、唔同發鈔行款式都唔同。\n稀有度：確實稀有程度要睇年份、發鈔行、號碼同品相，資料待補／請向店主查詢。\n收藏重點：逐張核對年份、發鈔行、號碼同品相；揀邊張講邊張。",
+      "sortOrder": 22,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5macauzodiac/item-c5-c5macauzodiac-1_5e8a2eab_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-5",
+      "itemCode": "c5dbjapan",
+      "itemNumber": 23,
+      "name": "日版龍珠卡",
+      "tagLabel": "日版卡 $20/張",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 20,
+      "salePrice": null,
+      "priceDisplay": "$20 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 81.5,
+      "dotY": 91.5,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：Super Dragon Ball Heroes（SDBH）日版卡\n出處由來：日本版街機卡，店主逐張揀賣，價牌日版$20一張。\n發行背景：封面卡編號SH2-43，屬SDBH SH彈時期；其餘款式以店內存貨為準。\n角色／款式：封面係杜拉格斯：GT；實際款式以店內存貨為準。\n稀有度：每張星級唔同，以卡面標示為準；唔肯定就問店主。\n收藏重點：逐張睇卡號、星級同品相，閃面有冇花、邊角有冇白。",
+      "sortOrder": 23,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-5/c5dbjapan/item-c5-c5dbjapan-1_e4e85e93_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6capsTop",
+      "itemNumber": 1,
+      "name": "自治區成立30周年壹圓圓盒四枚（新疆／內蒙古）／廣西壹圓紙卡裝一疊",
+      "tagLabel": "自治區壹圓 $280起",
+      "category": "現代幣",
+      "priceType": "dual",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "圓盒：新疆 $280／$330、內蒙古 $380、另一枚查詢；廣西紙卡：價錢請查詢",
+      "isMerged": true,
+      "isDualPrice": true,
+      "status": "available",
+      "dotX": 16,
+      "dotY": 21,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：左邊上層四枚圓盒壹圓（新疆／內蒙古自治區成立30周年）加右邊廣西壯族自治區成立30周年壹圓紙卡裝一疊；逐枚價錢以詳情為準，劃走同冇牌嘅請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 1,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6capsTop/item-c6-c6capsTop-1_8938a39d_hq.webp",
+          "photoType": "merged",
+          "caption": "合併相（圓盒四枚／廣西紙卡）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6capsTop/item-c6-c6capsTop-2_28e1b434_hq.webp",
+          "photoType": "closeup",
+          "caption": "圓盒四枚",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6capsTop/item-c6-c6capsTop-3_1fa61cac_hq.webp",
+          "photoType": "closeup",
+          "caption": "廣西紙卡一疊",
+          "sortOrder": 3
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6tibet66",
+      "itemNumber": 2,
+      "name": "1985年西藏自治區成立20周年壹圓 PCGS MS66（窄邊無點）",
+      "tagLabel": "西藏壹圓MS66 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 37,
+      "dotY": 19,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：PCGS評級盒：1985 Yuan，MS66，China, People's Republic，Sun-J4a1 Potala Palace，Narrow Border, w/o Point，證書151240.66/87188240，幣面布達拉宮。冇價牌，價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 2,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6tibet66/item-c6-c6tibet66-1_680d5d8f_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6hk1904",
+      "itemNumber": 3,
+      "name": "1904年香港5仙 PCGS MS66",
+      "tagLabel": "香港5仙MS66 $3800",
+      "category": "機制幣",
+      "priceType": "fixed",
+      "price": 3800,
+      "salePrice": null,
+      "priceDisplay": "$3800",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 51,
+      "dotY": 19,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：PCGS評級盒：1904 5C Hong Kong，MS66。粉紅手寫牌寫明1904年 MS66 $3800。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 3,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6hk1904/item-c6-c6hk1904-1_7a371e8a_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6fen1976",
+      "itemNumber": 4,
+      "name": "1976年5分 NGC MS69 兩盒",
+      "tagLabel": "1976 5分MS69 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 61,
+      "dotY": 19,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：NGC評級盒兩盒：1976 CHINA 5F，MS69，證書6048498-032同6048498-034。兩盒黃牌 $1280都已劃走，價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 4,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6fen1976/item-c6-c6fen1976-1_6d7f6a5c_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6jiaoTop",
+      "itemNumber": 5,
+      "name": "1980年壹角 NGC MS67 四盒（上層）",
+      "tagLabel": "1980壹角MS67 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 84,
+      "dotY": 19,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：上層右邊四盒NGC評級幣，標籤寫1980 China Jiao，MS67。冇價牌，逐盒證書同價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 5,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6jiaoTop/item-c6-c6jiaoTop-1_6feeea22_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6autonomyCards",
+      "itemNumber": 6,
+      "name": "自治區壹圓紙卡裝三枚（廣西／新疆／內蒙古）",
+      "tagLabel": "自治區紙卡 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 8,
+      "dotY": 38,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：第二層左邊紙卡裝三枚疊住：面頭廣西壯族自治區成立30周年壹圓，中間新疆維吾爾自治區成立30周年壹圓，後面內蒙古壹圓。冇價牌，價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 6,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6autonomyCards/item-c6-c6autonomyCards-1_54ce3806_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6autonomyCaps",
+      "itemNumber": 7,
+      "name": "廣西／新疆自治區成立30周年壹圓圓盒兩枚",
+      "tagLabel": "廣西新疆圓盒 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 20,
+      "dotY": 38,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：圓盒兩枚：左邊廣西壯族自治區成立30周年壹圓，右邊新疆維吾爾自治區成立30周年壹圓。冇價牌，價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 7,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6autonomyCaps/item-c6-c6autonomyCaps-1_d7b4bb17_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6mongoliaXinjiang",
+      "itemNumber": 8,
+      "name": "1987年內蒙古壹圓 PCGS MS67／1985年新疆壹圓 NGC MS67",
+      "tagLabel": "內蒙新疆 $380/盒",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 380,
+      "salePrice": null,
+      "priceDisplay": "$380 / 盒",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 33,
+      "dotY": 36,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：評級盒兩盒，逐盒列明：左邊PCGS MS67，1987 Yuan，China, People's Republic，Sun-J7a Mongolia，幣面騎馬圖案，盒面手寫 $380；右邊NGC MS67，1985 China Yuan，Xinjiang Autonomy 30th Anniversary，證書6189433-029，盒面手寫 $380。兩盒都係 $380／盒，落單請講明要內蒙古定新疆。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 8,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6mongoliaXinjiang/item-c6-c6mongoliaXinjiang-1_7d8b034e_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6row2mid",
+      "itemNumber": 9,
+      "name": "自治區壹圓 PCGS評級三盒（西藏／內蒙古）",
+      "tagLabel": "自治區評級 $1280起",
+      "category": "現代幣",
+      "priceType": "dual",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "$1280／$1980／$1980",
+      "isMerged": true,
+      "isDualPrice": true,
+      "status": "available",
+      "dotX": 52,
+      "dotY": 36,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：第二層中間三盒PCGS評級壹圓，逐盒列明：左邊1985年西藏布達拉宮版 MS66，白牌寫「1985年 MS66 老西藏」$1280；中間一盒綠牌 $1980，標籤細節請向店主查詢；右邊1987年內蒙古版黃牌 $1980。落單請講明要邊一盒。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 9,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6row2mid/item-c6-c6row2mid-1_62694a79_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6row2right",
+      "itemNumber": 10,
+      "name": "圓盒幣／膠袋幣／NGC評級盒一組（第二層右邊）",
+      "tagLabel": "右邊一組 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 82,
+      "dotY": 37,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：第二層右邊一組：圓盒幣幾枚疊住、膠袋入面兩枚幣、右邊一盒NGC評級幣。綠牌字睇唔清，款式同價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 10,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6row2right/item-c6-c6row2right-1_0bfb3a2a_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6guanghui",
+      "itemNumber": 11,
+      "name": "光輝印記紀念卡四張（江澤民／毛澤東／孫中山）",
+      "tagLabel": "光輝印記 $160/張",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 160,
+      "salePrice": null,
+      "priceDisplay": "$160 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 19,
+      "dotY": 53,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：紅色長城圖案「光輝印記」紀念卡四張，信泰評級(CSIS)卡裝，逐張列明：NO.00656江澤民、NO.05059毛澤東、NO.05080毛澤東、NO.01861孫中山。價牌 $160，$160／張，每張計，落單請講明要邊一款。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 11,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6guanghui/item-c6-c6guanghui-1_b808f78b_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6set1999",
+      "itemNumber": 12,
+      "name": "1999年中國硬幣套裝（中國人民銀行）連壹圓紙卡",
+      "tagLabel": "1999套裝 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 44,
+      "dotY": 55,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：藍銀色套裝盒寫「中國硬幣 CHINA COIN 中國人民銀行 1999」，前面另有一枚紙卡裝壹圓。冇價牌，套裝內容同價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 12,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6set1999/item-c6-c6set1999-1_989bb0d5_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6jiao1980",
+      "itemNumber": 13,
+      "name": "1980年壹角／貳角 NGC MS67 兩盒",
+      "tagLabel": "1980角幣MS67 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 61,
+      "dotY": 54,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：NGC評級盒兩盒：左邊1980 China Jiao壹角 MS67，證書6397832-029，盒面手寫 $1380已劃走；右邊1980 China 2J貳角 MS67，證書6397831-020，盒面手寫 $2180已劃走。兩盒價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 13,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6jiao1980/item-c6-c6jiao1980-1_b8b1d29e_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6macau50",
+      "itemNumber": 14,
+      "name": "2009年澳門大西洋銀行補版50元 PMG 67 EPQ",
+      "tagLabel": "澳門補版50 查詢",
+      "category": "中港澳紙幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 81,
+      "dotY": 52,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：PMG評級鈔：Macau，Pick# 81Aa* KNB67c，2009 50 Patacas，Replacement / Star（補版），S/N ZZ063997，67 EPQ Superb Gem Unc，澳門大西洋銀行伍拾圓。粉紅牌寫「2009年補版50元」，$780已劃走，價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 14,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6macau50/item-c6-c6macau50-1_196c6f5a_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6note1981",
+      "itemNumber": 15,
+      "name": "1981年紙幣（價牌 $2300已劃走）",
+      "tagLabel": "1981年鈔 查詢",
+      "category": "中港澳紙幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 93,
+      "dotY": 54,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：澳門補版50元右邊一張紙幣，紅字牌寫「1981年」，$2300已劃走。鈔面款式睇唔清，品種同價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 15,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6note1981/item-c6-c6note1981-1_b7311200_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6liuyun",
+      "itemNumber": 16,
+      "name": "1987年六運會1角紀念幣 3枚（2套）",
+      "tagLabel": "六運會2套 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 14,
+      "dotY": 71,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：膠袋手寫「1987六運會 2套」，相入面見到一組3枚1角：體操、排球、足球。冇價牌，價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 16,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6liuyun/item-c6-c6liuyun-1_9d554de5_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6kangde3",
+      "itemNumber": 17,
+      "name": "康德年壹分銅幣 3枚",
+      "tagLabel": "康德3枚 $210",
+      "category": "機制幣",
+      "priceType": "fixed",
+      "price": 210,
+      "salePrice": null,
+      "priceDisplay": "$210 / 3枚",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 31,
+      "dotY": 71,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：紙卡裝銅幣3枚，手寫「康德」同「3枚 $210」，年份字睇唔清。3枚一組 $210，確實年份請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 17,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6kangde3/item-c6-c6kangde3-1_a86180ea_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6kangde6",
+      "itemNumber": 18,
+      "name": "康德6年壹分 UNC",
+      "tagLabel": "康德6年 $300",
+      "category": "機制幣",
+      "priceType": "fixed",
+      "price": 300,
+      "salePrice": null,
+      "priceDisplay": "$300",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 42,
+      "dotY": 71,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：紙卡手寫「康德6年」，幣面壹分同花卉圖案，卡底寫 UNC $300。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 18,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6kangde6/item-c6-c6kangde6-1_e32fe1c8_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6horse2026",
+      "itemNumber": 19,
+      "name": "2026年馬年紀念幣 MS69",
+      "tagLabel": "馬年幣 $60/枚",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 60,
+      "salePrice": null,
+      "priceDisplay": "$60 / 枚",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 56,
+      "dotY": 70,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：評級盒標籤寫2026 China Yuan第二輪賀歲生肖馬年紀念幣，MS69，盒面手寫 $60。$60／枚，每枚計。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 19,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6horse2026/item-c6-c6horse2026-1_a684563c_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6rightCaps",
+      "itemNumber": 20,
+      "name": "右邊圓盒幣一組（連金色生肖章）",
+      "tagLabel": "右邊圓盒 查詢",
+      "category": "現代幣",
+      "priceType": "inquire",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "價錢請查詢",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 82,
+      "dotY": 70,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：下層右邊一組圓盒幣：銀色圓盒、金色圓盒同散幣幾枚；近照見到金色牛、馬圖案章同原子圖案章。冇價牌，款式同價錢請向店主查詢。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 20,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6rightCaps/item-c6-c6rightCaps-1_cf6baa64_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6rightCaps/item-c6-c6rightCaps-2_5fb09a79_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-6",
+      "itemCode": "c6macau1967",
+      "itemNumber": 21,
+      "name": "澳門1967年5仙（5 AVOS）",
+      "tagLabel": "澳門5仙 $60/枚",
+      "category": "現代幣",
+      "priceType": "fixed",
+      "price": 60,
+      "salePrice": null,
+      "priceDisplay": "$60 / 枚",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 15,
+      "dotY": 85,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "出處：膠袋手寫「澳門 1967年 5AVOS $60/枚」，袋入面多枚銅色5仙幣。$60／枚，每枚計。\n發行機構：資料待補／請向店主查詢\n年份：以貨品名稱同相片標籤為準；唔肯定嘅年份資料待補／請向店主查詢\n面值：以幣面／鈔面為準，資料待補／請向店主查詢\n材質：資料待補／請向店主查詢，唔好估\n規格：資料待補／請向店主查詢\n發行背景：資料待補／請向店主查詢\n稀有度：資料待補／請向店主查詢，唔好估發行量\n收藏重點：核對相片入面嘅標籤、證書號碼、價牌同品相；劃走嘅價錢唔作準，價錢以店主確認為準。",
+      "sortOrder": 21,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-6/c6macau1967/item-c6-c6macau1967-1_18b68758_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7crb500",
+      "itemNumber": 1,
+      "name": "民國三十二年（1943年）中央儲備銀行 伍百圓",
+      "tagLabel": "中央儲備伍百圓 $130/張",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 130,
+      "salePrice": null,
+      "priceDisplay": "$130 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 6.5,
+      "dotY": 22,
+      "boxX": 1,
+      "boxY": 4,
+      "boxW": 11,
+      "boxH": 45,
+      "infoText": "發行機構：中央儲備銀行（The Central Reserve Bank of China）\n年份：中華民國三十二年（1943年）\n面值：伍百圓（500 Yuan）\n設計特色：正面中央為孫中山先生頭像，AMG字軌，棕色主調；背面為南京中山陵建築全景，英文行名與面額「FIVE HUNDRED YUAN」。\n收藏重點：展櫃內多張同版展示，按單張計價；留意票面折痕、紙張挺度及邊角完整度。",
+      "sortOrder": 1,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-01.jpg",
+          "photoType": "closeup",
+          "caption": "正面（$130/每張）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-02.jpg",
+          "photoType": "closeup",
+          "caption": "背面（1943 FIVE HUNDRED YUAN）",
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7bocm10ef",
+      "itemNumber": 2,
+      "name": "民國二十四年（1935年）交通銀行 拾圓 EF（C941860F）",
+      "tagLabel": "交行拾圓 EF $80",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 80,
+      "salePrice": null,
+      "priceDisplay": "$80",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 17.5,
+      "dotY": 14,
+      "boxX": 11.5,
+      "boxY": 4,
+      "boxW": 12,
+      "boxH": 18,
+      "infoText": "發行機構：交通銀行（Bank of Communications）\n年份：中華民國二十四年（1935年）\n面值：拾圓（Ten Yuan）\n品相與編號：標籤標示 EF，號碼 C941860F。\n設計特色：正面紅色主調，右側繪有無線電塔與遠山景致；背面為北京頤和園佛香閣建築圖案，英國德納羅公司（Thomas De La Rue）印製。\n收藏重點：法幣改革時期代表券種，留意原票色澤及四角挺拔度。",
+      "sortOrder": 2,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-03.jpg",
+          "photoType": "closeup",
+          "caption": "正面（上格，EF $80）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-04.jpg",
+          "photoType": "closeup",
+          "caption": "背面（上格，1935 TEN YUAN）",
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7boc10ef",
+      "itemNumber": 3,
+      "name": "民國二十六年（1937年）中國銀行 拾圓 EF",
+      "tagLabel": "中行拾圓 EF $70/張",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 70,
+      "salePrice": null,
+      "priceDisplay": "$70 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 17.5,
+      "dotY": 33,
+      "boxX": 11.5,
+      "boxY": 22,
+      "boxW": 12.5,
+      "boxH": 27,
+      "infoText": "發行機構：中國銀行（Bank of China）\n年份：中華民國二十六年（1937年）\n面值：拾圓（Ten Yuan）\n品相與編號：標籤標示 EF、每張 $70（圖示 N954801 及 B362168）。\n設計特色：正面綠色主調，左側為孫中山像，中央繁複團花「拾圓」；背面為上海中國銀行大樓建築群，英國德納羅公司印製。\n收藏重點：民國四大銀行經典法幣券，按單張出售，購買前可向店主確認指定號碼庫存。",
+      "sortOrder": 3,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-03.jpg",
+          "photoType": "closeup",
+          "caption": "正面（中／下格，EF 每張$70）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-04.jpg",
+          "photoType": "closeup",
+          "caption": "背面（中／下格，1937 TEN YUAN）",
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7roc3merged",
+      "itemNumber": 4,
+      "name": "民國紙幣三張組合（交通銀行上海拾圓 UNC／中國銀行伍圓 AU+/UNC／中央銀行貳角 UNC）",
+      "tagLabel": "交行上海/中行伍圓/央行貳角 $150/$70/$80",
+      "category": "中港澳紙幣",
+      "priceType": "dual",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "・交通銀行上海拾圓 UNC（SB320688E）：$150\n・中國銀行伍圓 AU+/UNC（BG392982）：$70\n・中央銀行貳角 UNC（J310356G）：$80",
+      "isMerged": true,
+      "isDualPrice": true,
+      "status": "available",
+      "dotX": 30,
+      "dotY": 28,
+      "boxX": 23.5,
+      "boxY": 4,
+      "boxW": 13.5,
+      "boxH": 45,
+      "infoText": "包含三張民國時期經典紙幣（獨立計價，可逐張查詢）：\n1. 民國三年（1914年）交通銀行 上海 拾圓 UNC（SB320688E）— 美國鈔票公司印製，鐘樓及輪船火車圖案，加蓋「上海」地名。\n2. 民國二十六年（1937年）中國銀行 伍圓 AU+/UNC（BG392982）— 英國德納羅公司印製，紫牌孫中山像，背面上海中國銀行大廈。\n3. 中央銀行 貳角 UNC（J310356G）— 中華書局印製，藍色中式牌坊輔幣券。\n收藏重點：三張均達近未流通至未流通品相，查詢時請註明欲選購之張數及名稱。",
+      "sortOrder": 4,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/merged/c7-m4-roc3notes-horiz-v2.jpg",
+          "photoType": "merged",
+          "caption": "橫向合併相（正背面全覽）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-05.jpg",
+          "photoType": "closeup",
+          "caption": "正面近照（上海拾圓 $150／伍圓 $70／貳角 $80）",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-06.jpg",
+          "photoType": "closeup",
+          "caption": "背面近照（三張背面）",
+          "sortOrder": 3
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7macau4zodiac",
+      "itemNumber": 5,
+      "name": "澳門4個生肖拾圓紀念鈔（虎／牛／鼠／蛇全同號，4對合售）",
+      "tagLabel": "澳門4生肖全同號 $120",
+      "category": "中港澳紀念鈔",
+      "priceType": "fixed",
+      "price": 120,
+      "salePrice": null,
+      "priceDisplay": "$120（4對合售）",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 46,
+      "dotY": 26,
+      "boxX": 37.5,
+      "boxY": 4,
+      "boxW": 18,
+      "boxH": 45,
+      "infoText": "發行機構：中國銀行澳門分行 ＋ 澳門大西洋銀行（Banco Nacional Ultramarino）\n年份與生肖：包含壬寅虎（2022，06920003）、辛丑牛（2021，16561889）、庚子鼠（2020，01030006）、癸巳蛇（2013，02831635）共4個生肖。\n組合規格：每個生肖為中銀＋大西洋各1張全同號成對，合共4對（8張）合售。\n設計特色：正面為中式剪紙生肖圖案配「福」字，背面為澳門地標大廈及媽閣廟童子拜年圖。\n收藏重點：四個生肖皆為雙行全同號配對，一次收齊四對整齊美觀。",
+      "sortOrder": 5,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-07.jpg",
+          "photoType": "closeup",
+          "caption": "正面（4對全同號合售 $120）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-08.jpg",
+          "photoType": "closeup",
+          "caption": "背面（虎／牛／鼠／蛇）",
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7rmb3merged",
+      "itemNumber": 6,
+      "name": "第五套人民幣 2005年 靚號三張組合（100元 N8L0000006／100元 N8L0000009／50元 AZ99999971）",
+      "tagLabel": "人幣靚號三張 $330/$360/$150",
+      "category": "中港澳紙幣",
+      "priceType": "dual",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "・2005年 100元 開門號（N8L0000006）：$330\n・2005年 100元 開門號（N8L0000009）：$360\n・2005年 50元 六個9趣味號（AZ99999971）：$150",
+      "isMerged": true,
+      "isDualPrice": true,
+      "status": "available",
+      "dotX": 64,
+      "dotY": 28,
+      "boxX": 56,
+      "boxY": 6,
+      "boxW": 18.5,
+      "boxH": 47,
+      "infoText": "包含三張中國人民銀行第五套人民幣 2005年版靚號紙幣（獨立計價，可逐張查詢）：\n1. 2005年 100元 開門號（N8L0000006）— 六個0開頭、尾6個位開門號。\n2. 2005年 100元 開門號（N8L0000009）— 同冠字 N8L、六個0開頭、尾9個位開門號。\n3. 2005年 50元 六個9趣味號（AZ99999971）— 連續六個「9」前綴大象級趣味號，背面布達拉宮。\n收藏重點：極罕見開門號與六個9趣味號組合，查詢時請註明指定號碼。",
+      "sortOrder": 6,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/merged/c7-m6-rmb2005-horiz.jpg",
+          "photoType": "merged",
+          "caption": "橫向合併相（正背面全覽）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-09.jpg",
+          "photoType": "closeup",
+          "caption": "正面近照（N8L0000006 $330／N8L0000009 $360／AZ99999971 $150）",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-10.jpg",
+          "photoType": "closeup",
+          "caption": "背面近照（2005年 100元及50元）",
+          "sortOrder": 3
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7macaudragon10",
+      "itemNumber": 7,
+      "name": "澳門2012年龍年拾圓紀念鈔 一標10連號（大西洋銀行，帶捆印）",
+      "tagLabel": "澳門龍鈔標10 $280",
+      "category": "中港澳紀念鈔",
+      "priceType": "fixed",
+      "price": 280,
+      "salePrice": null,
+      "priceDisplay": "$280（10張連號）",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 86,
+      "dotY": 28,
+      "boxX": 75,
+      "boxY": 4,
+      "boxW": 23,
+      "boxH": 47,
+      "infoText": "發行機構：澳門大西洋銀行（Banco Nacional Ultramarino）\n年份：2012年（壬辰龍年，澳門生肖賀歲鈔首輪龍頭）\n面值與規格：澳門幣拾圓（10 Patacas），10張標準連號（壬辰2250880 至 壬辰2250889），標籤備註「龍一，標10（帶捆印）」。\n設計特色：正面為紅色剪紙祥龍與「福」字，背面為大西洋銀行大廈及媽閣廟。\n收藏重點：2012年為澳門生肖鈔首發龍頭年份，標準十連號（標十）包含尾號0至9及888豹子尾，保留原捆印記。",
+      "sortOrder": 7,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-11.jpg",
+          "photoType": "closeup",
+          "caption": "正面（壬辰2250880–889，標10 $280）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-12.jpg",
+          "photoType": "closeup",
+          "caption": "背面（大西洋銀行10連號）",
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7pmg99y1merged",
+      "itemNumber": 8,
+      "name": "PMG 67 EPQ 1999年壹圓 2張同號兩套組合（尾000093／尾000051）",
+      "tagLabel": "PMG壹圓同號兩套 各$380",
+      "category": "中港澳紙幣",
+      "priceType": "dual",
+      "price": null,
+      "salePrice": null,
+      "priceDisplay": "・尾000093（2張同號，PMG 67 EPQ）：$380 / 套\n・尾000051（2張同號，PMG 67 EPQ）：$380 / 套",
+      "isMerged": true,
+      "isDualPrice": true,
+      "status": "available",
+      "dotX": 10,
+      "dotY": 72,
+      "boxX": 3,
+      "boxY": 50,
+      "boxW": 14,
+      "boxH": 44,
+      "infoText": "包含兩套 PMG 67 EPQ（Superb Gem Unc）第五套人民幣 1999年版 壹圓（Pick# 895c 蘭花水印）雙張同號套裝（每套獨立計價）：\n1. 尾000093 兩張同號套裝：K00G000093 ＋ J00C000093，證書 6021398-093 及 8054829-093。\n2. 尾000051 兩張同號套裝：J00C000051 ＋ K00G000051，證書 8054829-051 及 6021398-051。\n收藏重點：兩套皆為四個0前綴小號全同尾雙張評級高分套裝，查詢時請註明欲選購尾000093或尾000051套裝。",
+      "sortOrder": 8,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/merged/c7-m8-pmg99y1-horiz.jpg",
+          "photoType": "merged",
+          "caption": "橫向合併相（尾000093 ＋ 尾000051 正面對照）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-14.jpg",
+          "photoType": "closeup",
+          "caption": "尾000093 正面近照（2張同號 $380）",
+          "sortOrder": 2
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-15.jpg",
+          "photoType": "closeup",
+          "caption": "尾000051 正面近照（2張同號 $380）",
+          "sortOrder": 3
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-13.jpg",
+          "photoType": "closeup",
+          "caption": "兩套正面全景",
+          "sortOrder": 4
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-16.jpg",
+          "photoType": "closeup",
+          "caption": "兩套背面及PMG 67 EPQ證書",
+          "sortOrder": 5
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7pmgamoy5c",
+      "itemNumber": 9,
+      "name": "PMG 67 EPQ 廈門勸業銀行 伍分（約1940年，Pick# S1656）",
+      "tagLabel": "PMG廈門勸業伍分67 $380",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 380,
+      "salePrice": null,
+      "priceDisplay": "$380",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 33,
+      "dotY": 60,
+      "boxX": 17,
+      "boxY": 51,
+      "boxW": 31,
+      "boxH": 18,
+      "infoText": "發行機構：廈門勸業銀行（China, Amoy Industrial Bank）\n年份與目錄號：約1940年（ND ca. 1940），Pick# S1656，S/M# H86。\n面值：伍分（5 Cents）\n評級：PMG 67 EPQ（Superb Gem Unc）。\n設計特色：綠色小面額地方銀行輔幣，印有屋舍園林景致與行印「伍分」。\n收藏重點：民國時期福建廈門地方銀行紙幣能保存至 PMG 67 EPQ 頂級高分極為難得。",
+      "sortOrder": 9,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-17.jpg",
+          "photoType": "closeup",
+          "caption": "正面（上格，PMG 67 EPQ $380）",
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7pmgkwangtung5c",
+      "itemNumber": 10,
+      "name": "PMG 65 EPQ 民國三十八年（1949年）廣東省銀行 大洋票伍分",
+      "tagLabel": "PMG廣東省伍分65 $170",
+      "category": "中港澳紙幣",
+      "priceType": "fixed",
+      "price": 170,
+      "salePrice": null,
+      "priceDisplay": "$170",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 33,
+      "dotY": 83,
+      "boxX": 18,
+      "boxY": 69,
+      "boxW": 31,
+      "boxH": 24,
+      "infoText": "發行機構：廣東省銀行（China, Kwangtung Provincial Bank）\n年份與目錄號：中華民國三十八年（1949年），Pick# S2453，S/M# K57-2，AF字軌，中華書局（CHB）印製。\n面值：大洋票 伍分（5 Cents）\n評級：PMG 65 EPQ（Gem Uncirculated）。\n設計特色：棕紫色主調，左側為孫中山像，中央印有「大洋票 伍分」字樣。\n收藏重點：1949年廣東省銀行發行之銀元大洋票輔幣，PMG 65 EPQ 原票品相佳。",
+      "sortOrder": 10,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-17.jpg",
+          "photoType": "closeup",
+          "caption": "正面（下格，PMG 65 EPQ $170）",
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7pmg70th67",
+      "itemNumber": 11,
+      "name": "PMG 67 EPQ 2018年人民幣發行70周年50元紀念鈔（首發標，雙豹子號 J000666179）",
+      "tagLabel": "PMG70周年67首發雙豹 $280",
+      "category": "中港澳紀念鈔",
+      "priceType": "fixed",
+      "price": 280,
+      "salePrice": null,
+      "priceDisplay": "$280",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 59,
+      "dotY": 63,
+      "boxX": 48,
+      "boxY": 53,
+      "boxW": 24,
+      "boxH": 20,
+      "infoText": "發行機構：中國人民銀行（2018年人民幣發行七十周年紀念鈔，50元，長城水印）\n評級與標籤：PMG 67 EPQ（Superb Gem Unc），First Releases（首發標特別版圖案標籤），證書編號 1846122-090。\n冠字號碼：J000666179（000＋666 雙豹子號）。\n設計特色：正面以樹木年輪與歷代人民幣圖案為主題，背面為中國人民銀行總行大樓及舊址。\n收藏重點：集 PMG 67 EPQ、首發標及 000666 雙豹子號於一身，兼具品相與號碼亮點。",
+      "sortOrder": 11,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-18.jpg",
+          "photoType": "closeup",
+          "caption": "正面（PMG 67 EPQ 首發標 J000666179）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-19.jpg",
+          "photoType": "closeup",
+          "caption": "背面（證書 1846122-090）",
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7pmg70th66",
+      "itemNumber": 12,
+      "name": "PMG 66 EPQ 2018年人民幣發行70周年50元紀念鈔（尾888豹子號 J021183888）",
+      "tagLabel": "PMG70周年66尾888 $550",
+      "category": "中港澳紀念鈔",
+      "priceType": "fixed",
+      "price": 550,
+      "salePrice": null,
+      "priceDisplay": "$550",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 84,
+      "dotY": 63,
+      "boxX": 73,
+      "boxY": 53,
+      "boxW": 25,
+      "boxH": 20,
+      "infoText": "發行機構：中國人民銀行（2018年人民幣發行七十周年紀念鈔，50元，長城水印）\n評級與證書：PMG 66 EPQ（Gem Uncirculated），證書編號 8061933-012。\n冠字號碼：J021183888（無4無7，尾號「888」豹子號）。\n設計特色：正面為年輪與五套人民幣代表圖案，背面為中國人民銀行大樓。\n收藏重點：全程無4無7兼尾數「888」吉祥豹子號，配合 PMG 66 EPQ 原紙認證。",
+      "sortOrder": 12,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-20.jpg",
+          "photoType": "closeup",
+          "caption": "正面（PMG 66 EPQ J021183888）",
+          "sortOrder": 1
+        },
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/orig/c7-21.jpg",
+          "photoType": "closeup",
+          "caption": "背面（證書 8061933-012）",
+          "sortOrder": 2
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7pmgjapan1yen",
+      "itemNumber": 13,
+      "name": "PMG 65 EPQ 日本銀行兌換銀券 大正武內壹圓（1916年，S/N 547379）",
+      "tagLabel": "日本1Yen PMG65 $280",
+      "category": "外國硬幣紙幣",
+      "priceType": "fixed",
+      "price": 280,
+      "salePrice": null,
+      "priceDisplay": "$280",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 60,
+      "dotY": 85,
+      "boxX": 49,
+      "boxY": 75,
+      "boxW": 25,
+      "boxH": 20,
+      "infoText": "發行機構：日本銀行（Japan, Bank of Japan）\n年份與目錄號：大正五年（ND 1916），Pick# 30c，樹葉水印（Wmk: Leaves），Block 435（Block Number 300 & Higher），號碼 547379。\n面值：壹圓（1 Yen 兌換銀券）\n評級：PMG 65 EPQ（Gem Uncirculated）。\n設計特色：正面右側為日本古代大臣武內宿禰像，印有「日本銀行兌換銀券」字樣。\n收藏重點：百年以上歷史之大正時期日本老紙幣，評達 PMG 65 EPQ 原紙未流通品相。",
+      "sortOrder": 13,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/crops/c7-18-japan-1yen-pmg65.jpg",
+          "photoType": "closeup",
+          "caption": "展櫃原圖高清裁切（PMG 65 EPQ $280）",
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": "cabinet-7",
+      "itemCode": "c7pmgmacaulotus",
+      "itemNumber": 14,
+      "name": "PMG 66 EPQ 2012年中國銀行澳門荷花鈔 壹百圓紀念鈔（MO867555）",
+      "tagLabel": "澳門荷花100 PMG66 $780",
+      "category": "中港澳紀念鈔",
+      "priceType": "fixed",
+      "price": 780,
+      "salePrice": null,
+      "priceDisplay": "$780",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 85,
+      "dotY": 85,
+      "boxX": 73,
+      "boxY": 75,
+      "boxW": 25,
+      "boxH": 20,
+      "infoText": "發行機構：中國銀行澳門分行（Macau, Banco da China）\n年份與目錄號：2012年，Pick# 115，KNB3a-c，慶祝中國銀行成立100周年紀念鈔（俗稱「澳門荷花鈔」）。\n面值與號碼：澳門幣壹百圓（100 Patacas），號碼 MO867555（尾555豹子號，無4無7）。\n評級：PMG 66 EPQ（Gem Uncirculated）。\n設計特色：正面為北京中國銀行總行大廈與「100」字樣，背面為豎版水墨荷花圖案，金黃華麗。\n收藏重點：中銀百年澳門荷花鈔為港澳紀念鈔人氣名品，此枚更帶尾555豹子號及 PMG 66 EPQ 認證。",
+      "sortOrder": 14,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/cabinet-7/crops/c7-19-macau-lotus-100-pmg66.jpg",
+          "photoType": "closeup",
+          "caption": "展櫃原圖高清裁切（PMG 66 EPQ $780）",
+          "sortOrder": 1
+        }
+      ]
+    },
+    {
+      "caseCode": null,
+      "itemCode": "boards",
+      "itemNumber": 1,
+      "name": "龍珠Z悟空大圖畫板（閃版＋白底版）",
+      "tagLabel": "畫板 $130/張",
+      "category": "龍珠卡牌",
+      "priceType": "fixed",
+      "price": 130,
+      "salePrice": null,
+      "priceDisplay": "$130 / 張",
+      "isMerged": false,
+      "isDualPrice": false,
+      "status": "available",
+      "dotX": 50,
+      "dotY": 50,
+      "boxX": null,
+      "boxY": null,
+      "boxW": null,
+      "boxH": null,
+      "infoText": "系列：龍珠Z悟空大圖畫板（閃版＋白底版）\n出處由來：大圖畫板形式嘅收藏品，唔係對戰卡；確實發行來源同年份資料待補／請向店主查詢。\n發行背景：資料待補。同一圖案有閃面版同白底版兩種，係呢件貨嘅特色。\n角色／款式：超級撒亞人悟空半身大圖，一塊彩虹閃面、一塊白底。\n稀有度：資料待補／請向店主查詢，唔好估發行量。\n收藏重點：大圖最怕表面刮痕、邊角撞凹同閃面氧化；閃版同白底版成對收藏，展示效果最好。",
+      "sortOrder": 1,
+      "photos": [
+        {
+          "photoUrl": "https://bb-coin-shop-images-2026.s3.ap-southeast-1.amazonaws.com/virtual-shop/5907/cases/unassigned/boards/item-unassigned-boards-1_5a5bdfde_hq.webp",
+          "photoType": "closeup",
+          "caption": null,
+          "sortOrder": 1
+        }
+      ]
+    }
+  ]
+}

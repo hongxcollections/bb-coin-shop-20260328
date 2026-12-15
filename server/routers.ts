@@ -1589,10 +1589,11 @@ export const appRouter = router({
         maxVideoSeconds: z.number().int().min(1).max(3600).optional(),
         fbRefreshPreviewEnabled: z.number().int().min(0).max(1).optional(),
         allowBroadcastAll: z.number().int().min(0).max(1).optional(),
+        virtualShopEnabled: z.number().int().min(0).max(1).optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         if (ctx.user.role !== 'admin') throw new TRPCError({ code: 'FORBIDDEN' });
-        const { userId, memberLevel, isBanned, monthlyVideoQuota, maxVideoSeconds, fbRefreshPreviewEnabled, allowBroadcastAll, ...profileData } = input;
+        const { userId, memberLevel, isBanned, monthlyVideoQuota, maxVideoSeconds, fbRefreshPreviewEnabled, allowBroadcastAll, virtualShopEnabled, ...profileData } = input;
         const userUpdate: { name?: string; email?: string; phone?: string; isBanned?: number; monthlyVideoQuota?: number; maxVideoSeconds?: number } = { ...profileData };
         if (isBanned !== undefined) userUpdate.isBanned = isBanned;
         if (monthlyVideoQuota !== undefined) userUpdate.monthlyVideoQuota = monthlyVideoQuota;
@@ -1612,6 +1613,10 @@ export const appRouter = router({
         if (allowBroadcastAll !== undefined) {
           const ok = await adminSetMerchantBroadcastAll(userId, allowBroadcastAll);
           if (!ok) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: '更新全站廣播設定失敗' });
+        }
+        if (virtualShopEnabled !== undefined) {
+          const { adminSetMerchantVirtualShopEnabled } = await import('./virtualShop');
+          await adminSetMerchantVirtualShopEnabled(userId, virtualShopEnabled);
         }
         return { success: true };
       }),
@@ -15583,6 +15588,217 @@ EXAMPLE OUTPUT (exact format):
         return disconnectCardFbPage(input.mode === 'admin' ? 0 : ctx.user.id);
       }),
   }); })(),
+
+  // ─── 虛擬商店（Virtual Shop）──────────────────────────────────────────────
+  virtualShop: router({
+    getShopStatusByMerchant: publicProcedure
+      .input(z.object({ merchantUserId: z.number().int().positive() }))
+      .query(async ({ input }) => {
+        const { getVirtualShopStatusForMerchant } = await import('./virtualShop');
+        return getVirtualShopStatusForMerchant(input.merchantUserId);
+      }),
+
+    listAccessibleShops: protectedProcedure.query(async ({ ctx }) => {
+      const { listAccessibleVirtualShops } = await import('./virtualShop');
+      return listAccessibleVirtualShops({
+        id: ctx.user.id,
+        role: ctx.user.role,
+        memberLevel: (ctx.user as any).memberLevel ?? 'bronze',
+      });
+    }),
+
+    getShopData: protectedProcedure
+      .input(z.object({ merchantUserId: z.number().int().positive().optional() }).optional())
+      .query(async ({ input, ctx }) => {
+        const { getVirtualShopFullData } = await import('./virtualShop');
+        const res = await getVirtualShopFullData({
+          merchantUserId: input?.merchantUserId,
+          user: {
+            id: ctx.user.id,
+            role: ctx.user.role,
+            memberLevel: (ctx.user as any).memberLevel ?? 'bronze',
+          },
+          lightweight: true,
+        });
+        if (!res.ok) {
+          throw new TRPCError({
+            code: res.code === 'FORBIDDEN' ? 'FORBIDDEN' : 'NOT_FOUND',
+            message: res.message,
+          });
+        }
+        return { shop: res.shop, cases: res.cases, unassignedItems: res.unassignedItems };
+      }),
+
+    getCaseItemDetails: protectedProcedure
+      .input(z.object({ caseId: z.number().int().positive() }))
+      .query(async ({ input, ctx }) => {
+        const { getVirtualShopCaseDetails } = await import('./virtualShop');
+        const res = await getVirtualShopCaseDetails({
+          caseId: input.caseId,
+          user: {
+            id: ctx.user.id,
+            role: ctx.user.role,
+            memberLevel: (ctx.user as any).memberLevel ?? 'bronze',
+          },
+        });
+        if (!res.ok) {
+          throw new TRPCError({
+            code: res.code === 'FORBIDDEN' ? 'FORBIDDEN' : 'NOT_FOUND',
+            message: res.message,
+          });
+        }
+        return res.details;
+      }),
+
+    getItemDetail: protectedProcedure
+      .input(z.object({ itemId: z.number().int().positive() }))
+      .query(async ({ input, ctx }) => {
+        const { getVirtualShopItemDetail } = await import('./virtualShop');
+        const res = await getVirtualShopItemDetail({
+          itemId: input.itemId,
+          user: {
+            id: ctx.user.id,
+            role: ctx.user.role,
+            memberLevel: (ctx.user as any).memberLevel ?? 'bronze',
+          },
+        });
+        if (!res.ok) {
+          throw new TRPCError({
+            code: res.code === 'FORBIDDEN' ? 'FORBIDDEN' : 'NOT_FOUND',
+            message: res.message,
+          });
+        }
+        return res.detail;
+      }),
+
+    adminListShops: adminProcedure.query(async () => {
+      const { listAllVirtualShops } = await import('./virtualShop');
+      return listAllVirtualShops();
+    }),
+
+    adminSetMerchantShop: adminProcedure
+      .input(z.object({
+        merchantUserId: z.number().int().positive(),
+        enabled: z.boolean(),
+        accessMode: z.enum(['all_members', 'whitelist', 'min_level']).optional(),
+        minMemberLevel: z.enum(['bronze', 'silver', 'gold', 'vip']).nullable().optional(),
+        allowedUserIds: z.array(z.number().int().positive()).optional(),
+        whatsapp: z.string().max(40).nullable().optional(),
+        messengerUrl: z.string().max(500).nullable().optional(),
+        introVideoUrl: z.string().max(500).nullable().optional(),
+        introPosterUrl: z.string().max(500).nullable().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { adminSetMerchantVirtualShopEnabled } = await import('./virtualShop');
+        await adminSetMerchantVirtualShopEnabled(input.merchantUserId, input.enabled, {
+          accessMode: input.accessMode,
+          minMemberLevel: input.minMemberLevel,
+          allowedUserIds: input.allowedUserIds,
+          whatsapp: input.whatsapp,
+          messengerUrl: input.messengerUrl,
+          introVideoUrl: input.introVideoUrl,
+          introPosterUrl: input.introPosterUrl,
+        });
+        return { success: true };
+      }),
+
+    adminUpdateItem: adminProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        name: z.string().min(1).max(255).optional(),
+        category: z.string().min(1).max(64).optional(),
+        priceType: z.enum(['fixed', 'sale', 'inquire', 'dual']).optional(),
+        price: z.number().nonnegative().nullable().optional(),
+        salePrice: z.number().nonnegative().nullable().optional(),
+        priceDisplay: z.string().max(120).nullable().optional(),
+        isMerged: z.boolean().optional(),
+        isDualPrice: z.boolean().optional(),
+        status: z.enum(['available', 'reserved', 'sold']).optional(),
+        dotX: z.number().min(0).max(100).optional(),
+        dotY: z.number().min(0).max(100).optional(),
+        boxX: z.number().min(0).max(100).nullable().optional(),
+        boxY: z.number().min(0).max(100).nullable().optional(),
+        boxW: z.number().min(0).max(100).nullable().optional(),
+        boxH: z.number().min(0).max(100).nullable().optional(),
+        infoText: z.string().max(4000).nullable().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { itemId, ...patch } = input;
+        const { adminUpdateVirtualShopItem } = await import('./virtualShop');
+        const res = await adminUpdateVirtualShopItem(itemId, patch);
+        if (!res.ok) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: res.error });
+        }
+        return res;
+      }),
+
+    uploadItemPhoto: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        base64Data: z.string().min(1),
+        mimeType: z.string().min(1).max(64),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { uploadVirtualShopItemPhoto } = await import('./virtualShop');
+        const res = await uploadVirtualShopItemPhoto({
+          itemId: input.itemId,
+          base64Data: input.base64Data,
+          mimeType: input.mimeType,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { photoUrl: res.photoUrl, bytes: res.bytes };
+      }),
+
+    saveItemPhotos: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        photos: z.array(z.object({
+          id: z.number().int().positive().nullable().optional(),
+          photoUrl: z.string().min(1).max(500),
+          photoType: z.enum(['merged', 'closeup']).optional(),
+          caption: z.string().max(200).nullable().optional(),
+        })).max(30),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { saveVirtualShopItemPhotos } = await import('./virtualShop');
+        const res = await saveVirtualShopItemPhotos({
+          itemId: input.itemId,
+          photos: input.photos,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { photos: res.photos, caseId: res.caseId };
+      }),
+
+    merchantUpdateItem: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        status: z.enum(['available', 'reserved', 'sold']).optional(),
+        priceType: z.enum(['fixed', 'sale', 'inquire']).optional(),
+        price: z.number().nonnegative().nullable().optional(),
+        salePrice: z.number().nonnegative().nullable().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { merchantUpdateVirtualShopItem } = await import('./virtualShop');
+        const res = await merchantUpdateVirtualShopItem({
+          itemId: input.itemId,
+          status: input.status,
+          priceType: input.priceType,
+          price: input.price,
+          salePrice: input.salePrice,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { item: res.item };
+      }),
+  }),
 });
 export type AppRouter = typeof appRouter;
 

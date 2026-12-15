@@ -3200,6 +3200,7 @@ export async function getAllUsersExtended() {
         merchantAppStatus: sql<string | null>`(SELECT status FROM merchantApplications WHERE userId = ${users.id} ORDER BY createdAt DESC LIMIT 1)`,
         fbRefreshPreviewEnabled: sql<number>`COALESCE((SELECT fbRefreshPreviewEnabled FROM merchant_settings WHERE userId = ${users.id} LIMIT 1), 0)`,
         allowBroadcastAll: sql<number>`COALESCE((SELECT allowBroadcastAll FROM merchant_settings WHERE userId = ${users.id} LIMIT 1), 0)`,
+        virtualShopEnabled: sql<number>`COALESCE((SELECT enabled FROM virtual_shops WHERE merchantUserId = ${users.id} LIMIT 1), 0)`,
       })
       .from(users)
       .leftJoin(sellerDeposits, eq(sellerDeposits.userId, users.id))

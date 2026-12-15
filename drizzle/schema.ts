@@ -920,3 +920,71 @@ export const articles = mysqlTable("articles", {
 });
 export type Article = typeof articles.$inferSelect;
 export type InsertArticle = typeof articles.$inferInsert;
+
+// ─── Virtual Shop (商戶虛擬商店) ─────────────────────────────────────────────
+export const virtualShops = mysqlTable("virtual_shops", {
+  id: int("id").autoincrement().primaryKey(),
+  merchantUserId: int("merchantUserId").notNull().unique(),
+  shopName: varchar("shopName", { length: 120 }).notNull(),
+  enabled: int("enabled").default(0).notNull(),
+  accessMode: mysqlEnum("accessMode", ["all_members", "whitelist", "min_level"]).default("all_members").notNull(),
+  minMemberLevel: varchar("minMemberLevel", { length: 20 }),
+  allowedUserIdsJson: text("allowedUserIdsJson"),
+  introVideoUrl: varchar("introVideoUrl", { length: 500 }),
+  introPosterUrl: varchar("introPosterUrl", { length: 500 }),
+  whatsapp: varchar("whatsapp", { length: 40 }),
+  messengerUrl: varchar("messengerUrl", { length: 500 }),
+  stockNotice: varchar("stockNotice", { length: 300 }).default("所有貨品以店內存貨為準，來店前請先網上查詢確認。").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const virtualShopCases = mysqlTable("virtual_shop_cases", {
+  id: int("id").autoincrement().primaryKey(),
+  shopId: int("shopId").notNull(),
+  caseCode: varchar("caseCode", { length: 64 }).notNull(),
+  title: varchar("title", { length: 160 }).notNull(),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  wideImageUrl: varchar("wideImageUrl", { length: 500 }).notNull(),
+  wideImageWidth: int("wideImageWidth"),
+  wideImageHeight: int("wideImageHeight"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const virtualShopItems = mysqlTable("virtual_shop_items", {
+  id: int("id").autoincrement().primaryKey(),
+  shopId: int("shopId").notNull(),
+  caseId: int("caseId").notNull(),
+  itemCode: varchar("itemCode", { length: 64 }).notNull(),
+  itemNumber: int("itemNumber").default(1).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  category: varchar("category", { length: 64 }).default("現代幣").notNull(),
+  priceType: mysqlEnum("priceType", ["fixed", "sale", "inquire", "dual"]).default("inquire").notNull(),
+  price: decimal("price", { precision: 12, scale: 2 }),
+  salePrice: decimal("salePrice", { precision: 12, scale: 2 }),
+  priceDisplay: varchar("priceDisplay", { length: 120 }),
+  isMerged: int("isMerged").default(0).notNull(),
+  isDualPrice: int("isDualPrice").default(0).notNull(),
+  status: mysqlEnum("status", ["available", "reserved", "sold"]).default("available").notNull(),
+  dotX: decimal("dotX", { precision: 6, scale: 3 }).default("50.000").notNull(),
+  dotY: decimal("dotY", { precision: 6, scale: 3 }).default("50.000").notNull(),
+  boxX: decimal("boxX", { precision: 6, scale: 3 }),
+  boxY: decimal("boxY", { precision: 6, scale: 3 }),
+  boxW: decimal("boxW", { precision: 6, scale: 3 }),
+  boxH: decimal("boxH", { precision: 6, scale: 3 }),
+  infoText: text("infoText"),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const virtualShopItemPhotos = mysqlTable("virtual_shop_item_photos", {
+  id: int("id").autoincrement().primaryKey(),
+  itemId: int("itemId").notNull(),
+  photoUrl: varchar("photoUrl", { length: 500 }).notNull(),
+  photoType: mysqlEnum("photoType", ["merged", "closeup"]).default("closeup").notNull(),
+  caption: varchar("caption", { length: 200 }),
+  sortOrder: int("sortOrder").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
