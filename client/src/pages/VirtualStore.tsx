@@ -2710,7 +2710,13 @@ export default function VirtualStore() {
                 {/* 展櫃闊相（支援兩隻手指放大＋細粉紅編號圓點＋點擊標籤後粉紅框與箭咀） */}
                 <div
                   className="relative w-full bg-slate-900 overflow-hidden select-none"
-                  style={{ touchAction: caseZoomScale > 1.05 ? "none" : "pan-y" }}
+                  style={{
+                    touchAction: caseZoomScale > 1.05 ? "none" : "pan-y",
+                    aspectRatio:
+                      currentCase.wideImageWidth && currentCase.wideImageHeight
+                        ? `${currentCase.wideImageWidth} / ${currentCase.wideImageHeight}`
+                        : "4 / 3",
+                  }}
                   onClick={() => setHighlightedItemId(null)}
                 >
                   <div
