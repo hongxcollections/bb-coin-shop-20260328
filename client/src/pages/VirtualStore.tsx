@@ -1896,6 +1896,8 @@ export default function VirtualStore() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const showcaseSectionRef = useRef<HTMLDivElement>(null);
+  const caseTabsRef = useRef<HTMLDivElement>(null);
+  const caseTabBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // Horizontal swipe & two-finger pinch-to-zoom state for cabinet wide photo
   const swipeStartX = useRef<number | null>(null);
@@ -1962,7 +1964,15 @@ export default function VirtualStore() {
     setHighlightedItemId(null);
     setCaseZoomScale(1);
     setCaseZoomTranslate({ x: 0, y: 0 });
-  }, [caseIdx]);
+    const container = caseTabsRef.current;
+    const tabEl = caseTabBtnRefs.current[caseIdx];
+    if (container && tabEl) {
+      const targetLeft = tabEl.offsetLeft - (container.clientWidth - tabEl.offsetWidth) / 2;
+      const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+      const clampedLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+      container.scrollTo({ left: clampedLeft, behavior: "smooth" });
+    }
+  }, [caseIdx, cases.length]);
 
   const cabinetItems = useMemo(() => cases.flatMap((c) => c.items), [cases]);
   const allItems = useMemo(() => [...cabinetItems, ...unassignedItems], [cabinetItems, unassignedItems]);
@@ -2646,12 +2656,19 @@ export default function VirtualStore() {
             </div>
           ) : currentCase ? (
             <div className="space-y-3">
-              {/* 展櫃快速切換 Tabs（橫向捲動） */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {/* 展櫃快速切換 Tabs（橫向捲動，切換展櫃時自動置中不影響整頁垂直位置） */}
+              <div
+                ref={caseTabsRef}
+                className="relative flex items-center gap-1.5 overflow-x-auto pb-0.5"
+              >
                 {cases.map((c, idx) => (
                   <button
                     key={c.id}
+                    ref={(el) => {
+                      caseTabBtnRefs.current[idx] = el;
+                    }}
                     type="button"
+                    aria-current={idx === caseIdx ? "true" : undefined}
                     onClick={() => setCaseIdx(idx)}
                     className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition-colors cursor-pointer ${
                       idx === caseIdx
