@@ -974,6 +974,7 @@ export const virtualShopItems = mysqlTable("virtual_shop_items", {
   boxW: decimal("boxW", { precision: 6, scale: 3 }),
   boxH: decimal("boxH", { precision: 6, scale: 3 }),
   infoText: text("infoText"),
+  privateNote: text("privateNote"),
   sortOrder: int("sortOrder").default(0).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),

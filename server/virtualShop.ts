@@ -160,6 +160,7 @@ export async function ensureVirtualShopTables(): Promise<void> {
       boxW DECIMAL(6,3) NULL,
       boxH DECIMAL(6,3) NULL,
       infoText TEXT NULL,
+      privateNote TEXT NULL,
       sortOrder INT NOT NULL DEFAULT 0,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -178,6 +179,9 @@ export async function ensureVirtualShopTables(): Promise<void> {
   } catch { /* ignore if index already exists */ }
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN tagLabel VARCHAR(120) NULL AFTER name`);
+  } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN privateNote TEXT NULL AFTER infoText`);
   } catch { /* ignore if column already exists */ }
 
   await pool.execute(`
@@ -2092,6 +2096,92 @@ export async function merchantUpdateVirtualShopItem(params: {
       tagLabel: nextTagLabel,
       isDualPrice: nextIsDualPrice,
     },
+  };
+}
+
+/**
+ * 讀取虛擬商店單件貨品的「私人備註」。
+ * 僅限該貨品所屬商戶本人（shop.merchantUserId）或超級管理員（role === "admin"），
+ * 其他用戶一律回傳 FORBIDDEN，且永不進入公開快取或公開 API。
+ */
+export async function getVirtualShopItemPrivateNote(params: {
+  itemId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; itemId: number; privateNote: string | null }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message:
+        auth.code === "FORBIDDEN"
+          ? "你沒有權限查看此貨品的私人備註"
+          : auth.message,
+    };
+  }
+
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT privateNote FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [auth.itemId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該虛擬商店貨品" };
+  }
+  const raw = row.privateNote != null ? String(row.privateNote) : null;
+  return {
+    ok: true,
+    itemId: auth.itemId,
+    privateNote: raw && raw.length > 0 ? raw : null,
+  };
+}
+
+/**
+ * 儲存／修改／清空虛擬商店單件貨品的「私人備註」。
+ * 僅限該貨品所屬商戶本人或超級管理員；不影響貨品狀態、售價或相片。
+ */
+export async function updateVirtualShopItemPrivateNote(params: {
+  itemId: number;
+  privateNote: string | null;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; itemId: number; privateNote: string | null }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message:
+        auth.code === "FORBIDDEN"
+          ? "你沒有權限編輯此貨品的私人備註"
+          : auth.message,
+    };
+  }
+
+  let normalized: string | null = null;
+  if (params.privateNote != null) {
+    const str = String(params.privateNote);
+    if (str.trim().length > 0) {
+      normalized = str.slice(0, 4000);
+    }
+  }
+
+  const pool = await getRawPool();
+  await pool.execute(
+    `UPDATE virtual_shop_items SET privateNote = ? WHERE id = ?`,
+    [normalized, auth.itemId]
+  );
+
+  return {
+    ok: true,
+    itemId: auth.itemId,
+    privateNote: normalized,
   };
 }
 

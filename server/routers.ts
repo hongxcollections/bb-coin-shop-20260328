@@ -15927,6 +15927,40 @@ EXAMPLE OUTPUT (exact format):
         }
         return { item: res.item };
       }),
+
+    getItemPrivateNote: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+      }))
+      .query(async ({ input, ctx }) => {
+        const { getVirtualShopItemPrivateNote } = await import('./virtualShop');
+        const res = await getVirtualShopItemPrivateNote({
+          itemId: input.itemId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { itemId: res.itemId, privateNote: res.privateNote };
+      }),
+
+    saveItemPrivateNote: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        privateNote: z.string().max(4000).nullable(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { updateVirtualShopItemPrivateNote } = await import('./virtualShop');
+        const res = await updateVirtualShopItemPrivateNote({
+          itemId: input.itemId,
+          privateNote: input.privateNote,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { itemId: res.itemId, privateNote: res.privateNote };
+      }),
   }),
 });
 export type AppRouter = typeof appRouter;

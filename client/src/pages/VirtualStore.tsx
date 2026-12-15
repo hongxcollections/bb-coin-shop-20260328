@@ -679,9 +679,25 @@ function PhotoManagerSheet({
   const [photosTouched, setPhotosTouched] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
 
+  // 私人備註 state（僅商戶本人／超級管理員可見）
+  const trpcUtils = trpc.useUtils();
+  const privateNoteQuery = trpc.virtualShop.getItemPrivateNote.useQuery(
+    { itemId: item.id },
+    { staleTime: 30_000 }
+  );
+  const [noteDraft, setNoteDraft] = useState<string>("");
+  const [noteTouched, setNoteTouched] = useState(false);
+
+  useEffect(() => {
+    if (!noteTouched && privateNoteQuery.data !== undefined) {
+      setNoteDraft(privateNoteQuery.data.privateNote ?? "");
+    }
+  }, [privateNoteQuery.data, noteTouched]);
+
   const uploadMutation = trpc.virtualShop.uploadItemPhoto.useMutation();
   const savePhotosMutation = trpc.virtualShop.saveItemPhotos.useMutation();
   const updateItemMutation = trpc.virtualShop.merchantUpdateItem.useMutation();
+  const savePrivateNoteMutation = trpc.virtualShop.saveItemPrivateNote.useMutation();
 
   const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
@@ -846,6 +862,17 @@ function PhotoManagerSheet({
         freshPhotos = res.photos;
       }
 
+      if (noteTouched) {
+        const noteRes = await savePrivateNoteMutation.mutateAsync({
+          itemId: item.id,
+          privateNote: noteDraft.trim().length > 0 ? noteDraft : null,
+        });
+        trpcUtils.virtualShop.getItemPrivateNote.setData(
+          { itemId: item.id },
+          { itemId: item.id, privateNote: noteRes.privateNote }
+        );
+      }
+
       toast.success("貨品設定已儲存並即時更新", {
         className: "bb-toast-success",
         duration: 3000,
@@ -861,7 +888,10 @@ function PhotoManagerSheet({
   };
 
   const isBusy =
-    Boolean(uploadProgress) || savePhotosMutation.isPending || updateItemMutation.isPending;
+    Boolean(uploadProgress) ||
+    savePhotosMutation.isPending ||
+    updateItemMutation.isPending ||
+    savePrivateNoteMutation.isPending;
 
   return (
     <div
@@ -1043,7 +1073,47 @@ function PhotoManagerSheet({
             )}
           </div>
 
-          {/* 3. 相片管理 */}
+          {/* 3. 私人備註（僅商戶本人及超級管理員可見，絕不公開） */}
+          <div className="space-y-2 pt-3 border-t border-gray-100">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-amber-600" />
+                私人備註（僅商戶本人及管理員可見）
+              </p>
+              {noteDraft.length > 0 && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setNoteDraft("");
+                    setNoteTouched(true);
+                  }}
+                  className="text-[11px] font-semibold text-gray-500 hover:text-red-600 px-2 py-0.5 rounded bg-gray-100 cursor-pointer"
+                >
+                  清空
+                </button>
+              )}
+            </div>
+            <textarea
+              rows={3}
+              maxLength={4000}
+              disabled={isBusy || privateNoteQuery.isLoading}
+              value={noteDraft}
+              onChange={(e) => {
+                setNoteDraft(e.target.value);
+                setNoteTouched(true);
+              }}
+              placeholder="輸入私人備註（如來貨成本、底價、存倉位置等，客人及其他用戶絕看不到）..."
+              className="w-full px-3 py-2 text-sm text-slate-900 outline-none resize-y leading-relaxed"
+              style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+            />
+            <p className="text-[11px] text-slate-400 flex items-center justify-between">
+              <span>不公開，不會出現在搜尋結果、查詢清單或任何公開頁面</span>
+              <span>{noteDraft.length} / 4000</span>
+            </p>
+          </div>
+
+          {/* 4. 相片管理 */}
           <div className="space-y-2.5 pt-3 border-t border-gray-100">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
@@ -1194,7 +1264,9 @@ function PhotoManagerSheet({
             onClick={handleSave}
             className="py-2.5 rounded-xl bg-[#D81B60] hover:bg-[#C2185B] text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 cursor-pointer"
           >
-            {savePhotosMutation.isPending || updateItemMutation.isPending ? (
+            {savePhotosMutation.isPending ||
+            updateItemMutation.isPending ||
+            savePrivateNoteMutation.isPending ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
                 儲存中...
@@ -1288,13 +1360,59 @@ function ItemDetailSheet({
   const dragStartY = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // 私人備註（只限該商戶本人與超級管理員查詢及編輯，訪客與其他會員絕不呼叫及不渲染）
+  const trpcUtils = trpc.useUtils();
+  const privateNoteQuery = trpc.virtualShop.getItemPrivateNote.useQuery(
+    { itemId: item.id },
+    { enabled: canManagePhotos, staleTime: 30_000 }
+  );
+  const savePrivateNoteMutation = trpc.virtualShop.saveItemPrivateNote.useMutation();
+  const [noteDraft, setNoteDraft] = useState<string>("");
+  const [noteDirty, setNoteDirty] = useState(false);
+
   useEffect(() => {
     setLocalPhotos(null);
     setPhotoManagerOpen(false);
     setActivePhotoIdx(0);
     setInfoOpen(false);
     setDragY(0);
+    setNoteDraft("");
+    setNoteDirty(false);
   }, [item.id]);
+
+  useEffect(() => {
+    if (!canManagePhotos) return;
+    if (!noteDirty && privateNoteQuery.data !== undefined) {
+      setNoteDraft(privateNoteQuery.data.privateNote ?? "");
+    }
+  }, [canManagePhotos, privateNoteQuery.data, noteDirty]);
+
+  const handleSavePrivateNote = async (overrideValue?: string | null) => {
+    if (!canManagePhotos || savePrivateNoteMutation.isPending) return;
+    const raw = overrideValue !== undefined ? overrideValue : noteDraft;
+    const normalized = raw != null && raw.trim().length > 0 ? raw : null;
+    try {
+      const res = await savePrivateNoteMutation.mutateAsync({
+        itemId: item.id,
+        privateNote: normalized,
+      });
+      trpcUtils.virtualShop.getItemPrivateNote.setData(
+        { itemId: item.id },
+        { itemId: item.id, privateNote: res.privateNote }
+      );
+      setNoteDraft(res.privateNote ?? "");
+      setNoteDirty(false);
+      toast.success(res.privateNote ? "私人備註已儲存" : "私人備註已清空", {
+        className: "bb-toast-success",
+        duration: 2800,
+      });
+    } catch (err: any) {
+      toast.error(err?.message || "儲存私人備註失敗，請稍後再試", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
 
   useEffect(() => {
     if (activePhotoIdx >= orderedPhotos.length && orderedPhotos.length > 0) {
@@ -1566,6 +1684,80 @@ function ItemDetailSheet({
                 </span>
               )}
             </div>
+
+            {/* 私人備註區（僅貨品所屬商戶本人與超級管理員可見及編輯，絕不公開） */}
+            {canManagePhotos && (
+              <div
+                data-testid="virtual-shop-private-note"
+                className="rounded-xl bg-amber-50/70 border border-amber-200/90 px-3.5 py-3 space-y-2"
+                onTouchStart={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5">
+                    <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                    <span className="text-xs font-bold text-amber-900">私人備註</span>
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-semibold">
+                      不公開・僅店主可見
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-amber-700/80">
+                    {noteDraft.length} / 4000
+                  </span>
+                </div>
+                <textarea
+                  aria-label="私人備註"
+                  rows={3}
+                  maxLength={4000}
+                  disabled={privateNoteQuery.isLoading || savePrivateNoteMutation.isPending}
+                  value={noteDraft}
+                  onChange={(e) => {
+                    setNoteDraft(e.target.value);
+                    setNoteDirty(true);
+                  }}
+                  placeholder={
+                    privateNoteQuery.isLoading
+                      ? "載入私人備註中..."
+                      : "記錄來貨價、底價、保管位置等只供自己查閱的備註（客人絕不會見到）..."
+                  }
+                  className="w-full px-3 py-2 text-sm text-slate-900 outline-none resize-y leading-relaxed"
+                  style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+                />
+                <div className="flex items-center justify-end gap-2">
+                  {(noteDraft.length > 0 || Boolean(privateNoteQuery.data?.privateNote)) && (
+                    <button
+                      type="button"
+                      disabled={savePrivateNoteMutation.isPending}
+                      onClick={() => void handleSavePrivateNote(null)}
+                      className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 hover:bg-amber-100/60 text-xs font-bold disabled:opacity-50 cursor-pointer active:scale-95 transition-transform"
+                    >
+                      清空備註
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={
+                      privateNoteQuery.isLoading ||
+                      savePrivateNoteMutation.isPending ||
+                      !noteDirty
+                    }
+                    onClick={() => void handleSavePrivateNote()}
+                    className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#D81B60] hover:bg-[#C2185B] text-white text-xs font-bold shadow-sm disabled:opacity-45 cursor-pointer active:scale-95 transition-transform"
+                  >
+                    {savePrivateNoteMutation.isPending ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        儲存中...
+                      </>
+                    ) : (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        儲存備註
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* 操作按鈕：加入查詢清單 + 聯繫落單（WhatsApp / Messenger） */}
             <div className="space-y-2 pt-1">

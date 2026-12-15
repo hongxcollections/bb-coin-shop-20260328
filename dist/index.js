@@ -884,6 +884,7 @@ var init_schema = __esm({
       boxW: decimal("boxW", { precision: 6, scale: 3 }),
       boxH: decimal("boxH", { precision: 6, scale: 3 }),
       infoText: text("infoText"),
+      privateNote: text("privateNote"),
       sortOrder: int("sortOrder").default(0).notNull(),
       createdAt: timestamp("createdAt").defaultNow().notNull(),
       updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull()
@@ -13419,6 +13420,7 @@ __export(virtualShop_exports, {
   getVirtualShopFullDataForGuest: () => getVirtualShopFullDataForGuest,
   getVirtualShopItemDetail: () => getVirtualShopItemDetail,
   getVirtualShopItemDetailForGuest: () => getVirtualShopItemDetailForGuest,
+  getVirtualShopItemPrivateNote: () => getVirtualShopItemPrivateNote,
   getVirtualShopStatusForMerchant: () => getVirtualShopStatusForMerchant,
   importVirtualShopPackage: () => importVirtualShopPackage,
   invalidateVirtualShopCache: () => invalidateVirtualShopCache,
@@ -13429,6 +13431,7 @@ __export(virtualShop_exports, {
   revokeVirtualShopGuestLink: () => revokeVirtualShopGuestLink,
   saveVirtualShopItemPhotos: () => saveVirtualShopItemPhotos,
   toVirtualShopCdnUrl: () => toVirtualShopCdnUrl,
+  updateVirtualShopItemPrivateNote: () => updateVirtualShopItemPrivateNote,
   uploadVirtualShopItemPhoto: () => uploadVirtualShopItemPhoto,
   verifyAndBindGuestLink: () => verifyAndBindGuestLink
 });
@@ -13496,6 +13499,7 @@ async function ensureVirtualShopTables() {
       boxW DECIMAL(6,3) NULL,
       boxH DECIMAL(6,3) NULL,
       infoText TEXT NULL,
+      privateNote TEXT NULL,
       sortOrder INT NOT NULL DEFAULT 0,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -13514,6 +13518,10 @@ async function ensureVirtualShopTables() {
   }
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN tagLabel VARCHAR(120) NULL AFTER name`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN privateNote TEXT NULL AFTER infoText`);
   } catch {
   }
   await pool.execute(`
@@ -14991,6 +14999,58 @@ async function merchantUpdateVirtualShopItem(params) {
       tagLabel: nextTagLabel,
       isDualPrice: nextIsDualPrice
     }
+  };
+}
+async function getVirtualShopItemPrivateNote(params) {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message: auth.code === "FORBIDDEN" ? "\u4F60\u6C92\u6709\u6B0A\u9650\u67E5\u770B\u6B64\u8CA8\u54C1\u7684\u79C1\u4EBA\u5099\u8A3B" : auth.message
+    };
+  }
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT privateNote FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [auth.itemId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u865B\u64EC\u5546\u5E97\u8CA8\u54C1" };
+  }
+  const raw = row.privateNote != null ? String(row.privateNote) : null;
+  return {
+    ok: true,
+    itemId: auth.itemId,
+    privateNote: raw && raw.length > 0 ? raw : null
+  };
+}
+async function updateVirtualShopItemPrivateNote(params) {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message: auth.code === "FORBIDDEN" ? "\u4F60\u6C92\u6709\u6B0A\u9650\u7DE8\u8F2F\u6B64\u8CA8\u54C1\u7684\u79C1\u4EBA\u5099\u8A3B" : auth.message
+    };
+  }
+  let normalized = null;
+  if (params.privateNote != null) {
+    const str = String(params.privateNote);
+    if (str.trim().length > 0) {
+      normalized = str.slice(0, 4e3);
+    }
+  }
+  const pool = await getRawPool();
+  await pool.execute(
+    `UPDATE virtual_shop_items SET privateNote = ? WHERE id = ?`,
+    [normalized, auth.itemId]
+  );
+  return {
+    ok: true,
+    itemId: auth.itemId,
+    privateNote: normalized
   };
 }
 function parseCookieHeaderValue(cookieHeader, name) {
@@ -30995,6 +31055,34 @@ EXAMPLE OUTPUT (exact format):
         throw new TRPCError3({ code: res.code, message: res.message });
       }
       return { item: res.item };
+    }),
+    getItemPrivateNote: protectedProcedure.input(z2.object({
+      itemId: z2.number().int().positive()
+    })).query(async ({ input, ctx }) => {
+      const { getVirtualShopItemPrivateNote: getVirtualShopItemPrivateNote2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await getVirtualShopItemPrivateNote2({
+        itemId: input.itemId,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { itemId: res.itemId, privateNote: res.privateNote };
+    }),
+    saveItemPrivateNote: protectedProcedure.input(z2.object({
+      itemId: z2.number().int().positive(),
+      privateNote: z2.string().max(4e3).nullable()
+    })).mutation(async ({ input, ctx }) => {
+      const { updateVirtualShopItemPrivateNote: updateVirtualShopItemPrivateNote2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await updateVirtualShopItemPrivateNote2({
+        itemId: input.itemId,
+        privateNote: input.privateNote,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { itemId: res.itemId, privateNote: res.privateNote };
     })
   })
 });
