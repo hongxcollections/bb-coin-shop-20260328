@@ -1558,12 +1558,14 @@ export function VirtualShopItemShareMenu({
   const [copied, setCopied] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const [dragY, setDragY] = useState(0);
+  const dragYRef = useRef(0);
   const dragStartY = useRef<number | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
 
   const setMenuOpen = useCallback(
     (next: boolean) => {
       setOpen(next);
+      dragYRef.current = 0;
       setDragY(0);
       dragStartY.current = null;
       onOpenChange?.(next);
@@ -1762,18 +1764,23 @@ export function VirtualShopItemShareMenu({
     e.stopPropagation();
     if (e.touches.length !== 1) return;
     dragStartY.current = e.touches[0].clientY;
+    dragYRef.current = 0;
   };
   const handleTouchMove = (e: React.TouchEvent) => {
     e.stopPropagation();
     if (dragStartY.current === null || e.touches.length !== 1) return;
     const dy = e.touches[0].clientY - dragStartY.current;
-    if (dy > 0) setDragY(dy);
+    if (dy > 0) {
+      dragYRef.current = dy;
+      setDragY(dy);
+    }
   };
   const handleTouchEnd = (e: React.TouchEvent) => {
     e.stopPropagation();
-    if (dragY > 55) {
+    if (dragYRef.current > 55) {
       setMenuOpen(false);
     } else {
+      dragYRef.current = 0;
       setDragY(0);
     }
     dragStartY.current = null;
