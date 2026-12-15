@@ -554,7 +554,7 @@ let _vsPrevStyles: {
   bodyWidth: string;
 } | null = null;
 
-function useBodyScrollLock(locked: boolean): void {
+export function useBodyScrollLock(locked: boolean): void {
   useEffect(() => {
     if (!locked) return;
     if (_vsScrollLockCount === 0) {

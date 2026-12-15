@@ -1,6 +1,7 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useConfirm } from "@/components/ui/confirm-provider";
+import { useBodyScrollLock } from "@/pages/VirtualStore";
 import { toast } from "sonner";
 import {
   Link2,
@@ -90,8 +91,34 @@ interface Props {
 }
 
 export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }: Props) {
+  useBodyScrollLock(true);
   const confirm = useConfirm();
   const trpcUtils = trpc.useUtils();
+
+  const [dragY, setDragY] = useState(0);
+  const dragStartY = useRef<number | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    const atTop = !scrollRef.current || scrollRef.current.scrollTop <= 2;
+    dragStartY.current = atTop ? e.touches[0].clientY : null;
+  };
+  const handleHandleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    e.stopPropagation();
+    dragStartY.current = e.touches[0].clientY;
+  };
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (dragStartY.current === null || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - dragStartY.current;
+    if (dy > 0) setDragY(dy);
+  };
+  const handleTouchEnd = () => {
+    if (dragY > 85) onClose();
+    else setDragY(0);
+    dragStartY.current = null;
+  };
 
   // 預設揀 24 小時；數字輸入用 string-backed state
   const [mode, setMode] = useState<"preset" | "custom">("preset");
@@ -259,23 +286,34 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
   }, [mode, presetHours, customHoursStr]);
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-end" onClick={onClose}>
+    <div className="fixed inset-0 z-[9999] flex items-end overscroll-none" onClick={onClose}>
       {/* 背景遮罩 — 獨立 absolute 層 */}
-      <div className="absolute inset-0 bg-black/50" />
+      <div className="absolute inset-0 bg-black/55 touch-none" />
 
       {/* Sheet 主體 — relative z-10，無 paddingLeft/Right */}
       <div
-        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden"
-        style={{ maxHeight: "86vh" }}
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{
+          maxHeight: "86vh",
+          transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
+          transition: dragStartY.current ? "none" : "transform 0.2s ease-out",
+        }}
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
       >
-        {/* Drag handle */}
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        {/* Drag handle（支援向下拉關閉） */}
+        <div
+          className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none"
+          onTouchStart={handleHandleTouchStart}
+        >
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0 touch-none">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-pink-50 border border-pink-100 flex items-center justify-center shrink-0">
               <Link2 className="w-4 h-4 text-[#D81B60]" />
@@ -297,8 +335,12 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
           </button>
         </div>
 
-        {/* 可滾動主內容 */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+        {/* 可滾動主內容（內部捲動隔離，不穿透背景） */}
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-5"
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
           {/* 區塊 1：產生新訪客連結 */}
           <section className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 space-y-3">
             <div className="flex items-center justify-between">
