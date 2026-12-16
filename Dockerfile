@@ -1,5 +1,7 @@
 FROM node:20-alpine
 WORKDIR /app
+# Install ffmpeg/ffprobe for server-side virtual shop item video transcoding (720p H.264/AAC <=15MB + poster)
+RUN apk add --no-cache ffmpeg
 # Keep the build image aligned with packageManager in package.json.
 RUN npm install -g pnpm@10.4.1
 # Copy package files

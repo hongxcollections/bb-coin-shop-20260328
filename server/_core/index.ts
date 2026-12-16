@@ -1334,6 +1334,13 @@ async function startServer() {
 
   // Gzip 壓縮 — 減少回應體積 60-80%
   app.use(compression());
+
+  // 虛擬商店貨品影片串流上傳端點（於 express.json 之前註冊，直接串流原始二進制影片至暫存檔並由 ffmpeg 轉碼至 720p ≤15MB）
+  app.post("/api/virtual-shop/item-video/:itemId", async (req, res) => {
+    const { handleVirtualShopItemVideoUpload } = await import("../virtualShopVideo");
+    await handleVirtualShopItemVideoUpload(req, res);
+  });
+
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));

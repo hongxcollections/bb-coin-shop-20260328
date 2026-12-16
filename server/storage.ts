@@ -1,4 +1,4 @@
-import { S3Client, PutObjectCommand, CopyObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { ENV } from './_core/env';
 
@@ -88,4 +88,43 @@ export async function storageSignPut(
   });
   const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: expiresInSeconds });
   return { key, uploadUrl, finalUrl: buildPublicUrl(key) };
+}
+
+/**
+ * 從 S3 公開 URL 擷取相對 Object Key（不屬於本 bucket 則回傳 null）。
+ */
+export function extractS3KeyFromUrl(url: string | null | undefined): string | null {
+  if (!url || typeof url !== "string") return null;
+  const bucket = ENV.s3Bucket || "";
+  if (!bucket) return null;
+  try {
+    const u = new URL(url);
+    const path = decodeURIComponent(u.pathname).replace(/^\/+/, "");
+    // AWS standard virtual-hosted style: https://<bucket>.s3.<region>.amazonaws.com/<key>
+    if (u.hostname.startsWith(`${bucket}.s3.`)) {
+      return path || null;
+    }
+    // Path-style / custom endpoint: https://<endpoint>/<bucket>/<key>
+    if (path.startsWith(`${bucket}/`)) {
+      return path.slice(bucket.length + 1) || null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 從 S3 刪除指定物件（用於更換或刪除貨品影片與縮圖時避免孤兒檔）。
+ */
+export async function storageDelete(relKey: string): Promise<void> {
+  const key = relKey.replace(/^\/+/, "");
+  if (!key) return;
+  const bucket = ENV.s3Bucket || "";
+  if (!bucket) return;
+  const command = new DeleteObjectCommand({
+    Bucket: bucket,
+    Key: key,
+  });
+  await s3Client.send(command);
 }

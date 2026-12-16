@@ -35,6 +35,7 @@ import {
   Eye,
   Flame,
   Pencil,
+  Video,
   X,
 } from "lucide-react";
 import VirtualShopGuestLinksSheet, {
@@ -42,6 +43,7 @@ import VirtualShopGuestLinksSheet, {
   formatDateTimeHK,
 } from "@/components/VirtualShopGuestLinksSheet";
 import { VirtualShopItemShareMenu } from "@/components/ShareMenu";
+import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
 
 const MORE_INFO_LINKS = [
   {
@@ -110,6 +112,10 @@ interface ShopItem {
   infoText: string | null;
   sortOrder: number;
   viewCount?: number;
+  videoUrl?: string | null;
+  videoPosterUrl?: string | null;
+  videoDurationSec?: number | null;
+  videoSizeBytes?: number | null;
   thumbnailUrl?: string | null;
   photos: ShopPhoto[];
 }
@@ -629,6 +635,79 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+interface MerchantVideoPatch {
+  videoUrl: string | null;
+  videoPosterUrl: string | null;
+  videoDurationSec: number | null;
+  videoSizeBytes: number | null;
+}
+
+function formatVideoDuration(sec: number | null | undefined): string {
+  if (!sec || !Number.isFinite(sec) || sec <= 0) return "0:00";
+  const s = Math.round(sec);
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${mins}:${String(rem).padStart(2, "0")}`;
+}
+
+function formatBytesMB(bytes: number | null | undefined): string {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return "";
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function uploadItemVideoWithProgress(
+  itemId: number,
+  file: File,
+  onProgress: (phase: "uploading" | "processing", pct: number) => void
+): Promise<MerchantVideoPatch & { width?: number; height?: number; bitrateKbps?: number }> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/virtual-shop/item-video/${itemId}`, true);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.setRequestHeader("X-File-Name", encodeURIComponent(file.name || "video.mp4"));
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && ev.total > 0) {
+        const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+        onProgress("uploading", pct);
+      }
+    };
+    xhr.upload.onload = () => {
+      onProgress("processing", 100);
+    };
+    xhr.onerror = () => {
+      reject(new Error("網絡連線中斷，影片上載失敗，原有影片已保留"));
+    };
+    xhr.ontimeout = () => {
+      reject(new Error("影片處理逾時，原有影片已保留，請稍後再試"));
+    };
+    xhr.timeout = 260_000;
+    xhr.onload = () => {
+      let data: any = null;
+      try {
+        data = JSON.parse(xhr.responseText || "{}");
+      } catch {
+        data = null;
+      }
+      if (xhr.status >= 200 && xhr.status < 300 && data?.ok) {
+        resolve({
+          videoUrl: data.videoUrl ?? null,
+          videoPosterUrl: data.videoPosterUrl ?? null,
+          videoDurationSec: data.videoDurationSec ?? null,
+          videoSizeBytes: data.videoSizeBytes ?? null,
+          width: data.width,
+          height: data.height,
+          bitrateKbps: data.bitrateKbps,
+        });
+      } else {
+        reject(new Error(data?.error || `影片上載失敗（HTTP ${xhr.status}），原有影片已保留`));
+      }
+    };
+    xhr.send(file);
+  });
+}
+
 interface MerchantItemPatch {
   status: ShopItem["status"];
   priceType: ShopItem["priceType"];
@@ -642,17 +721,30 @@ interface MerchantItemPatch {
 function PhotoManagerSheet({
   item,
   initialPhotos,
+  initialVideo,
   onSaved,
+  onVideoChanged,
   onClose,
 }: {
   item: ShopItem;
   initialPhotos: ShopPhoto[];
+  initialVideo: MerchantVideoPatch;
   onSaved: (result: { photos?: ShopPhoto[]; itemPatch?: MerchantItemPatch }) => void;
+  onVideoChanged: (video: MerchantVideoPatch) => void;
   onClose: () => void;
 }) {
   useBodyScrollLock(true);
   const confirm = useConfirm();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+
+  // 貨品影片 state（每件限 1 條；上載／更換／刪除即時生效並保留舊片防失敗）
+  const [videoState, setVideoState] = useState<MerchantVideoPatch>(initialVideo);
+  const [videoUploadState, setVideoUploadState] = useState<{
+    phase: "uploading" | "processing";
+    pct: number;
+  } | null>(null);
+  const deleteVideoMutation = trpc.virtualShop.deleteItemVideo.useMutation();
 
   // 狀態編輯 state
   const [statusDraft, setStatusDraft] = useState<ShopItem["status"]>(item.status);
@@ -894,8 +986,95 @@ function PhotoManagerSheet({
     }
   };
 
+  const handleVideoSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    const ext = (file.name.split(".").pop() || "").toLowerCase();
+    const mime = (file.type || "").toLowerCase();
+    const allowedMimes = new Set(["video/mp4", "video/quicktime", "video/webm", "video/x-m4v", ""]);
+    const allowedExts = new Set(["mp4", "mov", "webm", "m4v"]);
+    if (!allowedMimes.has(mime) || !allowedExts.has(ext)) {
+      toast.error("影片格式不支援，只接受 MP4、MOV 或 WebM 格式", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+      return;
+    }
+    if (file.size > 100 * 1024 * 1024) {
+      toast.error(`「${file.name}」超過 100MB 原檔上限，請先裁剪後再上載`, {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+      return;
+    }
+
+    setVideoUploadState({ phase: "uploading", pct: 0 });
+    try {
+      const res = await uploadItemVideoWithProgress(item.id, file, (phase, pct) => {
+        setVideoUploadState({ phase, pct });
+      });
+      const nextVideo: MerchantVideoPatch = {
+        videoUrl: res.videoUrl,
+        videoPosterUrl: res.videoPosterUrl,
+        videoDurationSec: res.videoDurationSec,
+        videoSizeBytes: res.videoSizeBytes,
+      };
+      setVideoState(nextVideo);
+      onVideoChanged(nextVideo);
+      toast.success(
+        `貨品影片已壓縮上載完成（${formatVideoDuration(res.videoDurationSec)} · ${formatBytesMB(res.videoSizeBytes)}）`,
+        {
+          className: "bb-toast-success",
+          duration: 4000,
+        }
+      );
+    } catch (err: any) {
+      toast.error(err?.message || "影片處理失敗，原有影片已保留", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    } finally {
+      setVideoUploadState(null);
+    }
+  };
+
+  const handleDeleteVideo = async () => {
+    const ok = await confirm({
+      title: "確定刪除此貨品影片？",
+      description: "刪除後會立即移除詳情頁影片及伺服器儲存檔案，不可復原。",
+      confirmText: "確定刪除",
+      cancelText: "取消",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await deleteVideoMutation.mutateAsync({ itemId: item.id });
+      const cleared: MerchantVideoPatch = {
+        videoUrl: null,
+        videoPosterUrl: null,
+        videoDurationSec: null,
+        videoSizeBytes: null,
+      };
+      setVideoState(cleared);
+      onVideoChanged(cleared);
+      toast.success("貨品影片已刪除", {
+        className: "bb-toast-success",
+        duration: 3000,
+      });
+    } catch (err: any) {
+      toast.error(err?.message || "刪除影片失敗，請稍後再試", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
+
   const isBusy =
     Boolean(uploadProgress) ||
+    Boolean(videoUploadState) ||
+    deleteVideoMutation.isPending ||
     savePhotosMutation.isPending ||
     updateItemMutation.isPending ||
     savePrivateNoteMutation.isPending;
@@ -1253,6 +1432,129 @@ function PhotoManagerSheet({
           )}
             </div>
           </div>
+
+          {/* 5. 貨品影片管理（每件限 1 條，自動壓縮至 720p H.264/AAC ≤15MB） */}
+          <div
+            data-testid="item-video-manager-section"
+            className="space-y-2.5 pt-3 border-t border-gray-100"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                <Video className="w-3.5 h-3.5 text-[#D81B60]" />
+                貨品影片（{videoState.videoUrl ? "已上載 1 條" : "未上載"}・每件限 1 條）
+              </p>
+            </div>
+
+            <input
+              ref={videoInputRef}
+              type="file"
+              data-testid="item-video-file-input"
+              accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+              className="hidden"
+              onChange={handleVideoSelected}
+            />
+
+            {videoUploadState && (
+              <div
+                data-testid="item-video-upload-progress"
+                className="rounded-xl bg-pink-50 border border-pink-200 p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between text-xs font-bold text-pink-800">
+                  <span className="flex items-center gap-1.5">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    {videoUploadState.phase === "uploading"
+                      ? `上載影片中（${videoUploadState.pct}%）...`
+                      : "伺服器自動壓縮轉碼至 720p 及產生縮圖中..."}
+                  </span>
+                  <span className="tabular-nums">{videoUploadState.pct}%</span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-pink-200/70 overflow-hidden">
+                  <div
+                    className="h-full bg-[#D81B60] transition-all duration-200"
+                    style={{ width: `${videoUploadState.pct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {videoState.videoUrl ? (
+              <div
+                data-testid="item-video-current-card"
+                className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-200 bg-slate-50"
+              >
+                <div className="relative w-20 h-14 rounded-lg overflow-hidden bg-slate-900 shrink-0 border border-slate-200">
+                  {videoState.videoPosterUrl ? (
+                    <img
+                      src={videoState.videoPosterUrl}
+                      alt="影片縮圖"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-white/70">
+                      <Video className="w-5 h-5" />
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-black/65 text-white flex items-center justify-center">
+                      <Play className="w-3 h-3 fill-white ml-0.5" />
+                    </span>
+                  </div>
+                  {videoState.videoDurationSec != null && (
+                    <span className="absolute bottom-0.5 right-0.5 px-1 py-px rounded bg-black/75 text-white text-[9px] font-bold tabular-nums">
+                      {formatVideoDuration(videoState.videoDurationSec)}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap text-xs font-bold text-slate-800">
+                    <span>720p MP4 影片</span>
+                    {videoState.videoSizeBytes != null && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-bold tabular-nums">
+                        {formatBytesMB(videoState.videoSizeBytes)}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      data-testid="item-video-replace-btn"
+                      disabled={isBusy}
+                      onClick={() => videoInputRef.current?.click()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-pink-300 text-pink-700 text-[11px] font-bold active:scale-95 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Upload className="w-3 h-3" />
+                      更換影片
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="item-video-delete-btn"
+                      disabled={isBusy}
+                      onClick={handleDeleteVideo}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-600 text-[11px] font-semibold active:scale-95 disabled:opacity-40 cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      刪除影片
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                data-testid="item-video-upload-btn"
+                disabled={isBusy}
+                onClick={() => videoInputRef.current?.click()}
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-sm font-bold transition-colors disabled:opacity-60 cursor-pointer"
+              >
+                <Video className="w-4 h-4 text-[#D81B60]" />
+                上載貨品影片（MP4／MOV／WebM・上限 100MB）
+              </button>
+            )}
+            <p className="text-[11px] text-slate-400">
+              系統會自動轉碼壓縮為 720p H.264 MP4（≤15MB）並產生縮圖，客戶點按才播放、不自動播。
+            </p>
+          </div>
         </div>
 
         {/* 底部儲存 / 取消按鈕 */}
@@ -1549,20 +1851,36 @@ function ItemDetailSheet({
   caseTitle: string;
   caseWideImageUrl?: string | null;
   shop: ShopMeta;
-  prefetchedDetail?: { itemId: number; infoText: string | null; viewCount?: number; photos: ShopPhoto[] } | null;
+  prefetchedDetail?: {
+    itemId: number;
+    infoText: string | null;
+    viewCount?: number;
+    videoUrl?: string | null;
+    videoPosterUrl?: string | null;
+    videoDurationSec?: number | null;
+    videoSizeBytes?: number | null;
+    photos: ShopPhoto[];
+  } | null;
   guestToken?: string;
   canManagePhotos: boolean;
   openSessionKey: number;
   onViewCountUpdated?: (itemId: number, viewCount: number) => void;
-  onItemManaged: (result: { photos?: ShopPhoto[]; itemPatch?: MerchantItemPatch }) => void;
+  onItemManaged: (result: {
+    photos?: ShopPhoto[];
+    itemPatch?: MerchantItemPatch;
+    videoPatch?: MerchantVideoPatch;
+  }) => void;
   inInquiry: boolean;
   onToggleInquiry: () => void;
   onClose: () => void;
 }) {
   useBodyScrollLock(true);
   const [localPhotos, setLocalPhotos] = useState<ShopPhoto[] | null>(null);
+  const [localVideo, setLocalVideo] = useState<MerchantVideoPatch | null>(null);
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
+  const [activeMediaKind, setActiveMediaKind] = useState<"photo" | "video">("photo");
+  const itemVideoRef = useRef<HTMLVideoElement | null>(null);
   useBodyScrollLock(shareMenuOpen);
   const fallbackCrop: CabinetCropFallback | null = useMemo(
     () =>
@@ -1596,6 +1914,48 @@ function ItemDetailSheet({
         : (prefetchedDetail?.photos ?? detailQuery.data?.photos ?? []);
   const resolvedInfoText =
     item.infoText ?? prefetchedDetail?.infoText ?? detailQuery.data?.infoText ?? null;
+  const resolvedVideo: MerchantVideoPatch = useMemo(() => {
+    if (localVideo !== null) return localVideo;
+    const videoUrl =
+      item.videoUrl ?? prefetchedDetail?.videoUrl ?? detailQuery.data?.videoUrl ?? null;
+    const videoPosterUrl =
+      item.videoPosterUrl ??
+      prefetchedDetail?.videoPosterUrl ??
+      detailQuery.data?.videoPosterUrl ??
+      null;
+    const videoDurationSec =
+      item.videoDurationSec ??
+      prefetchedDetail?.videoDurationSec ??
+      detailQuery.data?.videoDurationSec ??
+      null;
+    const videoSizeBytes =
+      item.videoSizeBytes ??
+      prefetchedDetail?.videoSizeBytes ??
+      detailQuery.data?.videoSizeBytes ??
+      null;
+    return { videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes };
+  }, [localVideo, item, prefetchedDetail, detailQuery.data]);
+
+  // 切換至相片、切換貨品或關閉詳情時強制暫停影片
+  useEffect(() => {
+    if (activeMediaKind !== "video" && itemVideoRef.current && !itemVideoRef.current.paused) {
+      itemVideoRef.current.pause();
+    }
+  }, [activeMediaKind]);
+
+  useEffect(() => {
+    if (!resolvedVideo.videoUrl && activeMediaKind === "video") {
+      setActiveMediaKind("photo");
+    }
+  }, [resolvedVideo.videoUrl, activeMediaKind]);
+
+  useEffect(() => {
+    return () => {
+      if (itemVideoRef.current && !itemVideoRef.current.paused) {
+        itemVideoRef.current.pause();
+      }
+    };
+  }, []);
 
   // 貨品瀏覽次數（每次真正打開詳情原子 +1，同一次打開不因 re-render / StrictMode / refetch 重複遞增）
   const initialViewCount = Math.max(
@@ -1794,9 +2154,29 @@ function ItemDetailSheet({
           className="flex-1 overflow-y-auto overscroll-contain"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
-          {/* 近照大圖（支援雙指放大 + 右上角「？資訊」+ 右下角統一「分享」按鈕） */}
+          {/* 近照大圖或貨品影片（支援雙指放大 + 右上角「？資訊」+ 右下角統一「分享」按鈕） */}
           <div className="relative">
-          {activePhoto ? (
+          {activeMediaKind === "video" && resolvedVideo.videoUrl ? (
+            <div
+              data-testid="detail-video-player-wrap"
+              className="relative w-full bg-black flex items-center justify-center overflow-hidden"
+              style={{ maxHeight: 420, minHeight: 260 }}
+              onClick={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              onTouchMove={(e) => e.stopPropagation()}
+            >
+              <video
+                ref={itemVideoRef}
+                data-testid="detail-item-video"
+                src={resolvedVideo.videoUrl}
+                poster={resolvedVideo.videoPosterUrl ?? undefined}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full max-h-[420px] object-contain bg-black"
+              />
+            </div>
+          ) : activePhoto ? (
             <PinchZoomPhoto
               src={activePhoto.photoUrl}
               alt={item.name}
@@ -1858,8 +2238,8 @@ function ItemDetailSheet({
             </div>
           )}
 
-          {/* 分享按鈕（統一 ShareMenu，與出售商品頁款式一致，位於圖片右下角） */}
-          {!infoOpen && (
+          {/* 分享按鈕（統一 ShareMenu，與出售商品頁款式一致，位於圖片右下角；影片播放模式下讓開原生控制列） */}
+          {!infoOpen && activeMediaKind !== "video" && (
             <div
               className="absolute bottom-2.5 right-2.5 z-20"
               onClick={(e) => e.stopPropagation()}
@@ -1878,17 +2258,24 @@ function ItemDetailSheet({
           )}
           </div>
 
-          {/* 相片縮圖列（合併相打橫排第一張，後接單張近照） */}
-          {orderedPhotos.length > 1 && (
-            <div className="px-4 py-2.5 bg-slate-50 border-b border-gray-100 flex items-center gap-2 overflow-x-auto">
+          {/* 相片及影片縮圖列（合併相打橫排第一張，後接單張近照，如有貨品影片則附於列尾） */}
+          {(orderedPhotos.length > 1 || Boolean(resolvedVideo.videoUrl)) && (
+            <div
+              data-testid="detail-media-strip"
+              className="px-4 py-2.5 bg-slate-50 border-b border-gray-100 flex items-center gap-2 overflow-x-auto"
+            >
               {orderedPhotos.map((p, idx) => {
                 const isMergedPhoto = p.photoType === "merged";
-                const active = idx === activePhotoIdx;
+                const active = activeMediaKind === "photo" && idx === activePhotoIdx;
                 return (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => {
+                      if (itemVideoRef.current && !itemVideoRef.current.paused) {
+                        itemVideoRef.current.pause();
+                      }
+                      setActiveMediaKind("photo");
                       setActivePhotoIdx(idx);
                       setInfoOpen(false);
                     }}
@@ -1911,6 +2298,45 @@ function ItemDetailSheet({
                   </button>
                 );
               })}
+
+              {resolvedVideo.videoUrl && (
+                <button
+                  type="button"
+                  data-testid="detail-video-thumb"
+                  aria-label="觀看貨品影片"
+                  onClick={() => {
+                    setActiveMediaKind("video");
+                    setInfoOpen(false);
+                  }}
+                  className={`relative shrink-0 w-20 h-14 rounded-lg overflow-hidden border-2 bg-slate-900 transition-all cursor-pointer ${
+                    activeMediaKind === "video"
+                      ? "border-pink-500 ring-2 ring-pink-200"
+                      : "border-gray-200 opacity-85 hover:opacity-100"
+                  }`}
+                >
+                  {resolvedVideo.videoPosterUrl ? (
+                    <img
+                      src={resolvedVideo.videoPosterUrl}
+                      alt={`${item.name} 影片縮圖`}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-white/70">
+                      <Video className="w-5 h-5" />
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center shadow">
+                      <Play className="w-3 h-3 fill-white ml-0.5" />
+                    </span>
+                  </div>
+                  <span className="absolute bottom-0.5 right-0.5 px-1 py-px rounded bg-black/80 text-white text-[9px] font-bold tabular-nums">
+                    {formatVideoDuration(resolvedVideo.videoDurationSec)}
+                  </span>
+                </button>
+              )}
             </div>
           )}
 
@@ -2132,17 +2558,26 @@ function ItemDetailSheet({
         <div className="h-6 flex-shrink-0" />
       </div>
 
-      {/* 商戶管理彈窗（狀態＋售價＋相片，僅超級管理員或該商店商戶開啟） */}
+      {/* 商戶管理彈窗（狀態＋售價＋私人備註＋相片＋影片，僅超級管理員或該商店商戶開啟） */}
       {canManagePhotos && photoManagerOpen && (
         <PhotoManagerSheet
           item={item}
           initialPhotos={orderedPhotos}
+          initialVideo={resolvedVideo}
           onSaved={(result) => {
             if (result.photos) {
               setLocalPhotos(result.photos);
+              setActiveMediaKind("photo");
               setActivePhotoIdx(0);
             }
             onItemManaged(result);
+          }}
+          onVideoChanged={(videoPatch) => {
+            setLocalVideo(videoPatch);
+            if (!videoPatch.videoUrl) {
+              setActiveMediaKind("photo");
+            }
+            onItemManaged({ videoPatch });
           }}
           onClose={() => setPhotoManagerOpen(false)}
         />
@@ -2507,14 +2942,53 @@ export default function VirtualStore() {
     setDetailItem({ item: target, caseTitle: cTitle, openSeq: detailOpenSeqRef.current });
   }, [allItems, cases]);
   const matchingUnassignedItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = searchQuery.trim();
     if (!q) return [];
-    return unassignedItems.filter((it) => {
-      if (selectedCategory !== "全部類別" && it.category !== selectedCategory) return false;
-      const hay = `${it.itemCode} ${it.name} ${it.category} ${it.infoText ?? ""}`.toLowerCase();
-      return hay.includes(q);
-    });
+    const scored: Array<{ item: ShopItem; score: number }> = [];
+    for (const it of unassignedItems) {
+      if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
+      const score = scoreVirtualShopItemSearch({ ...it, caseTitle: "暫未分配展櫃" }, q);
+      if (score > 0) scored.push({ item: it, score });
+    }
+    scored.sort((a, b) => b.score - a.score || a.item.itemNumber - b.item.itemNumber || a.item.id - b.item.id);
+    return scored.map((s) => s.item);
   }, [unassignedItems, searchQuery, selectedCategory]);
+
+  // 跨全部展櫃（及未分配貨品）之中文複合搜尋與排名結果
+  const crossCabinetSearchResults = useMemo(() => {
+    const q = searchQuery.trim();
+    if (!q) return [];
+    const entries: Array<{
+      item: ShopItem;
+      caseIndex: number | null;
+      caseTitle: string;
+      score: number;
+    }> = [];
+    cases.forEach((c, idx) => {
+      for (const it of c.items) {
+        if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
+        const score = scoreVirtualShopItemSearch({ ...it, caseTitle: c.title }, q);
+        if (score > 0) {
+          entries.push({ item: it, caseIndex: idx, caseTitle: c.title, score });
+        }
+      }
+    });
+    for (const it of unassignedItems) {
+      if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
+      const score = scoreVirtualShopItemSearch({ ...it, caseTitle: "暫未分配展櫃" }, q);
+      if (score > 0) {
+        entries.push({ item: it, caseIndex: null, caseTitle: "暫未分配展櫃", score });
+      }
+    }
+    entries.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      const ca = a.caseIndex ?? 999;
+      const cb = b.caseIndex ?? 999;
+      if (ca !== cb) return ca - cb;
+      return a.item.itemNumber - b.item.itemNumber || a.item.id - b.item.id;
+    });
+    return entries;
+  }, [cases, unassignedItems, searchQuery, selectedCategory]);
   const caseTitleById = useMemo(() => {
     const m = new Map<number, string>();
     for (const c of cases) m.set(c.id, c.title);
@@ -2587,30 +3061,38 @@ export default function VirtualStore() {
 
   const filteredAndSortedItems = useMemo(() => {
     if (!currentCase) return [];
-    const q = searchQuery.trim().toLowerCase();
-    let list = currentCase.items.filter((it) => {
-      if (selectedCategory !== "全部類別" && it.category !== selectedCategory) return false;
+    const q = searchQuery.trim();
+    const scoredList: Array<{ item: ShopItem; score: number }> = [];
+    for (const it of currentCase.items) {
+      if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
       if (q) {
-        const hay = `${it.itemNumber} ${it.name} ${it.category} ${it.infoText ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+        const score = scoreVirtualShopItemSearch({ ...it, caseTitle: currentCase.title }, q);
+        if (score <= 0) continue;
+        scoredList.push({ item: it, score });
+      } else {
+        scoredList.push({ item: it, score: 1 });
       }
-      return true;
-    });
+    }
 
     if (sortMode === "price_asc") {
-      list = [...list].sort((a, b) => {
-        const pa = getNumericPrice(a) ?? Number.MAX_SAFE_INTEGER;
-        const pb = getNumericPrice(b) ?? Number.MAX_SAFE_INTEGER;
-        return pa - pb || a.itemNumber - b.itemNumber;
+      scoredList.sort((a, b) => {
+        const pa = getNumericPrice(a.item) ?? Number.MAX_SAFE_INTEGER;
+        const pb = getNumericPrice(b.item) ?? Number.MAX_SAFE_INTEGER;
+        return pa - pb || a.item.itemNumber - b.item.itemNumber;
       });
     } else if (sortMode === "price_desc") {
-      list = [...list].sort((a, b) => {
-        const pa = getNumericPrice(a) ?? -1;
-        const pb = getNumericPrice(b) ?? -1;
-        return pb - pa || a.itemNumber - b.itemNumber;
+      scoredList.sort((a, b) => {
+        const pa = getNumericPrice(a.item) ?? -1;
+        const pb = getNumericPrice(b.item) ?? -1;
+        return pb - pa || a.item.itemNumber - b.item.itemNumber;
       });
+    } else if (q) {
+      scoredList.sort(
+        (a, b) =>
+          b.score - a.score || a.item.itemNumber - b.item.itemNumber || a.item.id - b.item.id
+      );
     }
-    return list;
+    return scoredList.map((s) => s.item);
   }, [currentCase, searchQuery, selectedCategory, sortMode]);
 
   const hotItems = useMemo(() => {
@@ -3344,16 +3826,28 @@ export default function VirtualStore() {
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
+                data-testid="virtual-shop-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜尋貨品名稱、編號或類別..."
-                className="w-full pl-9 pr-3 py-2 text-sm outline-none"
+                placeholder="搜尋貨品名稱、關鍵字、編號或展櫃..."
+                className="w-full pl-9 pr-8 py-2 text-sm outline-none"
                 style={{
                   background: "#fff",
                   border: "1px solid #E5E5E5",
                   borderRadius: "12px",
                 }}
               />
+              {searchQuery.length > 0 && (
+                <button
+                  type="button"
+                  data-testid="virtual-shop-search-clear"
+                  aria-label="清除搜尋"
+                  onClick={() => setSearchQuery("")}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
             <select
@@ -3372,6 +3866,72 @@ export default function VirtualStore() {
               <option value="price_desc">價錢：由高至低</option>
             </select>
           </div>
+
+          {/* 跨展櫃中文複合搜尋結果（當輸入搜尋詞時即時顯示全部展櫃及未分配貨品之排名結果） */}
+          {searchQuery.trim().length > 0 && (
+            <div
+              data-testid="virtual-shop-search-results"
+              className="rounded-2xl bg-white border border-pink-200/90 shadow-sm p-3 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-extrabold text-slate-800">
+                  全店搜尋結果（{crossCabinetSearchResults.length} 件）
+                </p>
+                <span className="text-[11px] text-slate-400 truncate">
+                  點按貨品直接查看詳情
+                </span>
+              </div>
+              {crossCabinetSearchResults.length === 0 ? (
+                <p
+                  data-testid="virtual-shop-search-empty"
+                  className="text-center text-xs text-slate-400 py-3"
+                >
+                  找不到符合「{searchQuery.trim()}」的貨品
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
+                  {crossCabinetSearchResults.map(({ item: it, caseIndex: cIdx, caseTitle: cTitle }) => {
+                    const isSold = it.status === "sold";
+                    return (
+                      <button
+                        key={it.id}
+                        type="button"
+                        data-testid={`search-result-item-${it.id}`}
+                        onClick={() => {
+                          if (cIdx !== null) {
+                            setCaseIdx(cIdx);
+                            setHighlightedItemId(it.id);
+                          }
+                          detailOpenSeqRef.current += 1;
+                          setDetailItem({
+                            item: it,
+                            caseTitle: cTitle,
+                            openSeq: detailOpenSeqRef.current,
+                          });
+                        }}
+                        className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-pink-400 hover:bg-pink-50/40 text-left transition-colors cursor-pointer"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <span className="inline-flex items-center px-1.5 py-px rounded bg-pink-100 text-pink-700 text-[10px] font-bold shrink-0">
+                              {cIdx !== null ? `展櫃${cIdx + 1} · #${it.itemNumber}` : "未分配展櫃"}
+                            </span>
+                            {isSold && (
+                              <span className="text-[10px] font-bold text-gray-400">已售</span>
+                            )}
+                          </div>
+                          <p className="text-xs font-semibold text-slate-800 truncate">{it.name}</p>
+                        </div>
+                        <span className="text-xs font-bold text-slate-900 shrink-0 tabular-nums">
+                          {formatPriceShort(it)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* 尚未匯入資料包時的乾淨待匯入狀態（不虛構任何貨品與價錢） */}
           {cases.length === 0 ? (
@@ -3760,16 +4320,23 @@ export default function VirtualStore() {
                 };
               });
             }}
-            onItemManaged={({ photos, itemPatch }) => {
-              if (itemPatch) {
+            onItemManaged={({ photos, itemPatch, videoPatch }) => {
+              if (itemPatch || videoPatch) {
                 setDetailItem((prev) =>
                   prev && prev.item.id === liveItem.id
-                    ? { ...prev, item: { ...prev.item, ...itemPatch } }
+                    ? {
+                        ...prev,
+                        item: {
+                          ...prev.item,
+                          ...(itemPatch ?? {}),
+                          ...(videoPatch ?? {}),
+                        },
+                      }
                     : prev
                 );
                 void trpcUtils.virtualShop.getShopData.invalidate();
               }
-              if (photos) {
+              if (photos || videoPatch) {
                 void trpcUtils.virtualShop.getItemDetail.invalidate({ itemId: liveItem.id });
                 if (liveItem.caseId != null) {
                   void trpcUtils.virtualShop.getCaseItemDetails.invalidate({

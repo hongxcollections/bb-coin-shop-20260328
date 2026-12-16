@@ -80,6 +80,10 @@ export interface VirtualShopItemRecord {
   infoText: string | null;
   sortOrder: number;
   viewCount: number;
+  videoUrl: string | null;
+  videoPosterUrl: string | null;
+  videoDurationSec: number | null;
+  videoSizeBytes: number | null;
   thumbnailUrl: string | null;
   photos: VirtualShopPhotoRecord[];
 }
@@ -165,6 +169,10 @@ export async function ensureVirtualShopTables(): Promise<void> {
       privateNote TEXT NULL,
       sortOrder INT NOT NULL DEFAULT 0,
       viewCount INT NOT NULL DEFAULT 0,
+      videoUrl VARCHAR(500) NULL,
+      videoPosterUrl VARCHAR(500) NULL,
+      videoDurationSec INT NULL,
+      videoSizeBytes INT NULL,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY uq_vsi_shop_code (shopId, itemCode),
@@ -188,6 +196,18 @@ export async function ensureVirtualShopTables(): Promise<void> {
   } catch { /* ignore if column already exists */ }
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN viewCount INT NOT NULL DEFAULT 0 AFTER sortOrder`);
+  } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoUrl VARCHAR(500) NULL AFTER viewCount`);
+  } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoPosterUrl VARCHAR(500) NULL AFTER videoUrl`);
+  } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoDurationSec INT NULL AFTER videoPosterUrl`);
+  } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoSizeBytes INT NULL AFTER videoDurationSec`);
   } catch { /* ignore if column already exists */ }
 
   await pool.execute(`
@@ -566,6 +586,17 @@ export async function getVirtualShopByMerchant(
 
 export const VIRTUAL_SHOP_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
+export interface VirtualShopItemDetailPayload {
+  itemId: number;
+  infoText: string | null;
+  viewCount: number;
+  videoUrl: string | null;
+  videoPosterUrl: string | null;
+  videoDurationSec: number | null;
+  videoSizeBytes: number | null;
+  photos: VirtualShopPhotoRecord[];
+}
+
 // In-memory short-TTL cache for lightweight shop payload (invalidated on admin edits / imports)
 const SHOP_CACHE_TTL_MS = 60_000;
 const _shopCasesCache = new Map<
@@ -577,7 +608,7 @@ const _caseDetailsCache = new Map<
   {
     expiresAt: number;
     shopMerchantUserId: number;
-    details: Record<number, { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] }>;
+    details: Record<number, VirtualShopItemDetailPayload>;
   }
 >();
 const _itemDetailCache = new Map<
@@ -585,7 +616,7 @@ const _itemDetailCache = new Map<
   {
     expiresAt: number;
     shopMerchantUserId: number;
-    detail: { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] };
+    detail: VirtualShopItemDetailPayload;
   }
 >();
 
@@ -653,19 +684,13 @@ export async function getVirtualShopFullData(params: {
       [shop.id]
     ),
     pool.execute(
-      lightweight
-        ? `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
-                  priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-                  status, dotX, dotY, boxX, boxY, boxW, boxH, sortOrder, viewCount
-           FROM virtual_shop_items
-           WHERE shopId = ?
-           ORDER BY sortOrder ASC, itemNumber ASC, id ASC`
-        : `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
-                  priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-                  status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder, viewCount
-           FROM virtual_shop_items
-           WHERE shopId = ?
-           ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
+              priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
+              status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder, viewCount,
+              videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes
+       FROM virtual_shop_items
+       WHERE shopId = ?
+       ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
       [shop.id]
     ),
   ]);
@@ -751,9 +776,13 @@ export async function getVirtualShopFullData(params: {
       boxY: r.boxY != null ? Number(r.boxY) : null,
       boxW: r.boxW != null ? Number(r.boxW) : null,
       boxH: r.boxH != null ? Number(r.boxH) : null,
-      infoText: !lightweight && r.infoText ? String(r.infoText) : null,
+      infoText: r.infoText ? String(r.infoText) : null,
       sortOrder: Number(r.sortOrder ?? 0),
       viewCount: Number(r.viewCount ?? 0),
+      videoUrl: r.videoUrl ? String(r.videoUrl) : null,
+      videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
+      videoDurationSec: r.videoDurationSec != null ? Number(r.videoDurationSec) : null,
+      videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
       thumbnailUrl: thumbnailMap.get(iid) ?? null,
       photos: photoMap.get(iid) ?? [],
     };
@@ -794,7 +823,7 @@ export async function getVirtualShopCaseDetails(params: {
 }): Promise<
   | {
       ok: true;
-      details: Record<number, { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] }>;
+      details: Record<number, VirtualShopItemDetailPayload>;
     }
   | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
 > {
@@ -830,7 +859,8 @@ export async function getVirtualShopCaseDetails(params: {
 
   const [[itemRowsRaw], [photoRowsRaw]]: any = await Promise.all([
     pool.execute(
-      `SELECT id, infoText, viewCount FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      `SELECT id, infoText, viewCount, videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes
+       FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
       [params.caseId]
     ),
     pool.execute(
@@ -846,13 +876,17 @@ export async function getVirtualShopCaseDetails(params: {
   const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
   const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
 
-  const details: Record<number, { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] }> = {};
+  const details: Record<number, VirtualShopItemDetailPayload> = {};
   for (const r of itemRows) {
     const iid = Number(r.id);
     details[iid] = {
       itemId: iid,
       infoText: r.infoText ? String(r.infoText) : null,
       viewCount: Number(r.viewCount ?? 0),
+      videoUrl: r.videoUrl ? String(r.videoUrl) : null,
+      videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
+      videoDurationSec: r.videoDurationSec != null ? Number(r.videoDurationSec) : null,
+      videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
       photos: [],
     };
   }
@@ -882,7 +916,7 @@ export async function getVirtualShopItemDetail(params: {
   itemId: number;
   user: { id: number; role?: string | null; memberLevel?: string | null };
 }): Promise<
-  | { ok: true; detail: { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] } }
+  | { ok: true; detail: VirtualShopItemDetailPayload }
   | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
 > {
   await ensureVirtualShopTables();
@@ -899,7 +933,9 @@ export async function getVirtualShopItemDetail(params: {
   const pool = await getRawPool();
   const [[itemRowsRaw], [photoRowsRaw]]: any = await Promise.all([
     pool.execute(
-      `SELECT i.id, i.shopId, i.infoText, i.viewCount, vs.merchantUserId
+      `SELECT i.id, i.shopId, i.infoText, i.viewCount,
+              i.videoUrl, i.videoPosterUrl, i.videoDurationSec, i.videoSizeBytes,
+              vs.merchantUserId
        FROM virtual_shop_items i
        INNER JOIN virtual_shops vs ON vs.id = i.shopId
        WHERE i.id = ?
@@ -934,10 +970,14 @@ export async function getVirtualShopItemDetail(params: {
     sortOrder: Number(p.sortOrder ?? 0),
   }));
 
-  const detail = {
+  const detail: VirtualShopItemDetailPayload = {
     itemId: Number(itemRow.id),
     infoText: itemRow.infoText ? String(itemRow.infoText) : null,
     viewCount: Number(itemRow.viewCount ?? 0),
+    videoUrl: itemRow.videoUrl ? String(itemRow.videoUrl) : null,
+    videoPosterUrl: itemRow.videoPosterUrl ? toVirtualShopCdnUrl(String(itemRow.videoPosterUrl)) : null,
+    videoDurationSec: itemRow.videoDurationSec != null ? Number(itemRow.videoDurationSec) : null,
+    videoSizeBytes: itemRow.videoSizeBytes != null ? Number(itemRow.videoSizeBytes) : null,
     photos,
   };
   _itemDetailCache.set(params.itemId, {
@@ -2679,7 +2719,7 @@ export async function getVirtualShopCaseDetailsForGuest(params: {
 }): Promise<
   | {
       ok: true;
-      details: Record<number, { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] }>;
+      details: Record<number, VirtualShopItemDetailPayload>;
     }
   | { ok: false; errorCode: GuestLinkErrorCode; message: string }
 > {
@@ -2717,7 +2757,7 @@ export async function getVirtualShopItemDetailForGuest(params: {
   req: ExpressRequest;
   res: ExpressResponse;
 }): Promise<
-  | { ok: true; detail: { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] } }
+  | { ok: true; detail: VirtualShopItemDetailPayload }
   | { ok: false; errorCode: GuestLinkErrorCode; message: string }
 > {
   const verified = await verifyAndBindGuestLink({

@@ -8699,6 +8699,10 @@ export async function bootstrapCardTradingTables() {
   `);
   try { await pool.execute(`ALTER TABLE cardListingComments ADD COLUMN parentId INT NULL`); } catch {}
   try { await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN viewCount INT NOT NULL DEFAULT 0 AFTER sortOrder`); } catch {}
+  try { await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoUrl VARCHAR(500) NULL AFTER viewCount`); } catch {}
+  try { await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoPosterUrl VARCHAR(500) NULL AFTER videoUrl`); } catch {}
+  try { await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoDurationSec INT NULL AFTER videoPosterUrl`); } catch {}
+  try { await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoSizeBytes INT NULL AFTER videoDurationSec`); } catch {}
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS cardListingCommentLikes (
       id INT AUTO_INCREMENT PRIMARY KEY,

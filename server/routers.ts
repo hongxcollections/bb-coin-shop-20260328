@@ -15982,6 +15982,22 @@ EXAMPLE OUTPUT (exact format):
         return { photos: res.photos, caseId: res.caseId };
       }),
 
+    deleteItemVideo: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { deleteVirtualShopItemVideo } = await import('./virtualShopVideo');
+        const res = await deleteVirtualShopItemVideo({
+          itemId: input.itemId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { success: true, itemId: res.itemId, deletedKeys: res.deletedKeys };
+      }),
+
     merchantUpdateItem: protectedProcedure
       .input(z.object({
         itemId: z.number().int().positive(),

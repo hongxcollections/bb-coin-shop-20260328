@@ -8326,6 +8326,22 @@ async function bootstrapCardTradingTables() {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN viewCount INT NOT NULL DEFAULT 0 AFTER sortOrder`);
   } catch {
   }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoUrl VARCHAR(500) NULL AFTER viewCount`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoPosterUrl VARCHAR(500) NULL AFTER videoUrl`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoDurationSec INT NULL AFTER videoPosterUrl`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoSizeBytes INT NULL AFTER videoDurationSec`);
+  } catch {
+  }
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS cardListingCommentLikes (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -12782,7 +12798,7 @@ var init_auctions = __esm({
 });
 
 // server/storage.ts
-import { S3Client, PutObjectCommand, CopyObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, CopyObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 function buildPublicUrl(key) {
   const bucket = ENV.s3Bucket || "";
@@ -12819,6 +12835,35 @@ async function storageSignPut(relKey, contentType, expiresInSeconds = 300) {
   });
   const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: expiresInSeconds });
   return { key, uploadUrl, finalUrl: buildPublicUrl(key) };
+}
+function extractS3KeyFromUrl(url) {
+  if (!url || typeof url !== "string") return null;
+  const bucket = ENV.s3Bucket || "";
+  if (!bucket) return null;
+  try {
+    const u = new URL(url);
+    const path7 = decodeURIComponent(u.pathname).replace(/^\/+/, "");
+    if (u.hostname.startsWith(`${bucket}.s3.`)) {
+      return path7 || null;
+    }
+    if (path7.startsWith(`${bucket}/`)) {
+      return path7.slice(bucket.length + 1) || null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+async function storageDelete(relKey) {
+  const key = relKey.replace(/^\/+/, "");
+  if (!key) return;
+  const bucket = ENV.s3Bucket || "";
+  if (!bucket) return;
+  const command = new DeleteObjectCommand({
+    Bucket: bucket,
+    Key: key
+  });
+  await s3Client.send(command);
 }
 var s3Client;
 var init_storage = __esm({
@@ -13512,6 +13557,10 @@ async function ensureVirtualShopTables() {
       privateNote TEXT NULL,
       sortOrder INT NOT NULL DEFAULT 0,
       viewCount INT NOT NULL DEFAULT 0,
+      videoUrl VARCHAR(500) NULL,
+      videoPosterUrl VARCHAR(500) NULL,
+      videoDurationSec INT NULL,
+      videoSizeBytes INT NULL,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY uq_vsi_shop_code (shopId, itemCode),
@@ -13537,6 +13586,22 @@ async function ensureVirtualShopTables() {
   }
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN viewCount INT NOT NULL DEFAULT 0 AFTER sortOrder`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoUrl VARCHAR(500) NULL AFTER viewCount`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoPosterUrl VARCHAR(500) NULL AFTER videoUrl`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoDurationSec INT NULL AFTER videoPosterUrl`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoSizeBytes INT NULL AFTER videoDurationSec`);
   } catch {
   }
   await pool.execute(`
@@ -13907,17 +13972,13 @@ async function getVirtualShopFullData(params) {
       [shop.id]
     ),
     pool.execute(
-      lightweight ? `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
-                  priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-                  status, dotX, dotY, boxX, boxY, boxW, boxH, sortOrder, viewCount
-           FROM virtual_shop_items
-           WHERE shopId = ?
-           ORDER BY sortOrder ASC, itemNumber ASC, id ASC` : `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
-                  priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-                  status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder, viewCount
-           FROM virtual_shop_items
-           WHERE shopId = ?
-           ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
+              priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
+              status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder, viewCount,
+              videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes
+       FROM virtual_shop_items
+       WHERE shopId = ?
+       ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
       [shop.id]
     )
   ]);
@@ -13995,9 +14056,13 @@ async function getVirtualShopFullData(params) {
       boxY: r.boxY != null ? Number(r.boxY) : null,
       boxW: r.boxW != null ? Number(r.boxW) : null,
       boxH: r.boxH != null ? Number(r.boxH) : null,
-      infoText: !lightweight && r.infoText ? String(r.infoText) : null,
+      infoText: r.infoText ? String(r.infoText) : null,
       sortOrder: Number(r.sortOrder ?? 0),
       viewCount: Number(r.viewCount ?? 0),
+      videoUrl: r.videoUrl ? String(r.videoUrl) : null,
+      videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
+      videoDurationSec: r.videoDurationSec != null ? Number(r.videoDurationSec) : null,
+      videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
       thumbnailUrl: thumbnailMap.get(iid) ?? null,
       photos: photoMap.get(iid) ?? []
     };
@@ -14058,7 +14123,8 @@ async function getVirtualShopCaseDetails(params) {
   }
   const [[itemRowsRaw], [photoRowsRaw]] = await Promise.all([
     pool.execute(
-      `SELECT id, infoText, viewCount FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      `SELECT id, infoText, viewCount, videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes
+       FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
       [params.caseId]
     ),
     pool.execute(
@@ -14079,6 +14145,10 @@ async function getVirtualShopCaseDetails(params) {
       itemId: iid,
       infoText: r.infoText ? String(r.infoText) : null,
       viewCount: Number(r.viewCount ?? 0),
+      videoUrl: r.videoUrl ? String(r.videoUrl) : null,
+      videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
+      videoDurationSec: r.videoDurationSec != null ? Number(r.videoDurationSec) : null,
+      videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
       photos: []
     };
   }
@@ -14114,7 +14184,9 @@ async function getVirtualShopItemDetail(params) {
   const pool = await getRawPool();
   const [[itemRowsRaw], [photoRowsRaw]] = await Promise.all([
     pool.execute(
-      `SELECT i.id, i.shopId, i.infoText, i.viewCount, vs.merchantUserId
+      `SELECT i.id, i.shopId, i.infoText, i.viewCount,
+              i.videoUrl, i.videoPosterUrl, i.videoDurationSec, i.videoSizeBytes,
+              vs.merchantUserId
        FROM virtual_shop_items i
        INNER JOIN virtual_shops vs ON vs.id = i.shopId
        WHERE i.id = ?
@@ -14151,6 +14223,10 @@ async function getVirtualShopItemDetail(params) {
     itemId: Number(itemRow.id),
     infoText: itemRow.infoText ? String(itemRow.infoText) : null,
     viewCount: Number(itemRow.viewCount ?? 0),
+    videoUrl: itemRow.videoUrl ? String(itemRow.videoUrl) : null,
+    videoPosterUrl: itemRow.videoPosterUrl ? toVirtualShopCdnUrl(String(itemRow.videoPosterUrl)) : null,
+    videoDurationSec: itemRow.videoDurationSec != null ? Number(itemRow.videoDurationSec) : null,
+    videoSizeBytes: itemRow.videoSizeBytes != null ? Number(itemRow.videoSizeBytes) : null,
     photos
   };
   _itemDetailCache.set(params.itemId, {
@@ -15711,7 +15787,7 @@ __export(backup_exports, {
   runNotificationCleanup: () => runNotificationCleanup,
   startBackupCron: () => startBackupCron
 });
-import { S3Client as S3Client2, PutObjectCommand as PutObjectCommand2, ListObjectsV2Command, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { S3Client as S3Client2, PutObjectCommand as PutObjectCommand2, ListObjectsV2Command, DeleteObjectCommand as DeleteObjectCommand2 } from "@aws-sdk/client-s3";
 import { createGzip } from "zlib";
 import { Readable } from "stream";
 import { pipeline } from "stream/promises";
@@ -15807,7 +15883,7 @@ async function pruneOldBackups() {
     continuationToken = resp.IsTruncated ? resp.NextContinuationToken : void 0;
   } while (continuationToken);
   for (const key of toDelete) {
-    await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+    await s3.send(new DeleteObjectCommand2({ Bucket: bucket, Key: key }));
     console.log(`[backup] Deleted old backup: ${key}`);
   }
   if (toDelete.length === 0) console.log("[backup] No old backups to prune.");
@@ -16258,6 +16334,419 @@ var init_chatWebSocket = __esm({
   }
 });
 
+// server/virtualShopVideo.ts
+var virtualShopVideo_exports = {};
+__export(virtualShopVideo_exports, {
+  MAX_COMPRESSED_VIDEO_BYTES: () => MAX_COMPRESSED_VIDEO_BYTES,
+  MAX_RAW_VIDEO_BYTES: () => MAX_RAW_VIDEO_BYTES,
+  deleteVirtualShopItemVideo: () => deleteVirtualShopItemVideo,
+  handleVirtualShopItemVideoUpload: () => handleVirtualShopItemVideoUpload
+});
+import { spawn } from "node:child_process";
+import crypto5 from "node:crypto";
+import fs2 from "node:fs";
+import fsp from "node:fs/promises";
+import os from "node:os";
+import path3 from "node:path";
+function runProcess(cmd, args, timeoutMs = 24e4) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        child.kill("SIGKILL");
+        reject(new Error(`${cmd} timed out after ${Math.round(timeoutMs / 1e3)}s`));
+      }
+    }, timeoutMs);
+    child.stdout.on("data", (d) => {
+      stdout += d.toString();
+    });
+    child.stderr.on("data", (d) => {
+      stderr = (stderr + d.toString()).slice(-12e3);
+    });
+    child.on("error", (err) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        reject(err);
+      }
+    });
+    child.on("close", (code) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        if (code === 0) {
+          resolve({ stdout, stderr });
+        } else {
+          reject(new Error(`${cmd} exited with code ${code}: ${stderr.slice(-500)}`));
+        }
+      }
+    });
+  });
+}
+async function probeVideo(filePath) {
+  const { stdout } = await runProcess(
+    "ffprobe",
+    [
+      "-v",
+      "error",
+      "-show_entries",
+      "format=duration,size,bit_rate",
+      "-show_entries",
+      "stream=codec_type,codec_name,width,height:stream_tags=rotate:stream_side_data=rotation",
+      "-of",
+      "json",
+      filePath
+    ],
+    3e4
+  );
+  const parsed = JSON.parse(stdout);
+  const streams = Array.isArray(parsed.streams) ? parsed.streams : [];
+  const videoStream = streams.find((s) => s.codec_type === "video");
+  if (!videoStream || !videoStream.width || !videoStream.height) {
+    throw new Error("\u4E0A\u8F09\u6A94\u6848\u4E0D\u662F\u6709\u6548\u7684\u5F71\u7247\u683C\u5F0F\uFF0C\u8ACB\u9078\u64C7 MP4\u3001MOV \u6216 WebM \u5F71\u7247");
+  }
+  const hasAudio = streams.some((s) => s.codec_type === "audio");
+  const durationSec = Number(parsed?.format?.duration ?? 0);
+  if (!Number.isFinite(durationSec) || durationSec <= 0) {
+    throw new Error("\u7121\u6CD5\u8B80\u53D6\u5F71\u7247\u6642\u9577\uFF0C\u8ACB\u78BA\u8A8D\u5F71\u7247\u6A94\u6848\u672A\u640D\u58DE");
+  }
+  let rotation = 0;
+  if (videoStream.tags?.rotate) {
+    rotation = Math.abs(Number(videoStream.tags.rotate)) % 360;
+  } else if (Array.isArray(videoStream.side_data_list)) {
+    const rotEntry = videoStream.side_data_list.find((sd) => sd.rotation != null);
+    if (rotEntry) rotation = Math.abs(Number(rotEntry.rotation)) % 360;
+  }
+  const rawW = Number(videoStream.width);
+  const rawH = Number(videoStream.height);
+  const swapped = rotation === 90 || rotation === 270;
+  return {
+    durationSec,
+    width: swapped ? rawH : rawW,
+    height: swapped ? rawW : rawH,
+    rotation,
+    hasAudio,
+    codecName: String(videoStream.codec_name || "unknown")
+  };
+}
+function buildScaleFilter(displayWidth, displayHeight) {
+  const maxW = displayWidth >= displayHeight ? 1280 : 720;
+  const maxH = displayWidth >= displayHeight ? 720 : 1280;
+  return `scale=w='min(${maxW},iw)':h='min(${maxH},ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2`;
+}
+async function transcodeTo720pMp4(params) {
+  const vf = buildScaleFilter(params.probe.width, params.probe.height);
+  const maxRateKbps = Math.round(params.videoKbps * 1.15);
+  const bufSizeKbps = Math.round(params.videoKbps * 2);
+  const args = [
+    "-y",
+    "-i",
+    params.inputPath,
+    "-map",
+    "0:v:0",
+    ...params.probe.hasAudio ? ["-map", "0:a:0?"] : [],
+    "-vf",
+    vf,
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-profile:v",
+    "high",
+    "-level",
+    "4.1",
+    "-pix_fmt",
+    "yuv420p",
+    "-b:v",
+    `${params.videoKbps}k`,
+    "-maxrate",
+    `${maxRateKbps}k`,
+    "-bufsize",
+    `${bufSizeKbps}k`,
+    "-movflags",
+    "+faststart"
+  ];
+  if (params.probe.hasAudio) {
+    args.push("-c:a", "aac", "-b:a", `${params.audioKbps}k`, "-ac", "2");
+  } else {
+    args.push("-an");
+  }
+  args.push(params.outputPath);
+  await runProcess("ffmpeg", args, 24e4);
+}
+async function generatePosterJpg(params) {
+  const seekSec = Math.min(1, Math.max(0, params.probe.durationSec / 3));
+  const vf = buildScaleFilter(params.probe.width, params.probe.height);
+  await runProcess(
+    "ffmpeg",
+    [
+      "-y",
+      "-ss",
+      seekSec.toFixed(2),
+      "-i",
+      params.inputPath,
+      "-frames:v",
+      "1",
+      "-vf",
+      vf,
+      "-q:v",
+      "3",
+      params.posterPath
+    ],
+    3e4
+  );
+}
+async function safeDeleteS3ByUrl(url) {
+  const key = extractS3KeyFromUrl(url);
+  if (!key) return;
+  try {
+    await storageDelete(key);
+  } catch (err) {
+    console.warn("[virtualShopVideo] Failed to delete old S3 object:", key, err?.message);
+  }
+}
+async function deleteVirtualShopItemVideo(params) {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT videoUrl, videoPosterUrl FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [params.itemId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  const oldVideoUrl = row?.videoUrl ? String(row.videoUrl) : null;
+  const oldPosterUrl = row?.videoPosterUrl ? String(row.videoPosterUrl) : null;
+  await pool.execute(
+    `UPDATE virtual_shop_items
+     SET videoUrl = NULL, videoPosterUrl = NULL, videoDurationSec = NULL, videoSizeBytes = NULL
+     WHERE id = ?`,
+    [params.itemId]
+  );
+  invalidateVirtualShopCache(auth.shopId);
+  const deletedKeys = [];
+  for (const url of [oldVideoUrl, oldPosterUrl]) {
+    const key = extractS3KeyFromUrl(url);
+    if (key) {
+      await safeDeleteS3ByUrl(url);
+      deletedKeys.push(key);
+    }
+  }
+  return { ok: true, itemId: params.itemId, deletedKeys };
+}
+async function handleVirtualShopItemVideoUpload(req, res) {
+  const itemId = Number(req.params.itemId);
+  if (!Number.isInteger(itemId) || itemId <= 0) {
+    res.status(400).json({ error: "\u8CA8\u54C1 ID \u7121\u6548" });
+    return;
+  }
+  let user = null;
+  try {
+    user = await sdk.authenticateRequest(req);
+  } catch {
+    user = null;
+  }
+  if (!user) {
+    res.status(401).json({ error: "\u8ACB\u5148\u767B\u5165\u5546\u6236\u6216\u7BA1\u7406\u54E1\u5E33\u865F" });
+    return;
+  }
+  const auth = await assertCanManageVirtualShopItem(itemId, { id: user.id, role: user.role });
+  if (!auth.ok) {
+    res.status(auth.code === "FORBIDDEN" ? 403 : 404).json({ error: auth.message });
+    return;
+  }
+  const rawContentType = String(req.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+  const rawFileNameHeader = String(req.headers["x-file-name"] || "");
+  let decodedFileName = "video.mp4";
+  try {
+    decodedFileName = rawFileNameHeader ? decodeURIComponent(rawFileNameHeader) : "video.mp4";
+  } catch {
+    decodedFileName = "video.mp4";
+  }
+  const ext = path3.extname(decodedFileName).toLowerCase() || (rawContentType === "video/quicktime" ? ".mov" : rawContentType === "video/webm" ? ".webm" : ".mp4");
+  const mimeOk = !rawContentType || ALLOWED_VIDEO_MIMES.has(rawContentType);
+  const extOk = ALLOWED_VIDEO_EXTS.has(ext);
+  if (!mimeOk || !extOk) {
+    res.status(400).json({
+      error: "\u5F71\u7247\u683C\u5F0F\u4E0D\u652F\u63F4\uFF0C\u53EA\u63A5\u53D7 MP4\u3001MOV \u6216 WebM \u683C\u5F0F"
+    });
+    return;
+  }
+  const contentLength = Number(req.headers["content-length"] || 0);
+  if (Number.isFinite(contentLength) && contentLength > MAX_RAW_VIDEO_BYTES) {
+    res.status(413).json({
+      error: `\u5F71\u7247\u539F\u6A94\u8D85\u904E 100MB \u4E0A\u9650\uFF08\u76EE\u524D\u7D04 ${(contentLength / (1024 * 1024)).toFixed(1)} MB\uFF09`
+    });
+    return;
+  }
+  const tmpDir = await fsp.mkdtemp(path3.join(os.tmpdir(), `vshop-vid-${itemId}-`));
+  const inputPath = path3.join(tmpDir, `input${ext}`);
+  const outputPath = path3.join(tmpDir, `output.mp4`);
+  const posterPath = path3.join(tmpDir, `poster.jpg`);
+  try {
+    let totalReceived = 0;
+    await new Promise((resolve, reject) => {
+      const ws = fs2.createWriteStream(inputPath);
+      let aborted = false;
+      req.on("data", (chunk) => {
+        if (aborted) return;
+        totalReceived += chunk.length;
+        if (totalReceived > MAX_RAW_VIDEO_BYTES) {
+          aborted = true;
+          ws.destroy();
+          req.resume();
+          reject(Object.assign(new Error("\u5F71\u7247\u539F\u6A94\u8D85\u904E 100MB \u4E0A\u9650"), { statusCode: 413 }));
+          return;
+        }
+        if (!ws.write(chunk)) {
+          req.pause();
+          ws.once("drain", () => req.resume());
+        }
+      });
+      req.on("end", () => {
+        if (!aborted) ws.end();
+      });
+      req.on("error", (err) => {
+        if (!aborted) {
+          aborted = true;
+          ws.destroy();
+          reject(err);
+        }
+      });
+      ws.on("finish", () => {
+        if (!aborted) resolve();
+      });
+      ws.on("error", (err) => {
+        if (!aborted) {
+          aborted = true;
+          reject(err);
+        }
+      });
+    });
+    if (totalReceived === 0) {
+      res.status(400).json({ error: "\u672A\u6536\u5230\u5F71\u7247\u5167\u5BB9\uFF0C\u8ACB\u91CD\u65B0\u9078\u64C7\u6A94\u6848" });
+      return;
+    }
+    const probe = await probeVideo(inputPath);
+    const audioKbps = probe.durationSec > 90 ? 96 : 128;
+    const rawTargetVideoKbps = Math.floor(TARGET_COMPRESSED_BYTES * 8 / Math.max(1, probe.durationSec) / 1e3) - (probe.hasAudio ? audioKbps : 0);
+    let videoKbps = Math.max(250, Math.min(2800, rawTargetVideoKbps));
+    await transcodeTo720pMp4({
+      inputPath,
+      outputPath,
+      probe,
+      videoKbps,
+      audioKbps
+    });
+    let outStat = await fsp.stat(outputPath);
+    if (outStat.size > MAX_COMPRESSED_VIDEO_BYTES) {
+      const ratio = 13 * 1024 * 1024 / outStat.size;
+      videoKbps = Math.max(200, Math.floor(videoKbps * ratio));
+      await transcodeTo720pMp4({
+        inputPath,
+        outputPath,
+        probe,
+        videoKbps,
+        audioKbps: Math.min(audioKbps, 96)
+      });
+      outStat = await fsp.stat(outputPath);
+      if (outStat.size > MAX_COMPRESSED_VIDEO_BYTES) {
+        throw new Error("\u5F71\u7247\u58D3\u7E2E\u5F8C\u4ECD\u8D85\u904E 15MB \u4E0A\u9650\uFF0C\u8ACB\u7E2E\u77ED\u5F71\u7247\u6642\u9577\u5F8C\u518D\u8A66");
+      }
+    }
+    const outProbe = await probeVideo(outputPath);
+    await generatePosterJpg({
+      inputPath: outputPath,
+      posterPath,
+      probe: outProbe
+    });
+    await ensureVirtualShopTables();
+    const pool = await getRawPool();
+    const [oldRowsRaw] = await pool.execute(
+      `SELECT videoUrl, videoPosterUrl FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+      [itemId]
+    );
+    const oldRow = (Array.isArray(oldRowsRaw[0]) ? oldRowsRaw[0] : oldRowsRaw)?.[0];
+    const oldVideoUrl = oldRow?.videoUrl ? String(oldRow.videoUrl) : null;
+    const oldPosterUrl = oldRow?.videoPosterUrl ? String(oldRow.videoPosterUrl) : null;
+    const videoBuf = await fsp.readFile(outputPath);
+    const posterBuf = await fsp.readFile(posterPath);
+    const hash = crypto5.createHash("sha256").update(videoBuf).digest("hex").slice(0, 12);
+    const stamp = Date.now();
+    const videoRelKey = `virtual-shop/${auth.merchantUserId}/items/${itemId}/video_${stamp}_${hash}.mp4`;
+    const posterRelKey = `virtual-shop/${auth.merchantUserId}/items/${itemId}/video_${stamp}_${hash}_poster.jpg`;
+    const [{ url: videoUrl }, { url: videoPosterUrl }] = await Promise.all([
+      storagePut(videoRelKey, videoBuf, "video/mp4", "public, max-age=31536000, immutable"),
+      storagePut(posterRelKey, posterBuf, "image/jpeg", "public, max-age=31536000, immutable")
+    ]);
+    const roundedDurationSec = Math.max(1, Math.round(outProbe.durationSec));
+    const compressedSizeBytes = videoBuf.length;
+    await pool.execute(
+      `UPDATE virtual_shop_items
+       SET videoUrl = ?, videoPosterUrl = ?, videoDurationSec = ?, videoSizeBytes = ?
+       WHERE id = ?`,
+      [videoUrl, videoPosterUrl, roundedDurationSec, compressedSizeBytes, itemId]
+    );
+    invalidateVirtualShopCache(auth.shopId);
+    if (oldVideoUrl && oldVideoUrl !== videoUrl) {
+      await safeDeleteS3ByUrl(oldVideoUrl);
+    }
+    if (oldPosterUrl && oldPosterUrl !== videoPosterUrl) {
+      await safeDeleteS3ByUrl(oldPosterUrl);
+    }
+    res.status(200).json({
+      ok: true,
+      itemId,
+      videoUrl,
+      videoPosterUrl,
+      videoDurationSec: roundedDurationSec,
+      videoSizeBytes: compressedSizeBytes,
+      width: outProbe.width,
+      height: outProbe.height,
+      bitrateKbps: Math.round(compressedSizeBytes * 8 / Math.max(1, outProbe.durationSec) / 1e3),
+      originalSizeBytes: totalReceived,
+      originalWidth: probe.width,
+      originalHeight: probe.height,
+      originalDurationSec: Number(probe.durationSec.toFixed(2))
+    });
+  } catch (err) {
+    const statusCode = Number(err?.statusCode) || 500;
+    console.error("[virtualShopVideo] Upload/transcode error:", err?.message || err);
+    res.status(statusCode).json({
+      error: err?.message || "\u5F71\u7247\u8655\u7406\u5931\u6557\uFF0C\u539F\u6709\u5F71\u7247\u5DF2\u4FDD\u7559\uFF0C\u8ACB\u7A0D\u5F8C\u518D\u8A66"
+    });
+  } finally {
+    await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {
+    });
+  }
+}
+var MAX_RAW_VIDEO_BYTES, MAX_COMPRESSED_VIDEO_BYTES, TARGET_COMPRESSED_BYTES, ALLOWED_VIDEO_MIMES, ALLOWED_VIDEO_EXTS;
+var init_virtualShopVideo = __esm({
+  "server/virtualShopVideo.ts"() {
+    "use strict";
+    init_sdk();
+    init_storage();
+    init_virtualShop();
+    init_db();
+    MAX_RAW_VIDEO_BYTES = 100 * 1024 * 1024;
+    MAX_COMPRESSED_VIDEO_BYTES = 15 * 1024 * 1024;
+    TARGET_COMPRESSED_BYTES = Math.floor(13.5 * 1024 * 1024);
+    ALLOWED_VIDEO_MIMES = /* @__PURE__ */ new Set([
+      "video/mp4",
+      "video/quicktime",
+      "video/webm",
+      "video/x-m4v",
+      "application/octet-stream"
+      // fallback when mobile browsers omit MIME; verified by extension + ffprobe
+    ]);
+    ALLOWED_VIDEO_EXTS = /* @__PURE__ */ new Set([".mp4", ".mov", ".webm", ".m4v"]);
+  }
+});
+
 // server/_core/context.ts
 var context_exports = {};
 __export(context_exports, {
@@ -16287,7 +16776,7 @@ var init_context = __esm({
 import { migrate } from "drizzle-orm/mysql2/migrator";
 import { drizzle as drizzle2 } from "drizzle-orm/mysql2";
 import { createPool as createPool2 } from "mysql2/promise";
-import path5 from "path";
+import path6 from "path";
 import express2 from "express";
 import helmet from "helmet";
 import compression from "compression";
@@ -31336,6 +31825,19 @@ EXAMPLE OUTPUT (exact format):
       }
       return { photos: res.photos, caseId: res.caseId };
     }),
+    deleteItemVideo: protectedProcedure.input(z2.object({
+      itemId: z2.number().int().positive()
+    })).mutation(async ({ input, ctx }) => {
+      const { deleteVirtualShopItemVideo: deleteVirtualShopItemVideo2 } = await Promise.resolve().then(() => (init_virtualShopVideo(), virtualShopVideo_exports));
+      const res = await deleteVirtualShopItemVideo2({
+        itemId: input.itemId,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { success: true, itemId: res.itemId, deletedKeys: res.deletedKeys };
+    }),
     merchantUpdateItem: protectedProcedure.input(z2.object({
       itemId: z2.number().int().positive(),
       status: z2.enum(["available", "reserved", "sold"]).optional(),
@@ -32005,34 +32507,34 @@ init_context();
 
 // server/_core/vite.ts
 import express from "express";
-import fs3 from "fs";
+import fs4 from "fs";
 import { nanoid } from "nanoid";
-import path4 from "path";
+import path5 from "path";
 import { createServer as createViteServer } from "vite";
 
 // vite.config.ts
 import { jsxLocPlugin } from "@builder.io/vite-plugin-jsx-loc";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import fs2 from "node:fs";
-import path3 from "node:path";
+import fs3 from "node:fs";
+import path4 from "node:path";
 import { defineConfig } from "vite";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 var PROJECT_ROOT = import.meta.dirname;
-var LOG_DIR = path3.join(PROJECT_ROOT, ".manus-logs");
+var LOG_DIR = path4.join(PROJECT_ROOT, ".manus-logs");
 var MAX_LOG_SIZE_BYTES = 1 * 1024 * 1024;
 var TRIM_TARGET_BYTES = Math.floor(MAX_LOG_SIZE_BYTES * 0.6);
 function ensureLogDir() {
-  if (!fs2.existsSync(LOG_DIR)) {
-    fs2.mkdirSync(LOG_DIR, { recursive: true });
+  if (!fs3.existsSync(LOG_DIR)) {
+    fs3.mkdirSync(LOG_DIR, { recursive: true });
   }
 }
 function trimLogFile(logPath, maxSize) {
   try {
-    if (!fs2.existsSync(logPath) || fs2.statSync(logPath).size <= maxSize) {
+    if (!fs3.existsSync(logPath) || fs3.statSync(logPath).size <= maxSize) {
       return;
     }
-    const lines = fs2.readFileSync(logPath, "utf-8").split("\n");
+    const lines = fs3.readFileSync(logPath, "utf-8").split("\n");
     const keptLines = [];
     let keptBytes = 0;
     const targetSize = TRIM_TARGET_BYTES;
@@ -32043,19 +32545,19 @@ function trimLogFile(logPath, maxSize) {
       keptLines.unshift(lines[i]);
       keptBytes += lineBytes;
     }
-    fs2.writeFileSync(logPath, keptLines.join("\n"), "utf-8");
+    fs3.writeFileSync(logPath, keptLines.join("\n"), "utf-8");
   } catch {
   }
 }
 function writeToLogFile(source, entries) {
   if (entries.length === 0) return;
   ensureLogDir();
-  const logPath = path3.join(LOG_DIR, `${source}.log`);
+  const logPath = path4.join(LOG_DIR, `${source}.log`);
   const lines = entries.map((entry) => {
     const ts = (/* @__PURE__ */ new Date()).toISOString();
     return `[${ts}] ${JSON.stringify(entry)}`;
   });
-  fs2.appendFileSync(logPath, `${lines.join("\n")}
+  fs3.appendFileSync(logPath, `${lines.join("\n")}
 `, "utf-8");
   trimLogFile(logPath, MAX_LOG_SIZE_BYTES);
 }
@@ -32131,16 +32633,16 @@ var vite_config_default = defineConfig({
   plugins,
   resolve: {
     alias: {
-      "@": path3.resolve(import.meta.dirname, "client", "src"),
-      "@shared": path3.resolve(import.meta.dirname, "shared"),
-      "@assets": path3.resolve(import.meta.dirname, "attached_assets")
+      "@": path4.resolve(import.meta.dirname, "client", "src"),
+      "@shared": path4.resolve(import.meta.dirname, "shared"),
+      "@assets": path4.resolve(import.meta.dirname, "attached_assets")
     }
   },
-  envDir: path3.resolve(import.meta.dirname),
-  root: path3.resolve(import.meta.dirname, "client"),
-  publicDir: path3.resolve(import.meta.dirname, "client", "public"),
+  envDir: path4.resolve(import.meta.dirname),
+  root: path4.resolve(import.meta.dirname, "client"),
+  publicDir: path4.resolve(import.meta.dirname, "client", "public"),
   build: {
-    outDir: path3.resolve(import.meta.dirname, "dist/public"),
+    outDir: path4.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true
   },
   server: {
@@ -33164,13 +33666,13 @@ async function setupVite(app, server) {
   app.use("*", async (req, res, next) => {
     const url = req.originalUrl;
     try {
-      const clientTemplate = path4.resolve(
+      const clientTemplate = path5.resolve(
         import.meta.dirname,
         "../..",
         "client",
         "index.html"
       );
-      let template = await fs3.promises.readFile(clientTemplate, "utf-8");
+      let template = await fs4.promises.readFile(clientTemplate, "utf-8");
       template = template.replace(
         `src="/src/main.tsx"`,
         `src="/src/main.tsx?v=${nanoid()}"`
@@ -33200,16 +33702,16 @@ async function setupVite(app, server) {
 }
 function serveStatic(app) {
   const possiblePaths = [
-    path4.resolve(import.meta.dirname, "public"),
+    path5.resolve(import.meta.dirname, "public"),
     // Relative to dist/index.js
-    path4.resolve(process.cwd(), "dist", "public"),
+    path5.resolve(process.cwd(), "dist", "public"),
     // Relative to project root
-    path4.resolve(process.cwd(), "public")
+    path5.resolve(process.cwd(), "public")
   ];
   let distPath = "";
   for (const p of possiblePaths) {
     console.log(`[Static] Checking path: ${p}`);
-    if (fs3.existsSync(p) && fs3.existsSync(path4.join(p, "index.html"))) {
+    if (fs4.existsSync(p) && fs4.existsSync(path5.join(p, "index.html"))) {
       distPath = p;
       console.log(`[Static] Found valid public directory at: ${distPath}`);
       break;
@@ -33222,8 +33724,8 @@ function serveStatic(app) {
     );
   }
   app.get("/robots.txt", (req, res) => {
-    const robotsPath = path4.resolve(distPath, "robots.txt");
-    if (!fs3.existsSync(robotsPath)) {
+    const robotsPath = path5.resolve(distPath, "robots.txt");
+    if (!fs4.existsSync(robotsPath)) {
       const defaultRobots = "User-agent: *\nAllow: /\n";
       const buf = Buffer.from(defaultRobots, "utf-8");
       const rangeHeader2 = req.headers.range;
@@ -33253,7 +33755,7 @@ function serveStatic(app) {
       }).end(buf);
       return;
     }
-    const content = fs3.readFileSync(robotsPath);
+    const content = fs4.readFileSync(robotsPath);
     const rangeHeader = req.headers.range;
     if (rangeHeader) {
       const match = rangeHeader.match(/bytes=(\d+)-(\d*)/);
@@ -33282,7 +33784,7 @@ function serveStatic(app) {
     res.write(content);
     res.end();
   });
-  app.use("/assets", express.static(path4.join(distPath, "assets"), {
+  app.use("/assets", express.static(path5.join(distPath, "assets"), {
     maxAge: "1y",
     immutable: true,
     etag: false,
@@ -33293,8 +33795,8 @@ function serveStatic(app) {
     if (req.path.startsWith("/api")) {
       return next();
     }
-    const indexPath = path4.resolve(distPath, "index.html");
-    if (!fs3.existsSync(indexPath)) {
+    const indexPath = path5.resolve(distPath, "index.html");
+    if (!fs4.existsSync(indexPath)) {
       console.error(`[Static] index.html not found at: ${indexPath}`);
       res.status(500).send("Server error: index.html not found");
       return;
@@ -33317,7 +33819,7 @@ function serveStatic(app) {
     };
     const base = `${protocol}://${host}`;
     const cleanPath = req.path.split("?")[0].replace(/\/+$/, "") || "/";
-    let html = await fs3.promises.readFile(indexPath, "utf-8");
+    let html = await fs4.promises.readFile(indexPath, "utf-8");
     const ogHtml = await injectOgMeta(html, cleanPath, protocol, host) ?? await injectProductOgMeta(html, cleanPath, protocol, host) ?? await injectCollectionPostOgMeta(html, cleanPath, protocol, host) ?? await injectGuideArticleMeta(html, cleanPath, protocol, host) ?? await injectCardZzzzOgMeta(html, cleanPath, protocol, host) ?? await injectGroupAuctionItemOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectGalleryOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectCardMarketListingOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectCardMarketWTBOgMeta(html, cleanPath, req.query, protocol, host) ?? injectCardMarketBrowseOgMeta(html, cleanPath, req.query, protocol, host) ?? injectStaticPageMeta(html, cleanPath, base);
     const indexedHtml = applyIndexingPolicy(ogHtml ?? html, cleanPath);
     if (ogHtml || indexedHtml !== html) {
@@ -34422,7 +34924,7 @@ async function runMigrations() {
       multipleStatements: true
     });
     const db = drizzle2(pool);
-    const migrationsFolder = path5.resolve(process.cwd(), "drizzle");
+    const migrationsFolder = path6.resolve(process.cwd(), "drizzle");
     console.log("[Migration] Running migrations from:", migrationsFolder);
     await migrate(db, { migrationsFolder });
     console.log("[Migration] Migrations completed successfully");
@@ -34493,6 +34995,10 @@ async function startServer() {
     })
   );
   app.use(compression());
+  app.post("/api/virtual-shop/item-video/:itemId", async (req, res) => {
+    const { handleVirtualShopItemVideoUpload: handleVirtualShopItemVideoUpload2 } = await Promise.resolve().then(() => (init_virtualShopVideo(), virtualShopVideo_exports));
+    await handleVirtualShopItemVideoUpload2(req, res);
+  });
   app.use(express2.json({ limit: "50mb" }));
   app.use(express2.urlencoded({ limit: "50mb", extended: true }));
   app.use((req, res, next) => {
