@@ -8718,6 +8718,38 @@ export async function bootstrapCardTradingTables() {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `);
   } catch {}
+  try {
+    await pool.execute(`
+      CREATE TABLE IF NOT EXISTS virtual_shop_events (
+        id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        shopId INT NOT NULL,
+        eventType ENUM('shop_view','case_view','item_view','guest_link_use','inquiry_add') NOT NULL,
+        visitorType ENUM('member','guest') NOT NULL,
+        visitorKey VARCHAR(64) NOT NULL,
+        caseId INT NULL,
+        itemId INT NULL,
+        guestLinkId INT NULL,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_vse_shop_type_time (shopId, eventType, createdAt),
+        KEY idx_vse_shop_case (shopId, caseId),
+        KEY idx_vse_shop_item (shopId, itemId)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+  } catch {}
+  try {
+    await pool.execute(`
+      CREATE TABLE IF NOT EXISTS virtual_shop_favorites (
+        id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        userId INT NOT NULL,
+        shopId INT NOT NULL,
+        itemId INT NOT NULL,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_vsfav_user_item (userId, itemId),
+        KEY idx_vsfav_user_shop (userId, shopId, createdAt)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+  } catch {}
+  try { await pool.execute(`ALTER TABLE virtual_shop_guest_links ADD COLUMN useCount INT NOT NULL DEFAULT 0`); } catch {}
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS cardListingCommentLikes (
       id INT AUTO_INCREMENT PRIMARY KEY,

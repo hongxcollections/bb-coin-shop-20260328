@@ -16056,6 +16056,70 @@ EXAMPLE OUTPUT (exact format):
         return { covers: res.covers, deletedS3Key: res.deletedS3Key };
       }),
 
+    recordEvent: publicProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+        eventType: z.enum(['shop_view', 'case_view', 'item_view', 'guest_link_use', 'inquiry_add']),
+        caseId: z.number().int().positive().optional(),
+        itemId: z.number().int().positive().optional(),
+        guestToken: z.string().max(128).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { recordVirtualShopEvent } = await import('./virtualShop');
+        return recordVirtualShopEvent({
+          shopId: input.shopId,
+          eventType: input.eventType,
+          user: ctx.user ? { id: ctx.user.id, role: ctx.user.role } : null,
+          guestToken: input.guestToken ?? null,
+          caseId: input.caseId ?? null,
+          itemId: input.itemId ?? null,
+        });
+      }),
+
+    getAnalyticsReport: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+      }))
+      .query(async ({ input, ctx }) => {
+        const { getVirtualShopAnalyticsReport } = await import('./virtualShop');
+        const res = await getVirtualShopAnalyticsReport({
+          shopId: input.shopId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return res;
+      }),
+
+    listFavorites: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive().optional(),
+      }).optional())
+      .query(async ({ input, ctx }) => {
+        const { listVirtualShopFavorites } = await import('./virtualShop');
+        return listVirtualShopFavorites({
+          userId: ctx.user.id,
+          shopId: input?.shopId,
+        });
+      }),
+
+    toggleFavorite: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { toggleVirtualShopFavorite } = await import('./virtualShop');
+        const res = await toggleVirtualShopFavorite({
+          userId: ctx.user.id,
+          itemId: input.itemId,
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { favorited: res.favorited, itemIds: res.itemIds };
+      }),
+
     merchantUpdateItem: protectedProcedure
       .input(z.object({
         itemId: z.number().int().positive(),

@@ -5,6 +5,16 @@ import Header from "@/components/Header";
 import { useToast } from "@/contexts/ToastContext";
 import { trpc } from "@/lib/trpc";
 
+/** 只接受站內相對路徑（以單一 / 開頭，不可含協議、// 或反斜線，防止 open redirect） */
+function sanitizeReturnPath(raw: string | null): string {
+  if (!raw) return "/";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("://") || trimmed.includes("\\")) {
+    return "/";
+  }
+  return trimmed;
+}
+
 const COUNTRIES = [
   { code: "+852", flag: "🇭🇰", name: "香港" },
   { code: "+86",  flag: "🇨🇳", name: "中國大陸" },
@@ -115,7 +125,7 @@ function GoogleLoginButton() {
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
   if (!googleClientId || googleClientId.trim() === '') return null;
   const handleClick = () => {
-    const fromPath = new URLSearchParams(window.location.search).get("from") || "/";
+    const fromPath = sanitizeReturnPath(new URLSearchParams(window.location.search).get("from"));
     const redirectUri = `${window.location.origin}/api/oauth/callback`;
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.searchParams.set('client_id', googleClientId);
@@ -412,7 +422,7 @@ export default function Login() {
     }
   };
 
-  const fromPath = new URLSearchParams(window.location.search).get("from") || "/";
+  const fromPath = sanitizeReturnPath(new URLSearchParams(window.location.search).get("from"));
 
   const handleRegister = async () => {
     if (password !== confirmPassword) { showError("兩次輸入的密碼不一致"); return; }

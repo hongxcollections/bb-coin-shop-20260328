@@ -38,12 +38,20 @@ import {
   Video,
   Share2,
   Copy,
+  Heart,
+  BarChart3,
   X,
 } from "lucide-react";
 import VirtualShopGuestLinksSheet, {
   formatCountdown,
   formatDateTimeHK,
 } from "@/components/VirtualShopGuestLinksSheet";
+import VirtualShopAnalyticsSheet from "@/components/VirtualShopAnalyticsSheet";
+import {
+  VirtualShopFavoritesSheet,
+  FavoriteAuthPromptSheet,
+  type FavoriteItemEntry,
+} from "@/components/VirtualShopFavoritesSheet";
 import { VirtualShopItemShareMenu } from "@/components/ShareMenu";
 import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
 
@@ -2343,6 +2351,8 @@ function ItemDetailSheet({
   onItemManaged,
   inInquiry,
   onToggleInquiry,
+  isFavorited,
+  onToggleFavorite,
   onClose,
 }: {
   item: ShopItem;
@@ -2370,6 +2380,8 @@ function ItemDetailSheet({
   }) => void;
   inInquiry: boolean;
   onToggleInquiry: () => void;
+  isFavorited: boolean;
+  onToggleFavorite: () => void;
   onClose: () => void;
 }) {
   useBodyScrollLock(true);
@@ -2892,16 +2904,32 @@ function ItemDetailSheet({
                   {item.name}
                 </h3>
               </div>
-              {canManagePhotos && (
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setPhotoManagerOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FCE4EC] hover:bg-[#F8BBD0] border border-[#F4A7C3] text-[#AD1457] text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
+                  data-testid="detail-item-fav-btn"
+                  aria-label={isFavorited ? "取消收藏" : "收藏此貨品"}
+                  aria-pressed={isFavorited}
+                  onClick={onToggleFavorite}
+                  className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border transition-all cursor-pointer active:scale-95 ${
+                    isFavorited
+                      ? "bg-pink-50 border-pink-300 text-[#EC3B83]"
+                      : "bg-slate-50 hover:bg-pink-50 border-slate-200 text-slate-500 hover:text-[#EC3B83]"
+                  }`}
                 >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  商戶管理
+                  <Heart className={`w-4 h-4 ${isFavorited ? "fill-current" : ""}`} />
                 </button>
-              )}
+                {canManagePhotos && (
+                  <button
+                    type="button"
+                    onClick={() => setPhotoManagerOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FCE4EC] hover:bg-[#F8BBD0] border border-[#F4A7C3] text-[#AD1457] text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    商戶管理
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* 價錢顯示區 */}
@@ -3329,6 +3357,12 @@ export default function VirtualStore() {
   const [cabinetManagerOpen, setCabinetManagerOpen] = useState(false);
   const [coverManagerOpen, setCoverManagerOpen] = useState(false);
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
+  const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const [favPromptReturnUrl, setFavPromptReturnUrl] = useState<string | null>(null);
+  const recordedEventsRef = useRef<Set<string>>(new Set());
+  const recordEventMut = trpc.virtualShop.recordEvent.useMutation();
+  const toggleFavoriteMut = trpc.virtualShop.toggleFavorite.useMutation();
   const [guestRemainingSec, setGuestRemainingSec] = useState<number | null>(null);
   const guestExpiryTriggeredRef = useRef(false);
 
@@ -3440,26 +3474,111 @@ export default function VirtualStore() {
   const cabinetItems = useMemo(() => cases.flatMap((c) => c.items), [cases]);
   const allItems = useMemo(() => [...cabinetItems, ...unassignedItems], [cabinetItems, unassignedItems]);
 
-  // 支援從分享連結 ?item=<itemId> 直接定位展櫃並打開對應貨品詳情
+  // 登入會員收藏清單（未登入／訪客模式不查詢）
+  const favoritesQuery = trpc.virtualShop.listFavorites.useQuery(
+    { shopId: shop?.id },
+    { enabled: Boolean(user && !isGuestMode && shop?.id), staleTime: 15_000 }
+  );
+  const favoriteItemIds = useMemo(
+    () => new Set<number>(favoritesQuery.data?.itemIds ?? []),
+    [favoritesQuery.data?.itemIds]
+  );
+  const favoriteItems = (favoritesQuery.data?.items ?? []) as FavoriteItemEntry[];
+
+  // 記錄商店瀏覽與展櫃瀏覽（防 re-render 重複記錄；商戶店主及管理員由後端排除）
+  useEffect(() => {
+    if (!shop?.id) return;
+    if (!isGuestMode && user && !canManageShop) {
+      const key = `shop_view:${shop.id}`;
+      if (!recordedEventsRef.current.has(key)) {
+        recordedEventsRef.current.add(key);
+        recordEventMut.mutate({ shopId: shop.id, eventType: "shop_view" });
+      }
+    }
+  }, [shop?.id, user?.id, isGuestMode, canManageShop]);
+
+  useEffect(() => {
+    const activeCase = cases[caseIdx];
+    if (!shop?.id || !activeCase?.id) return;
+    if (canManageShop) return;
+    const key = `case_view:${shop.id}:${activeCase.id}`;
+    if (!recordedEventsRef.current.has(key)) {
+      recordedEventsRef.current.add(key);
+      recordEventMut.mutate({
+        shopId: shop.id,
+        eventType: "case_view",
+        caseId: activeCase.id,
+        guestToken: isGuestMode ? guestToken : undefined,
+      });
+    }
+  }, [shop?.id, caseIdx, cases.length, isGuestMode, guestToken, canManageShop]);
+
+  // 建構返回站內路徑（保留目前商店、展櫃及貨品詳情位置；絕不含訪客 token）
+  const buildReturnUrl = (overrideItemId?: number | null): string => {
+    const mId = shop?.merchantUserId ?? validMerchantId;
+    if (!mId) return "/virtual-store";
+    const qs = new URLSearchParams();
+    const activeCase = cases[caseIdx];
+    if (activeCase?.id) qs.set("case", String(activeCase.id));
+    const targetItem = overrideItemId !== undefined ? overrideItemId : detailItem?.item.id;
+    if (targetItem) qs.set("item", String(targetItem));
+    const qStr = qs.toString();
+    return qStr ? `/virtual-store/${mId}?${qStr}` : `/virtual-store/${mId}`;
+  };
+
+  const handleToggleFavorite = async (itemId: number) => {
+    if (!user || isGuestMode) {
+      setFavPromptReturnUrl(buildReturnUrl(itemId));
+      return;
+    }
+    try {
+      const res = await toggleFavoriteMut.mutateAsync({ itemId });
+      toast.success(res.favorited ? "已加入我的收藏" : "已從收藏移除", {
+        className: "bb-toast-success",
+        duration: 2500,
+      });
+      void trpcUtils.virtualShop.listFavorites.invalidate();
+    } catch (err: any) {
+      toast.error(err?.message || "更新收藏失敗", {
+        className: "bb-toast-err",
+        duration: 3500,
+      });
+    }
+  };
+
+  // 支援從分享或註冊返回連結 ?item=<itemId> 或 ?case=<caseId> 直接定位展櫃並打開貨品詳情
   const deepLinkOpenedRef = useRef(false);
   useEffect(() => {
-    if (deepLinkOpenedRef.current || allItems.length === 0) return;
+    if (deepLinkOpenedRef.current || cases.length === 0) return;
     if (typeof window === "undefined") return;
-    const rawItemId = new URLSearchParams(window.location.search).get("item");
-    if (!rawItemId) return;
-    const targetId = Number(rawItemId);
-    if (!Number.isInteger(targetId) || targetId <= 0) return;
-    const target = allItems.find((it) => it.id === targetId);
-    if (!target) return;
-    deepLinkOpenedRef.current = true;
-    const matchedCaseIdx = cases.findIndex((c) => c.id === target.caseId);
-    if (matchedCaseIdx >= 0) {
-      setCaseIdx(matchedCaseIdx);
+    const sp = new URLSearchParams(window.location.search);
+    const rawItemId = sp.get("item");
+    const rawCaseId = sp.get("case");
+    if (rawItemId && allItems.length > 0) {
+      const targetId = Number(rawItemId);
+      if (Number.isInteger(targetId) && targetId > 0) {
+        const target = allItems.find((it) => it.id === targetId);
+        if (target) {
+          deepLinkOpenedRef.current = true;
+          const matchedCaseIdx = cases.findIndex((c) => c.id === target.caseId);
+          if (matchedCaseIdx >= 0) setCaseIdx(matchedCaseIdx);
+          const cTitle = matchedCaseIdx >= 0 ? cases[matchedCaseIdx].title : "未分配展櫃";
+          detailOpenSeqRef.current += 1;
+          setDetailItem({ item: target, caseTitle: cTitle, openSeq: detailOpenSeqRef.current });
+          return;
+        }
+      }
     }
-    const cTitle =
-      matchedCaseIdx >= 0 ? cases[matchedCaseIdx].title : "未分配展櫃";
-    detailOpenSeqRef.current += 1;
-    setDetailItem({ item: target, caseTitle: cTitle, openSeq: detailOpenSeqRef.current });
+    if (rawCaseId && !rawItemId) {
+      const cid = Number(rawCaseId);
+      if (Number.isInteger(cid) && cid > 0) {
+        const matchedCaseIdx = cases.findIndex((c) => c.id === cid);
+        if (matchedCaseIdx >= 0) {
+          deepLinkOpenedRef.current = true;
+          setCaseIdx(matchedCaseIdx);
+        }
+      }
+    }
   }, [allItems, cases]);
   const matchingUnassignedItems = useMemo(() => {
     const q = searchQuery.trim();
@@ -3521,9 +3640,18 @@ export default function VirtualStore() {
   );
 
   const toggleInquiry = (itemId: number) => {
-    setInquiryIds((prev) =>
-      prev.includes(itemId) ? prev.filter((id) => id !== itemId) : [...prev, itemId]
-    );
+    setInquiryIds((prev) => {
+      const adding = !prev.includes(itemId);
+      if (adding && shop?.id && !canManageShop) {
+        recordEventMut.mutate({
+          shopId: shop.id,
+          eventType: "inquiry_add",
+          itemId,
+          guestToken: isGuestMode ? guestToken : undefined,
+        });
+      }
+      return adding ? [...prev, itemId] : prev.filter((id) => id !== itemId);
+    });
   };
 
   const currentCase = cases[caseIdx] ?? null;
@@ -3902,27 +4030,40 @@ export default function VirtualStore() {
 
       {/* 頂部商戶標題列 + 右上角八大類別篩選 + 詢問AI客服 + 查詢清單 + 訪客倒數／商戶訪客連結 */}
       <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
-        {isGuestMode && guestPass && (
+        {isGuestMode && guestPass && !user && (
           <div
-            className={`border-b px-3 py-1.5 ${
+            data-testid="guest-countdown-banner"
+            className={`border-b px-3 py-2 ${
               (guestRemainingSec ?? guestPass.remainingSeconds) <= 900
-                ? "bg-amber-50 border-amber-200 text-amber-900"
+                ? "bg-amber-50 border-amber-200 text-amber-950"
                 : "bg-[#191D38] border-[#D81B60]/40 text-white"
             }`}
           >
-            <div className="container max-w-3xl mx-auto flex items-center justify-between gap-2 text-[11px] font-bold">
-              <span className="inline-flex items-center gap-1.5 min-w-0">
-                <Clock className="w-3.5 h-3.5 text-pink-400 shrink-0" />
-                <span className="truncate">
-                  訪客通行 · 剩餘時間{" "}
-                  <span className="font-mono font-extrabold">
-                    {formatCountdown(guestRemainingSec ?? guestPass.remainingSeconds)}
+            <div className="container max-w-3xl mx-auto flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Clock className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+                  <span data-testid="guest-countdown-timer" className="font-mono font-extrabold tabular-nums">
+                    剩餘 {formatCountdown(guestRemainingSec ?? guestPass.remainingSeconds)}
                   </span>
                 </span>
-              </span>
-              <span className="text-[10px] opacity-85 shrink-0">
-                到期：{formatDateTimeHK(guestPass.expiresAt)}
-              </span>
+                <button
+                  type="button"
+                  data-testid="guest-banner-register-btn"
+                  onClick={() =>
+                    navigate(`/login?mode=register&from=${encodeURIComponent(buildReturnUrl())}`)
+                  }
+                  className="px-2.5 py-1 rounded-full bg-[#EC3B83] hover:bg-[#D81B60] text-white text-[10px] font-extrabold shrink-0 shadow-xs cursor-pointer"
+                >
+                  免費註冊
+                </button>
+              </div>
+              <p
+                data-testid="guest-countdown-cta-text"
+                className="text-[11px] font-semibold leading-snug opacity-95"
+              >
+                註冊成為網站免費會員 不受瀏覽虛擬商店限制時限
+              </p>
             </div>
           </div>
         )}
@@ -3944,6 +4085,15 @@ export default function VirtualStore() {
                     <span>管理展櫃</span>
                   </button>
                 )}
+                <button
+                  type="button"
+                  data-testid="virtual-shop-analytics-btn"
+                  onClick={() => setAnalyticsOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs shrink-0 cursor-pointer"
+                >
+                  <BarChart3 className="w-3.5 h-3.5" />
+                  <span>數據報告</span>
+                </button>
                 <button
                   type="button"
                   data-testid="virtual-shop-cover-manager-btn"
@@ -3985,6 +4135,28 @@ export default function VirtualStore() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {/* 收藏清單按鈕（會員開啟收藏清單；訪客彈出免費註冊提示） */}
+            <button
+              type="button"
+              data-testid="virtual-shop-favorites-btn"
+              onClick={() => {
+                if (!user || isGuestMode) {
+                  setFavPromptReturnUrl(buildReturnUrl());
+                } else {
+                  setFavoritesOpen(true);
+                }
+              }}
+              className="relative inline-flex items-center gap-1 px-2 py-1.5 rounded-full text-[11px] font-bold bg-pink-50 hover:bg-pink-100 text-[#D81B60] border border-pink-200 cursor-pointer"
+              aria-label="我的收藏"
+            >
+              <Heart className={`w-3.5 h-3.5 ${favoriteItemIds.size > 0 ? "fill-current" : ""}`} />
+              {favoriteItemIds.size > 0 && (
+                <span className="text-[10px] font-extrabold tabular-nums">
+                  {favoriteItemIds.size}
+                </span>
+              )}
+            </button>
+
             {/* 分享商店（含封面選擇與專屬 OG 連結） */}
             <button
               type="button"
@@ -4272,6 +4444,29 @@ export default function VirtualStore() {
                       className="absolute inset-0 z-10 rounded-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D81B60] focus-visible:ring-inset"
                     />
 
+                    {/* 收藏心心按鈕（右上角，已售時向左移避開已售標示，絕不遮擋左上 NEW/#rank、左下特價、右下分享） */}
+                    <button
+                      type="button"
+                      data-testid={`hot-item-fav-btn-${it.id}`}
+                      aria-label={favoriteItemIds.has(it.id) ? "取消收藏" : "收藏此貨品"}
+                      aria-pressed={favoriteItemIds.has(it.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleToggleFavorite(it.id);
+                      }}
+                      className={`absolute top-1.5 ${
+                        it.status === "sold" ? "right-11" : "right-1.5"
+                      } z-20 w-7 h-7 rounded-full flex items-center justify-center shadow-sm border transition-all cursor-pointer active:scale-95 ${
+                        favoriteItemIds.has(it.id)
+                          ? "bg-white/95 border-pink-300 text-[#EC3B83]"
+                          : "bg-white/85 hover:bg-white border-slate-200/80 text-slate-500 hover:text-[#EC3B83]"
+                      }`}
+                    >
+                      <Heart
+                        className={`w-3.5 h-3.5 ${favoriteItemIds.has(it.id) ? "fill-current" : ""}`}
+                      />
+                    </button>
+
                     <div className="relative aspect-square w-full bg-slate-100 overflow-hidden pointer-events-none">
                       {thumbUrl ? (
                         <img
@@ -4465,8 +4660,11 @@ export default function VirtualStore() {
                     const isNewItem = isWithinNewBadgeWindow(it.createdAt);
                     const thumb = it.thumbnailUrl || it.photos?.[0]?.photoUrl || null;
                     return (
-                      <button
+                      <div
                         key={it.id}
+                        className="flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-pink-400 hover:bg-pink-50/40 transition-colors"
+                      >
+                      <button
                         type="button"
                         data-testid={`search-result-item-${it.id}`}
                         onClick={() => {
@@ -4481,7 +4679,7 @@ export default function VirtualStore() {
                             openSeq: detailOpenSeqRef.current,
                           });
                         }}
-                        className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-pink-400 hover:bg-pink-50/40 text-left transition-colors cursor-pointer"
+                        className="flex items-center justify-between gap-2.5 flex-1 min-w-0 text-left cursor-pointer"
                       >
                         {thumb && (
                           <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-slate-200 shrink-0 border border-slate-200">
@@ -4556,6 +4754,24 @@ export default function VirtualStore() {
                           )}
                         </div>
                       </button>
+                      <button
+                        type="button"
+                        data-testid={`search-item-fav-btn-${it.id}`}
+                        aria-label={favoriteItemIds.has(it.id) ? "取消收藏" : "收藏此貨品"}
+                        aria-pressed={favoriteItemIds.has(it.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handleToggleFavorite(it.id);
+                        }}
+                        className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border transition-colors cursor-pointer ${
+                          favoriteItemIds.has(it.id)
+                            ? "bg-pink-50 border-pink-300 text-[#EC3B83]"
+                            : "bg-white border-slate-200 text-slate-400 hover:text-[#EC3B83]"
+                        }`}
+                      >
+                        <Heart className={`w-3.5 h-3.5 ${favoriteItemIds.has(it.id) ? "fill-current" : ""}`} />
+                      </button>
+                      </div>
                     );
                   })}
                 </div>
@@ -5003,6 +5219,8 @@ export default function VirtualStore() {
             }}
             inInquiry={inquiryIds.includes(liveItem.id)}
             onToggleInquiry={() => toggleInquiry(liveItem.id)}
+            isFavorited={favoriteItemIds.has(liveItem.id)}
+            onToggleFavorite={() => void handleToggleFavorite(liveItem.id)}
             onClose={() => setDetailItem(null)}
           />
         );
@@ -5038,6 +5256,42 @@ export default function VirtualStore() {
             void trpcUtils.virtualShop.getShopData.invalidate();
           }}
           onClose={() => setCoverManagerOpen(false)}
+        />
+      )}
+
+      {/* 商戶／超級管理員：數據報告圖表底層彈窗 */}
+      {canManageShop && analyticsOpen && (
+        <VirtualShopAnalyticsSheet
+          shopId={shop.id}
+          shopName={shop.shopName}
+          onClose={() => setAnalyticsOpen(false)}
+        />
+      )}
+
+      {/* 登入會員：收藏清單底層彈窗 */}
+      {user && !isGuestMode && favoritesOpen && (
+        <VirtualShopFavoritesSheet
+          items={favoriteItems}
+          onSelectItem={(itemId) => {
+            const target = allItems.find((x) => x.id === itemId);
+            if (!target) return;
+            const cIdx = cases.findIndex((c) => c.id === target.caseId);
+            if (cIdx >= 0) setCaseIdx(cIdx);
+            const cTitle = cIdx >= 0 ? cases[cIdx].title : "未分配展櫃";
+            detailOpenSeqRef.current += 1;
+            setDetailItem({ item: target, caseTitle: cTitle, openSeq: detailOpenSeqRef.current });
+          }}
+          onRemoveFavorite={(itemId) => void handleToggleFavorite(itemId)}
+          onClose={() => setFavoritesOpen(false)}
+        />
+      )}
+
+      {/* 訪客點收藏心心：免費註冊／登入提示彈窗（保留 returnUrl） */}
+      {favPromptReturnUrl && (
+        <FavoriteAuthPromptSheet
+          returnUrl={favPromptReturnUrl}
+          onNavigate={(path) => navigate(path)}
+          onClose={() => setFavPromptReturnUrl(null)}
         />
       )}
 

@@ -354,6 +354,39 @@ export async function ensureVirtualShopTables(): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_guest_links ADD COLUMN useCount INT NOT NULL DEFAULT 0`);
+  } catch { /* ignore if column exists */ }
+
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_events (
+      id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      eventType ENUM('shop_view','case_view','item_view','guest_link_use','inquiry_add') NOT NULL,
+      visitorType ENUM('member','guest') NOT NULL,
+      visitorKey VARCHAR(64) NOT NULL,
+      caseId INT NULL,
+      itemId INT NULL,
+      guestLinkId INT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_vse_shop_type_time (shopId, eventType, createdAt),
+      KEY idx_vse_shop_case (shopId, caseId),
+      KEY idx_vse_shop_item (shopId, itemId)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_favorites (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      userId INT NOT NULL,
+      shopId INT NOT NULL,
+      itemId INT NOT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_vsfav_user_item (userId, itemId),
+      KEY idx_vsfav_user_shop (userId, shopId, createdAt)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
   _tablesEnsured = true;
 
   // Ensure the flagship merchant ("大BB錢幣店") has an enabled virtual_shops row by default (no fake items)
@@ -2825,6 +2858,7 @@ export async function getVirtualShopFullDataForGuest(params: {
   | {
       ok: true;
       shop: VirtualShopRecord & { merchantIcon: string | null };
+      covers: VirtualShopCoverRecord[];
       cases: VirtualShopCaseRecord[];
       unassignedItems: VirtualShopItemRecord[];
       guestPass: VirtualShopGuestPassInfo;
@@ -2848,9 +2882,21 @@ export async function getVirtualShopFullDataForGuest(params: {
   if (!data.ok) {
     return { ok: false, errorCode: "SHOP_DISABLED", message: data.message };
   }
+  // 記錄訪客連結使用量及當日訪客瀏覽（匿名聚合，不含個資）
+  void recordVirtualShopEvent({
+    shopId: data.shop.id,
+    eventType: "guest_link_use",
+    guestLinkId: verified.guestPass.id,
+  });
+  void recordVirtualShopEvent({
+    shopId: data.shop.id,
+    eventType: "shop_view",
+    guestLinkId: verified.guestPass.id,
+  });
   return {
     ok: true,
     shop: data.shop,
+    covers: data.covers,
     cases: data.cases,
     unassignedItems: data.unassignedItems,
     guestPass: verified.guestPass,
@@ -3517,4 +3563,377 @@ export async function getVirtualShopOgData(params: {
     coverUrl: absoluteUrl,
     matchedCoverId,
   };
+}
+
+function makeAnonVisitorKey(prefix: "member" | "guest", rawId: string | number): string {
+  const hash = crypto.createHash("sha256").update(`${prefix}:${rawId}`).digest("hex").slice(0, 16);
+  return `${prefix}:${hash}`;
+}
+
+/**
+ * 記錄虛擬商店聚合分析事件（不儲存姓名、電話、IP 等個資；自動排除商戶店主及超級管理員自身瀏覽）
+ */
+export async function recordVirtualShopEvent(params: {
+  shopId: number;
+  eventType: "shop_view" | "case_view" | "item_view" | "guest_link_use" | "inquiry_add";
+  user?: { id: number; role?: string | null } | null;
+  guestToken?: string | null;
+  guestLinkId?: number | null;
+  caseId?: number | null;
+  itemId?: number | null;
+}): Promise<{ recorded: boolean }> {
+  try {
+    await ensureVirtualShopTables();
+    const pool = await getRawPool();
+    const [shopRowsRaw]: any = await pool.execute(
+      `SELECT id, merchantUserId FROM virtual_shops WHERE id = ? LIMIT 1`,
+      [params.shopId]
+    );
+    const shopRow = (Array.isArray(shopRowsRaw[0]) ? shopRowsRaw[0] : shopRowsRaw)?.[0];
+    if (!shopRow) return { recorded: false };
+
+    let visitorType: "member" | "guest" | null = null;
+    let visitorKey: string | null = null;
+    let resolvedGuestLinkId: number | null = params.guestLinkId ?? null;
+
+    if (params.user && params.user.id > 0) {
+      // 商戶店主及超級管理員自身瀏覽不計入訪客、展櫃、貨品或查詢統計
+      const role = String(params.user.role || "").toLowerCase();
+      if (role === "admin" || Number(params.user.id) === Number(shopRow.merchantUserId)) {
+        return { recorded: false };
+      }
+      visitorType = "member";
+      visitorKey = makeAnonVisitorKey("member", params.user.id);
+    } else if (params.guestToken || resolvedGuestLinkId) {
+      if (!resolvedGuestLinkId && params.guestToken) {
+        const [glRaw]: any = await pool.execute(
+          `SELECT id FROM virtual_shop_guest_links WHERE token = ? AND shopId = ? LIMIT 1`,
+          [params.guestToken, params.shopId]
+        );
+        const glRow = (Array.isArray(glRaw[0]) ? glRaw[0] : glRaw)?.[0];
+        if (glRow) resolvedGuestLinkId = Number(glRow.id);
+      }
+      if (!resolvedGuestLinkId) return { recorded: false };
+      visitorType = "guest";
+      visitorKey = makeAnonVisitorKey("guest", resolvedGuestLinkId);
+    } else {
+      return { recorded: false };
+    }
+
+    // 每日去重 shop_view，避免前端 re-render 或短時間重載重複累計當日訪客
+    if (params.eventType === "shop_view") {
+      const [dupRaw]: any = await pool.execute(
+        `SELECT id FROM virtual_shop_events
+         WHERE shopId = ? AND eventType = 'shop_view' AND visitorKey = ?
+           AND DATE(CONVERT_TZ(createdAt, '+00:00', '+08:00')) = DATE(CONVERT_TZ(NOW(), '+00:00', '+08:00'))
+         LIMIT 1`,
+        [params.shopId, visitorKey]
+      );
+      const dupRows = (Array.isArray(dupRaw[0]) ? dupRaw[0] : dupRaw) || [];
+      if (dupRows.length > 0) return { recorded: false };
+    }
+
+    await pool.execute(
+      `INSERT INTO virtual_shop_events (shopId, eventType, visitorType, visitorKey, caseId, itemId, guestLinkId)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        params.shopId,
+        params.eventType,
+        visitorType,
+        visitorKey,
+        params.caseId ?? null,
+        params.itemId ?? null,
+        resolvedGuestLinkId,
+      ]
+    );
+
+    if (params.eventType === "guest_link_use" && resolvedGuestLinkId) {
+      await pool.execute(
+        `UPDATE virtual_shop_guest_links SET useCount = COALESCE(useCount, 0) + 1 WHERE id = ?`,
+        [resolvedGuestLinkId]
+      );
+    }
+
+    return { recorded: true };
+  } catch {
+    return { recorded: false };
+  }
+}
+
+/**
+ * 商戶數據報告（僅限擁有商戶或超級管理員；只回傳聚合數據，不含訪客姓名、IP 等個人資料）
+ */
+export async function getVirtualShopAnalyticsReport(params: {
+  shopId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | {
+      ok: true;
+      dataStartDate: string;
+      weeklyVisitors: Array<{ date: string; label: string; memberCount: number; guestCount: number; total: number }>;
+      topItems: Array<{ itemId: number; name: string; viewCount: number; caseTitle: string }>;
+      topCases: Array<{ caseId: number; title: string; views: number; source: "events" | "items_baseline" }>;
+      guestLinks: Array<{ id: number; label: string; durationHours: number; useCount: number; status: string }>;
+      inquiryStats: { totalAdds: number; topItems: Array<{ itemId: number; name: string; count: number }> };
+    }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message:
+        auth.code === "FORBIDDEN"
+          ? "只有該商戶店主或超級管理員可以查看商店數據報告"
+          : auth.message,
+    };
+  }
+
+  const pool = await getRawPool();
+
+  // 1. Data start date (earliest event or today in HK time)
+  const [minEventRaw]: any = await pool.execute(
+    `SELECT DATE_FORMAT(MIN(CONVERT_TZ(createdAt, '+00:00', '+08:00')), '%Y-%m-%d') AS minDate
+     FROM virtual_shop_events WHERE shopId = ?`,
+    [params.shopId]
+  );
+  const hkNow = new Date(Date.now() + 8 * 3600 * 1000);
+  const todayStr = hkNow.toISOString().slice(0, 10);
+  const minDateRow = (Array.isArray(minEventRaw[0]) ? minEventRaw[0] : minEventRaw)?.[0];
+  const dataStartDate = minDateRow?.minDate ? String(minDateRow.minDate) : todayStr;
+
+  // 2. Last 7 days daily visitors (member vs guest, distinct visitorKey per day)
+  const [dailyRaw]: any = await pool.execute(
+    `SELECT DATE_FORMAT(CONVERT_TZ(createdAt, '+00:00', '+08:00'), '%Y-%m-%d') AS dayStr,
+            visitorType,
+            COUNT(DISTINCT visitorKey) AS cnt
+     FROM virtual_shop_events
+     WHERE shopId = ? AND eventType = 'shop_view'
+       AND createdAt >= DATE_SUB(NOW(), INTERVAL 8 DAY)
+     GROUP BY dayStr, visitorType`,
+    [params.shopId]
+  );
+  const dailyRows = (Array.isArray(dailyRaw[0]) ? dailyRaw[0] : dailyRaw) || [];
+  const dayMap = new Map<string, { member: number; guest: number }>();
+  for (const r of dailyRows) {
+    const k = String(r.dayStr);
+    const cur = dayMap.get(k) ?? { member: 0, guest: 0 };
+    if (r.visitorType === "member") cur.member = Number(r.cnt ?? 0);
+    else if (r.visitorType === "guest") cur.guest = Number(r.cnt ?? 0);
+    dayMap.set(k, cur);
+  }
+  const weeklyVisitors: Array<{ date: string; label: string; memberCount: number; guestCount: number; total: number }> = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(hkNow.getTime() - offset * 86400 * 1000);
+    const ds = d.toISOString().slice(0, 10);
+    const m = dayMap.get(ds) ?? { member: 0, guest: 0 };
+    weeklyVisitors.push({
+      date: ds,
+      label: `${d.getUTCMonth() + 1}/${d.getUTCDate()}`,
+      memberCount: m.member,
+      guestCount: m.guest,
+      total: m.member + m.guest,
+    });
+  }
+
+  // 3. Top 10 items by viewCount
+  const [topItemsRaw]: any = await pool.execute(
+    `SELECT i.id, i.name, COALESCE(i.viewCount, 0) AS viewCount, COALESCE(c.title, '未分配展櫃') AS caseTitle
+     FROM virtual_shop_items i
+     LEFT JOIN virtual_shop_cases c ON c.id = i.caseId
+     WHERE i.shopId = ?
+     ORDER BY COALESCE(i.viewCount, 0) DESC, i.id ASC
+     LIMIT 10`,
+    [params.shopId]
+  );
+  const topItems = ((Array.isArray(topItemsRaw[0]) ? topItemsRaw[0] : topItemsRaw) || []).map((r: any) => ({
+    itemId: Number(r.id),
+    name: String(r.name),
+    viewCount: Number(r.viewCount ?? 0),
+    caseTitle: String(r.caseTitle),
+  }));
+
+  // 4. Top cabinets by case_view events (fallback baseline = sum of item viewCount per cabinet)
+  const [caseEventRaw]: any = await pool.execute(
+    `SELECT c.id, c.title,
+            COUNT(e.id) AS eventViews,
+            COALESCE((SELECT SUM(COALESCE(i.viewCount, 0)) FROM virtual_shop_items i WHERE i.caseId = c.id), 0) AS itemViews
+     FROM virtual_shop_cases c
+     LEFT JOIN virtual_shop_events e ON e.caseId = c.id AND e.shopId = c.shopId AND e.eventType = 'case_view'
+     WHERE c.shopId = ?
+     GROUP BY c.id, c.title
+     ORDER BY eventViews DESC, itemViews DESC, c.sortOrder ASC
+     LIMIT 10`,
+    [params.shopId]
+  );
+  const caseEventRows = (Array.isArray(caseEventRaw[0]) ? caseEventRaw[0] : caseEventRaw) || [];
+  const hasAnyCaseEvents = caseEventRows.some((r: any) => Number(r.eventViews ?? 0) > 0);
+  const topCases = caseEventRows.map((r: any) => ({
+    caseId: Number(r.id),
+    title: String(r.title),
+    views: hasAnyCaseEvents ? Number(r.eventViews ?? 0) : Number(r.itemViews ?? 0),
+    source: (hasAnyCaseEvents ? "events" : "items_baseline") as "events" | "items_baseline",
+  }));
+
+  // 5. Guest link usage (per link, NO tokens or personal data)
+  const [glRaw]: any = await pool.execute(
+    `SELECT gl.id, gl.label, gl.durationHours, gl.revokedAt, gl.expiresAt, gl.activatedAt,
+            GREATEST(COALESCE(gl.useCount, 0), COUNT(e.id)) AS totalUses
+     FROM virtual_shop_guest_links gl
+     LEFT JOIN virtual_shop_events e ON e.guestLinkId = gl.id AND e.eventType = 'guest_link_use'
+     WHERE gl.shopId = ?
+     GROUP BY gl.id
+     ORDER BY totalUses DESC, gl.createdAt DESC
+     LIMIT 15`,
+    [params.shopId]
+  );
+  const nowMs = Date.now();
+  const guestLinks = ((Array.isArray(glRaw[0]) ? glRaw[0] : glRaw) || []).map((r: any) => {
+    const isRevoked = Boolean(r.revokedAt);
+    const isExpired = Boolean(r.expiresAt && new Date(r.expiresAt).getTime() <= nowMs);
+    const status = isRevoked ? "已撤銷" : isExpired ? "已過期" : r.activatedAt ? "使用中" : "未啟用";
+    return {
+      id: Number(r.id),
+      label: r.label ? String(r.label) : `連結 #${r.id}`,
+      durationHours: Number(r.durationHours ?? 24),
+      useCount: Number(r.totalUses ?? 0),
+      status,
+    };
+  });
+
+  // 6. Inquiry adds total & top items
+  const [[inqTotalRaw], [inqTopRaw]]: any = await Promise.all([
+    pool.execute(
+      `SELECT COUNT(*) AS cnt FROM virtual_shop_events WHERE shopId = ? AND eventType = 'inquiry_add'`,
+      [params.shopId]
+    ),
+    pool.execute(
+      `SELECT e.itemId, COALESCE(i.name, CONCAT('貨品 #', e.itemId)) AS name, COUNT(*) AS cnt
+       FROM virtual_shop_events e
+       LEFT JOIN virtual_shop_items i ON i.id = e.itemId
+       WHERE e.shopId = ? AND e.eventType = 'inquiry_add' AND e.itemId IS NOT NULL
+       GROUP BY e.itemId, i.name
+       ORDER BY cnt DESC, e.itemId ASC
+       LIMIT 10`,
+      [params.shopId]
+    ),
+  ]);
+  const totalAdds = Number((Array.isArray(inqTotalRaw[0]) ? inqTotalRaw[0] : inqTotalRaw)?.[0]?.cnt ?? 0);
+  const inqTopItems = ((Array.isArray(inqTopRaw[0]) ? inqTopRaw[0] : inqTopRaw) || []).map((r: any) => ({
+    itemId: Number(r.itemId),
+    name: String(r.name),
+    count: Number(r.cnt ?? 0),
+  }));
+
+  return {
+    ok: true,
+    dataStartDate,
+    weeklyVisitors,
+    topItems,
+    topCases,
+    guestLinks,
+    inquiryStats: { totalAdds, topItems: inqTopItems },
+  };
+}
+
+/**
+ * 查詢登入會員收藏的虛擬商店貨品清單
+ */
+export async function listVirtualShopFavorites(params: {
+  userId: number;
+  shopId?: number;
+}): Promise<{
+  itemIds: number[];
+  items: Array<{
+    itemId: number;
+    shopId: number;
+    caseId: number | null;
+    caseTitle: string;
+    name: string;
+    priceType: string;
+    price: number | null;
+    salePrice: number | null;
+    priceDisplay: string | null;
+    status: string;
+    thumbnailUrl: string | null;
+    favoritedAt: string | null;
+  }>;
+}> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const whereShop = params.shopId ? ` AND f.shopId = ?` : "";
+  const queryParams = params.shopId ? [params.userId, params.shopId] : [params.userId];
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT f.itemId, f.shopId, f.createdAt AS favoritedAt,
+            i.caseId, i.name, i.priceType, i.price, i.salePrice, i.priceDisplay, i.status,
+            COALESCE(c.title, '未分配展櫃') AS caseTitle,
+            (SELECT p.photoUrl FROM virtual_shop_item_photos p WHERE p.itemId = i.id ORDER BY p.sortOrder ASC, p.id ASC LIMIT 1) AS thumbUrl
+     FROM virtual_shop_favorites f
+     INNER JOIN virtual_shop_items i ON i.id = f.itemId
+     LEFT JOIN virtual_shop_cases c ON c.id = i.caseId
+     WHERE f.userId = ?${whereShop}
+     ORDER BY f.createdAt DESC, f.id DESC`,
+    queryParams
+  );
+  const rows = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw) || [];
+  const items = rows.map((r: any) => ({
+    itemId: Number(r.itemId),
+    shopId: Number(r.shopId),
+    caseId: r.caseId != null ? Number(r.caseId) : null,
+    caseTitle: String(r.caseTitle),
+    name: String(r.name),
+    priceType: String(r.priceType || "fixed"),
+    price: r.price != null ? Number(r.price) : null,
+    salePrice: r.salePrice != null ? Number(r.salePrice) : null,
+    priceDisplay: r.priceDisplay ? String(r.priceDisplay) : null,
+    status: String(r.status || "available"),
+    thumbnailUrl: r.thumbUrl ? toVirtualShopCdnUrl(String(r.thumbUrl)) : null,
+    favoritedAt: r.favoritedAt ? new Date(r.favoritedAt).toISOString() : null,
+  }));
+  return { itemIds: items.map((x: any) => x.itemId), items };
+}
+
+/**
+ * 切換登入會員對某貨品的收藏狀態（未登入者於 tRPC protectedProcedure 已強制拒絕）
+ */
+export async function toggleVirtualShopFavorite(params: {
+  userId: number;
+  itemId: number;
+}): Promise<
+  | { ok: true; favorited: boolean; itemIds: number[] }
+  | { ok: false; code: "NOT_FOUND"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [itemRaw]: any = await pool.execute(
+    `SELECT id, shopId FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [params.itemId]
+  );
+  const itemRow = (Array.isArray(itemRaw[0]) ? itemRaw[0] : itemRaw)?.[0];
+  if (!itemRow) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該貨品" };
+  }
+  const shopId = Number(itemRow.shopId);
+
+  const [existRaw]: any = await pool.execute(
+    `SELECT id FROM virtual_shop_favorites WHERE userId = ? AND itemId = ? LIMIT 1`,
+    [params.userId, params.itemId]
+  );
+  const existRow = (Array.isArray(existRaw[0]) ? existRaw[0] : existRaw)?.[0];
+  let favorited: boolean;
+  if (existRow) {
+    await pool.execute(`DELETE FROM virtual_shop_favorites WHERE id = ?`, [Number(existRow.id)]);
+    favorited = false;
+  } else {
+    await pool.execute(
+      `INSERT IGNORE INTO virtual_shop_favorites (userId, shopId, itemId) VALUES (?, ?, ?)`,
+      [params.userId, shopId, params.itemId]
+    );
+    favorited = true;
+  }
+
+  const list = await listVirtualShopFavorites({ userId: params.userId, shopId });
+  return { ok: true, favorited, itemIds: list.itemIds };
 }
