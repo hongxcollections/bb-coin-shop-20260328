@@ -1322,6 +1322,83 @@ async function injectVirtualStoreOgMeta(
   }
 }
 
+/**
+ * 公開單件貨品連結專屬 OG meta 注入（/v/:token）
+ * 僅在 token 有效且未過期未撤銷時回傳該貨品首圖＋品名＋價錢；
+ * 失效／過期／篡改 token 一律回傳通用不可用標題，絕不外洩任何貨品資料或私人備註。
+ */
+async function injectPublicItemLinkOgMeta(
+  html: string,
+  reqPath: string,
+  protocol: string,
+  host: string
+): Promise<string | null> {
+  try {
+    const match = reqPath.match(/^\/v\/([A-Za-z0-9_-]{1,200})$/);
+    if (!match) return null;
+    const token = match[1];
+    const esc = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    const { getPublicItemLinkOgData } = await import("../virtualShop");
+    const data = await getPublicItemLinkOgData(token);
+
+    const fullUrl = `${protocol}://${host}/v/${encodeURIComponent(token)}`;
+    const ogTitle = data ? `${data.name} | ${data.priceLabel}` : "貨品連結已失效";
+    const ogDesc = data
+      ? `${data.name} · ${data.priceLabel} · ${data.shopName}`
+      : "此公開貨品連結已失效或已過期。";
+    const ogImageUrl = data?.imageUrl
+      ? (data.imageUrl.startsWith("http") ? data.imageUrl : `${protocol}://${host}${data.imageUrl}`)
+      : null;
+
+    const tags = [
+      `<meta name="robots" content="noindex, nofollow" />`,
+      `<meta property="og:type" content="website" />`,
+      `<meta property="og:site_name" content="hongxcollections" />`,
+      `<meta property="og:title" content="${esc(ogTitle)}" />`,
+      `<meta property="og:description" content="${esc(ogDesc)}" />`,
+      `<meta property="og:url" content="${esc(fullUrl)}" />`,
+      `<meta property="og:locale" content="zh_HK" />`,
+      `<meta name="twitter:card" content="${ogImageUrl ? "summary_large_image" : "summary"}" />`,
+      `<meta name="twitter:title" content="${esc(ogTitle)}" />`,
+      `<meta name="twitter:description" content="${esc(ogDesc)}" />`,
+      `<meta name="description" content="${esc(ogDesc)}" />`,
+      `<title>${esc(ogTitle)}</title>`,
+    ];
+    if (ogImageUrl) {
+      const imgMime = ogImageUrl.toLowerCase().endsWith(".png")
+        ? "image/png"
+        : ogImageUrl.toLowerCase().endsWith(".webp")
+          ? "image/webp"
+          : "image/jpeg";
+      tags.push(
+        `<meta property="og:image" content="${esc(ogImageUrl)}" />`,
+        `<meta property="og:image:secure_url" content="${esc(ogImageUrl)}" />`,
+        `<meta property="og:image:type" content="${imgMime}" />`,
+        `<meta name="twitter:image" content="${esc(ogImageUrl)}" />`
+      );
+    }
+
+    const ogMeta = tags.join("\n    ");
+    let result = html
+      .replace(/<title>[^<]*<\/title>/gi, "")
+      .replace(/<meta\s+(?:property|name)="(?:og:|twitter:)[^"]*"[^>]*\/?>/gi, "")
+      .replace(/<meta\s+(?:name|property)="description"[^>]*\/?>/gi, "")
+      .replace(/<link\s+rel="canonical"[^>]*\/?>/gi, "")
+      .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
+
+    const viewportRe = /(<meta\s+name="viewport"[^>]*\/?>)/i;
+    result = viewportRe.test(result)
+      ? result.replace(viewportRe, (m) => `${m}\n    ${ogMeta}`)
+      : result.replace("</head>", () => `    ${ogMeta}\n  </head>`);
+    return result;
+  } catch (err) {
+    console.error("[OG Meta] Error generating public-item-link OG tags:", err);
+    return null;
+  }
+}
+
 export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
     middlewareMode: true,
@@ -1371,6 +1448,7 @@ export async function setupVite(app: Express, server: Server) {
         ?? await injectGroupAuctionItemOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? await injectGalleryOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? await injectVirtualStoreOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
+        ?? await injectPublicItemLinkOgMeta(template, _cleanPath, protocol, host)
         ?? await injectCardMarketListingOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? await injectCardMarketWTBOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? injectCardMarketBrowseOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
@@ -1557,6 +1635,7 @@ export function serveStatic(app: Express) {
       ?? await injectGroupAuctionItemOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? await injectGalleryOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? await injectVirtualStoreOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
+      ?? await injectPublicItemLinkOgMeta(html, cleanPath, protocol, host)
       ?? await injectCardMarketListingOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? await injectCardMarketWTBOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? injectCardMarketBrowseOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)

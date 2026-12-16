@@ -387,6 +387,27 @@ export async function ensureVirtualShopTables(): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_item_links (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      merchantUserId INT NOT NULL,
+      itemId INT NOT NULL,
+      tokenHash CHAR(64) NOT NULL,
+      tokenPrefix VARCHAR(12) NOT NULL,
+      durationHours INT NOT NULL,
+      expiresAt TIMESTAMP NOT NULL,
+      revokedAt TIMESTAMP NULL,
+      viewCount INT NOT NULL DEFAULT 0,
+      lastViewedAt TIMESTAMP NULL,
+      createdByUserId INT NOT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_vsil_token_hash (tokenHash),
+      KEY idx_vsil_item (itemId, createdAt),
+      KEY idx_vsil_shop (shopId, itemId)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
   _tablesEnsured = true;
 
   // Ensure the flagship merchant ("大BB錢幣店") has an enabled virtual_shops row by default (no fake items)
@@ -4158,4 +4179,392 @@ export async function toggleVirtualShopFavorite(params: {
 
   const list = await listVirtualShopFavorites({ userId: params.userId, shopId });
   return { ok: true, favorited, itemIds: list.itemIds };
+}
+
+// ─── Public Single-Item Token Links (/v/:token) ──────────────────────────────
+
+const PUBLIC_ITEM_TOKEN_RE = /^[A-Za-z0-9_-]{24,128}$/;
+
+function hashPublicItemToken(rawToken: string): string {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}
+
+function formatPublicItemPriceLabel(row: {
+  priceType?: string | null;
+  price?: number | string | null;
+  salePrice?: number | string | null;
+  priceDisplay?: string | null;
+  isDualPrice?: number | boolean | null;
+}): string {
+  const disp = row.priceDisplay ? String(row.priceDisplay).trim() : "";
+  if (disp) return disp.replace(/\r?\n/g, " · ");
+  if (row.priceType === "inquire") return "查詢";
+  const sale = row.salePrice != null ? Number(row.salePrice) : null;
+  const price = row.price != null ? Number(row.price) : null;
+  if (row.priceType === "sale" && sale != null && sale > 0) {
+    return `特價 HKD $${sale.toLocaleString()}`;
+  }
+  if (row.priceType === "dual" || Boolean(row.isDualPrice)) {
+    if (price != null && sale != null) return `$${price.toLocaleString()} / $${sale.toLocaleString()}`;
+    return price != null ? `$${price.toLocaleString()}（多價）` : "查詢";
+  }
+  if (price != null && price > 0) return `HKD $${price.toLocaleString()}`;
+  return "查詢";
+}
+
+export interface PublicItemLinkRecord {
+  id: number;
+  itemId: number;
+  tokenPrefix: string;
+  durationHours: number;
+  expiresAt: string;
+  revokedAt: string | null;
+  status: "active" | "expired" | "revoked";
+  viewCount: number;
+  lastViewedAt: string | null;
+  createdAt: string;
+}
+
+function mapPublicItemLinkRow(r: any): PublicItemLinkRecord {
+  const nowMs = Date.now();
+  const expiresAtIso = new Date(r.expiresAt).toISOString();
+  const revokedAtIso = r.revokedAt ? new Date(r.revokedAt).toISOString() : null;
+  const status: "active" | "expired" | "revoked" = revokedAtIso
+    ? "revoked"
+    : new Date(r.expiresAt).getTime() <= nowMs
+      ? "expired"
+      : "active";
+  return {
+    id: Number(r.id),
+    itemId: Number(r.itemId),
+    tokenPrefix: String(r.tokenPrefix || ""),
+    durationHours: Number(r.durationHours ?? 24),
+    expiresAt: expiresAtIso,
+    revokedAt: revokedAtIso,
+    status,
+    viewCount: Number(r.viewCount ?? 0),
+    lastViewedAt: r.lastViewedAt ? new Date(r.lastViewedAt).toISOString() : null,
+    createdAt: new Date(r.createdAt).toISOString(),
+  };
+}
+
+export async function createPublicItemLink(params: {
+  itemId: number;
+  durationHours: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; token: string; link: PublicItemLinkRecord }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+
+  const hours = Math.round(Number(params.durationHours));
+  if (!Number.isFinite(hours) || hours < 1 || hours > 720) {
+    return { ok: false, code: "BAD_REQUEST", message: "有效時限須介乎 1 至 720 小時" };
+  }
+
+  const rawToken = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = hashPublicItemToken(rawToken);
+  const tokenPrefix = rawToken.slice(0, 8);
+  const expiresAt = new Date(Date.now() + hours * 3600 * 1000);
+
+  const pool = await getRawPool();
+  const [ins]: any = await pool.execute(
+    `INSERT INTO virtual_shop_item_links
+       (shopId, merchantUserId, itemId, tokenHash, tokenPrefix, durationHours, expiresAt, createdByUserId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [auth.shopId, auth.merchantUserId, auth.itemId, tokenHash, tokenPrefix, hours, expiresAt, params.user.id]
+  );
+  const insertId = Number(ins?.insertId ?? ins?.[0]?.insertId ?? 0);
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, itemId, tokenPrefix, durationHours, expiresAt, revokedAt, viewCount, lastViewedAt, createdAt
+     FROM virtual_shop_item_links WHERE id = ? LIMIT 1`,
+    [insertId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  return {
+    ok: true,
+    token: rawToken,
+    link: mapPublicItemLinkRow(row),
+  };
+}
+
+export async function listPublicItemLinks(params: {
+  itemId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; links: PublicItemLinkRecord[] }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, itemId, tokenPrefix, durationHours, expiresAt, revokedAt, viewCount, lastViewedAt, createdAt
+     FROM virtual_shop_item_links
+     WHERE itemId = ? AND shopId = ?
+     ORDER BY createdAt DESC, id DESC
+     LIMIT 50`,
+    [auth.itemId, auth.shopId]
+  );
+  const rows = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw) || [];
+  return { ok: true, links: rows.map(mapPublicItemLinkRow) };
+}
+
+export async function revokePublicItemLink(params: {
+  itemId: number;
+  linkId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; link: PublicItemLinkRecord }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+
+  const pool = await getRawPool();
+  const [existRaw]: any = await pool.execute(
+    `SELECT id FROM virtual_shop_item_links WHERE id = ? AND itemId = ? AND shopId = ? LIMIT 1`,
+    [params.linkId, auth.itemId, auth.shopId]
+  );
+  const exist = (Array.isArray(existRaw[0]) ? existRaw[0] : existRaw)?.[0];
+  if (!exist) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該公開連結" };
+  }
+
+  await pool.execute(
+    `UPDATE virtual_shop_item_links SET revokedAt = COALESCE(revokedAt, NOW()) WHERE id = ? AND itemId = ? AND shopId = ?`,
+    [params.linkId, auth.itemId, auth.shopId]
+  );
+  const [afterRaw]: any = await pool.execute(
+    `SELECT id, itemId, tokenPrefix, durationHours, expiresAt, revokedAt, viewCount, lastViewedAt, createdAt
+     FROM virtual_shop_item_links WHERE id = ? LIMIT 1`,
+    [params.linkId]
+  );
+  const after = (Array.isArray(afterRaw[0]) ? afterRaw[0] : afterRaw)?.[0];
+  return { ok: true, link: mapPublicItemLinkRow(after) };
+}
+
+export interface PublicSingleItemPayload {
+  item: {
+    name: string;
+    category: string;
+    priceType: VirtualShopPriceType;
+    price: number | null;
+    salePrice: number | null;
+    priceDisplay: string | null;
+    isMerged: boolean;
+    isDualPrice: boolean;
+    status: VirtualShopItemStatus;
+    infoText: string | null;
+    videoUrl: string | null;
+    videoPosterUrl: string | null;
+    videoDurationSec: number | null;
+    photos: Array<{
+      id: number;
+      photoUrl: string;
+      photoType: VirtualShopPhotoType;
+      caption: string | null;
+      sortOrder: number;
+    }>;
+  };
+  shop: {
+    shopName: string;
+    whatsapp: string | null;
+    messengerUrl: string | null;
+    stockNotice: string;
+  };
+  expiresAt: string;
+}
+
+/**
+ * 公開單件貨品連結查詢（免登入、不綁定裝置、嚴格單件隔離、絕不回傳 privateNote 或任何其他貨品／展櫃資料）
+ */
+export async function getPublicItemByToken(params: {
+  token: string;
+}): Promise<
+  | { ok: true; data: PublicSingleItemPayload }
+  | { ok: false; reason: "expired" | "unavailable" }
+> {
+  const raw = String(params.token || "").trim();
+  if (!PUBLIC_ITEM_TOKEN_RE.test(raw)) {
+    return { ok: false, reason: "unavailable" };
+  }
+
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const tokenHash = hashPublicItemToken(raw);
+
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT l.id AS linkId, l.itemId, l.shopId, l.merchantUserId, l.expiresAt, l.revokedAt,
+            i.name, i.category, i.priceType, i.price, i.salePrice, i.priceDisplay,
+            i.isMerged, i.isDualPrice, i.status, i.infoText,
+            i.videoUrl, i.videoPosterUrl, i.videoDurationSec,
+            vs.shopName, vs.whatsapp, vs.messengerUrl, vs.stockNotice
+     FROM virtual_shop_item_links l
+     INNER JOIN virtual_shop_items i ON i.id = l.itemId AND i.shopId = l.shopId
+     INNER JOIN virtual_shops vs ON vs.id = l.shopId AND vs.merchantUserId = l.merchantUserId
+     WHERE l.tokenHash = ?
+     LIMIT 1`,
+    [tokenHash]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, reason: "unavailable" };
+  }
+  if (row.revokedAt) {
+    return { ok: false, reason: "unavailable" };
+  }
+  if (new Date(row.expiresAt).getTime() <= Date.now()) {
+    return { ok: false, reason: "expired" };
+  }
+
+  const [photoRowsRaw]: any = await pool.execute(
+    `SELECT id, photoUrl, photoType, caption, sortOrder
+     FROM virtual_shop_item_photos
+     WHERE itemId = ?
+     ORDER BY sortOrder ASC, FIELD(photoType, 'closeup', 'merged') ASC, id ASC`,
+    [Number(row.itemId)]
+  );
+  const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+
+  return {
+    ok: true,
+    data: {
+      item: {
+        name: String(row.name),
+        category: String(row.category || "現代幣"),
+        priceType: (row.priceType || "inquire") as VirtualShopPriceType,
+        price: row.price != null ? Number(row.price) : null,
+        salePrice: row.salePrice != null ? Number(row.salePrice) : null,
+        priceDisplay: row.priceDisplay ? String(row.priceDisplay) : null,
+        isMerged: Boolean(row.isMerged),
+        isDualPrice: Boolean(row.isDualPrice),
+        status: (row.status || "available") as VirtualShopItemStatus,
+        infoText: row.infoText ? String(row.infoText) : null,
+        videoUrl: row.videoUrl ? String(row.videoUrl) : null,
+        videoPosterUrl: row.videoPosterUrl ? toVirtualShopCdnUrl(String(row.videoPosterUrl)) : null,
+        videoDurationSec: row.videoDurationSec != null ? Number(row.videoDurationSec) : null,
+        photos: photoRows.map((p: any) => ({
+          id: Number(p.id),
+          photoUrl: toVirtualShopCdnUrl(String(p.photoUrl)),
+          photoType: p.photoType === "merged" ? "merged" : "closeup",
+          caption: p.caption ? String(p.caption) : null,
+          sortOrder: Number(p.sortOrder ?? 0),
+        })),
+      },
+      shop: {
+        shopName: String(row.shopName || "虛擬商店"),
+        whatsapp: row.whatsapp ? String(row.whatsapp) : null,
+        messengerUrl: row.messengerUrl ? String(row.messengerUrl) : null,
+        stockNotice: row.stockNotice ? String(row.stockNotice) : DEFAULT_STOCK_NOTICE,
+      },
+      expiresAt: new Date(row.expiresAt).toISOString(),
+    },
+  };
+}
+
+/**
+ * 公開單件連結瀏覽計數：一般訪客／買家計入 +1；所屬商戶本人或超級管理員預覽不計入。
+ */
+export async function recordPublicItemLinkView(params: {
+  token: string;
+  viewerUser?: { id: number; role?: string | null } | null;
+}): Promise<{ ok: true; incremented: boolean } | { ok: false }> {
+  const raw = String(params.token || "").trim();
+  if (!PUBLIC_ITEM_TOKEN_RE.test(raw)) return { ok: false };
+
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const tokenHash = hashPublicItemToken(raw);
+
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT l.id AS linkId, l.itemId, l.shopId, l.merchantUserId, l.expiresAt, l.revokedAt, i.caseId
+     FROM virtual_shop_item_links l
+     INNER JOIN virtual_shop_items i ON i.id = l.itemId AND i.shopId = l.shopId
+     WHERE l.tokenHash = ?
+     LIMIT 1`,
+    [tokenHash]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row || row.revokedAt || new Date(row.expiresAt).getTime() <= Date.now()) {
+    return { ok: false };
+  }
+
+  const merchantUserId = Number(row.merchantUserId);
+  if (params.viewerUser && isExcludedFromVirtualShopItemViewCount(merchantUserId, params.viewerUser)) {
+    return { ok: true, incremented: false };
+  }
+
+  const itemId = Number(row.itemId);
+  const linkId = Number(row.linkId);
+  await Promise.all([
+    pool.execute(`UPDATE virtual_shop_items SET viewCount = COALESCE(viewCount, 0) + 1 WHERE id = ?`, [itemId]),
+    pool.execute(
+      `UPDATE virtual_shop_item_links SET viewCount = COALESCE(viewCount, 0) + 1, lastViewedAt = NOW() WHERE id = ?`,
+      [linkId]
+    ),
+  ]);
+  const [afterRaw]: any = await pool.execute(`SELECT viewCount FROM virtual_shop_items WHERE id = ? LIMIT 1`, [itemId]);
+  const afterRow = (Array.isArray(afterRaw[0]) ? afterRaw[0] : afterRaw)?.[0];
+  syncCachedItemViewCount(
+    Number(row.shopId),
+    row.caseId != null ? Number(row.caseId) : null,
+    itemId,
+    Number(afterRow?.viewCount ?? 1)
+  );
+
+  return { ok: true, incremented: true };
+}
+
+/**
+ * 公開單件連結專屬 OG 預覽資料（僅在有效且未過期未撤銷時回傳；絕不外洩 privateNote 或任何其他貨品）
+ */
+export async function getPublicItemLinkOgData(token: string): Promise<{
+  name: string;
+  priceLabel: string;
+  shopName: string;
+  imageUrl: string | null;
+} | null> {
+  const raw = String(token || "").trim();
+  if (!PUBLIC_ITEM_TOKEN_RE.test(raw)) return null;
+
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const tokenHash = hashPublicItemToken(raw);
+
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT l.itemId, l.expiresAt, l.revokedAt,
+            i.name, i.priceType, i.price, i.salePrice, i.priceDisplay, i.isDualPrice,
+            vs.shopName
+     FROM virtual_shop_item_links l
+     INNER JOIN virtual_shop_items i ON i.id = l.itemId AND i.shopId = l.shopId
+     INNER JOIN virtual_shops vs ON vs.id = l.shopId AND vs.merchantUserId = l.merchantUserId
+     WHERE l.tokenHash = ?
+     LIMIT 1`,
+    [tokenHash]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row || row.revokedAt || new Date(row.expiresAt).getTime() <= Date.now()) {
+    return null;
+  }
+
+  const [photoRowsRaw]: any = await pool.execute(
+    `SELECT photoUrl
+     FROM virtual_shop_item_photos
+     WHERE itemId = ?
+     ORDER BY sortOrder ASC, FIELD(photoType, 'closeup', 'merged') ASC, id ASC
+     LIMIT 1`,
+    [Number(row.itemId)]
+  );
+  const firstPhoto = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw)?.[0];
+
+  return {
+    name: String(row.name),
+    priceLabel: formatPublicItemPriceLabel(row),
+    shopName: String(row.shopName || "虛擬商店"),
+    imageUrl: firstPhoto?.photoUrl ? toVirtualShopCdnUrl(String(firstPhoto.photoUrl)) : null,
+  };
 }

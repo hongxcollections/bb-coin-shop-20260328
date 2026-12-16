@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { Chatbot } from "@/components/Chatbot";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConfirmProvider } from "@/components/ui/confirm-provider";
-import { Route, Switch, Link } from "wouter";
+import { Route, Switch, Link, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ToastProvider } from "./contexts/ToastContext";
@@ -83,6 +83,7 @@ const GroupAuctionFlyer = lazy(() => import("./pages/GroupAuctionFlyer"));
 const AuctionSearch = lazy(() => import("./pages/AuctionSearch"));
 const Merchants = lazy(() => import("./pages/Merchants"));
 const VirtualStore = lazy(() => import("./pages/VirtualStore"));
+const PublicItemView = lazy(() => import("./pages/PublicItemView"));
 const CoinAnalysis = lazy(() => import("./pages/CoinAnalysis"));
 const CardZzz = lazy(() => import("./pages/PokeLover"));
 const PokeCollection = lazy(() => import("./pages/PokeCollection"));
@@ -253,6 +254,7 @@ function Router() {
         <Route path={"/records"} component={AuctionSearch} />
         <Route path={"/virtual-store"} component={VirtualStore} />
         <Route path={"/virtual-store/:merchantUserId"} component={VirtualStore} />
+        <Route path={"/v/:token"} component={PublicItemView} />
         <Route path={"/merchants"} component={Merchants} />
         <Route path={"/merchants/:userId"} component={MerchantStore} />
         <Route path={"/merchant-products/:id"} component={MerchantProductDetail} />
@@ -287,6 +289,25 @@ function Router() {
   );
 }
 
+function AppShell() {
+  const [location] = useLocation();
+  const isIsolatedPublicItem = location.startsWith("/v/");
+  return (
+    <>
+      {!isIsolatedPublicItem && <AnnouncementBanner />}
+      {!isIsolatedPublicItem && <AdBanner />}
+      {!isIsolatedPublicItem && <MerchantPendingOrdersNotice />}
+      {!isIsolatedPublicItem && <AdminPendingNotice />}
+      {!isIsolatedPublicItem && <AdminRecentSignupsAutoPopup />}
+      {!isIsolatedPublicItem && <AutoPushSubscribe />}
+      {!isIsolatedPublicItem && <PushForegroundHandler />}
+      <Router />
+      {!isIsolatedPublicItem && <BottomNav />}
+      {!isIsolatedPublicItem && <Chatbot />}
+    </>
+  );
+}
+
 function App() {
   return (
     <ErrorBoundary>
@@ -307,16 +328,7 @@ function App() {
                 },
               }}
             />
-            <AnnouncementBanner />
-            <AdBanner />
-            <MerchantPendingOrdersNotice />
-            <AdminPendingNotice />
-            <AdminRecentSignupsAutoPopup />
-            <AutoPushSubscribe />
-            <PushForegroundHandler />
-            <Router />
-            <BottomNav />
-            <Chatbot />
+            <AppShell />
           </ToastProvider>
           </ConfirmProvider>
         </TooltipProvider>

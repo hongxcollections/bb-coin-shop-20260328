@@ -53,6 +53,7 @@ import {
   type FavoriteItemEntry,
 } from "@/components/VirtualShopFavoritesSheet";
 import { VirtualShopItemShareMenu } from "@/components/ShareMenu";
+import PublicItemLinksSheet from "@/components/PublicItemLinksSheet";
 import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
 
 const MORE_INFO_LINKS = [
@@ -2603,6 +2604,7 @@ function ItemDetailSheet({
   const [localPhotos, setLocalPhotos] = useState<ShopPhoto[] | null>(null);
   const [localVideo, setLocalVideo] = useState<MerchantVideoPatch | null>(null);
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
+  const [publicLinksOpen, setPublicLinksOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [activeMediaKind, setActiveMediaKind] = useState<"photo" | "video">("photo");
   const itemVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -3135,14 +3137,25 @@ function ItemDetailSheet({
                   <Heart className={`w-4 h-4 ${isFavorited ? "fill-current" : ""}`} />
                 </button>
                 {canManagePhotos && (
-                  <button
-                    type="button"
-                    onClick={() => setPhotoManagerOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FCE4EC] hover:bg-[#F8BBD0] border border-[#F4A7C3] text-[#AD1457] text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
-                  >
-                    <SlidersHorizontal className="w-3.5 h-3.5" />
-                    商戶管理
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      data-testid="item-public-links-btn"
+                      onClick={() => setPublicLinksOpen(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-[#F4A7C3] text-[#AD1457] text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      公開連結
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoManagerOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FCE4EC] hover:bg-[#F8BBD0] border border-[#F4A7C3] text-[#AD1457] text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      商戶管理
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -3314,6 +3327,15 @@ function ItemDetailSheet({
         {/* 底部固定空位 — 嚴格依循 bottom-sheet-modal-pattern.md */}
         <div className="h-6 flex-shrink-0" />
       </div>
+
+      {/* 公開單件連結管理彈窗（僅超級管理員或該商店商戶開啟） */}
+      {canManagePhotos && publicLinksOpen && (
+        <PublicItemLinksSheet
+          itemId={item.id}
+          itemName={item.name}
+          onClose={() => setPublicLinksOpen(false)}
+        />
+      )}
 
       {/* 商戶管理彈窗（狀態＋售價＋私人備註＋相片＋影片，僅超級管理員或該商店商戶開啟） */}
       {canManagePhotos && photoManagerOpen && (

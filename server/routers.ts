@@ -15858,6 +15858,79 @@ EXAMPLE OUTPUT (exact format):
         return res.link;
       }),
 
+    createPublicItemLink: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        durationHours: z.number().int().min(1).max(720),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { createPublicItemLink } = await import('./virtualShop');
+        const res = await createPublicItemLink({
+          itemId: input.itemId,
+          durationHours: input.durationHours,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { token: res.token, link: res.link };
+      }),
+
+    listPublicItemLinks: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+      }))
+      .query(async ({ input, ctx }) => {
+        const { listPublicItemLinks } = await import('./virtualShop');
+        const res = await listPublicItemLinks({
+          itemId: input.itemId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return res.links;
+      }),
+
+    revokePublicItemLink: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        linkId: z.number().int().positive(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { revokePublicItemLink } = await import('./virtualShop');
+        const res = await revokePublicItemLink({
+          itemId: input.itemId,
+          linkId: input.linkId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return res.link;
+      }),
+
+    getPublicItemByToken: publicProcedure
+      .input(z.object({
+        token: z.string().min(1).max(200),
+      }))
+      .query(async ({ input }) => {
+        const { getPublicItemByToken } = await import('./virtualShop');
+        return getPublicItemByToken({ token: input.token });
+      }),
+
+    recordPublicItemLinkView: publicProcedure
+      .input(z.object({
+        token: z.string().min(1).max(200),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { recordPublicItemLinkView } = await import('./virtualShop');
+        return recordPublicItemLinkView({
+          token: input.token,
+          viewerUser: ctx.user ? { id: ctx.user.id, role: ctx.user.role } : null,
+        });
+      }),
+
     listGuestLinks: protectedProcedure
       .input(z.object({
         shopId: z.number().int().positive(),
