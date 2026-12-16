@@ -4455,7 +4455,7 @@ export default function VirtualStore() {
               {catMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setCatMenuOpen(false)} />
-                  <div className="absolute right-0 mt-1.5 z-50 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5">
+                  <div className="absolute left-0 sm:left-auto sm:right-0 mt-1.5 z-50 w-44 rounded-xl bg-white border border-slate-200 shadow-lg py-1.5">
                     {VIRTUAL_SHOP_CATEGORIES.map((cat) => (
                       <button
                         key={cat}
