@@ -16878,7 +16878,7 @@ async function getPublicItemLinkOgData(token) {
   const tokenHash = hashPublicItemToken(raw);
   const [rowsRaw] = await pool.execute(
     `SELECT l.itemId, l.expiresAt, l.revokedAt,
-            i.name, i.priceType, i.price, i.salePrice, i.priceDisplay, i.isDualPrice,
+            i.name, i.status, i.priceType, i.price, i.salePrice, i.priceDisplay, i.isDualPrice,
             vs.shopName
      FROM virtual_shop_item_links l
      INNER JOIN virtual_shop_items i ON i.id = l.itemId AND i.shopId = l.shopId
@@ -16900,10 +16900,12 @@ async function getPublicItemLinkOgData(token) {
     [Number(row.itemId)]
   );
   const firstPhoto = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw)?.[0];
+  const statusLabel = row.status === "sold" ? "\u5DF2\u552E\u51FA" : row.status === "reserved" ? "\u5DF2\u9810\u7559" : "\u6709\u8CA8\u53EF\u67E5\u8A62";
   return {
     name: String(row.name),
     priceLabel: formatPublicItemPriceLabel(row),
-    shopName: String(row.shopName || "\u865B\u64EC\u5546\u5E97"),
+    statusLabel,
+    shopName: String(row.shopName || "").trim(),
     imageUrl: firstPhoto?.photoUrl ? toVirtualShopCdnUrl(String(firstPhoto.photoUrl)) : null
   };
 }
@@ -35062,8 +35064,8 @@ async function injectPublicItemLinkOgMeta(html, reqPath, protocol, host) {
     const { getPublicItemLinkOgData: getPublicItemLinkOgData2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
     const data = await getPublicItemLinkOgData2(token);
     const fullUrl = `${protocol}://${host}/v/${encodeURIComponent(token)}`;
-    const ogTitle = data ? `${data.name} | ${data.priceLabel}` : "\u8CA8\u54C1\u9023\u7D50\u5DF2\u5931\u6548";
-    const ogDesc = data ? `${data.name} \xB7 ${data.priceLabel} \xB7 ${data.shopName}` : "\u6B64\u516C\u958B\u8CA8\u54C1\u9023\u7D50\u5DF2\u5931\u6548\u6216\u5DF2\u904E\u671F\u3002";
+    const ogTitle = data ? data.name : "\u8CA8\u54C1\u9023\u7D50\u5DF2\u5931\u6548";
+    const ogDesc = data ? [data.priceLabel, data.statusLabel, data.shopName].filter(Boolean).join(" \xB7 ") : "\u6B64\u516C\u958B\u8CA8\u54C1\u9023\u7D50\u5DF2\u5931\u6548\u6216\u5DF2\u904E\u671F\u3002";
     const ogImageUrl = data?.imageUrl ? data.imageUrl.startsWith("http") ? data.imageUrl : `${protocol}://${host}${data.imageUrl}` : null;
     const tags = [
       `<meta name="robots" content="noindex, nofollow" />`,

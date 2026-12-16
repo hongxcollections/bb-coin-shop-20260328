@@ -4525,6 +4525,7 @@ export async function recordPublicItemLinkView(params: {
 export async function getPublicItemLinkOgData(token: string): Promise<{
   name: string;
   priceLabel: string;
+  statusLabel: string;
   shopName: string;
   imageUrl: string | null;
 } | null> {
@@ -4537,7 +4538,7 @@ export async function getPublicItemLinkOgData(token: string): Promise<{
 
   const [rowsRaw]: any = await pool.execute(
     `SELECT l.itemId, l.expiresAt, l.revokedAt,
-            i.name, i.priceType, i.price, i.salePrice, i.priceDisplay, i.isDualPrice,
+            i.name, i.status, i.priceType, i.price, i.salePrice, i.priceDisplay, i.isDualPrice,
             vs.shopName
      FROM virtual_shop_item_links l
      INNER JOIN virtual_shop_items i ON i.id = l.itemId AND i.shopId = l.shopId
@@ -4561,10 +4562,18 @@ export async function getPublicItemLinkOgData(token: string): Promise<{
   );
   const firstPhoto = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw)?.[0];
 
+  const statusLabel =
+    row.status === "sold"
+      ? "已售出"
+      : row.status === "reserved"
+        ? "已預留"
+        : "有貨可查詢";
+
   return {
     name: String(row.name),
     priceLabel: formatPublicItemPriceLabel(row),
-    shopName: String(row.shopName || "虛擬商店"),
+    statusLabel,
+    shopName: String(row.shopName || "").trim(),
     imageUrl: firstPhoto?.photoUrl ? toVirtualShopCdnUrl(String(firstPhoto.photoUrl)) : null,
   };
 }

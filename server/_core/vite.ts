@@ -1344,9 +1344,9 @@ async function injectPublicItemLinkOgMeta(
     const data = await getPublicItemLinkOgData(token);
 
     const fullUrl = `${protocol}://${host}/v/${encodeURIComponent(token)}`;
-    const ogTitle = data ? `${data.name} | ${data.priceLabel}` : "貨品連結已失效";
+    const ogTitle = data ? data.name : "貨品連結已失效";
     const ogDesc = data
-      ? `${data.name} · ${data.priceLabel} · ${data.shopName}`
+      ? [data.priceLabel, data.statusLabel, data.shopName].filter(Boolean).join(" · ")
       : "此公開貨品連結已失效或已過期。";
     const ogImageUrl = data?.imageUrl
       ? (data.imageUrl.startsWith("http") ? data.imageUrl : `${protocol}://${host}${data.imageUrl}`)
