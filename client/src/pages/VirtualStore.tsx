@@ -3215,28 +3215,38 @@ export default function VirtualStore() {
                       : rank === 3
                         ? "bg-orange-300 text-slate-950"
                         : "bg-slate-900/80 text-white";
+                const priceText = formatPriceShort(it);
+                const openHotItem = () => {
+                  if (caseIndex >= 0 && caseIndex !== caseIdx) {
+                    setCaseIdx(caseIndex);
+                  }
+                  setHighlightedItemId(it.id);
+                  if (thumbUrl) prefetchImageUrl(thumbUrl, true);
+                  detailOpenSeqRef.current += 1;
+                  setDetailItem({
+                    item: it,
+                    caseTitle,
+                    openSeq: detailOpenSeqRef.current,
+                  });
+                };
                 return (
-                  <button
+                  <div
                     key={it.id}
-                    type="button"
-                    data-testid={`hot-item-card-${it.id}`}
+                    data-testid={`hot-item-card-wrap-${it.id}`}
                     data-rank={rank}
-                    onClick={() => {
-                      if (caseIndex >= 0 && caseIndex !== caseIdx) {
-                        setCaseIdx(caseIndex);
-                      }
-                      setHighlightedItemId(it.id);
-                      if (thumbUrl) prefetchImageUrl(thumbUrl, true);
-                      detailOpenSeqRef.current += 1;
-                      setDetailItem({
-                        item: it,
-                        caseTitle,
-                        openSeq: detailOpenSeqRef.current,
-                      });
-                    }}
-                    className="snap-start shrink-0 w-[138px] sm:w-[152px] rounded-xl bg-white border border-slate-200/90 hover:border-[#D81B60]/50 shadow-xs overflow-hidden text-left transition-colors cursor-pointer flex flex-col"
+                    className="relative snap-start shrink-0 w-[138px] sm:w-[152px] rounded-xl bg-white border border-slate-200/90 hover:border-[#D81B60]/50 shadow-xs overflow-hidden transition-colors flex flex-col"
                   >
-                    <div className="relative aspect-square w-full bg-slate-100 overflow-hidden">
+                    {/* 卡片本體按鈕（與分享按鈕為兄弟節點，無巢狀 button，鍵盤可獨立 focus 與啟動） */}
+                    <button
+                      type="button"
+                      data-testid={`hot-item-card-${it.id}`}
+                      data-rank={rank}
+                      aria-label={`查看熱門貨品 #${rank} ${it.name}`}
+                      onClick={openHotItem}
+                      className="absolute inset-0 z-10 rounded-xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D81B60] focus-visible:ring-inset"
+                    />
+
+                    <div className="relative aspect-square w-full bg-slate-100 overflow-hidden pointer-events-none">
                       {thumbUrl ? (
                         <img
                           src={thumbUrl}
@@ -3273,9 +3283,27 @@ export default function VirtualStore() {
                           已售
                         </span>
                       )}
+
+                      {/* 相片右下角分享按鈕：重用詳情同款 VirtualShopItemShareMenu，完全隔離卡片點擊 */}
+                      <div
+                        className="absolute bottom-1.5 right-1.5 z-20 pointer-events-auto"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <VirtualShopItemShareMenu
+                          merchantUserId={shop.merchantUserId}
+                          itemId={it.id}
+                          itemName={it.name}
+                          priceLabel={priceText}
+                          photoUrl={thumbUrl}
+                          iconOnly
+                          testId={`hot-item-share-btn-${it.id}`}
+                          ariaLabel={`分享 ${it.name}`}
+                          buttonClassName="flex items-center justify-center w-7 h-7 rounded-full bg-white/95 hover:bg-amber-50 text-amber-700 border border-amber-200/90 shadow-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D81B60]"
+                        />
+                      </div>
                     </div>
 
-                    <div className="p-2 flex-1 flex flex-col justify-between gap-1 min-w-0">
+                    <div className="p-2 flex-1 flex flex-col justify-between gap-1 min-w-0 pointer-events-none">
                       <p
                         data-testid={`hot-item-name-${it.id}`}
                         className="text-[11px] font-bold text-slate-900 line-clamp-2 leading-snug"
@@ -3287,7 +3315,7 @@ export default function VirtualStore() {
                           data-testid={`hot-item-price-${it.id}`}
                           className="text-xs font-extrabold text-[#D81B60] truncate"
                         >
-                          {formatPriceShort(it)}
+                          {priceText}
                         </p>
                         <p
                           data-testid={`hot-item-views-${it.id}`}
@@ -3298,7 +3326,7 @@ export default function VirtualStore() {
                         </p>
                       </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>

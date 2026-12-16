@@ -1516,6 +1516,9 @@ interface VirtualShopItemShareMenuProps {
   priceLabel: string;
   photoUrl?: string | null;
   iconOnly?: boolean;
+  ariaLabel?: string;
+  testId?: string;
+  buttonClassName?: string;
   onOpenChange?: (open: boolean) => void;
 }
 
@@ -1552,6 +1555,9 @@ export function VirtualShopItemShareMenu({
   priceLabel,
   photoUrl,
   iconOnly,
+  ariaLabel,
+  testId,
+  buttonClassName,
   onOpenChange,
 }: VirtualShopItemShareMenuProps) {
   const [open, setOpen] = useState(false);
@@ -1791,15 +1797,17 @@ export function VirtualShopItemShareMenu({
       <button
         ref={btnRef}
         type="button"
-        data-testid="virtual-shop-share-btn"
+        data-testid={testId || "virtual-shop-share-btn"}
+        aria-label={ariaLabel || `分享 ${itemName}`}
         onClick={handleOpen}
         onTouchStart={(e) => e.stopPropagation()}
         onTouchEnd={(e) => e.stopPropagation()}
-        title="分享"
+        title={ariaLabel || "分享"}
         className={
-          iconOnly
+          buttonClassName ||
+          (iconOnly
             ? "flex items-center justify-center w-6 h-6 text-amber-600 hover:text-amber-800 border border-amber-200 hover:border-amber-400 rounded-full transition-colors bg-amber-50 hover:bg-amber-100 shadow-sm cursor-pointer"
-            : "flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-900 border border-amber-200 hover:border-amber-400 rounded px-2.5 py-1 transition-colors bg-amber-50/95 hover:bg-amber-100 shadow-sm cursor-pointer"
+            : "flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-900 border border-amber-200 hover:border-amber-400 rounded px-2.5 py-1 transition-colors bg-amber-50/95 hover:bg-amber-100 shadow-sm cursor-pointer")
         }
       >
         <Share2 className="w-3.5 h-3.5" />
