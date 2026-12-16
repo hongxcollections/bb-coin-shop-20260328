@@ -37704,14 +37704,11 @@ Output ONLY the JSON, nothing else.`;
       ];
       let merchantStoreEntries = [];
       try {
-        const merchantRows = await db.execute(
-          `SELECT userId, updatedAt, createdAt FROM merchants
-           WHERE status = 'approved'
-           ORDER BY updatedAt DESC LIMIT 500`
-        );
-        const approvedMerchants = Array.isArray(merchantRows[0]) ? merchantRows[0] : merchantRows;
-        merchantStoreEntries = approvedMerchants.filter((m) => Number(m.userId) > 0).map((m) => {
-          const lastmod = m.updatedAt ? new Date(m.updatedAt).toISOString().split("T")[0] : m.createdAt ? new Date(m.createdAt).toISOString().split("T")[0] : now;
+        const { listApprovedMerchants: listApprovedMerchants2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+        const approvedMerchants = await listApprovedMerchants2();
+        merchantStoreEntries = (approvedMerchants || []).filter((m) => Number(m.userId) > 0).map((m) => {
+          const lastmodSource = m.updatedAt ?? m.createdAt;
+          const lastmod = lastmodSource ? new Date(lastmodSource).toISOString().split("T")[0] : now;
           return `  <url>
     <loc>${base}/merchants/${m.userId}</loc>
     <lastmod>${lastmod}</lastmod>

@@ -2426,18 +2426,15 @@ Output ONLY the JSON, nothing else.`;
       // Approved public merchant store pages (strictly public /merchants/:userId, never /virtual-store or /v/)
       let merchantStoreEntries: string[] = [];
       try {
-        const merchantRows = await db!.execute(
-          `SELECT userId, updatedAt, createdAt FROM merchants
-           WHERE status = 'approved'
-           ORDER BY updatedAt DESC LIMIT 500`
-        ) as [Array<{ userId: number; updatedAt: Date | null; createdAt: Date | null }>, unknown];
-        const approvedMerchants = (Array.isArray(merchantRows[0]) ? merchantRows[0] : merchantRows) as Array<{ userId: number; updatedAt: Date | null; createdAt: Date | null }>;
-        merchantStoreEntries = approvedMerchants
-          .filter((m) => Number(m.userId) > 0)
-          .map((m) => {
-            const lastmod = m.updatedAt
-              ? new Date(m.updatedAt).toISOString().split('T')[0]
-              : (m.createdAt ? new Date(m.createdAt).toISOString().split('T')[0] : now);
+        const { listApprovedMerchants } = await import('../db');
+        const approvedMerchants = await listApprovedMerchants();
+        merchantStoreEntries = (approvedMerchants || [])
+          .filter((m: any) => Number(m.userId) > 0)
+          .map((m: any) => {
+            const lastmodSource = m.updatedAt ?? m.createdAt;
+            const lastmod = lastmodSource
+              ? new Date(lastmodSource).toISOString().split('T')[0]
+              : now;
             return `  <url>\n    <loc>${base}/merchants/${m.userId}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
           });
       } catch (e) {
