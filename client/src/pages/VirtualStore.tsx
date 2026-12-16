@@ -32,6 +32,9 @@ import {
   Link2,
   Clock,
   ShieldAlert,
+  Eye,
+  Pencil,
+  X,
 } from "lucide-react";
 import VirtualShopGuestLinksSheet, {
   formatCountdown,
@@ -105,6 +108,7 @@ interface ShopItem {
   boxH: number | null;
   infoText: string | null;
   sortOrder: number;
+  viewCount?: number;
   photos: ShopPhoto[];
 }
 
@@ -1288,6 +1292,241 @@ function PhotoManagerSheet({
   );
 }
 
+// 防止 React StrictMode / re-render / refetch 於同一次打開貨品詳情時重複 +2
+const _recordedItemViewSessions = new Set<string>();
+
+function getCaseTabLabel(title: string, idx: number): string {
+  const trimmed = (title || "").trim();
+  if (!trimmed) return `展櫃${idx + 1}`;
+  const colonIdx = trimmed.search(/[：:]/);
+  if (colonIdx > 0) {
+    const prefix = trimmed.slice(0, colonIdx).trim();
+    if (prefix.length > 0) return prefix;
+  }
+  return trimmed;
+}
+
+// ─── 展櫃名稱及排序管理 Bottom Sheet（嚴格依循 bottom-sheet-modal-pattern.md + input-field-rounding.md） ─
+function CabinetManagerSheet({
+  shopId,
+  cases,
+  onSaved,
+  onClose,
+}: {
+  shopId: number;
+  cases: ShopCase[];
+  onSaved: (updated: Array<{ id: number; title: string; sortOrder: number }>) => void;
+  onClose: () => void;
+}) {
+  useBodyScrollLock(true);
+  const [draft, setDraft] = useState<Array<{ id: number; title: string; itemCount: number }>>(() =>
+    cases.map((c) => ({ id: c.id, title: c.title, itemCount: c.items.length }))
+  );
+  const updateCasesMutation = trpc.virtualShop.updateCases.useMutation();
+
+  const moveRow = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= draft.length) return;
+    setDraft((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  };
+
+  const validationError = useMemo(() => {
+    for (let i = 0; i < draft.length; i++) {
+      const t = draft[i].title.trim();
+      if (!t) return `第 ${i + 1} 個展櫃名稱不可為空白`;
+      if (t.length > 120) return `第 ${i + 1} 個展櫃名稱最多 120 個字元`;
+    }
+    return null;
+  }, [draft]);
+
+  const handleSave = async () => {
+    if (validationError || updateCasesMutation.isPending) return;
+    try {
+      const res = await updateCasesMutation.mutateAsync({
+        shopId,
+        cases: draft.map((d) => ({ id: d.id, title: d.title.trim() })),
+      });
+      toast.success("已儲存展櫃名稱及排序", {
+        className: "bb-toast-success",
+        duration: 3500,
+      });
+      onSaved(res.cases);
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "儲存展櫃設定失敗", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
+
+  return (
+    <div
+      data-testid="virtual-shop-cabinet-manager-backdrop"
+      className="fixed inset-0 z-[10020] flex items-end overscroll-none"
+      onClick={onClose}
+    >
+      {/* 背景遮罩 — 獨立 absolute 層 */}
+      <div className="absolute inset-0 bg-black/50 touch-none" />
+
+      {/* Sheet 主體 — relative z-10，不加 paddingLeft/Right */}
+      <div
+        data-testid="virtual-shop-cabinet-manager-sheet"
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{ maxHeight: "85vh" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
+          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        </div>
+
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-slate-900">管理展櫃名稱與排序</h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              可修改展櫃名稱並使用上移／下移調整顯示次序（冒號前文字會作為分頁簡稱）
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="關閉展櫃管理"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* 可滾動展櫃清單 */}
+        <div
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-2.5"
+          style={{ WebkitOverflowScrolling: "touch" }}
+        >
+          {draft.map((row, idx) => {
+            const trimmed = row.title.trim();
+            const isEmpty = trimmed.length === 0;
+            const isTooLong = trimmed.length > 120;
+            return (
+              <div
+                key={row.id}
+                data-testid={`cabinet-edit-row-${row.id}`}
+                className="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80"
+              >
+                <div className="flex flex-col items-center gap-1 shrink-0 pt-0.5">
+                  <span className="inline-flex items-center justify-center min-w-[24px] h-5 px-1.5 rounded-full bg-slate-900 text-white text-[10px] font-bold tabular-nums">
+                    #{idx + 1}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-testid={`cabinet-move-up-${row.id}`}
+                      aria-label={`上移第 ${idx + 1} 個展櫃`}
+                      disabled={idx === 0 || updateCasesMutation.isPending}
+                      onClick={() => moveRow(idx, -1)}
+                      className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`cabinet-move-down-${row.id}`}
+                      aria-label={`下移第 ${idx + 1} 個展櫃`}
+                      disabled={idx === draft.length - 1 || updateCasesMutation.isPending}
+                      onClick={() => moveRow(idx, 1)}
+                      className="w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-w-0">
+                  <input
+                    type="text"
+                    data-testid={`cabinet-title-input-${row.id}`}
+                    value={row.title}
+                    maxLength={125}
+                    placeholder="輸入展櫃名稱"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDraft((prev) =>
+                        prev.map((d) => (d.id === row.id ? { ...d, title: val } : d))
+                      );
+                    }}
+                    className="w-full px-3 py-2 text-xs font-medium text-slate-900 outline-none"
+                    style={{
+                      background: "#fff",
+                      border: isEmpty || isTooLong ? "1px solid #DC2626" : "1px solid #E5E5E5",
+                      borderRadius: "12px",
+                    }}
+                  />
+                  <div className="flex items-center justify-between mt-1 px-1">
+                    <span className="text-[10px] text-slate-500">
+                      {row.itemCount} 件貨品 · 分頁簡稱：{getCaseTabLabel(row.title, idx)}
+                    </span>
+                    <span
+                      className={`text-[10px] tabular-nums ${
+                        isEmpty || isTooLong ? "text-red-600 font-bold" : "text-slate-400"
+                      }`}
+                    >
+                      {trimmed.length}/120
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Footer */}
+        <div className="flex-shrink-0 px-4 py-3 border-t border-gray-100 bg-gray-50 space-y-2">
+          {validationError && (
+            <p className="text-[11px] font-semibold text-red-600">{validationError}</p>
+          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={updateCasesMutation.isPending}
+              className="flex-1 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              data-testid="virtual-shop-cabinet-save-btn"
+              disabled={Boolean(validationError) || updateCasesMutation.isPending}
+              onClick={handleSave}
+              className="flex-1 py-2.5 rounded-xl bg-[#D81B60] hover:bg-[#C2185B] text-white text-xs font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              {updateCasesMutation.isPending ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  儲存中...
+                </>
+              ) : (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  儲存變更
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* 底部固定空位 — 嚴格依循 bottom-sheet-modal-pattern.md */}
+        <div className="h-6 flex-shrink-0" />
+      </div>
+    </div>
+  );
+}
+
 // ─── Item Detail Bottom Sheet (嚴格跟從 bottom-sheet-modal-pattern.md，無右上角 X，支援向下拉關閉) ─
 function ItemDetailSheet({
   item,
@@ -1297,6 +1536,8 @@ function ItemDetailSheet({
   prefetchedDetail,
   guestToken,
   canManagePhotos,
+  openSessionKey,
+  onViewCountUpdated,
   onItemManaged,
   inInquiry,
   onToggleInquiry,
@@ -1306,9 +1547,11 @@ function ItemDetailSheet({
   caseTitle: string;
   caseWideImageUrl?: string | null;
   shop: ShopMeta;
-  prefetchedDetail?: { itemId: number; infoText: string | null; photos: ShopPhoto[] } | null;
+  prefetchedDetail?: { itemId: number; infoText: string | null; viewCount?: number; photos: ShopPhoto[] } | null;
   guestToken?: string;
   canManagePhotos: boolean;
+  openSessionKey: number;
+  onViewCountUpdated?: (itemId: number, viewCount: number) => void;
   onItemManaged: (result: { photos?: ShopPhoto[]; itemPatch?: MerchantItemPatch }) => void;
   inInquiry: boolean;
   onToggleInquiry: () => void;
@@ -1351,6 +1594,44 @@ function ItemDetailSheet({
         : (prefetchedDetail?.photos ?? detailQuery.data?.photos ?? []);
   const resolvedInfoText =
     item.infoText ?? prefetchedDetail?.infoText ?? detailQuery.data?.infoText ?? null;
+
+  // 貨品瀏覽次數（每次真正打開詳情原子 +1，同一次打開不因 re-render / StrictMode / refetch 重複遞增）
+  const initialViewCount = Math.max(
+    Number(item.viewCount ?? 0),
+    Number(prefetchedDetail?.viewCount ?? 0),
+    Number(detailQuery.data?.viewCount ?? 0)
+  );
+  const [displayViewCount, setDisplayViewCount] = useState<number>(initialViewCount);
+  const recordItemViewMutation = trpc.virtualShop.recordItemView.useMutation();
+  const recordItemViewRef = useRef(recordItemViewMutation.mutateAsync);
+  recordItemViewRef.current = recordItemViewMutation.mutateAsync;
+  const onViewCountUpdatedRef = useRef(onViewCountUpdated);
+  onViewCountUpdatedRef.current = onViewCountUpdated;
+
+  useEffect(() => {
+    setDisplayViewCount((prev) => Math.max(prev, initialViewCount));
+  }, [initialViewCount]);
+
+  useEffect(() => {
+    const sessionKey = `${item.id}:${openSessionKey}`;
+    if (_recordedItemViewSessions.has(sessionKey)) return;
+    _recordedItemViewSessions.add(sessionKey);
+    let cancelled = false;
+    void recordItemViewRef
+      .current(guestToken ? { itemId: item.id, guestToken } : { itemId: item.id })
+      .then((res) => {
+        if (cancelled) return;
+        const nextCount = Number(res.viewCount ?? 0);
+        setDisplayViewCount(nextCount);
+        onViewCountUpdatedRef.current?.(item.id, nextCount);
+      })
+      .catch(() => {
+        // 瀏覽次數紀錄失敗不影響正常查看貨品詳情
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [item.id, openSessionKey, guestToken]);
 
   // 嚴格依商戶設定之 sortOrder 排序（預設舊資料合併相已為 sortOrder=1）
   const orderedPhotos = useMemo(() => {
@@ -1656,6 +1937,13 @@ function ItemDetailSheet({
                     }`}
                   >
                     {formatStatusLabel(item.status)}
+                  </span>
+                  <span
+                    data-testid="virtual-shop-item-view-count"
+                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium text-slate-400 tabular-nums"
+                  >
+                    <Eye className="w-3 h-3 shrink-0" />
+                    瀏覽 {displayViewCount.toLocaleString()}
                   </span>
                 </div>
                 <h3 className={`text-base font-bold leading-snug ${isSold ? "text-gray-500 line-through" : "text-gray-900"}`}>
@@ -2087,6 +2375,7 @@ export default function VirtualStore() {
   );
 
   const [guestLinksOpen, setGuestLinksOpen] = useState(false);
+  const [cabinetManagerOpen, setCabinetManagerOpen] = useState(false);
   const [guestRemainingSec, setGuestRemainingSec] = useState<number | null>(null);
   const guestExpiryTriggeredRef = useRef(false);
 
@@ -2100,7 +2389,8 @@ export default function VirtualStore() {
   const [highlightedItemId, setHighlightedItemId] = useState<number | null>(null);
   // Zoom-in transition before opening detail sheet
   const [zoomTarget, setZoomTarget] = useState<{ x: number; y: number } | null>(null);
-  const [detailItem, setDetailItem] = useState<{ item: ShopItem; caseTitle: string } | null>(null);
+  const detailOpenSeqRef = useRef(0);
+  const [detailItem, setDetailItem] = useState<{ item: ShopItem; caseTitle: string; openSeq: number } | null>(null);
 
   // Inquiry list state
   const [inquiryIds, setInquiryIds] = useState<number[]>([]);
@@ -2211,7 +2501,8 @@ export default function VirtualStore() {
     }
     const cTitle =
       matchedCaseIdx >= 0 ? cases[matchedCaseIdx].title : "未分配展櫃";
-    setDetailItem({ item: target, caseTitle: cTitle });
+    detailOpenSeqRef.current += 1;
+    setDetailItem({ item: target, caseTitle: cTitle, openSeq: detailOpenSeqRef.current });
   }, [allItems, cases]);
   const matchingUnassignedItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -2336,7 +2627,8 @@ export default function VirtualStore() {
     }
     setZoomTarget({ x: item.dotX, y: item.dotY });
     window.setTimeout(() => {
-      setDetailItem({ item, caseTitle });
+      detailOpenSeqRef.current += 1;
+      setDetailItem({ item, caseTitle, openSeq: detailOpenSeqRef.current });
       setZoomTarget(null);
     }, 80);
   };
@@ -2609,14 +2901,27 @@ export default function VirtualStore() {
               <span className="text-[11px] font-semibold text-slate-300 truncate">
                 店主／管理員模式
               </span>
-              <button
-                type="button"
-                onClick={() => setGuestLinksOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#D81B60] hover:bg-[#C2185B] text-white shadow-xs shrink-0 cursor-pointer"
-              >
-                <Link2 className="w-3.5 h-3.5" />
-                <span>訪客通行連結</span>
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {cases.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="virtual-shop-manage-cases-btn"
+                    onClick={() => setCabinetManagerOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-700 hover:bg-slate-600 text-white border border-slate-600 shadow-xs shrink-0 cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>管理展櫃</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setGuestLinksOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#D81B60] hover:bg-[#C2185B] text-white shadow-xs shrink-0 cursor-pointer"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>訪客通行連結</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -2898,24 +3203,39 @@ export default function VirtualStore() {
                 ref={caseTabsRef}
                 className="relative flex items-center gap-1.5 overflow-x-auto pb-0.5"
               >
-                {cases.map((c, idx) => (
-                  <button
-                    key={c.id}
-                    ref={(el) => {
-                      caseTabBtnRefs.current[idx] = el;
-                    }}
-                    type="button"
-                    aria-current={idx === caseIdx ? "true" : undefined}
-                    onClick={() => setCaseIdx(idx)}
-                    className={`px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition-colors cursor-pointer ${
-                      idx === caseIdx
-                        ? "bg-[#D81B60] text-white shadow-sm"
-                        : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    展櫃{idx + 1}（{c.items.length}）
-                  </button>
-                ))}
+                {cases.map((c, idx) => {
+                  const isActive = idx === caseIdx;
+                  const tabLabel = getCaseTabLabel(c.title, idx);
+                  return (
+                    <button
+                      key={c.id}
+                      ref={(el) => {
+                        caseTabBtnRefs.current[idx] = el;
+                      }}
+                      type="button"
+                      data-testid={`cabinet-tab-${c.id}`}
+                      aria-current={isActive ? "true" : undefined}
+                      onClick={() => setCaseIdx(idx)}
+                      className={`inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+                        isActive
+                          ? "bg-[#D81B60] text-white shadow-sm"
+                          : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      <span className="max-w-[140px] truncate">{tabLabel}</span>
+                      <span
+                        data-testid={`cabinet-tab-badge-${c.id}`}
+                        className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-white text-black text-[11px] font-bold leading-none tabular-nums shrink-0 ${
+                          isActive
+                            ? "shadow-xs ring-1 ring-black/10"
+                            : "border border-slate-300 shadow-xs"
+                        }`}
+                      >
+                        {c.items.length}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
 
               {/* 展櫃主卡片：深藍底白字標題＋粉紅底線喺相上面，相入面只有細粉紅編號圓點 */}
@@ -3179,7 +3499,10 @@ export default function VirtualStore() {
                   <button
                     key={it.id}
                     type="button"
-                    onClick={() => setDetailItem({ item: it, caseTitle: "暫未分配展櫃" })}
+                    onClick={() => {
+                      detailOpenSeqRef.current += 1;
+                      setDetailItem({ item: it, caseTitle: "暫未分配展櫃", openSeq: detailOpenSeqRef.current });
+                    }}
                     className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-pink-300 text-left cursor-pointer"
                   >
                     <span className="text-xs font-semibold text-slate-800 truncate">{it.name}</span>
@@ -3228,6 +3551,29 @@ export default function VirtualStore() {
             prefetchedDetail={caseDetailsQuery.data?.[liveItem.id] ?? null}
             guestToken={guestToken}
             canManagePhotos={canManageShop}
+            openSessionKey={detailItem.openSeq}
+            onViewCountUpdated={(itemId, nextCount) => {
+              setDetailItem((prev) =>
+                prev && prev.item.id === itemId
+                  ? { ...prev, item: { ...prev.item, viewCount: nextCount } }
+                  : prev
+              );
+              trpcUtils.virtualShop.getShopData.setData(shopQueryInput, (old) => {
+                if (!old) return old;
+                return {
+                  ...old,
+                  cases: old.cases.map((c) => ({
+                    ...c,
+                    items: c.items.map((it) =>
+                      it.id === itemId ? { ...it, viewCount: nextCount } : it
+                    ),
+                  })),
+                  unassignedItems: old.unassignedItems.map((it) =>
+                    it.id === itemId ? { ...it, viewCount: nextCount } : it
+                  ),
+                };
+              });
+            }}
             onItemManaged={({ photos, itemPatch }) => {
               if (itemPatch) {
                 setDetailItem((prev) =>
@@ -3271,6 +3617,23 @@ export default function VirtualStore() {
           shopId={shop.id}
           shopName={shop.shopName}
           onClose={() => setGuestLinksOpen(false)}
+        />
+      )}
+
+      {/* 商戶／超級管理員：展櫃名稱及排序管理底層彈窗 */}
+      {canManageShop && cabinetManagerOpen && cases.length > 0 && (
+        <CabinetManagerSheet
+          shopId={shop.id}
+          cases={cases}
+          onSaved={(updatedCases) => {
+            const activeCaseId = currentCase?.id;
+            if (activeCaseId != null) {
+              const nextIdx = updatedCases.findIndex((u) => u.id === activeCaseId);
+              if (nextIdx >= 0) setCaseIdx(nextIdx);
+            }
+            void trpcUtils.virtualShop.getShopData.invalidate();
+          }}
+          onClose={() => setCabinetManagerOpen(false)}
         />
       )}
     </div>

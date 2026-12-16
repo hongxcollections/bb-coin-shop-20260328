@@ -15748,6 +15748,73 @@ EXAMPLE OUTPUT (exact format):
         return res.detail;
       }),
 
+    recordItemView: publicProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        guestToken: z.string().min(1).max(128).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        if (input.guestToken) {
+          const { recordVirtualShopItemViewForGuest } = await import('./virtualShop');
+          const res = await recordVirtualShopItemViewForGuest({
+            itemId: input.itemId,
+            token: input.guestToken,
+            req: ctx.req,
+            res: ctx.res,
+          });
+          if (!res.ok) {
+            throw new TRPCError({
+              code: res.errorCode === 'NOT_FOUND' ? 'NOT_FOUND' : 'FORBIDDEN',
+              message: res.message,
+            });
+          }
+          return { itemId: res.itemId, viewCount: res.viewCount };
+        }
+        if (!ctx.user) {
+          throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Please login (10001)' });
+        }
+        const { recordVirtualShopItemView } = await import('./virtualShop');
+        const res = await recordVirtualShopItemView({
+          itemId: input.itemId,
+          user: {
+            id: ctx.user.id,
+            role: ctx.user.role,
+            memberLevel: (ctx.user as any).memberLevel ?? 'bronze',
+          },
+        });
+        if (!res.ok) {
+          throw new TRPCError({
+            code: res.code === 'FORBIDDEN' ? 'FORBIDDEN' : 'NOT_FOUND',
+            message: res.message,
+          });
+        }
+        return { itemId: res.itemId, viewCount: res.viewCount };
+      }),
+
+    updateCases: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+        cases: z.array(z.object({
+          id: z.number().int().positive(),
+          title: z.string().transform((s) => s.trim()).pipe(z.string().min(1, '展櫃名稱不可為空白').max(120, '展櫃名稱最多 120 個字元')),
+        })).min(1).max(100),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { updateVirtualShopCases } = await import('./virtualShop');
+        const res = await updateVirtualShopCases({
+          shopId: input.shopId,
+          cases: input.cases,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({
+            code: res.code,
+            message: res.message,
+          });
+        }
+        return { cases: res.cases };
+      }),
+
     createGuestLink: protectedProcedure
       .input(z.object({
         shopId: z.number().int().positive(),

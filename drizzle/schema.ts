@@ -976,6 +976,7 @@ export const virtualShopItems = mysqlTable("virtual_shop_items", {
   infoText: text("infoText"),
   privateNote: text("privateNote"),
   sortOrder: int("sortOrder").default(0).notNull(),
+  viewCount: int("viewCount").default(0).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

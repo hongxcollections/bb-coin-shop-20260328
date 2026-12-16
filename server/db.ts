@@ -8698,6 +8698,7 @@ export async function bootstrapCardTradingTables() {
     )
   `);
   try { await pool.execute(`ALTER TABLE cardListingComments ADD COLUMN parentId INT NULL`); } catch {}
+  try { await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN viewCount INT NOT NULL DEFAULT 0 AFTER sortOrder`); } catch {}
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS cardListingCommentLikes (
       id INT AUTO_INCREMENT PRIMARY KEY,

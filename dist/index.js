@@ -886,6 +886,7 @@ var init_schema = __esm({
       infoText: text("infoText"),
       privateNote: text("privateNote"),
       sortOrder: int("sortOrder").default(0).notNull(),
+      viewCount: int("viewCount").default(0).notNull(),
       createdAt: timestamp("createdAt").defaultNow().notNull(),
       updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull()
     });
@@ -8321,6 +8322,10 @@ async function bootstrapCardTradingTables() {
     await pool.execute(`ALTER TABLE cardListingComments ADD COLUMN parentId INT NULL`);
   } catch {
   }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN viewCount INT NOT NULL DEFAULT 0 AFTER sortOrder`);
+  } catch {
+  }
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS cardListingCommentLikes (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -13428,9 +13433,12 @@ __export(virtualShop_exports, {
   listAllVirtualShops: () => listAllVirtualShops,
   listVirtualShopGuestLinks: () => listVirtualShopGuestLinks,
   merchantUpdateVirtualShopItem: () => merchantUpdateVirtualShopItem,
+  recordVirtualShopItemView: () => recordVirtualShopItemView,
+  recordVirtualShopItemViewForGuest: () => recordVirtualShopItemViewForGuest,
   revokeVirtualShopGuestLink: () => revokeVirtualShopGuestLink,
   saveVirtualShopItemPhotos: () => saveVirtualShopItemPhotos,
   toVirtualShopCdnUrl: () => toVirtualShopCdnUrl,
+  updateVirtualShopCases: () => updateVirtualShopCases,
   updateVirtualShopItemPrivateNote: () => updateVirtualShopItemPrivateNote,
   uploadVirtualShopItemPhoto: () => uploadVirtualShopItemPhoto,
   verifyAndBindGuestLink: () => verifyAndBindGuestLink
@@ -13501,6 +13509,7 @@ async function ensureVirtualShopTables() {
       infoText TEXT NULL,
       privateNote TEXT NULL,
       sortOrder INT NOT NULL DEFAULT 0,
+      viewCount INT NOT NULL DEFAULT 0,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY uq_vsi_shop_code (shopId, itemCode),
@@ -13522,6 +13531,10 @@ async function ensureVirtualShopTables() {
   }
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN privateNote TEXT NULL AFTER infoText`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN viewCount INT NOT NULL DEFAULT 0 AFTER sortOrder`);
   } catch {
   }
   await pool.execute(`
@@ -13894,12 +13907,12 @@ async function getVirtualShopFullData(params) {
     pool.execute(
       lightweight ? `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
                   priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-                  status, dotX, dotY, boxX, boxY, boxW, boxH, sortOrder
+                  status, dotX, dotY, boxX, boxY, boxW, boxH, sortOrder, viewCount
            FROM virtual_shop_items
            WHERE shopId = ?
            ORDER BY sortOrder ASC, itemNumber ASC, id ASC` : `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
                   priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-                  status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder
+                  status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder, viewCount
            FROM virtual_shop_items
            WHERE shopId = ?
            ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
@@ -13962,6 +13975,7 @@ async function getVirtualShopFullData(params) {
       boxH: r.boxH != null ? Number(r.boxH) : null,
       infoText: !lightweight && r.infoText ? String(r.infoText) : null,
       sortOrder: Number(r.sortOrder ?? 0),
+      viewCount: Number(r.viewCount ?? 0),
       photos: photoMap.get(iid) ?? []
     };
     if (cid === null) {
@@ -14021,7 +14035,7 @@ async function getVirtualShopCaseDetails(params) {
   }
   const [[itemRowsRaw], [photoRowsRaw]] = await Promise.all([
     pool.execute(
-      `SELECT id, infoText FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      `SELECT id, infoText, viewCount FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
       [params.caseId]
     ),
     pool.execute(
@@ -14041,6 +14055,7 @@ async function getVirtualShopCaseDetails(params) {
     details[iid] = {
       itemId: iid,
       infoText: r.infoText ? String(r.infoText) : null,
+      viewCount: Number(r.viewCount ?? 0),
       photos: []
     };
   }
@@ -14076,7 +14091,7 @@ async function getVirtualShopItemDetail(params) {
   const pool = await getRawPool();
   const [[itemRowsRaw], [photoRowsRaw]] = await Promise.all([
     pool.execute(
-      `SELECT i.id, i.shopId, i.infoText, vs.merchantUserId
+      `SELECT i.id, i.shopId, i.infoText, i.viewCount, vs.merchantUserId
        FROM virtual_shop_items i
        INNER JOIN virtual_shops vs ON vs.id = i.shopId
        WHERE i.id = ?
@@ -14112,6 +14127,7 @@ async function getVirtualShopItemDetail(params) {
   const detail = {
     itemId: Number(itemRow.id),
     infoText: itemRow.infoText ? String(itemRow.infoText) : null,
+    viewCount: Number(itemRow.viewCount ?? 0),
     photos
   };
   _itemDetailCache.set(params.itemId, {
@@ -15428,6 +15444,151 @@ async function getVirtualShopItemDetailForGuest(params) {
     return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
   }
   return { ok: true, detail: res.detail };
+}
+function syncCachedItemViewCount(shopId, caseId, itemId, viewCount) {
+  const shopCache = _shopCasesCache.get(shopId);
+  if (shopCache) {
+    for (const c of shopCache.cases) {
+      const found = c.items.find((it) => it.id === itemId);
+      if (found) {
+        found.viewCount = viewCount;
+        break;
+      }
+    }
+    const uFound = shopCache.unassignedItems.find((it) => it.id === itemId);
+    if (uFound) uFound.viewCount = viewCount;
+  }
+  if (caseId != null) {
+    const caseCache = _caseDetailsCache.get(caseId);
+    if (caseCache?.details[itemId]) {
+      caseCache.details[itemId].viewCount = viewCount;
+    }
+  }
+  const itemCache = _itemDetailCache.get(itemId);
+  if (itemCache) {
+    itemCache.detail.viewCount = viewCount;
+  }
+}
+async function recordVirtualShopItemView(params) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT i.id, i.shopId, i.caseId, vs.merchantUserId
+     FROM virtual_shop_items i
+     INNER JOIN virtual_shops vs ON vs.id = i.shopId
+     WHERE i.id = ?
+     LIMIT 1`,
+    [params.itemId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u865B\u64EC\u5546\u5E97\u8CA8\u54C1" };
+  }
+  const merchantUserId = Number(row.merchantUserId);
+  const shop = await getVirtualShopByMerchant(merchantUserId);
+  if (!shop || !canMemberAccessShop(shop, params.user)) {
+    return { ok: false, code: "FORBIDDEN", message: "\u4F60\u76EE\u524D\u7684\u6703\u54E1\u6B0A\u9650\u66AB\u672A\u80FD\u67E5\u770B\u6B64\u8CA8\u54C1" };
+  }
+  await pool.execute(
+    `UPDATE virtual_shop_items SET viewCount = COALESCE(viewCount, 0) + 1 WHERE id = ?`,
+    [params.itemId]
+  );
+  const [afterRaw] = await pool.execute(
+    `SELECT viewCount FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [params.itemId]
+  );
+  const afterRow = (Array.isArray(afterRaw[0]) ? afterRaw[0] : afterRaw)?.[0];
+  const viewCount = Number(afterRow?.viewCount ?? 1);
+  syncCachedItemViewCount(
+    Number(row.shopId),
+    row.caseId != null ? Number(row.caseId) : null,
+    params.itemId,
+    viewCount
+  );
+  return { ok: true, itemId: params.itemId, viewCount };
+}
+async function recordVirtualShopItemViewForGuest(params) {
+  const verified = await verifyAndBindGuestLink({
+    token: params.token,
+    req: params.req,
+    res: params.res,
+    allowActivate: false
+  });
+  if (!verified.ok) return verified;
+  const pool = await getRawPool();
+  const [iRows] = await pool.execute(
+    `SELECT shopId FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [params.itemId]
+  );
+  const iRow = (Array.isArray(iRows[0]) ? iRows[0] : iRows)?.[0];
+  if (!iRow || Number(iRow.shopId) !== verified.shopId) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u8CA8\u54C1" };
+  }
+  const res = await recordVirtualShopItemView({
+    itemId: params.itemId,
+    user: { id: -1, role: "guest", memberLevel: "vip" }
+  });
+  if (!res.ok) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
+  }
+  return res;
+}
+async function updateVirtualShopCases(params) {
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message: auth.code === "FORBIDDEN" ? "\u53EA\u6709\u8A72\u5546\u6236\u5E97\u4E3B\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u4EE5\u7DE8\u8F2F\u5C55\u6AC3\u540D\u7A31\u53CA\u6392\u5E8F" : auth.message
+    };
+  }
+  if (!Array.isArray(params.cases) || params.cases.length === 0) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u8ACB\u63D0\u4F9B\u81F3\u5C11\u4E00\u500B\u5C55\u6AC3\u8CC7\u6599" };
+  }
+  const normalized = [];
+  const seenIds = /* @__PURE__ */ new Set();
+  for (const c of params.cases) {
+    const id = Number(c.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u5C55\u6AC3\u7DE8\u865F\u7121\u6548" };
+    }
+    if (seenIds.has(id)) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u5C55\u6AC3\u6E05\u55AE\u5305\u542B\u91CD\u8907\u7DE8\u865F" };
+    }
+    seenIds.add(id);
+    const trimmed = String(c.title ?? "").trim();
+    if (trimmed.length === 0) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u5C55\u6AC3\u540D\u7A31\u4E0D\u53EF\u70BA\u7A7A\u767D" };
+    }
+    if (trimmed.length > 120) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u5C55\u6AC3\u540D\u7A31\u6700\u591A 120 \u500B\u5B57\u5143" };
+    }
+    normalized.push({ id, title: trimmed });
+  }
+  const pool = await getRawPool();
+  const [existingRaw] = await pool.execute(
+    `SELECT id FROM virtual_shop_cases WHERE shopId = ?`,
+    [params.shopId]
+  );
+  const existingRows = (Array.isArray(existingRaw[0]) ? existingRaw[0] : existingRaw) || [];
+  const validIds = new Set(existingRows.map((r) => Number(r.id)));
+  for (const c of normalized) {
+    if (!validIds.has(c.id)) {
+      return { ok: false, code: "FORBIDDEN", message: "\u5305\u542B\u4E0D\u5C6C\u65BC\u6B64\u865B\u64EC\u5546\u5E97\u7684\u5C55\u6AC3" };
+    }
+  }
+  const updated = [];
+  for (let idx = 0; idx < normalized.length; idx++) {
+    const item = normalized[idx];
+    const sortOrder = idx + 1;
+    await pool.execute(
+      `UPDATE virtual_shop_cases SET title = ?, sortOrder = ? WHERE id = ? AND shopId = ?`,
+      [item.title, sortOrder, item.id, params.shopId]
+    );
+    updated.push({ id: item.id, title: item.title, sortOrder });
+  }
+  invalidateVirtualShopCache(params.shopId);
+  return { ok: true, cases: updated };
 }
 var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES, GUEST_DEVICE_COOKIE_NAME;
 var init_virtualShop = __esm({
@@ -30900,6 +31061,67 @@ EXAMPLE OUTPUT (exact format):
         });
       }
       return res.detail;
+    }),
+    recordItemView: publicProcedure.input(z2.object({
+      itemId: z2.number().int().positive(),
+      guestToken: z2.string().min(1).max(128).optional()
+    })).mutation(async ({ input, ctx }) => {
+      if (input.guestToken) {
+        const { recordVirtualShopItemViewForGuest: recordVirtualShopItemViewForGuest2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+        const res2 = await recordVirtualShopItemViewForGuest2({
+          itemId: input.itemId,
+          token: input.guestToken,
+          req: ctx.req,
+          res: ctx.res
+        });
+        if (!res2.ok) {
+          throw new TRPCError3({
+            code: res2.errorCode === "NOT_FOUND" ? "NOT_FOUND" : "FORBIDDEN",
+            message: res2.message
+          });
+        }
+        return { itemId: res2.itemId, viewCount: res2.viewCount };
+      }
+      if (!ctx.user) {
+        throw new TRPCError3({ code: "UNAUTHORIZED", message: "Please login (10001)" });
+      }
+      const { recordVirtualShopItemView: recordVirtualShopItemView2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await recordVirtualShopItemView2({
+        itemId: input.itemId,
+        user: {
+          id: ctx.user.id,
+          role: ctx.user.role,
+          memberLevel: ctx.user.memberLevel ?? "bronze"
+        }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({
+          code: res.code === "FORBIDDEN" ? "FORBIDDEN" : "NOT_FOUND",
+          message: res.message
+        });
+      }
+      return { itemId: res.itemId, viewCount: res.viewCount };
+    }),
+    updateCases: protectedProcedure.input(z2.object({
+      shopId: z2.number().int().positive(),
+      cases: z2.array(z2.object({
+        id: z2.number().int().positive(),
+        title: z2.string().transform((s) => s.trim()).pipe(z2.string().min(1, "\u5C55\u6AC3\u540D\u7A31\u4E0D\u53EF\u70BA\u7A7A\u767D").max(120, "\u5C55\u6AC3\u540D\u7A31\u6700\u591A 120 \u500B\u5B57\u5143"))
+      })).min(1).max(100)
+    })).mutation(async ({ input, ctx }) => {
+      const { updateVirtualShopCases: updateVirtualShopCases2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await updateVirtualShopCases2({
+        shopId: input.shopId,
+        cases: input.cases,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({
+          code: res.code,
+          message: res.message
+        });
+      }
+      return { cases: res.cases };
     }),
     createGuestLink: protectedProcedure.input(z2.object({
       shopId: z2.number().int().positive(),

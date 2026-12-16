@@ -79,6 +79,7 @@ export interface VirtualShopItemRecord {
   boxH: number | null;
   infoText: string | null;
   sortOrder: number;
+  viewCount: number;
   photos: VirtualShopPhotoRecord[];
 }
 
@@ -162,6 +163,7 @@ export async function ensureVirtualShopTables(): Promise<void> {
       infoText TEXT NULL,
       privateNote TEXT NULL,
       sortOrder INT NOT NULL DEFAULT 0,
+      viewCount INT NOT NULL DEFAULT 0,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY uq_vsi_shop_code (shopId, itemCode),
@@ -182,6 +184,9 @@ export async function ensureVirtualShopTables(): Promise<void> {
   } catch { /* ignore if column already exists */ }
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN privateNote TEXT NULL AFTER infoText`);
+  } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN viewCount INT NOT NULL DEFAULT 0 AFTER sortOrder`);
   } catch { /* ignore if column already exists */ }
 
   await pool.execute(`
@@ -571,7 +576,7 @@ const _caseDetailsCache = new Map<
   {
     expiresAt: number;
     shopMerchantUserId: number;
-    details: Record<number, { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] }>;
+    details: Record<number, { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] }>;
   }
 >();
 const _itemDetailCache = new Map<
@@ -579,7 +584,7 @@ const _itemDetailCache = new Map<
   {
     expiresAt: number;
     shopMerchantUserId: number;
-    detail: { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] };
+    detail: { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] };
   }
 >();
 
@@ -650,13 +655,13 @@ export async function getVirtualShopFullData(params: {
       lightweight
         ? `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
                   priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-                  status, dotX, dotY, boxX, boxY, boxW, boxH, sortOrder
+                  status, dotX, dotY, boxX, boxY, boxW, boxH, sortOrder, viewCount
            FROM virtual_shop_items
            WHERE shopId = ?
            ORDER BY sortOrder ASC, itemNumber ASC, id ASC`
         : `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
                   priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-                  status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder
+                  status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder, viewCount
            FROM virtual_shop_items
            WHERE shopId = ?
            ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
@@ -726,6 +731,7 @@ export async function getVirtualShopFullData(params: {
       boxH: r.boxH != null ? Number(r.boxH) : null,
       infoText: !lightweight && r.infoText ? String(r.infoText) : null,
       sortOrder: Number(r.sortOrder ?? 0),
+      viewCount: Number(r.viewCount ?? 0),
       photos: photoMap.get(iid) ?? [],
     };
     if (cid === null) {
@@ -765,7 +771,7 @@ export async function getVirtualShopCaseDetails(params: {
 }): Promise<
   | {
       ok: true;
-      details: Record<number, { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] }>;
+      details: Record<number, { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] }>;
     }
   | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
 > {
@@ -801,7 +807,7 @@ export async function getVirtualShopCaseDetails(params: {
 
   const [[itemRowsRaw], [photoRowsRaw]]: any = await Promise.all([
     pool.execute(
-      `SELECT id, infoText FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
+      `SELECT id, infoText, viewCount FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
       [params.caseId]
     ),
     pool.execute(
@@ -817,12 +823,13 @@ export async function getVirtualShopCaseDetails(params: {
   const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
   const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
 
-  const details: Record<number, { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] }> = {};
+  const details: Record<number, { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] }> = {};
   for (const r of itemRows) {
     const iid = Number(r.id);
     details[iid] = {
       itemId: iid,
       infoText: r.infoText ? String(r.infoText) : null,
+      viewCount: Number(r.viewCount ?? 0),
       photos: [],
     };
   }
@@ -852,7 +859,7 @@ export async function getVirtualShopItemDetail(params: {
   itemId: number;
   user: { id: number; role?: string | null; memberLevel?: string | null };
 }): Promise<
-  | { ok: true; detail: { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] } }
+  | { ok: true; detail: { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] } }
   | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
 > {
   await ensureVirtualShopTables();
@@ -869,7 +876,7 @@ export async function getVirtualShopItemDetail(params: {
   const pool = await getRawPool();
   const [[itemRowsRaw], [photoRowsRaw]]: any = await Promise.all([
     pool.execute(
-      `SELECT i.id, i.shopId, i.infoText, vs.merchantUserId
+      `SELECT i.id, i.shopId, i.infoText, i.viewCount, vs.merchantUserId
        FROM virtual_shop_items i
        INNER JOIN virtual_shops vs ON vs.id = i.shopId
        WHERE i.id = ?
@@ -907,6 +914,7 @@ export async function getVirtualShopItemDetail(params: {
   const detail = {
     itemId: Number(itemRow.id),
     infoText: itemRow.infoText ? String(itemRow.infoText) : null,
+    viewCount: Number(itemRow.viewCount ?? 0),
     photos,
   };
   _itemDetailCache.set(params.itemId, {
@@ -2648,7 +2656,7 @@ export async function getVirtualShopCaseDetailsForGuest(params: {
 }): Promise<
   | {
       ok: true;
-      details: Record<number, { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] }>;
+      details: Record<number, { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] }>;
     }
   | { ok: false; errorCode: GuestLinkErrorCode; message: string }
 > {
@@ -2686,7 +2694,7 @@ export async function getVirtualShopItemDetailForGuest(params: {
   req: ExpressRequest;
   res: ExpressResponse;
 }): Promise<
-  | { ok: true; detail: { itemId: number; infoText: string | null; photos: VirtualShopPhotoRecord[] } }
+  | { ok: true; detail: { itemId: number; infoText: string | null; viewCount: number; photos: VirtualShopPhotoRecord[] } }
   | { ok: false; errorCode: GuestLinkErrorCode; message: string }
 > {
   const verified = await verifyAndBindGuestLink({
@@ -2715,4 +2723,199 @@ export async function getVirtualShopItemDetailForGuest(params: {
     return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
   }
   return { ok: true, detail: res.detail };
+}
+
+function syncCachedItemViewCount(shopId: number, caseId: number | null, itemId: number, viewCount: number): void {
+  const shopCache = _shopCasesCache.get(shopId);
+  if (shopCache) {
+    for (const c of shopCache.cases) {
+      const found = c.items.find((it) => it.id === itemId);
+      if (found) {
+        found.viewCount = viewCount;
+        break;
+      }
+    }
+    const uFound = shopCache.unassignedItems.find((it) => it.id === itemId);
+    if (uFound) uFound.viewCount = viewCount;
+  }
+  if (caseId != null) {
+    const caseCache = _caseDetailsCache.get(caseId);
+    if (caseCache?.details[itemId]) {
+      caseCache.details[itemId].viewCount = viewCount;
+    }
+  }
+  const itemCache = _itemDetailCache.get(itemId);
+  if (itemCache) {
+    itemCache.detail.viewCount = viewCount;
+  }
+}
+
+/**
+ * 原子遞增虛擬商店單件貨品瀏覽次數（+1），並同步更新伺服器記憶體快取。
+ * 絕不讀取或回傳私人備註等敏感資料。
+ */
+export async function recordVirtualShopItemView(params: {
+  itemId: number;
+  user: { id: number; role?: string | null; memberLevel?: string | null };
+}): Promise<
+  | { ok: true; itemId: number; viewCount: number }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT i.id, i.shopId, i.caseId, vs.merchantUserId
+     FROM virtual_shop_items i
+     INNER JOIN virtual_shops vs ON vs.id = i.shopId
+     WHERE i.id = ?
+     LIMIT 1`,
+    [params.itemId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該虛擬商店貨品" };
+  }
+
+  const merchantUserId = Number(row.merchantUserId);
+  const shop = await getVirtualShopByMerchant(merchantUserId);
+  if (!shop || !canMemberAccessShop(shop, params.user)) {
+    return { ok: false, code: "FORBIDDEN", message: "你目前的會員權限暫未能查看此貨品" };
+  }
+
+  await pool.execute(
+    `UPDATE virtual_shop_items SET viewCount = COALESCE(viewCount, 0) + 1 WHERE id = ?`,
+    [params.itemId]
+  );
+  const [afterRaw]: any = await pool.execute(
+    `SELECT viewCount FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [params.itemId]
+  );
+  const afterRow = (Array.isArray(afterRaw[0]) ? afterRaw[0] : afterRaw)?.[0];
+  const viewCount = Number(afterRow?.viewCount ?? 1);
+
+  syncCachedItemViewCount(
+    Number(row.shopId),
+    row.caseId != null ? Number(row.caseId) : null,
+    params.itemId,
+    viewCount
+  );
+
+  return { ok: true, itemId: params.itemId, viewCount };
+}
+
+export async function recordVirtualShopItemViewForGuest(params: {
+  itemId: number;
+  token: string;
+  req: ExpressRequest;
+  res: ExpressResponse;
+}): Promise<
+  | { ok: true; itemId: number; viewCount: number }
+  | { ok: false; errorCode: GuestLinkErrorCode; message: string }
+> {
+  const verified = await verifyAndBindGuestLink({
+    token: params.token,
+    req: params.req,
+    res: params.res,
+    allowActivate: false,
+  });
+  if (!verified.ok) return verified;
+
+  const pool = await getRawPool();
+  const [iRows]: any = await pool.execute(
+    `SELECT shopId FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    [params.itemId]
+  );
+  const iRow = (Array.isArray(iRows[0]) ? iRows[0] : iRows)?.[0];
+  if (!iRow || Number(iRow.shopId) !== verified.shopId) {
+    return { ok: false, errorCode: "NOT_FOUND", message: "找不到該貨品" };
+  }
+
+  const res = await recordVirtualShopItemView({
+    itemId: params.itemId,
+    user: { id: -1, role: "guest", memberLevel: "vip" },
+  });
+  if (!res.ok) {
+    return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
+  }
+  return res;
+}
+
+/**
+ * 商戶本人或超級管理員批量更新展櫃名稱與顯示排序。
+ * 權限由 server 端透過 assertCanManageVirtualShop 強制執行。
+ */
+export async function updateVirtualShopCases(params: {
+  shopId: number;
+  cases: Array<{ id: number; title: string }>;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; cases: Array<{ id: number; title: string; sortOrder: number }> }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message:
+        auth.code === "FORBIDDEN"
+          ? "只有該商戶店主或超級管理員可以編輯展櫃名稱及排序"
+          : auth.message,
+    };
+  }
+
+  if (!Array.isArray(params.cases) || params.cases.length === 0) {
+    return { ok: false, code: "BAD_REQUEST", message: "請提供至少一個展櫃資料" };
+  }
+
+  const normalized: Array<{ id: number; title: string }> = [];
+  const seenIds = new Set<number>();
+  for (const c of params.cases) {
+    const id = Number(c.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return { ok: false, code: "BAD_REQUEST", message: "展櫃編號無效" };
+    }
+    if (seenIds.has(id)) {
+      return { ok: false, code: "BAD_REQUEST", message: "展櫃清單包含重複編號" };
+    }
+    seenIds.add(id);
+
+    const trimmed = String(c.title ?? "").trim();
+    if (trimmed.length === 0) {
+      return { ok: false, code: "BAD_REQUEST", message: "展櫃名稱不可為空白" };
+    }
+    if (trimmed.length > 120) {
+      return { ok: false, code: "BAD_REQUEST", message: "展櫃名稱最多 120 個字元" };
+    }
+    normalized.push({ id, title: trimmed });
+  }
+
+  const pool = await getRawPool();
+  const [existingRaw]: any = await pool.execute(
+    `SELECT id FROM virtual_shop_cases WHERE shopId = ?`,
+    [params.shopId]
+  );
+  const existingRows = (Array.isArray(existingRaw[0]) ? existingRaw[0] : existingRaw) || [];
+  const validIds = new Set<number>(existingRows.map((r: any) => Number(r.id)));
+
+  for (const c of normalized) {
+    if (!validIds.has(c.id)) {
+      return { ok: false, code: "FORBIDDEN", message: "包含不屬於此虛擬商店的展櫃" };
+    }
+  }
+
+  const updated: Array<{ id: number; title: string; sortOrder: number }> = [];
+  for (let idx = 0; idx < normalized.length; idx++) {
+    const item = normalized[idx];
+    const sortOrder = idx + 1;
+    await pool.execute(
+      `UPDATE virtual_shop_cases SET title = ?, sortOrder = ? WHERE id = ? AND shopId = ?`,
+      [item.title, sortOrder, item.id, params.shopId]
+    );
+    updated.push({ id: item.id, title: item.title, sortOrder });
+  }
+
+  invalidateVirtualShopCache(params.shopId);
+
+  return { ok: true, cases: updated };
 }
