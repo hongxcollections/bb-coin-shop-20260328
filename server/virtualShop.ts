@@ -84,6 +84,7 @@ export interface VirtualShopItemRecord {
   videoPosterUrl: string | null;
   videoDurationSec: number | null;
   videoSizeBytes: number | null;
+  createdAt: string | null;
   thumbnailUrl: string | null;
   photos: VirtualShopPhotoRecord[];
 }
@@ -97,6 +98,7 @@ export interface VirtualShopCaseRecord {
   wideImageUrl: string;
   wideImageWidth: number | null;
   wideImageHeight: number | null;
+  createdAt: string | null;
   items: VirtualShopItemRecord[];
 }
 
@@ -209,6 +211,33 @@ export async function ensureVirtualShopTables(): Promise<void> {
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoSizeBytes INT NULL AFTER videoDurationSec`);
   } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shops ADD COLUMN newBadgeBackfilled TINYINT(1) NOT NULL DEFAULT 0`);
+  } catch { /* ignore if column already exists */ }
+
+  // 一次性回填既有舊展櫃與舊貨品 createdAt 為 30 日前，避免首次上線 NEW 徽章時全部舊資料誤顯 NEW；
+  // 完成回填後標記 newBadgeBackfilled = 1，此後新建的展櫃與貨品自動記錄實際建立時間。
+  try {
+    const [pendingShopsRaw]: any = await pool.execute(
+      `SELECT id FROM virtual_shops WHERE COALESCE(newBadgeBackfilled, 0) = 0`
+    );
+    const pendingShops = (Array.isArray(pendingShopsRaw[0]) ? pendingShopsRaw[0] : pendingShopsRaw) || [];
+    for (const s of pendingShops) {
+      const sid = Number(s.id);
+      await pool.execute(
+        `UPDATE virtual_shop_items SET createdAt = DATE_SUB(NOW(), INTERVAL 30 DAY) WHERE shopId = ?`,
+        [sid]
+      );
+      await pool.execute(
+        `UPDATE virtual_shop_cases SET createdAt = DATE_SUB(NOW(), INTERVAL 30 DAY) WHERE shopId = ?`,
+        [sid]
+      );
+      await pool.execute(
+        `UPDATE virtual_shops SET newBadgeBackfilled = 1 WHERE id = ?`,
+        [sid]
+      );
+    }
+  } catch { /* ignore */ }
 
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS virtual_shop_item_photos (
@@ -677,7 +706,7 @@ export async function getVirtualShopFullData(params: {
   const pool = await getRawPool();
   const [[caseRowsRaw], [itemRowsRaw]]: any = await Promise.all([
     pool.execute(
-      `SELECT id, shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight
+      `SELECT id, shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight, createdAt
        FROM virtual_shop_cases
        WHERE shopId = ?
        ORDER BY sortOrder ASC, id ASC`,
@@ -687,7 +716,7 @@ export async function getVirtualShopFullData(params: {
       `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
               priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
               status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder, viewCount,
-              videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes
+              videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes, createdAt
        FROM virtual_shop_items
        WHERE shopId = ?
        ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
@@ -783,6 +812,7 @@ export async function getVirtualShopFullData(params: {
       videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
       videoDurationSec: r.videoDurationSec != null ? Number(r.videoDurationSec) : null,
       videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
+      createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : null,
       thumbnailUrl: thumbnailMap.get(iid) ?? null,
       photos: photoMap.get(iid) ?? [],
     };
@@ -803,6 +833,7 @@ export async function getVirtualShopFullData(params: {
     wideImageUrl: toVirtualShopCdnUrl(String(c.wideImageUrl)),
     wideImageWidth: c.wideImageWidth != null ? Number(c.wideImageWidth) : null,
     wideImageHeight: c.wideImageHeight != null ? Number(c.wideImageHeight) : null,
+    createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
     items: itemsByCase.get(Number(c.id)) ?? [],
   }));
 

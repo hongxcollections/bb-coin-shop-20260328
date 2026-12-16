@@ -116,6 +116,7 @@ interface ShopItem {
   videoPosterUrl?: string | null;
   videoDurationSec?: number | null;
   videoSizeBytes?: number | null;
+  createdAt?: string | null;
   thumbnailUrl?: string | null;
   photos: ShopPhoto[];
 }
@@ -129,7 +130,22 @@ interface ShopCase {
   wideImageUrl: string;
   wideImageWidth: number | null;
   wideImageHeight: number | null;
+  createdAt?: string | null;
   items: ShopItem[];
+}
+
+const NEW_BADGE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * 判斷貨品或展櫃是否仍在建立後 7 日內（now - createdAt < 7×24 小時）。
+ * 滿 7 日自動回傳 false，無需人手操作。
+ */
+function isWithinNewBadgeWindow(createdAt?: string | Date | null): boolean {
+  if (!createdAt) return false;
+  const ts = typeof createdAt === "string" ? Date.parse(createdAt) : createdAt.getTime();
+  if (!Number.isFinite(ts)) return false;
+  const ageMs = Date.now() - ts;
+  return ageMs >= 0 && ageMs < NEW_BADGE_WINDOW_MS;
 }
 
 interface ShopMeta {
@@ -2156,6 +2172,14 @@ function ItemDetailSheet({
         >
           {/* 近照大圖或貨品影片（支援雙指放大 + 右上角「？資訊」+ 右下角統一「分享」按鈕） */}
           <div className="relative">
+          {activeMediaKind === "photo" && isWithinNewBadgeWindow(item.createdAt) && (
+            <span
+              data-testid="detail-item-new-badge"
+              className="absolute top-3 left-3 z-20 inline-flex items-center px-2.5 py-1 rounded-full bg-[#EC3B83] text-white text-[11px] font-extrabold tracking-wide leading-none shadow-md pointer-events-none"
+            >
+              NEW
+            </span>
+          )}
           {activeMediaKind === "video" && resolvedVideo.videoUrl ? (
             <div
               data-testid="detail-video-player-wrap"
@@ -3757,12 +3781,22 @@ export default function VirtualStore() {
                         />
                       ) : null}
 
-                      <span
-                        data-testid={`hot-item-rank-${it.id}`}
-                        className={`absolute top-1.5 left-1.5 z-10 inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-[10px] font-extrabold leading-none shadow-sm ${rankBadgeCls}`}
-                      >
-                        #{rank}
-                      </span>
+                      <div className="absolute top-1.5 left-1.5 z-10 flex items-center gap-1 pointer-events-none">
+                        {isWithinNewBadgeWindow(it.createdAt) && (
+                          <span
+                            data-testid={`hot-item-new-badge-${it.id}`}
+                            className="inline-flex items-center justify-center h-5 px-2 rounded-full bg-[#EC3B83] text-white text-[9px] font-extrabold tracking-wide leading-none shadow-sm"
+                          >
+                            NEW
+                          </span>
+                        )}
+                        <span
+                          data-testid={`hot-item-rank-${it.id}`}
+                          className={`inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-[10px] font-extrabold leading-none shadow-sm ${rankBadgeCls}`}
+                        >
+                          #{rank}
+                        </span>
+                      </div>
 
                       {it.status === "sold" && (
                         <span className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-full bg-slate-900/75 text-white text-[9px] font-bold">
@@ -3892,6 +3926,8 @@ export default function VirtualStore() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
                   {crossCabinetSearchResults.map(({ item: it, caseIndex: cIdx, caseTitle: cTitle }) => {
                     const isSold = it.status === "sold";
+                    const isNewItem = isWithinNewBadgeWindow(it.createdAt);
+                    const thumb = it.thumbnailUrl || it.photos?.[0]?.photoUrl || null;
                     return (
                       <button
                         key={it.id}
@@ -3909,10 +3945,37 @@ export default function VirtualStore() {
                             openSeq: detailOpenSeqRef.current,
                           });
                         }}
-                        className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-pink-400 hover:bg-pink-50/40 text-left transition-colors cursor-pointer"
+                        className="flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-pink-400 hover:bg-pink-50/40 text-left transition-colors cursor-pointer"
                       >
+                        {thumb && (
+                          <div className="relative w-11 h-11 rounded-lg overflow-hidden bg-slate-200 shrink-0 border border-slate-200">
+                            <img
+                              src={thumb}
+                              alt={it.name}
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-cover"
+                            />
+                            {isNewItem && (
+                              <span
+                                data-testid={`search-item-new-badge-${it.id}`}
+                                className="absolute top-0.5 left-0.5 z-10 px-1.5 py-[1px] rounded-full bg-[#EC3B83] text-white text-[8px] font-extrabold tracking-wide leading-tight shadow-sm"
+                              >
+                                NEW
+                              </span>
+                            )}
+                          </div>
+                        )}
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5 mb-0.5">
+                          <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                            {isNewItem && !thumb && (
+                              <span
+                                data-testid={`search-item-new-badge-${it.id}`}
+                                className="inline-flex items-center px-1.5 py-px rounded-full bg-[#EC3B83] text-white text-[9px] font-extrabold tracking-wide leading-tight shrink-0"
+                              >
+                                NEW
+                              </span>
+                            )}
                             <span className="inline-flex items-center px-1.5 py-px rounded bg-pink-100 text-pink-700 text-[10px] font-bold shrink-0">
                               {cIdx !== null ? `展櫃${cIdx + 1} · #${it.itemNumber}` : "未分配展櫃"}
                             </span>
@@ -3944,14 +4007,16 @@ export default function VirtualStore() {
             </div>
           ) : currentCase ? (
             <div className="space-y-3">
-              {/* 展櫃快速切換 Tabs（橫向捲動，切換展櫃時自動置中不影響整頁垂直位置） */}
+              {/* 展櫃快速切換 Tabs（橫向捲動，預留上方 pt-3.5 令新展櫃 NEW icon 不被容器裁切，保留原有白圓黑字數量 badge） */}
               <div
                 ref={caseTabsRef}
-                className="relative flex items-center gap-1.5 overflow-x-auto pb-0.5"
+                data-testid="cabinet-tabs-strip"
+                className="relative flex items-center gap-1.5 overflow-x-auto pt-3.5 pb-1"
               >
                 {cases.map((c, idx) => {
                   const isActive = idx === caseIdx;
                   const tabLabel = getCaseTabLabel(c.title, idx);
+                  const isNewCase = isWithinNewBadgeWindow(c.createdAt);
                   return (
                     <button
                       key={c.id}
@@ -3962,12 +4027,20 @@ export default function VirtualStore() {
                       data-testid={`cabinet-tab-${c.id}`}
                       aria-current={isActive ? "true" : undefined}
                       onClick={() => setCaseIdx(idx)}
-                      className={`inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+                      className={`relative inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full text-xs font-bold shrink-0 transition-colors cursor-pointer ${
                         isActive
                           ? "bg-[#D81B60] text-white shadow-sm"
                           : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
                       }`}
                     >
+                      {isNewCase && (
+                        <span
+                          data-testid={`cabinet-tab-new-badge-${c.id}`}
+                          className="absolute -top-2.5 left-2 z-10 inline-flex items-center px-1.5 py-[1px] rounded-full bg-[#EC3B83] text-white text-[8px] font-extrabold tracking-wide leading-tight shadow-sm pointer-events-none"
+                        >
+                          NEW
+                        </span>
+                      )}
                       <span className="max-w-[140px] truncate">{tabLabel}</span>
                       <span
                         data-testid={`cabinet-tab-badge-${c.id}`}
@@ -4226,6 +4299,14 @@ export default function VirtualStore() {
                           >
                             {it.itemNumber}
                           </span>
+                          {isWithinNewBadgeWindow(it.createdAt) && (
+                            <span
+                              data-testid={`list-item-new-badge-${it.id}`}
+                              className="inline-flex items-center px-1.5 py-px rounded-full bg-[#EC3B83] text-white text-[8px] font-extrabold tracking-wide leading-tight shrink-0"
+                            >
+                              NEW
+                            </span>
+                          )}
                           <span className="max-w-[230px] truncate">{pillLabel}</span>
                         </button>
                       );
