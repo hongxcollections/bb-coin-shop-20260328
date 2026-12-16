@@ -16129,6 +16129,30 @@ async function deleteVirtualShopCover(params) {
   const covers = await listVirtualShopCovers(params.shopId);
   return { ok: true, covers, deletedS3Key };
 }
+function toAbsoluteOgImageUrl(rawUrl) {
+  if (!rawUrl) return null;
+  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  if (rawUrl.startsWith("/vs-media/")) {
+    const bucket = process.env.S3_BUCKET || "bb-coin-shop-images-2026";
+    const region = process.env.S3_REGION || "ap-southeast-1";
+    return `https://${bucket}.s3.${region}.amazonaws.com/${rawUrl.slice("/vs-media/".length)}`;
+  }
+  return rawUrl;
+}
+function formatOgItemPrice(item) {
+  const sp = item.salePrice != null ? Number(item.salePrice) : null;
+  const p = item.price != null ? Number(item.price) : null;
+  if (item.priceType === "sale" && sp != null && Number.isFinite(sp) && sp > 0) {
+    return `\u7279\u50F9 HKD$${sp.toLocaleString("en-US")}`;
+  }
+  if (item.priceDisplay && String(item.priceDisplay).trim()) {
+    return String(item.priceDisplay).trim();
+  }
+  if (p != null && Number.isFinite(p) && p > 0) {
+    return `HKD$${p.toLocaleString("en-US")}`;
+  }
+  return "\u50F9\u9322\u8ACB\u67E5\u8A62";
+}
 async function getVirtualShopOgData(params) {
   await ensureVirtualShopTables();
   const pool = await getRawPool();
@@ -16160,16 +16184,31 @@ async function getVirtualShopOgData(params) {
     chosenRow = coverRows.find((r) => Boolean(r.isDefault)) ?? coverRows[0] ?? null;
   }
   const rawUrl = chosenRow?.imageUrl ? String(chosenRow.imageUrl) : shopRow.introPosterUrl ? String(shopRow.introPosterUrl) : null;
-  let absoluteUrl = null;
-  if (rawUrl) {
-    if (/^https?:\/\//i.test(rawUrl)) {
-      absoluteUrl = rawUrl;
-    } else if (rawUrl.startsWith("/vs-media/")) {
-      const bucket = process.env.S3_BUCKET || "bb-coin-shop-images-2026";
-      const region = process.env.S3_REGION || "ap-southeast-1";
-      absoluteUrl = `https://${bucket}.s3.${region}.amazonaws.com/${rawUrl.slice("/vs-media/".length)}`;
-    } else {
-      absoluteUrl = rawUrl;
+  const absoluteUrl = toAbsoluteOgImageUrl(rawUrl);
+  let itemOg = null;
+  if (params.itemId && Number.isInteger(params.itemId) && params.itemId > 0) {
+    const [itemRowsRaw] = await pool.execute(
+      `SELECT i.id, i.name, i.priceType, i.price, i.salePrice, i.priceDisplay, c.wideImageUrl
+       FROM virtual_shop_items i
+       LEFT JOIN virtual_shop_cases c ON c.id = i.caseId
+       WHERE i.id = ? AND i.shopId = ?
+       LIMIT 1`,
+      [params.itemId, shopId]
+    );
+    const itemRow = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw)?.[0];
+    if (itemRow) {
+      const [photoRowsRaw] = await pool.execute(
+        `SELECT photoUrl FROM virtual_shop_item_photos WHERE itemId = ? ORDER BY sortOrder ASC, id ASC LIMIT 1`,
+        [Number(itemRow.id)]
+      );
+      const firstPhoto = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw)?.[0];
+      const itemImgRaw = firstPhoto?.photoUrl ? String(firstPhoto.photoUrl) : itemRow.wideImageUrl ? String(itemRow.wideImageUrl) : null;
+      itemOg = {
+        itemId: Number(itemRow.id),
+        name: String(itemRow.name),
+        priceLabel: formatOgItemPrice(itemRow),
+        imageUrl: toAbsoluteOgImageUrl(itemImgRaw)
+      };
     }
   }
   return {
@@ -16178,7 +16217,8 @@ async function getVirtualShopOgData(params) {
     caseCount,
     itemCount,
     coverUrl: absoluteUrl,
-    matchedCoverId
+    matchedCoverId,
+    itemOg
   };
 }
 function makeAnonVisitorKey(prefix, rawId) {
@@ -34486,14 +34526,20 @@ async function injectVirtualStoreOgMeta(html, reqPath, reqQuery, protocol, host)
     if (!Number.isInteger(merchantUserId) || merchantUserId <= 0) return null;
     const coverParamRaw = typeof reqQuery.cover === "string" ? reqQuery.cover : void 0;
     const parsedCoverId = coverParamRaw && /^\d+$/.test(coverParamRaw) ? parseInt(coverParamRaw, 10) : null;
+    const itemParamRaw = typeof reqQuery.item === "string" ? reqQuery.item : void 0;
+    const parsedItemId = itemParamRaw && /^\d+$/.test(itemParamRaw) ? parseInt(itemParamRaw, 10) : null;
     const { getVirtualShopOgData: getVirtualShopOgData2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
-    const data = await getVirtualShopOgData2({ merchantUserId, coverId: parsedCoverId });
+    const data = await getVirtualShopOgData2({
+      merchantUserId,
+      coverId: parsedCoverId,
+      itemId: parsedItemId
+    });
     if (!data) return null;
     const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    const ogTitle = `${data.shopName} \u865B\u64EC\u5546\u5E97 | hongxcollections.com`;
-    const ogDesc = `\u6B61\u8FCE\u700F\u89BD ${data.shopName} \u7DDA\u4E0A\u5BE6\u666F\u5C55\u6AC3\uFF08\u5171 ${data.caseCount} \u500B\u5C55\u6AC3 \xB7 ${data.itemCount} \u4EF6\u85CF\u54C1\uFF09| \u9999\u6E2F\u9322\u5E63 hongxcollections`;
-    const fullUrl = data.matchedCoverId ? `${protocol}://${host}/virtual-store/${merchantUserId}?cover=${data.matchedCoverId}` : `${protocol}://${host}/virtual-store/${merchantUserId}`;
-    const ogImageUrl = data.coverUrl || `${protocol}://${host}/og-default.jpg`;
+    const ogTitle = data.itemOg ? `${data.itemOg.name} | ${data.itemOg.priceLabel} | ${data.shopName}` : `${data.shopName} \u865B\u64EC\u5546\u5E97 | hongxcollections.com`;
+    const ogDesc = data.itemOg ? `${data.itemOg.name} \xB7 ${data.itemOg.priceLabel} \xB7 ${data.shopName} \u7DDA\u4E0A\u5BE6\u666F\u5C55\u6AC3 | \u9999\u6E2F\u9322\u5E63 hongxcollections` : `\u6B61\u8FCE\u700F\u89BD ${data.shopName} \u7DDA\u4E0A\u5BE6\u666F\u5C55\u6AC3\uFF08\u5171 ${data.caseCount} \u500B\u5C55\u6AC3 \xB7 ${data.itemCount} \u4EF6\u85CF\u54C1\uFF09| \u9999\u6E2F\u9322\u5E63 hongxcollections`;
+    const fullUrl = data.itemOg ? `${protocol}://${host}/virtual-store/${merchantUserId}?item=${data.itemOg.itemId}` : data.matchedCoverId ? `${protocol}://${host}/virtual-store/${merchantUserId}?cover=${data.matchedCoverId}` : `${protocol}://${host}/virtual-store/${merchantUserId}`;
+    const ogImageUrl = data.itemOg?.imageUrl || data.coverUrl || `${protocol}://${host}/og-default.jpg`;
     const imgMime = ogImageUrl.toLowerCase().endsWith(".png") ? "image/png" : ogImageUrl.toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg";
     const ogMeta = [
       `<meta property="og:type" content="website" />`,

@@ -3492,9 +3492,41 @@ export async function deleteVirtualShopCover(params: {
 /**
  * 供 server 端 OG meta 注入使用（不需登入即可讀取公開店名、展櫃／貨品數及指定／預設封面 S3 絕對網址）
  */
+function toAbsoluteOgImageUrl(rawUrl: string | null): string | null {
+  if (!rawUrl) return null;
+  if (/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  if (rawUrl.startsWith("/vs-media/")) {
+    const bucket = process.env.S3_BUCKET || "bb-coin-shop-images-2026";
+    const region = process.env.S3_REGION || "ap-southeast-1";
+    return `https://${bucket}.s3.${region}.amazonaws.com/${rawUrl.slice("/vs-media/".length)}`;
+  }
+  return rawUrl;
+}
+
+function formatOgItemPrice(item: {
+  priceType?: string | null;
+  price?: number | string | null;
+  salePrice?: number | string | null;
+  priceDisplay?: string | null;
+}): string {
+  const sp = item.salePrice != null ? Number(item.salePrice) : null;
+  const p = item.price != null ? Number(item.price) : null;
+  if (item.priceType === "sale" && sp != null && Number.isFinite(sp) && sp > 0) {
+    return `特價 HKD$${sp.toLocaleString("en-US")}`;
+  }
+  if (item.priceDisplay && String(item.priceDisplay).trim()) {
+    return String(item.priceDisplay).trim();
+  }
+  if (p != null && Number.isFinite(p) && p > 0) {
+    return `HKD$${p.toLocaleString("en-US")}`;
+  }
+  return "價錢請查詢";
+}
+
 export async function getVirtualShopOgData(params: {
   merchantUserId: number;
   coverId?: number | null;
+  itemId?: number | null;
 }): Promise<{
   shopName: string;
   merchantUserId: number;
@@ -3502,6 +3534,12 @@ export async function getVirtualShopOgData(params: {
   itemCount: number;
   coverUrl: string | null;
   matchedCoverId: number | null;
+  itemOg: {
+    itemId: number;
+    name: string;
+    priceLabel: string;
+    imageUrl: string | null;
+  } | null;
 } | null> {
   await ensureVirtualShopTables();
   const pool = await getRawPool();
@@ -3535,23 +3573,42 @@ export async function getVirtualShopOgData(params: {
     chosenRow = coverRows.find((r: any) => Boolean(r.isDefault)) ?? coverRows[0] ?? null;
   }
 
-  // 輸出絕對 S3/CDN 網址供爬蟲（facebookexternalhit 等）直接抓取
   const rawUrl: string | null = chosenRow?.imageUrl
     ? String(chosenRow.imageUrl)
     : shopRow.introPosterUrl
       ? String(shopRow.introPosterUrl)
       : null;
+  const absoluteUrl = toAbsoluteOgImageUrl(rawUrl);
 
-  let absoluteUrl: string | null = null;
-  if (rawUrl) {
-    if (/^https?:\/\//i.test(rawUrl)) {
-      absoluteUrl = rawUrl;
-    } else if (rawUrl.startsWith("/vs-media/")) {
-      const bucket = process.env.S3_BUCKET || "bb-coin-shop-images-2026";
-      const region = process.env.S3_REGION || "ap-southeast-1";
-      absoluteUrl = `https://${bucket}.s3.${region}.amazonaws.com/${rawUrl.slice("/vs-media/".length)}`;
-    } else {
-      absoluteUrl = rawUrl;
+  // 若分享連結帶 ?item={id}，優先以該貨品的第一張相片、品名與價錢作為 OG preview
+  let itemOg: { itemId: number; name: string; priceLabel: string; imageUrl: string | null } | null = null;
+  if (params.itemId && Number.isInteger(params.itemId) && params.itemId > 0) {
+    const [itemRowsRaw]: any = await pool.execute(
+      `SELECT i.id, i.name, i.priceType, i.price, i.salePrice, i.priceDisplay, c.wideImageUrl
+       FROM virtual_shop_items i
+       LEFT JOIN virtual_shop_cases c ON c.id = i.caseId
+       WHERE i.id = ? AND i.shopId = ?
+       LIMIT 1`,
+      [params.itemId, shopId]
+    );
+    const itemRow = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw)?.[0];
+    if (itemRow) {
+      const [photoRowsRaw]: any = await pool.execute(
+        `SELECT photoUrl FROM virtual_shop_item_photos WHERE itemId = ? ORDER BY sortOrder ASC, id ASC LIMIT 1`,
+        [Number(itemRow.id)]
+      );
+      const firstPhoto = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw)?.[0];
+      const itemImgRaw = firstPhoto?.photoUrl
+        ? String(firstPhoto.photoUrl)
+        : itemRow.wideImageUrl
+          ? String(itemRow.wideImageUrl)
+          : null;
+      itemOg = {
+        itemId: Number(itemRow.id),
+        name: String(itemRow.name),
+        priceLabel: formatOgItemPrice(itemRow),
+        imageUrl: toAbsoluteOgImageUrl(itemImgRaw),
+      };
     }
   }
 
@@ -3562,6 +3619,7 @@ export async function getVirtualShopOgData(params: {
     itemCount,
     coverUrl: absoluteUrl,
     matchedCoverId,
+    itemOg,
   };
 }
 

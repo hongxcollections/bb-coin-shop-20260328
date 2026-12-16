@@ -1249,20 +1249,32 @@ async function injectVirtualStoreOgMeta(
 
     const coverParamRaw = typeof reqQuery.cover === "string" ? reqQuery.cover : undefined;
     const parsedCoverId = coverParamRaw && /^\d+$/.test(coverParamRaw) ? parseInt(coverParamRaw, 10) : null;
+    const itemParamRaw = typeof reqQuery.item === "string" ? reqQuery.item : undefined;
+    const parsedItemId = itemParamRaw && /^\d+$/.test(itemParamRaw) ? parseInt(itemParamRaw, 10) : null;
 
     const { getVirtualShopOgData } = await import("../virtualShop");
-    const data = await getVirtualShopOgData({ merchantUserId, coverId: parsedCoverId });
+    const data = await getVirtualShopOgData({
+      merchantUserId,
+      coverId: parsedCoverId,
+      itemId: parsedItemId,
+    });
     if (!data) return null;
 
     const esc = (s: string) =>
       s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-    const ogTitle = `${data.shopName} 虛擬商店 | hongxcollections.com`;
-    const ogDesc = `歡迎瀏覽 ${data.shopName} 線上實景展櫃（共 ${data.caseCount} 個展櫃 · ${data.itemCount} 件藏品）| 香港錢幣 hongxcollections`;
-    const fullUrl = data.matchedCoverId
-      ? `${protocol}://${host}/virtual-store/${merchantUserId}?cover=${data.matchedCoverId}`
-      : `${protocol}://${host}/virtual-store/${merchantUserId}`;
-    const ogImageUrl = data.coverUrl || `${protocol}://${host}/og-default.jpg`;
+    const ogTitle = data.itemOg
+      ? `${data.itemOg.name} | ${data.itemOg.priceLabel} | ${data.shopName}`
+      : `${data.shopName} 虛擬商店 | hongxcollections.com`;
+    const ogDesc = data.itemOg
+      ? `${data.itemOg.name} · ${data.itemOg.priceLabel} · ${data.shopName} 線上實景展櫃 | 香港錢幣 hongxcollections`
+      : `歡迎瀏覽 ${data.shopName} 線上實景展櫃（共 ${data.caseCount} 個展櫃 · ${data.itemCount} 件藏品）| 香港錢幣 hongxcollections`;
+    const fullUrl = data.itemOg
+      ? `${protocol}://${host}/virtual-store/${merchantUserId}?item=${data.itemOg.itemId}`
+      : data.matchedCoverId
+        ? `${protocol}://${host}/virtual-store/${merchantUserId}?cover=${data.matchedCoverId}`
+        : `${protocol}://${host}/virtual-store/${merchantUserId}`;
+    const ogImageUrl = (data.itemOg?.imageUrl || data.coverUrl) || `${protocol}://${host}/og-default.jpg`;
     const imgMime = ogImageUrl.toLowerCase().endsWith(".png")
       ? "image/png"
       : ogImageUrl.toLowerCase().endsWith(".webp")
