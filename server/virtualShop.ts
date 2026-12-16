@@ -3257,6 +3257,170 @@ export async function updateVirtualShopCases(params: {
   return { ok: true, cases: updated };
 }
 
+function resolveVirtualShopS3Key(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/vs-media/")) {
+    return trimmed.slice("/vs-media/".length);
+  }
+  const fromExtract = extractS3KeyFromUrl(trimmed);
+  if (fromExtract) return fromExtract;
+  return null;
+}
+
+/**
+ * 永久刪除展櫃及其全部貨品、媒體（保護共用 S3 物件不誤刪）及收藏／事件殘留引用
+ * 僅限擁有商戶或超級管理員；必須 server 端一字不差核對 confirmName。
+ */
+export async function deleteVirtualShopCase(params: {
+  shopId: number;
+  caseId: number;
+  confirmName: string;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | {
+      ok: true;
+      deletedCaseId: number;
+      deletedItemIds: number[];
+      deletedItemCount: number;
+      deletedS3Keys: string[];
+      skippedSharedS3Keys: string[];
+    }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message:
+        auth.code === "FORBIDDEN"
+          ? "只有該商戶店主或超級管理員可以永久刪除展櫃"
+          : auth.message,
+    };
+  }
+
+  const pool = await getRawPool();
+  const [caseRowsRaw]: any = await pool.execute(
+    `SELECT id, shopId, title, wideImageUrl FROM virtual_shop_cases WHERE id = ? AND shopId = ? LIMIT 1`,
+    [params.caseId, params.shopId]
+  );
+  const caseRow = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw)?.[0];
+  if (!caseRow) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到指定的展櫃" };
+  }
+
+  const exactTitle = String(caseRow.title);
+  if (String(params.confirmName) !== exactTitle) {
+    return {
+      ok: false,
+      code: "BAD_REQUEST",
+      message: "輸入的展櫃名稱與實際名稱不一致，請一字不差輸入完整名稱",
+    };
+  }
+
+  // 1. 收集該展櫃下所有貨品與媒體 URL
+  const [itemRowsRaw]: any = await pool.execute(
+    `SELECT id, videoUrl, videoPosterUrl FROM virtual_shop_items WHERE caseId = ? AND shopId = ?`,
+    [params.caseId, params.shopId]
+  );
+  const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
+  const itemIds: number[] = itemRows.map((r: any) => Number(r.id));
+
+  const candidateMediaUrls = new Set<string>();
+  if (caseRow.wideImageUrl) candidateMediaUrls.add(String(caseRow.wideImageUrl));
+  for (const r of itemRows) {
+    if (r.videoUrl) candidateMediaUrls.add(String(r.videoUrl));
+    if (r.videoPosterUrl) candidateMediaUrls.add(String(r.videoPosterUrl));
+  }
+
+  if (itemIds.length > 0) {
+    const ph = itemIds.map(() => "?").join(",");
+    const [photoRowsRaw]: any = await pool.execute(
+      `SELECT photoUrl FROM virtual_shop_item_photos WHERE itemId IN (${ph})`,
+      itemIds
+    );
+    const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+    for (const p of photoRows) {
+      if (p.photoUrl) candidateMediaUrls.add(String(p.photoUrl));
+    }
+
+    // 2. 清除收藏、事件、貨品相片及貨品紀錄
+    await pool.execute(`DELETE FROM virtual_shop_favorites WHERE itemId IN (${ph})`, itemIds);
+    await pool.execute(
+      `DELETE FROM virtual_shop_events WHERE shopId = ? AND (caseId = ? OR itemId IN (${ph}))`,
+      [params.shopId, params.caseId, ...itemIds]
+    );
+    await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId IN (${ph})`, itemIds);
+    await pool.execute(`DELETE FROM virtual_shop_items WHERE caseId = ? AND shopId = ?`, [
+      params.caseId,
+      params.shopId,
+    ]);
+  } else {
+    await pool.execute(`DELETE FROM virtual_shop_events WHERE shopId = ? AND caseId = ?`, [
+      params.shopId,
+      params.caseId,
+    ]);
+  }
+
+  // 3. 刪除展櫃本身（不動其餘展櫃的 sortOrder 與 manualSortLocked）
+  await pool.execute(`DELETE FROM virtual_shop_cases WHERE id = ? AND shopId = ?`, [
+    params.caseId,
+    params.shopId,
+  ]);
+
+  // 4. 安全清理 S3 媒體：只刪除「不再被任何其他展櫃／貨品／封面共用」的 S3 物件
+  const deletedS3Keys: string[] = [];
+  const skippedSharedS3Keys: string[] = [];
+  const checkedKeys = new Set<string>();
+
+  for (const rawUrl of candidateMediaUrls) {
+    const s3Key = resolveVirtualShopS3Key(rawUrl);
+    if (!s3Key || checkedKeys.has(s3Key)) continue;
+    checkedKeys.add(s3Key);
+
+    const likePattern = `%${s3Key}`;
+    const [[cRefRaw], [pRefRaw], [vRefRaw], [covRefRaw]]: any = await Promise.all([
+      pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_cases WHERE wideImageUrl = ? OR wideImageUrl LIKE ?`, [rawUrl, likePattern]),
+      pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_item_photos WHERE photoUrl = ? OR photoUrl LIKE ?`, [rawUrl, likePattern]),
+      pool.execute(
+        `SELECT COUNT(*) AS cnt FROM virtual_shop_items WHERE videoUrl = ? OR videoUrl LIKE ? OR videoPosterUrl = ? OR videoPosterUrl LIKE ?`,
+        [rawUrl, likePattern, rawUrl, likePattern]
+      ),
+      pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_covers WHERE imageUrl = ? OR imageUrl LIKE ?`, [rawUrl, likePattern]),
+    ]);
+    const refCount =
+      Number((Array.isArray(cRefRaw[0]) ? cRefRaw[0] : cRefRaw)?.[0]?.cnt ?? 0) +
+      Number((Array.isArray(pRefRaw[0]) ? pRefRaw[0] : pRefRaw)?.[0]?.cnt ?? 0) +
+      Number((Array.isArray(vRefRaw[0]) ? vRefRaw[0] : vRefRaw)?.[0]?.cnt ?? 0) +
+      Number((Array.isArray(covRefRaw[0]) ? covRefRaw[0] : covRefRaw)?.[0]?.cnt ?? 0);
+
+    if (refCount > 0) {
+      skippedSharedS3Keys.push(s3Key);
+      continue;
+    }
+    try {
+      await storageDelete(s3Key);
+      deletedS3Keys.push(s3Key);
+    } catch {
+      // S3 刪除失敗不阻斷資料庫刪除結果
+    }
+  }
+
+  invalidateVirtualShopCache(params.shopId);
+
+  return {
+    ok: true,
+    deletedCaseId: params.caseId,
+    deletedItemIds: itemIds,
+    deletedItemCount: itemIds.length,
+    deletedS3Keys,
+    skippedSharedS3Keys,
+  };
+}
+
 /**
  * 查詢商店所有封面圖（預設封面置前）
  */

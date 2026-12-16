@@ -15818,6 +15818,26 @@ EXAMPLE OUTPUT (exact format):
         return { cases: res.cases };
       }),
 
+    deleteCase: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+        caseId: z.number().int().positive(),
+        confirmName: z.string().min(1).max(160),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { deleteVirtualShopCase } = await import('./virtualShop');
+        const res = await deleteVirtualShopCase({
+          shopId: input.shopId,
+          caseId: input.caseId,
+          confirmName: input.confirmName,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return res;
+      }),
+
     createGuestLink: protectedProcedure
       .input(z.object({
         shopId: z.number().int().positive(),

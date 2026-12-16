@@ -1684,23 +1684,59 @@ function CabinetManagerSheet({
   shopId,
   cases,
   onSaved,
+  onDeleted,
   onClose,
 }: {
   shopId: number;
   cases: ShopCase[];
   onSaved: (updated: Array<{ id: number; title: string; sortOrder: number }>) => void;
+  onDeleted: (deletedCaseId: number, deletedItemIds: number[]) => void;
   onClose: () => void;
 }) {
   useBodyScrollLock(true);
-  const [draft, setDraft] = useState<Array<{ id: number; title: string; itemCount: number; autoFronted: boolean }>>(() =>
+  const [draft, setDraft] = useState<Array<{ id: number; origTitle: string; title: string; itemCount: number; autoFronted: boolean }>>(() =>
     cases.map((c) => ({
       id: c.id,
+      origTitle: c.title,
       title: c.title,
       itemCount: c.items.length,
       autoFronted: isCaseAutoFronted(c),
     }))
   );
+  const [deleteFlow, setDeleteFlow] = useState<{
+    id: number;
+    title: string;
+    itemCount: number;
+    step: 1 | 2 | 3;
+    typedName: string;
+  } | null>(null);
   const updateCasesMutation = trpc.virtualShop.updateCases.useMutation();
+  const deleteCaseMutation = trpc.virtualShop.deleteCase.useMutation();
+
+  const handleConfirmPermanentDelete = async () => {
+    if (!deleteFlow || deleteFlow.step !== 3 || deleteCaseMutation.isPending) return;
+    if (deleteFlow.typedName !== deleteFlow.title) return;
+    try {
+      const res = await deleteCaseMutation.mutateAsync({
+        shopId,
+        caseId: deleteFlow.id,
+        confirmName: deleteFlow.typedName,
+      });
+      setDraft((prev) => prev.filter((r) => r.id !== deleteFlow.id));
+      const removedId = deleteFlow.id;
+      setDeleteFlow(null);
+      toast.success(`已永久刪除展櫃「${deleteFlow.title}」及 ${res.deletedItemCount} 件貨品`, {
+        className: "bb-toast-success",
+        duration: 4000,
+      });
+      onDeleted(removedId, res.deletedItemIds);
+    } catch (err: any) {
+      toast.error(err?.message || "永久刪除展櫃失敗", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
 
   const moveRow = (idx: number, dir: -1 | 1) => {
     const target = idx + dir;
@@ -1864,6 +1900,27 @@ function CabinetManagerSheet({
                       {trimmed.length}/120
                     </span>
                   </div>
+                  {/* 危險操作區獨立分開，避免與改名／上下排序按鈕誤觸 */}
+                  <div className="flex justify-end mt-2 pt-1.5 border-t border-slate-200/70">
+                    <button
+                      type="button"
+                      data-testid={`cabinet-delete-btn-${row.id}`}
+                      disabled={updateCasesMutation.isPending || deleteCaseMutation.isPending}
+                      onClick={() =>
+                        setDeleteFlow({
+                          id: row.id,
+                          title: row.origTitle,
+                          itemCount: row.itemCount,
+                          step: 1,
+                          typedName: "",
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[11px] font-bold shrink-0 cursor-pointer disabled:opacity-40"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>永久刪除</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             );
@@ -1909,6 +1966,164 @@ function CabinetManagerSheet({
         {/* 底部固定空位 — 嚴格依循 bottom-sheet-modal-pattern.md */}
         <div className="h-6 flex-shrink-0" />
       </div>
+
+      {/* 三重彈窗確認：永久刪除展櫃（任何一步取消即中止） */}
+      {deleteFlow && (
+        <div
+          data-testid={`cabinet-delete-step-${deleteFlow.step}`}
+          className="fixed inset-0 z-[10040] flex items-center justify-center p-4"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!deleteCaseMutation.isPending) setDeleteFlow(null);
+          }}
+        >
+          <div className="absolute inset-0 bg-black/60 touch-none" />
+          <div
+            className="relative z-10 w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-red-100 p-4 space-y-3.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {deleteFlow.step === 1 && (
+              <>
+                <div className="flex items-center gap-2 text-red-700">
+                  <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-extrabold">永久刪除展櫃？（第 1／3 步）</h4>
+                    <p className="text-[11px] text-red-600 font-semibold">此操作不可復原</p>
+                  </div>
+                </div>
+                <div className="rounded-xl bg-red-50/70 border border-red-200/80 p-3 text-xs text-slate-800 space-y-1">
+                  <p className="font-bold text-slate-900 break-words">展櫃名稱：{deleteFlow.title}</p>
+                  <p className="text-red-700 font-semibold">
+                    將一併永久刪除展櫃內全部 {deleteFlow.itemCount} 件貨品，刪除後無法復原。
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-testid="cabinet-delete-cancel-1"
+                    onClick={() => setDeleteFlow(null)}
+                    className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="cabinet-delete-next-1"
+                    onClick={() => setDeleteFlow({ ...deleteFlow, step: 2 })}
+                    className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    繼續
+                  </button>
+                </div>
+              </>
+            )}
+
+            {deleteFlow.step === 2 && (
+              <>
+                <div className="flex items-center gap-2 text-red-700">
+                  <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-extrabold">再次確認不可復原（第 2／3 步）</h4>
+                    <p className="text-[11px] text-red-600 font-semibold">以下所有資料將永久清除</p>
+                  </div>
+                </div>
+                <ul className="rounded-xl bg-red-50/70 border border-red-200/80 p-3 text-xs text-slate-800 space-y-1.5 list-disc pl-6">
+                  <li>展櫃「<span className="font-bold">{deleteFlow.title}</span>」及展櫃主闊相</li>
+                  <li>全部 <span className="font-bold text-red-700">{deleteFlow.itemCount} 件貨品</span>及其標註位置</li>
+                  <li>相關貨品近照相片、影片及封面縮圖（共用檔案會保留）</li>
+                  <li>會員收藏清單、查詢清單及數據紀錄中的相關引用</li>
+                </ul>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-testid="cabinet-delete-cancel-2"
+                    onClick={() => setDeleteFlow(null)}
+                    className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="cabinet-delete-next-2"
+                    onClick={() => setDeleteFlow({ ...deleteFlow, step: 3, typedName: "" })}
+                    className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+                  >
+                    我明白，繼續刪除
+                  </button>
+                </div>
+              </>
+            )}
+
+            {deleteFlow.step === 3 && (
+              <>
+                <div className="space-y-1">
+                  <h4 className="text-sm font-extrabold text-red-700">
+                    最終確認：輸入展櫃完整名稱（第 3／3 步）
+                  </h4>
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    請一字不差輸入以下完整展櫃名稱以啟用永久刪除：
+                  </p>
+                  <div className="px-3 py-2 rounded-lg bg-slate-100 border border-slate-200 text-xs font-extrabold text-slate-900 break-words select-all">
+                    {deleteFlow.title}
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <input
+                    type="text"
+                    data-testid="cabinet-delete-confirm-input"
+                    value={deleteFlow.typedName}
+                    onChange={(e) => setDeleteFlow({ ...deleteFlow, typedName: e.target.value })}
+                    placeholder="請輸入完整展櫃名稱"
+                    autoComplete="off"
+                    className="w-full px-3 py-2.5 text-sm outline-none"
+                    style={{
+                      background: "#fff",
+                      border:
+                        deleteFlow.typedName.length > 0 && deleteFlow.typedName !== deleteFlow.title
+                          ? "1px solid #DC2626"
+                          : "1px solid #E5E5E5",
+                      borderRadius: "12px",
+                    }}
+                  />
+                  {deleteFlow.typedName.length > 0 && deleteFlow.typedName !== deleteFlow.title && (
+                    <p
+                      data-testid="cabinet-delete-mismatch-hint"
+                      className="text-[11px] font-semibold text-red-600"
+                    >
+                      輸入的名稱與展櫃完整名稱不一致，請重新核對。
+                    </p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-testid="cabinet-delete-cancel-3"
+                    disabled={deleteCaseMutation.isPending}
+                    onClick={() => setDeleteFlow(null)}
+                    className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-40"
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="cabinet-delete-confirm-submit"
+                    disabled={deleteFlow.typedName !== deleteFlow.title || deleteCaseMutation.isPending}
+                    onClick={() => void handleConfirmPermanentDelete()}
+                    className="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center justify-center gap-1"
+                  >
+                    {deleteCaseMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>永久刪除</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -5316,6 +5531,18 @@ export default function VirtualStore() {
               if (nextIdx >= 0) setCaseIdx(nextIdx);
             }
             void trpcUtils.virtualShop.getShopData.invalidate();
+          }}
+          onDeleted={(deletedCaseId, deletedItemIds) => {
+            if (deletedItemIds.length > 0) {
+              const delSet = new Set(deletedItemIds);
+              setInquiryIds((prev) => prev.filter((id) => !delSet.has(id)));
+              setDetailItem((prev) => (prev && delSet.has(prev.item.id) ? null : prev));
+            }
+            if (currentCase?.id === deletedCaseId) {
+              setCaseIdx(0);
+            }
+            void trpcUtils.virtualShop.getShopData.invalidate();
+            void trpcUtils.virtualShop.listFavorites.invalidate();
           }}
           onClose={() => setCabinetManagerOpen(false)}
         />

@@ -13522,6 +13522,7 @@ __export(virtualShop_exports, {
   assertCanManageVirtualShopItem: () => assertCanManageVirtualShopItem,
   canMemberAccessShop: () => canMemberAccessShop,
   createVirtualShopGuestLink: () => createVirtualShopGuestLink,
+  deleteVirtualShopCase: () => deleteVirtualShopCase,
   deleteVirtualShopCover: () => deleteVirtualShopCover,
   ensureVirtualShopTables: () => ensureVirtualShopTables,
   getVirtualShopAnalyticsReport: () => getVirtualShopAnalyticsReport,
@@ -15965,6 +15966,124 @@ async function updateVirtualShopCases(params) {
   }
   invalidateVirtualShopCache(params.shopId);
   return { ok: true, cases: updated };
+}
+function resolveVirtualShopS3Key(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/vs-media/")) {
+    return trimmed.slice("/vs-media/".length);
+  }
+  const fromExtract = extractS3KeyFromUrl(trimmed);
+  if (fromExtract) return fromExtract;
+  return null;
+}
+async function deleteVirtualShopCase(params) {
+  await ensureVirtualShopTables();
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message: auth.code === "FORBIDDEN" ? "\u53EA\u6709\u8A72\u5546\u6236\u5E97\u4E3B\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u4EE5\u6C38\u4E45\u522A\u9664\u5C55\u6AC3" : auth.message
+    };
+  }
+  const pool = await getRawPool();
+  const [caseRowsRaw] = await pool.execute(
+    `SELECT id, shopId, title, wideImageUrl FROM virtual_shop_cases WHERE id = ? AND shopId = ? LIMIT 1`,
+    [params.caseId, params.shopId]
+  );
+  const caseRow = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw)?.[0];
+  if (!caseRow) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u6307\u5B9A\u7684\u5C55\u6AC3" };
+  }
+  const exactTitle = String(caseRow.title);
+  if (String(params.confirmName) !== exactTitle) {
+    return {
+      ok: false,
+      code: "BAD_REQUEST",
+      message: "\u8F38\u5165\u7684\u5C55\u6AC3\u540D\u7A31\u8207\u5BE6\u969B\u540D\u7A31\u4E0D\u4E00\u81F4\uFF0C\u8ACB\u4E00\u5B57\u4E0D\u5DEE\u8F38\u5165\u5B8C\u6574\u540D\u7A31"
+    };
+  }
+  const [itemRowsRaw] = await pool.execute(
+    `SELECT id, videoUrl, videoPosterUrl FROM virtual_shop_items WHERE caseId = ? AND shopId = ?`,
+    [params.caseId, params.shopId]
+  );
+  const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
+  const itemIds = itemRows.map((r) => Number(r.id));
+  const candidateMediaUrls = /* @__PURE__ */ new Set();
+  if (caseRow.wideImageUrl) candidateMediaUrls.add(String(caseRow.wideImageUrl));
+  for (const r of itemRows) {
+    if (r.videoUrl) candidateMediaUrls.add(String(r.videoUrl));
+    if (r.videoPosterUrl) candidateMediaUrls.add(String(r.videoPosterUrl));
+  }
+  if (itemIds.length > 0) {
+    const ph = itemIds.map(() => "?").join(",");
+    const [photoRowsRaw] = await pool.execute(
+      `SELECT photoUrl FROM virtual_shop_item_photos WHERE itemId IN (${ph})`,
+      itemIds
+    );
+    const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+    for (const p of photoRows) {
+      if (p.photoUrl) candidateMediaUrls.add(String(p.photoUrl));
+    }
+    await pool.execute(`DELETE FROM virtual_shop_favorites WHERE itemId IN (${ph})`, itemIds);
+    await pool.execute(
+      `DELETE FROM virtual_shop_events WHERE shopId = ? AND (caseId = ? OR itemId IN (${ph}))`,
+      [params.shopId, params.caseId, ...itemIds]
+    );
+    await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId IN (${ph})`, itemIds);
+    await pool.execute(`DELETE FROM virtual_shop_items WHERE caseId = ? AND shopId = ?`, [
+      params.caseId,
+      params.shopId
+    ]);
+  } else {
+    await pool.execute(`DELETE FROM virtual_shop_events WHERE shopId = ? AND caseId = ?`, [
+      params.shopId,
+      params.caseId
+    ]);
+  }
+  await pool.execute(`DELETE FROM virtual_shop_cases WHERE id = ? AND shopId = ?`, [
+    params.caseId,
+    params.shopId
+  ]);
+  const deletedS3Keys = [];
+  const skippedSharedS3Keys = [];
+  const checkedKeys = /* @__PURE__ */ new Set();
+  for (const rawUrl of candidateMediaUrls) {
+    const s3Key = resolveVirtualShopS3Key(rawUrl);
+    if (!s3Key || checkedKeys.has(s3Key)) continue;
+    checkedKeys.add(s3Key);
+    const likePattern = `%${s3Key}`;
+    const [[cRefRaw], [pRefRaw], [vRefRaw], [covRefRaw]] = await Promise.all([
+      pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_cases WHERE wideImageUrl = ? OR wideImageUrl LIKE ?`, [rawUrl, likePattern]),
+      pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_item_photos WHERE photoUrl = ? OR photoUrl LIKE ?`, [rawUrl, likePattern]),
+      pool.execute(
+        `SELECT COUNT(*) AS cnt FROM virtual_shop_items WHERE videoUrl = ? OR videoUrl LIKE ? OR videoPosterUrl = ? OR videoPosterUrl LIKE ?`,
+        [rawUrl, likePattern, rawUrl, likePattern]
+      ),
+      pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_covers WHERE imageUrl = ? OR imageUrl LIKE ?`, [rawUrl, likePattern])
+    ]);
+    const refCount = Number((Array.isArray(cRefRaw[0]) ? cRefRaw[0] : cRefRaw)?.[0]?.cnt ?? 0) + Number((Array.isArray(pRefRaw[0]) ? pRefRaw[0] : pRefRaw)?.[0]?.cnt ?? 0) + Number((Array.isArray(vRefRaw[0]) ? vRefRaw[0] : vRefRaw)?.[0]?.cnt ?? 0) + Number((Array.isArray(covRefRaw[0]) ? covRefRaw[0] : covRefRaw)?.[0]?.cnt ?? 0);
+    if (refCount > 0) {
+      skippedSharedS3Keys.push(s3Key);
+      continue;
+    }
+    try {
+      await storageDelete(s3Key);
+      deletedS3Keys.push(s3Key);
+    } catch {
+    }
+  }
+  invalidateVirtualShopCache(params.shopId);
+  return {
+    ok: true,
+    deletedCaseId: params.caseId,
+    deletedItemIds: itemIds,
+    deletedItemCount: itemIds.length,
+    deletedS3Keys,
+    skippedSharedS3Keys
+  };
 }
 async function listVirtualShopCovers(shopId) {
   await ensureVirtualShopTables();
@@ -32452,6 +32571,23 @@ EXAMPLE OUTPUT (exact format):
         });
       }
       return { cases: res.cases };
+    }),
+    deleteCase: protectedProcedure.input(z2.object({
+      shopId: z2.number().int().positive(),
+      caseId: z2.number().int().positive(),
+      confirmName: z2.string().min(1).max(160)
+    })).mutation(async ({ input, ctx }) => {
+      const { deleteVirtualShopCase: deleteVirtualShopCase2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await deleteVirtualShopCase2({
+        shopId: input.shopId,
+        caseId: input.caseId,
+        confirmName: input.confirmName,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return res;
     }),
     createGuestLink: protectedProcedure.input(z2.object({
       shopId: z2.number().int().positive(),
