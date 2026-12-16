@@ -437,6 +437,58 @@ function ProductHeroCarousel({ products, onBuy }: { products: any[]; onBuy: (p: 
   );
 }
 
+// ── 虛擬商店 Hero Slide ──
+const VIRTUAL_STORE_BANNER_IMAGE =
+  "/vs-media/virtual-shop/5907/intro/entrance-poster_6614d5a8_hq.webp";
+
+function VirtualStoreHeroSlide() {
+  return (
+    <Link
+      href="/virtual-store/5907"
+      data-testid="hero-virtual-store-slide"
+      aria-label="大BB虛擬商店 入店睇吓"
+      className="block w-full h-full"
+    >
+      <div className="relative w-full h-full rounded-2xl overflow-hidden group">
+        <img
+          src={VIRTUAL_STORE_BANNER_IMAGE}
+          alt="大BB虛擬商店 入店睇吓"
+          className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+          style={{ objectPosition: "center" }}
+          decoding="async"
+          width={800}
+          height={260}
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(to top, rgba(0,0,0,0.74) 0%, rgba(0,0,0,0.22) 38%, transparent 64%)",
+          }}
+        />
+        <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-[#D81B60] text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
+          <Store className="w-3 h-3 shrink-0" />
+          虛擬商店
+        </div>
+        <div className="absolute bottom-0 left-0 right-0 px-4 pt-3 pb-9 flex items-end justify-between gap-3">
+          <h2 className="text-white font-extrabold text-lg sm:text-xl leading-tight drop-shadow min-w-0 truncate">
+            大BB虛擬商店
+          </h2>
+          <span
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold text-white shadow-lg whitespace-nowrap shrink-0 transition-transform group-hover:scale-105"
+            style={{
+              background: "linear-gradient(135deg,#EC3B83 0%,#D81B60 55%,#AD1457 100%)",
+            }}
+          >
+            入店睇吓
+            <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
 // ── 精選商品＋精選拍品 合併輪播（同位置淡入淡出切換）──
 function CombinedHeroCarousel({
   products,
@@ -468,7 +520,7 @@ function CombinedHeroCarousel({
     if (myMerchantApp?.status === "pending") { e.preventDefault(); toast.info("你嘅商戶申請正在審核中，請耐心等候"); }
   };
 
-  // 三合一 shuffle — 只在首次有資料時 shuffle 一次，之後 refetch 不重新洗牌
+  // 三合一 shuffle + 虛擬商店 slide — 只在首次有資料時初始化，之後 refetch 不重新洗牌
   const stableItemsRef = useRef<any[]>([]);
   const [allItems, setAllItems] = useState<any[]>([]);
   const initializedRef = useRef(false);
@@ -485,8 +537,12 @@ function CombinedHeroCarousel({
       const j = Math.floor(Math.random() * (i + 1));
       [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
     }
-    stableItemsRef.current = tagged;
-    setAllItems(tagged);
+    const withVirtualStore = [
+      ...tagged,
+      { id: "virtual-store-5907", _type: "virtual_store" as const },
+    ];
+    stableItemsRef.current = withVirtualStore;
+    setAllItems(withVirtualStore);
     initializedRef.current = true;
   }, [products, auctions, galleries]);
 
@@ -494,14 +550,31 @@ function CombinedHeroCarousel({
   const [displayItem, setDisplayItem] = useState<any | null>(null);
   const [dotIdx, setDotIdx] = useState(0);
   const [visible, setVisible] = useState(true);
+  const [manualTick, setManualTick] = useState(0);
   const idxRef = useRef(0);
   const transitioningRef = useRef(false);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (allItems.length > 0 && !displayItem) {
       setDisplayItem(allItems[0]);
     }
   }, [allItems, displayItem]);
+
+  const switchToSlide = (targetIdx: number, fadeMs = 260) => {
+    if (allItems.length <= 1 || transitioningRef.current) return;
+    const normalized = ((targetIdx % allItems.length) + allItems.length) % allItems.length;
+    if (normalized === idxRef.current) return;
+    transitioningRef.current = true;
+    setVisible(false);
+    setTimeout(() => {
+      idxRef.current = normalized;
+      setDisplayItem(allItems[normalized]);
+      setDotIdx(normalized);
+      setVisible(true);
+      transitioningRef.current = false;
+    }, fadeMs);
+  };
 
   useEffect(() => {
     if (allItems.length <= 1) return;
@@ -518,12 +591,37 @@ function CombinedHeroCarousel({
       }, 600);
     }, 7000);
     return () => clearInterval(timer);
-  }, [allItems]);
+  }, [allItems, manualTick]);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    swipeStartRef.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+    };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || e.changedTouches.length === 0 || allItems.length <= 1) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+      setManualTick((n) => n + 1);
+      switchToSlide(dx < 0 ? idxRef.current + 1 : idxRef.current - 1, 220);
+    }
+  };
 
   if (!displayItem) return null;
   const currentItem = displayItem;
 
-  const labelMap = { product: "🏪 精選出售商品", auction: "🔨 精選拍品", gallery: "🖼️ 商戶圖片集" };
+  const labelMap: Record<string, string> = {
+    product: "🏪 精選出售商品",
+    auction: "🔨 精選拍品",
+    gallery: "🖼️ 商戶圖片集",
+    virtual_store: "🏬 大BB虛擬商店",
+  };
   const gradientText = {
     background: "linear-gradient(135deg, #b45309 0%, #f59e0b 35%, #fde68a 55%, #f59e0b 70%, #d97706 100%)",
     WebkitBackgroundClip: "text",
@@ -550,6 +648,9 @@ function CombinedHeroCarousel({
           </div>
         </div>
         <div
+          data-testid="home-hero-carousel"
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
           style={{
             opacity: visible ? 1 : 0,
             transition: "opacity 0.55s ease-in-out",
@@ -565,17 +666,30 @@ function CombinedHeroCarousel({
           )}
           {currentItem._type === "auction" && <HeroSlide auction={currentItem} />}
           {currentItem._type === "gallery" && <GalleryHeroSlide gallery={currentItem} />}
+          {currentItem._type === "virtual_store" && <VirtualStoreHeroSlide />}
           {allItems.length > 1 && (
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex gap-1.5">
+            <div data-testid="home-hero-dots" className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5">
               {allItems.map((item, i) => (
-                <span
+                <button
                   key={i}
-                  className={`rounded-full transition-all duration-300 ${
+                  type="button"
+                  data-testid={`home-hero-dot-${i}`}
+                  data-slide-type={item._type}
+                  aria-label={`切換至第 ${i + 1} 張輪播`}
+                  aria-current={i === dotIdx ? "true" : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setManualTick((n) => n + 1);
+                    switchToSlide(i, 220);
+                  }}
+                  className={`rounded-full transition-all duration-300 cursor-pointer ${
                     i === dotIdx
-                      ? item._type === "gallery" ? "w-5 h-2 bg-violet-400"
+                      ? item._type === "virtual_store" ? "w-5 h-2 bg-pink-400"
+                        : item._type === "gallery" ? "w-5 h-2 bg-violet-400"
                         : item._type === "auction" ? "w-5 h-2 bg-amber-400"
                         : "w-5 h-2 bg-orange-400"
-                      : "w-2 h-2 bg-white/50"
+                      : "w-2 h-2 bg-white/60 hover:bg-white/85"
                   }`}
                 />
               ))}
