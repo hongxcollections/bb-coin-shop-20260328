@@ -3376,7 +3376,7 @@ export async function deleteVirtualShopCase(params: {
   const skippedSharedS3Keys: string[] = [];
   const checkedKeys = new Set<string>();
 
-  for (const rawUrl of candidateMediaUrls) {
+  for (const rawUrl of Array.from(candidateMediaUrls)) {
     const s3Key = resolveVirtualShopS3Key(rawUrl);
     if (!s3Key || checkedKeys.has(s3Key)) continue;
     checkedKeys.add(s3Key);
