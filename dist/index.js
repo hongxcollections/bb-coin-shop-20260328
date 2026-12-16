@@ -31871,6 +31871,7 @@ EXAMPLE OUTPUT (exact format):
         }
         return {
           shop: res2.shop,
+          covers: res2.covers ?? [],
           cases: res2.cases,
           unassignedItems: res2.unassignedItems,
           guestPass: res2.guestPass,
@@ -31898,6 +31899,7 @@ EXAMPLE OUTPUT (exact format):
       }
       return {
         shop: res.shop,
+        covers: res.covers,
         cases: res.cases,
         unassignedItems: res.unassignedItems,
         guestPass: null,

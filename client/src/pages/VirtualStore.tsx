@@ -2014,7 +2014,6 @@ function CoverManagerSheet({
         : "確定要永久刪除此封面圖嗎？",
       confirmText: "確定刪除",
       cancelText: "取消",
-      destructive: true,
     });
     if (!ok) return;
     try {
@@ -2666,7 +2665,7 @@ function ItemDetailSheet({
           {activeMediaKind === "photo" && isItemOnSale(item) && (
             <span
               data-testid="detail-item-sale-badge"
-              className="absolute bottom-3 left-3 z-20 inline-flex items-center px-2.5 py-1 rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[11px] font-extrabold tracking-wide leading-none shadow-md pointer-events-none"
+              className="absolute bottom-11 left-3 z-20 inline-flex items-center px-2.5 py-1 rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[11px] font-extrabold tracking-wide leading-none shadow-md pointer-events-none"
             >
               特價
             </span>
