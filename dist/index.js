@@ -13412,6 +13412,7 @@ __export(virtualShop_exports, {
   GUEST_DEVICE_COOKIE_NAME: () => GUEST_DEVICE_COOKIE_NAME,
   VIRTUAL_SHOP_CACHE_CONTROL: () => VIRTUAL_SHOP_CACHE_CONTROL,
   VIRTUAL_SHOP_CATEGORIES: () => VIRTUAL_SHOP_CATEGORIES,
+  adminResetVirtualShopViewCounts: () => adminResetVirtualShopViewCounts,
   adminSetMerchantVirtualShopEnabled: () => adminSetMerchantVirtualShopEnabled,
   adminUpdateVirtualShopItem: () => adminUpdateVirtualShopItem,
   assertCanManageVirtualShopItem: () => assertCanManageVirtualShopItem,
@@ -13429,6 +13430,7 @@ __export(virtualShop_exports, {
   getVirtualShopStatusForMerchant: () => getVirtualShopStatusForMerchant,
   importVirtualShopPackage: () => importVirtualShopPackage,
   invalidateVirtualShopCache: () => invalidateVirtualShopCache,
+  isExcludedFromVirtualShopItemViewCount: () => isExcludedFromVirtualShopItemViewCount,
   listAccessibleVirtualShops: () => listAccessibleVirtualShops,
   listAllVirtualShops: () => listAllVirtualShops,
   listVirtualShopGuestLinks: () => listVirtualShopGuestLinks,
@@ -15490,11 +15492,17 @@ function syncCachedItemViewCount(shopId, caseId, itemId, viewCount) {
     itemCache.detail.viewCount = viewCount;
   }
 }
+function isExcludedFromVirtualShopItemViewCount(merchantUserId, user) {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  if (user.id > 0 && user.id === merchantUserId) return true;
+  return false;
+}
 async function recordVirtualShopItemView(params) {
   await ensureVirtualShopTables();
   const pool = await getRawPool();
   const [rowsRaw] = await pool.execute(
-    `SELECT i.id, i.shopId, i.caseId, vs.merchantUserId
+    `SELECT i.id, i.shopId, i.caseId, i.viewCount, vs.merchantUserId
      FROM virtual_shop_items i
      INNER JOIN virtual_shops vs ON vs.id = i.shopId
      WHERE i.id = ?
@@ -15509,6 +15517,16 @@ async function recordVirtualShopItemView(params) {
   const shop = await getVirtualShopByMerchant(merchantUserId);
   if (!shop || !canMemberAccessShop(shop, params.user)) {
     return { ok: false, code: "FORBIDDEN", message: "\u4F60\u76EE\u524D\u7684\u6703\u54E1\u6B0A\u9650\u66AB\u672A\u80FD\u67E5\u770B\u6B64\u8CA8\u54C1" };
+  }
+  if (isExcludedFromVirtualShopItemViewCount(merchantUserId, params.user)) {
+    const currentViewCount = Number(row.viewCount ?? 0);
+    syncCachedItemViewCount(
+      Number(row.shopId),
+      row.caseId != null ? Number(row.caseId) : null,
+      params.itemId,
+      currentViewCount
+    );
+    return { ok: true, itemId: params.itemId, viewCount: currentViewCount, incremented: false };
   }
   await pool.execute(
     `UPDATE virtual_shop_items SET viewCount = COALESCE(viewCount, 0) + 1 WHERE id = ?`,
@@ -15526,7 +15544,7 @@ async function recordVirtualShopItemView(params) {
     params.itemId,
     viewCount
   );
-  return { ok: true, itemId: params.itemId, viewCount };
+  return { ok: true, itemId: params.itemId, viewCount, incremented: true };
 }
 async function recordVirtualShopItemViewForGuest(params) {
   const verified = await verifyAndBindGuestLink({
@@ -15538,21 +15556,53 @@ async function recordVirtualShopItemViewForGuest(params) {
   if (!verified.ok) return verified;
   const pool = await getRawPool();
   const [iRows] = await pool.execute(
-    `SELECT shopId FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    `SELECT i.shopId, vs.merchantUserId
+     FROM virtual_shop_items i
+     INNER JOIN virtual_shops vs ON vs.id = i.shopId
+     WHERE i.id = ?
+     LIMIT 1`,
     [params.itemId]
   );
   const iRow = (Array.isArray(iRows[0]) ? iRows[0] : iRows)?.[0];
   if (!iRow || Number(iRow.shopId) !== verified.shopId) {
     return { ok: false, errorCode: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u8CA8\u54C1" };
   }
+  const merchantUserId = Number(iRow.merchantUserId);
+  const effectiveUser = params.viewerUser && isExcludedFromVirtualShopItemViewCount(merchantUserId, params.viewerUser) ? { id: params.viewerUser.id, role: params.viewerUser.role, memberLevel: "vip" } : { id: -1, role: "guest", memberLevel: "vip" };
   const res = await recordVirtualShopItemView({
     itemId: params.itemId,
-    user: { id: -1, role: "guest", memberLevel: "vip" }
+    user: effectiveUser
   });
   if (!res.ok) {
     return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
   }
   return res;
+}
+async function adminResetVirtualShopViewCounts(params) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const whereClause = params?.shopId != null ? `WHERE shopId = ?` : ``;
+  const queryParams = params?.shopId != null ? [params.shopId] : [];
+  const [beforeRaw] = await pool.execute(
+    `SELECT COUNT(*) AS totalItems,
+            SUM(CASE WHEN COALESCE(viewCount, 0) > 0 THEN 1 ELSE 0 END) AS nonZeroItems,
+            COALESCE(SUM(COALESCE(viewCount, 0)), 0) AS previousTotalViews
+     FROM virtual_shop_items
+     ${whereClause}`,
+    queryParams
+  );
+  const beforeRow = (Array.isArray(beforeRaw[0]) ? beforeRaw[0] : beforeRaw)?.[0];
+  await pool.execute(
+    `UPDATE virtual_shop_items SET viewCount = 0 ${whereClause}`,
+    queryParams
+  );
+  invalidateVirtualShopCache(params?.shopId);
+  return {
+    ok: true,
+    totalItems: Number(beforeRow?.totalItems ?? 0),
+    nonZeroItems: Number(beforeRow?.nonZeroItems ?? 0),
+    previousTotalViews: Number(beforeRow?.previousTotalViews ?? 0)
+  };
 }
 async function updateVirtualShopCases(params) {
   const auth = await assertCanManageVirtualShop(params.shopId, params.user);
@@ -31093,7 +31143,8 @@ EXAMPLE OUTPUT (exact format):
           itemId: input.itemId,
           token: input.guestToken,
           req: ctx.req,
-          res: ctx.res
+          res: ctx.res,
+          viewerUser: ctx.user ? { id: ctx.user.id, role: ctx.user.role } : null
         });
         if (!res2.ok) {
           throw new TRPCError3({
@@ -31101,7 +31152,7 @@ EXAMPLE OUTPUT (exact format):
             message: res2.message
           });
         }
-        return { itemId: res2.itemId, viewCount: res2.viewCount };
+        return { itemId: res2.itemId, viewCount: res2.viewCount, incremented: res2.incremented };
       }
       if (!ctx.user) {
         throw new TRPCError3({ code: "UNAUTHORIZED", message: "Please login (10001)" });
@@ -31121,7 +31172,7 @@ EXAMPLE OUTPUT (exact format):
           message: res.message
         });
       }
-      return { itemId: res.itemId, viewCount: res.viewCount };
+      return { itemId: res.itemId, viewCount: res.viewCount, incremented: res.incremented };
     }),
     updateCases: protectedProcedure.input(z2.object({
       shopId: z2.number().int().positive(),
@@ -31190,6 +31241,13 @@ EXAMPLE OUTPUT (exact format):
     adminListShops: adminProcedure.query(async () => {
       const { listAllVirtualShops: listAllVirtualShops2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
       return listAllVirtualShops2();
+    }),
+    adminResetViewCounts: adminProcedure.input(z2.object({
+      confirm: z2.literal("RESET_ALL_VIEW_COUNTS"),
+      shopId: z2.number().int().positive().optional()
+    })).mutation(async ({ input }) => {
+      const { adminResetVirtualShopViewCounts: adminResetVirtualShopViewCounts2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      return adminResetVirtualShopViewCounts2({ shopId: input.shopId });
     }),
     adminSetMerchantShop: adminProcedure.input(z2.object({
       merchantUserId: z2.number().int().positive(),

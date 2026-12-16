@@ -2774,20 +2774,38 @@ function syncCachedItemViewCount(shopId: number, caseId: number | null, itemId: 
 }
 
 /**
+ * 檢查觀看者是否屬「不計入貨品瀏覽次數」角色（該商店擁有商戶或超級管理員）。
+ * 此判斷必須在 server 端強制執行，不依賴前端。
+ */
+export function isExcludedFromVirtualShopItemViewCount(
+  merchantUserId: number,
+  user?: { id: number; role?: string | null } | null
+): boolean {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  if (user.id > 0 && user.id === merchantUserId) return true;
+  return false;
+}
+
+/**
  * 原子遞增虛擬商店單件貨品瀏覽次數（+1），並同步更新伺服器記憶體快取。
+ * 規則（server 端強制）：
+ * - 擁有該虛擬商店的商戶（user.id === shop.merchantUserId）打開詳情：不增加 viewCount，回傳現有次數。
+ * - 超級管理員（user.role === "admin"）打開任何商戶貨品詳情：不增加 viewCount，回傳現有次數。
+ * - 顧客（已登入非店主用戶，包括其他商戶瀏覽別人的商店）及有效訪客通行證訪客：原子 +1。
  * 絕不讀取或回傳私人備註等敏感資料。
  */
 export async function recordVirtualShopItemView(params: {
   itemId: number;
   user: { id: number; role?: string | null; memberLevel?: string | null };
 }): Promise<
-  | { ok: true; itemId: number; viewCount: number }
+  | { ok: true; itemId: number; viewCount: number; incremented: boolean }
   | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
 > {
   await ensureVirtualShopTables();
   const pool = await getRawPool();
   const [rowsRaw]: any = await pool.execute(
-    `SELECT i.id, i.shopId, i.caseId, vs.merchantUserId
+    `SELECT i.id, i.shopId, i.caseId, i.viewCount, vs.merchantUserId
      FROM virtual_shop_items i
      INNER JOIN virtual_shops vs ON vs.id = i.shopId
      WHERE i.id = ?
@@ -2803,6 +2821,17 @@ export async function recordVirtualShopItemView(params: {
   const shop = await getVirtualShopByMerchant(merchantUserId);
   if (!shop || !canMemberAccessShop(shop, params.user)) {
     return { ok: false, code: "FORBIDDEN", message: "你目前的會員權限暫未能查看此貨品" };
+  }
+
+  if (isExcludedFromVirtualShopItemViewCount(merchantUserId, params.user)) {
+    const currentViewCount = Number(row.viewCount ?? 0);
+    syncCachedItemViewCount(
+      Number(row.shopId),
+      row.caseId != null ? Number(row.caseId) : null,
+      params.itemId,
+      currentViewCount
+    );
+    return { ok: true, itemId: params.itemId, viewCount: currentViewCount, incremented: false };
   }
 
   await pool.execute(
@@ -2823,7 +2852,7 @@ export async function recordVirtualShopItemView(params: {
     viewCount
   );
 
-  return { ok: true, itemId: params.itemId, viewCount };
+  return { ok: true, itemId: params.itemId, viewCount, incremented: true };
 }
 
 export async function recordVirtualShopItemViewForGuest(params: {
@@ -2831,8 +2860,9 @@ export async function recordVirtualShopItemViewForGuest(params: {
   token: string;
   req: ExpressRequest;
   res: ExpressResponse;
+  viewerUser?: { id: number; role?: string | null } | null;
 }): Promise<
-  | { ok: true; itemId: number; viewCount: number }
+  | { ok: true; itemId: number; viewCount: number; incremented: boolean }
   | { ok: false; errorCode: GuestLinkErrorCode; message: string }
 > {
   const verified = await verifyAndBindGuestLink({
@@ -2845,7 +2875,11 @@ export async function recordVirtualShopItemViewForGuest(params: {
 
   const pool = await getRawPool();
   const [iRows]: any = await pool.execute(
-    `SELECT shopId FROM virtual_shop_items WHERE id = ? LIMIT 1`,
+    `SELECT i.shopId, vs.merchantUserId
+     FROM virtual_shop_items i
+     INNER JOIN virtual_shops vs ON vs.id = i.shopId
+     WHERE i.id = ?
+     LIMIT 1`,
     [params.itemId]
   );
   const iRow = (Array.isArray(iRows[0]) ? iRows[0] : iRows)?.[0];
@@ -2853,14 +2887,62 @@ export async function recordVirtualShopItemViewForGuest(params: {
     return { ok: false, errorCode: "NOT_FOUND", message: "找不到該貨品" };
   }
 
+  const merchantUserId = Number(iRow.merchantUserId);
+  const effectiveUser =
+    params.viewerUser && isExcludedFromVirtualShopItemViewCount(merchantUserId, params.viewerUser)
+      ? { id: params.viewerUser.id, role: params.viewerUser.role, memberLevel: "vip" }
+      : { id: -1, role: "guest", memberLevel: "vip" };
+
   const res = await recordVirtualShopItemView({
     itemId: params.itemId,
-    user: { id: -1, role: "guest", memberLevel: "vip" },
+    user: effectiveUser,
   });
   if (!res.ok) {
     return { ok: false, errorCode: "SHOP_DISABLED", message: res.message };
   }
   return res;
+}
+
+/**
+ * 超級管理員重置虛擬商店貨品瀏覽次數為 0，並立即清除伺服器快取。
+ * 回傳重置前統計以便留存紀錄。
+ */
+export async function adminResetVirtualShopViewCounts(params?: {
+  shopId?: number;
+}): Promise<{
+  ok: true;
+  totalItems: number;
+  nonZeroItems: number;
+  previousTotalViews: number;
+}> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const whereClause = params?.shopId != null ? `WHERE shopId = ?` : ``;
+  const queryParams = params?.shopId != null ? [params.shopId] : [];
+
+  const [beforeRaw]: any = await pool.execute(
+    `SELECT COUNT(*) AS totalItems,
+            SUM(CASE WHEN COALESCE(viewCount, 0) > 0 THEN 1 ELSE 0 END) AS nonZeroItems,
+            COALESCE(SUM(COALESCE(viewCount, 0)), 0) AS previousTotalViews
+     FROM virtual_shop_items
+     ${whereClause}`,
+    queryParams
+  );
+  const beforeRow = (Array.isArray(beforeRaw[0]) ? beforeRaw[0] : beforeRaw)?.[0];
+
+  await pool.execute(
+    `UPDATE virtual_shop_items SET viewCount = 0 ${whereClause}`,
+    queryParams
+  );
+
+  invalidateVirtualShopCache(params?.shopId);
+
+  return {
+    ok: true,
+    totalItems: Number(beforeRow?.totalItems ?? 0),
+    nonZeroItems: Number(beforeRow?.nonZeroItems ?? 0),
+    previousTotalViews: Number(beforeRow?.previousTotalViews ?? 0),
+  };
 }
 
 /**

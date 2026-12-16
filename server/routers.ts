@@ -15761,6 +15761,7 @@ EXAMPLE OUTPUT (exact format):
             token: input.guestToken,
             req: ctx.req,
             res: ctx.res,
+            viewerUser: ctx.user ? { id: ctx.user.id, role: ctx.user.role } : null,
           });
           if (!res.ok) {
             throw new TRPCError({
@@ -15768,7 +15769,7 @@ EXAMPLE OUTPUT (exact format):
               message: res.message,
             });
           }
-          return { itemId: res.itemId, viewCount: res.viewCount };
+          return { itemId: res.itemId, viewCount: res.viewCount, incremented: res.incremented };
         }
         if (!ctx.user) {
           throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Please login (10001)' });
@@ -15788,7 +15789,7 @@ EXAMPLE OUTPUT (exact format):
             message: res.message,
           });
         }
-        return { itemId: res.itemId, viewCount: res.viewCount };
+        return { itemId: res.itemId, viewCount: res.viewCount, incremented: res.incremented };
       }),
 
     updateCases: protectedProcedure
@@ -15871,6 +15872,16 @@ EXAMPLE OUTPUT (exact format):
       const { listAllVirtualShops } = await import('./virtualShop');
       return listAllVirtualShops();
     }),
+
+    adminResetViewCounts: adminProcedure
+      .input(z.object({
+        confirm: z.literal('RESET_ALL_VIEW_COUNTS'),
+        shopId: z.number().int().positive().optional(),
+      }))
+      .mutation(async ({ input }) => {
+        const { adminResetVirtualShopViewCounts } = await import('./virtualShop');
+        return adminResetVirtualShopViewCounts({ shopId: input.shopId });
+      }),
 
     adminSetMerchantShop: adminProcedure
       .input(z.object({
