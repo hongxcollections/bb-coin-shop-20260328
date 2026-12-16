@@ -8346,6 +8346,10 @@ async function bootstrapCardTradingTables() {
     await pool.execute(`ALTER TABLE virtual_shops ADD COLUMN newBadgeBackfilled TINYINT(1) NOT NULL DEFAULT 0`);
   } catch {
   }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_cases ADD COLUMN manualSortLocked TINYINT(1) NOT NULL DEFAULT 0 AFTER sortOrder`);
+  } catch {
+  }
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS cardListingCommentLikes (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -13480,6 +13484,7 @@ __export(virtualShop_exports, {
   importVirtualShopPackage: () => importVirtualShopPackage,
   invalidateVirtualShopCache: () => invalidateVirtualShopCache,
   isExcludedFromVirtualShopItemViewCount: () => isExcludedFromVirtualShopItemViewCount,
+  isVirtualShopCaseAutoFronted: () => isVirtualShopCaseAutoFronted,
   listAccessibleVirtualShops: () => listAccessibleVirtualShops,
   listAllVirtualShops: () => listAllVirtualShops,
   listVirtualShopGuestLinks: () => listVirtualShopGuestLinks,
@@ -13488,6 +13493,7 @@ __export(virtualShop_exports, {
   recordVirtualShopItemViewForGuest: () => recordVirtualShopItemViewForGuest,
   revokeVirtualShopGuestLink: () => revokeVirtualShopGuestLink,
   saveVirtualShopItemPhotos: () => saveVirtualShopItemPhotos,
+  sortVirtualShopCasesForDisplay: () => sortVirtualShopCasesForDisplay,
   toVirtualShopCdnUrl: () => toVirtualShopCdnUrl,
   updateVirtualShopCases: () => updateVirtualShopCases,
   updateVirtualShopItemPrivateNote: () => updateVirtualShopItemPrivateNote,
@@ -13497,6 +13503,32 @@ __export(virtualShop_exports, {
 import crypto4 from "node:crypto";
 import fs from "node:fs";
 import path2 from "node:path";
+function isVirtualShopCaseAutoFronted(c, nowMs = Date.now()) {
+  if (Boolean(c.manualSortLocked)) return false;
+  if (!c.createdAt) return false;
+  const ts = typeof c.createdAt === "string" ? Date.parse(c.createdAt) : c.createdAt.getTime();
+  if (!Number.isFinite(ts)) return false;
+  const ageMs = nowMs - ts;
+  return ageMs >= 0 && ageMs < NEW_CASE_AUTO_FRONT_MS;
+}
+function sortVirtualShopCasesForDisplay(cases, nowMs = Date.now()) {
+  const autoFronted = [];
+  const normal = [];
+  for (const c of cases) {
+    if (isVirtualShopCaseAutoFronted(c, nowMs)) {
+      autoFronted.push(c);
+    } else {
+      normal.push(c);
+    }
+  }
+  autoFronted.sort((a, b) => {
+    const ta = a.createdAt ? typeof a.createdAt === "string" ? Date.parse(a.createdAt) : a.createdAt.getTime() : 0;
+    const tb = b.createdAt ? typeof b.createdAt === "string" ? Date.parse(b.createdAt) : b.createdAt.getTime() : 0;
+    return tb - ta || b.id - a.id;
+  });
+  normal.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+  return [...autoFronted, ...normal];
+}
 async function ensureVirtualShopTables() {
   if (_tablesEnsured) return;
   const pool = await getRawPool();
@@ -13610,6 +13642,10 @@ async function ensureVirtualShopTables() {
   }
   try {
     await pool.execute(`ALTER TABLE virtual_shops ADD COLUMN newBadgeBackfilled TINYINT(1) NOT NULL DEFAULT 0`);
+  } catch {
+  }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_cases ADD COLUMN manualSortLocked TINYINT(1) NOT NULL DEFAULT 0 AFTER sortOrder`);
   } catch {
   }
   try {
@@ -13995,7 +14031,7 @@ async function getVirtualShopFullData(params) {
   const pool = await getRawPool();
   const [[caseRowsRaw], [itemRowsRaw]] = await Promise.all([
     pool.execute(
-      `SELECT id, shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight, createdAt
+      `SELECT id, shopId, caseCode, title, sortOrder, manualSortLocked, wideImageUrl, wideImageWidth, wideImageHeight, createdAt
        FROM virtual_shop_cases
        WHERE shopId = ?
        ORDER BY sortOrder ASC, id ASC`,
@@ -14104,18 +14140,21 @@ async function getVirtualShopFullData(params) {
       itemsByCase.get(cid).push(mapped);
     }
   }
-  const cases = caseRows.map((c) => ({
-    id: Number(c.id),
-    shopId: Number(c.shopId),
-    caseCode: String(c.caseCode),
-    title: String(c.title),
-    sortOrder: Number(c.sortOrder ?? 0),
-    wideImageUrl: toVirtualShopCdnUrl(String(c.wideImageUrl)),
-    wideImageWidth: c.wideImageWidth != null ? Number(c.wideImageWidth) : null,
-    wideImageHeight: c.wideImageHeight != null ? Number(c.wideImageHeight) : null,
-    createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
-    items: itemsByCase.get(Number(c.id)) ?? []
-  }));
+  const cases = sortVirtualShopCasesForDisplay(
+    caseRows.map((c) => ({
+      id: Number(c.id),
+      shopId: Number(c.shopId),
+      caseCode: String(c.caseCode),
+      title: String(c.title),
+      sortOrder: Number(c.sortOrder ?? 0),
+      manualSortLocked: Boolean(c.manualSortLocked),
+      wideImageUrl: toVirtualShopCdnUrl(String(c.wideImageUrl)),
+      wideImageWidth: c.wideImageWidth != null ? Number(c.wideImageWidth) : null,
+      wideImageHeight: c.wideImageHeight != null ? Number(c.wideImageHeight) : null,
+      createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
+      items: itemsByCase.get(Number(c.id)) ?? []
+    }))
+  );
   if (lightweight) {
     _shopCasesCache.set(shop.id, {
       expiresAt: Date.now() + SHOP_CACHE_TTL_MS,
@@ -15761,15 +15800,15 @@ async function updateVirtualShopCases(params) {
     const item = normalized[idx];
     const sortOrder = idx + 1;
     await pool.execute(
-      `UPDATE virtual_shop_cases SET title = ?, sortOrder = ? WHERE id = ? AND shopId = ?`,
+      `UPDATE virtual_shop_cases SET title = ?, sortOrder = ?, manualSortLocked = 1 WHERE id = ? AND shopId = ?`,
       [item.title, sortOrder, item.id, params.shopId]
     );
-    updated.push({ id: item.id, title: item.title, sortOrder });
+    updated.push({ id: item.id, title: item.title, sortOrder, manualSortLocked: true });
   }
   invalidateVirtualShopCache(params.shopId);
   return { ok: true, cases: updated };
 }
-var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES, GUEST_DEVICE_COOKIE_NAME;
+var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, NEW_CASE_AUTO_FRONT_MS, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES, GUEST_DEVICE_COOKIE_NAME;
 var init_virtualShop = __esm({
   "server/virtualShop.ts"() {
     "use strict";
@@ -15792,6 +15831,7 @@ var init_virtualShop = __esm({
       gold: 3,
       vip: 4
     };
+    NEW_CASE_AUTO_FRONT_MS = 7 * 24 * 60 * 60 * 1e3;
     _tablesEnsured = false;
     VIRTUAL_SHOP_CACHE_CONTROL = "public, max-age=31536000, immutable";
     SHOP_CACHE_TTL_MS = 6e4;

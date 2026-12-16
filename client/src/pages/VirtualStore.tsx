@@ -127,6 +127,7 @@ interface ShopCase {
   caseCode: string;
   title: string;
   sortOrder: number;
+  manualSortLocked?: boolean;
   wideImageUrl: string;
   wideImageWidth: number | null;
   wideImageHeight: number | null;
@@ -146,6 +147,35 @@ function isWithinNewBadgeWindow(createdAt?: string | Date | null): boolean {
   if (!Number.isFinite(ts)) return false;
   const ageMs = Date.now() - ts;
   return ageMs >= 0 && ageMs < NEW_BADGE_WINDOW_MS;
+}
+
+/**
+ * 判斷展櫃是否正處於「7日內自動置頂」狀態（未經商戶手動重新排序鎖定）。
+ */
+function isCaseAutoFronted(c: Pick<ShopCase, "createdAt" | "manualSortLocked">): boolean {
+  if (c.manualSortLocked) return false;
+  return isWithinNewBadgeWindow(c.createdAt);
+}
+
+/**
+ * 計算展櫃顯示次序（不改寫 sortOrder）：
+ * 1) 未手動鎖定且建立 7 日內的新展櫃置頂，並按建立時間最新排最前；
+ * 2) 其餘展櫃維持商戶儲存的 sortOrder 次序。
+ */
+function sortShopCasesForDisplay(list: ShopCase[]): ShopCase[] {
+  const autoFronted: ShopCase[] = [];
+  const normal: ShopCase[] = [];
+  for (const c of list) {
+    if (isCaseAutoFronted(c)) autoFronted.push(c);
+    else normal.push(c);
+  }
+  autoFronted.sort((a, b) => {
+    const ta = a.createdAt ? Date.parse(a.createdAt) : 0;
+    const tb = b.createdAt ? Date.parse(b.createdAt) : 0;
+    return tb - ta || b.id - a.id;
+  });
+  normal.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+  return [...autoFronted, ...normal];
 }
 
 interface ShopMeta {
@@ -1639,8 +1669,13 @@ function CabinetManagerSheet({
   onClose: () => void;
 }) {
   useBodyScrollLock(true);
-  const [draft, setDraft] = useState<Array<{ id: number; title: string; itemCount: number }>>(() =>
-    cases.map((c) => ({ id: c.id, title: c.title, itemCount: c.items.length }))
+  const [draft, setDraft] = useState<Array<{ id: number; title: string; itemCount: number; autoFronted: boolean }>>(() =>
+    cases.map((c) => ({
+      id: c.id,
+      title: c.title,
+      itemCount: c.items.length,
+      autoFronted: isCaseAutoFronted(c),
+    }))
   );
   const updateCasesMutation = trpc.virtualShop.updateCases.useMutation();
 
@@ -1710,7 +1745,7 @@ function CabinetManagerSheet({
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-slate-900">管理展櫃名稱與排序</h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              可修改展櫃名稱並使用上移／下移調整顯示次序（冒號前文字會作為分頁簡稱）
+              可修改展櫃名稱並使用上移／下移調整顯示次序；手動儲存後會按此自訂次序顯示，取消 7 日內新展櫃自動置頂。
             </p>
           </div>
           <button
@@ -1786,9 +1821,17 @@ function CabinetManagerSheet({
                       borderRadius: "12px",
                     }}
                   />
-                  <div className="flex items-center justify-between mt-1 px-1">
-                    <span className="text-[10px] text-slate-500">
-                      {row.itemCount} 件貨品 · 分頁簡稱：{getCaseTabLabel(row.title, idx)}
+                  <div className="flex items-center justify-between gap-1.5 mt-1 px-1 flex-wrap">
+                    <span className="text-[10px] text-slate-500 inline-flex items-center gap-1.5 flex-wrap">
+                      <span>{row.itemCount} 件貨品 · 分頁簡稱：{getCaseTabLabel(row.title, idx)}</span>
+                      {row.autoFronted && (
+                        <span
+                          data-testid={`cabinet-auto-front-badge-${row.id}`}
+                          className="inline-flex items-center px-1.5 py-px rounded-full bg-pink-100 text-[#D81B60] text-[9px] font-bold"
+                        >
+                          自動置頂中（7日內）
+                        </span>
+                      )}
                     </span>
                     <span
                       className={`text-[10px] tabular-nums ${
@@ -2876,7 +2919,10 @@ export default function VirtualStore() {
   const caseLastTap = useRef(0);
 
   const shop = shopQuery.data?.shop as ShopMeta | undefined;
-  const cases = (shopQuery.data?.cases ?? []) as ShopCase[];
+  const cases = useMemo(
+    () => sortShopCasesForDisplay((shopQuery.data?.cases ?? []) as ShopCase[]),
+    [shopQuery.data?.cases]
+  );
   const unassignedItems = ((shopQuery.data as any)?.unassignedItems ?? []) as ShopItem[];
   const guestPass = (shopQuery.data as any)?.guestPass as
     | {

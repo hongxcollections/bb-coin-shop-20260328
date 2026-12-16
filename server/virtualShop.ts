@@ -95,11 +95,47 @@ export interface VirtualShopCaseRecord {
   caseCode: string;
   title: string;
   sortOrder: number;
+  manualSortLocked: boolean;
   wideImageUrl: string;
   wideImageWidth: number | null;
   wideImageHeight: number | null;
   createdAt: string | null;
   items: VirtualShopItemRecord[];
+}
+
+const NEW_CASE_AUTO_FRONT_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function isVirtualShopCaseAutoFronted(
+  c: { createdAt?: string | Date | null; manualSortLocked?: boolean | number | null },
+  nowMs = Date.now()
+): boolean {
+  if (Boolean(c.manualSortLocked)) return false;
+  if (!c.createdAt) return false;
+  const ts = typeof c.createdAt === "string" ? Date.parse(c.createdAt) : c.createdAt.getTime();
+  if (!Number.isFinite(ts)) return false;
+  const ageMs = nowMs - ts;
+  return ageMs >= 0 && ageMs < NEW_CASE_AUTO_FRONT_MS;
+}
+
+export function sortVirtualShopCasesForDisplay<
+  T extends { id: number; sortOrder: number; createdAt?: string | Date | null; manualSortLocked?: boolean | number | null }
+>(cases: T[], nowMs = Date.now()): T[] {
+  const autoFronted: T[] = [];
+  const normal: T[] = [];
+  for (const c of cases) {
+    if (isVirtualShopCaseAutoFronted(c, nowMs)) {
+      autoFronted.push(c);
+    } else {
+      normal.push(c);
+    }
+  }
+  autoFronted.sort((a, b) => {
+    const ta = a.createdAt ? (typeof a.createdAt === "string" ? Date.parse(a.createdAt) : a.createdAt.getTime()) : 0;
+    const tb = b.createdAt ? (typeof b.createdAt === "string" ? Date.parse(b.createdAt) : b.createdAt.getTime()) : 0;
+    return tb - ta || b.id - a.id;
+  });
+  normal.sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+  return [...autoFronted, ...normal];
 }
 
 let _tablesEnsured = false;
@@ -213,6 +249,9 @@ export async function ensureVirtualShopTables(): Promise<void> {
   } catch { /* ignore if column already exists */ }
   try {
     await pool.execute(`ALTER TABLE virtual_shops ADD COLUMN newBadgeBackfilled TINYINT(1) NOT NULL DEFAULT 0`);
+  } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_cases ADD COLUMN manualSortLocked TINYINT(1) NOT NULL DEFAULT 0 AFTER sortOrder`);
   } catch { /* ignore if column already exists */ }
 
   // 一次性回填既有舊展櫃與舊貨品 createdAt 為 30 日前，避免首次上線 NEW 徽章時全部舊資料誤顯 NEW；
@@ -706,7 +745,7 @@ export async function getVirtualShopFullData(params: {
   const pool = await getRawPool();
   const [[caseRowsRaw], [itemRowsRaw]]: any = await Promise.all([
     pool.execute(
-      `SELECT id, shopId, caseCode, title, sortOrder, wideImageUrl, wideImageWidth, wideImageHeight, createdAt
+      `SELECT id, shopId, caseCode, title, sortOrder, manualSortLocked, wideImageUrl, wideImageWidth, wideImageHeight, createdAt
        FROM virtual_shop_cases
        WHERE shopId = ?
        ORDER BY sortOrder ASC, id ASC`,
@@ -824,18 +863,21 @@ export async function getVirtualShopFullData(params: {
     }
   }
 
-  const cases: VirtualShopCaseRecord[] = caseRows.map((c: any) => ({
-    id: Number(c.id),
-    shopId: Number(c.shopId),
-    caseCode: String(c.caseCode),
-    title: String(c.title),
-    sortOrder: Number(c.sortOrder ?? 0),
-    wideImageUrl: toVirtualShopCdnUrl(String(c.wideImageUrl)),
-    wideImageWidth: c.wideImageWidth != null ? Number(c.wideImageWidth) : null,
-    wideImageHeight: c.wideImageHeight != null ? Number(c.wideImageHeight) : null,
-    createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
-    items: itemsByCase.get(Number(c.id)) ?? [],
-  }));
+  const cases: VirtualShopCaseRecord[] = sortVirtualShopCasesForDisplay(
+    caseRows.map((c: any) => ({
+      id: Number(c.id),
+      shopId: Number(c.shopId),
+      caseCode: String(c.caseCode),
+      title: String(c.title),
+      sortOrder: Number(c.sortOrder ?? 0),
+      manualSortLocked: Boolean(c.manualSortLocked),
+      wideImageUrl: toVirtualShopCdnUrl(String(c.wideImageUrl)),
+      wideImageWidth: c.wideImageWidth != null ? Number(c.wideImageWidth) : null,
+      wideImageHeight: c.wideImageHeight != null ? Number(c.wideImageHeight) : null,
+      createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
+      items: itemsByCase.get(Number(c.id)) ?? [],
+    }))
+  );
 
   if (lightweight) {
     _shopCasesCache.set(shop.id, {
@@ -3025,7 +3067,7 @@ export async function updateVirtualShopCases(params: {
   cases: Array<{ id: number; title: string }>;
   user: { id: number; role?: string | null };
 }): Promise<
-  | { ok: true; cases: Array<{ id: number; title: string; sortOrder: number }> }
+  | { ok: true; cases: Array<{ id: number; title: string; sortOrder: number; manualSortLocked: boolean }> }
   | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
 > {
   const auth = await assertCanManageVirtualShop(params.shopId, params.user);
@@ -3080,15 +3122,15 @@ export async function updateVirtualShopCases(params: {
     }
   }
 
-  const updated: Array<{ id: number; title: string; sortOrder: number }> = [];
+  const updated: Array<{ id: number; title: string; sortOrder: number; manualSortLocked: boolean }> = [];
   for (let idx = 0; idx < normalized.length; idx++) {
     const item = normalized[idx];
     const sortOrder = idx + 1;
     await pool.execute(
-      `UPDATE virtual_shop_cases SET title = ?, sortOrder = ? WHERE id = ? AND shopId = ?`,
+      `UPDATE virtual_shop_cases SET title = ?, sortOrder = ?, manualSortLocked = 1 WHERE id = ? AND shopId = ?`,
       [item.title, sortOrder, item.id, params.shopId]
     );
-    updated.push({ id: item.id, title: item.title, sortOrder });
+    updated.push({ id: item.id, title: item.title, sortOrder, manualSortLocked: true });
   }
 
   invalidateVirtualShopCache(params.shopId);
