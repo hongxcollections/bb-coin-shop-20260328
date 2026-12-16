@@ -2014,7 +2014,7 @@ function CoverManagerSheet({
         : "確定要永久刪除此封面圖嗎？",
       confirmText: "確定刪除",
       cancelText: "取消",
-      variant: "destructive",
+      destructive: true,
     });
     if (!ok) return;
     try {
