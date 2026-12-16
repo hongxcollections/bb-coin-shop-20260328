@@ -2225,18 +2225,74 @@ function syncPriceDisplayWithPrice(
  * 商戶（僅限自己商店）或超級管理員（全部商店）更新貨品狀態與售價。
  * 售價更新時自動同步 priceDisplay 與 tagLabel，確保詳情、標籤、列表、搜尋及查詢清單小計一致。
  */
+function normalizeSubItemPriceText(raw: string): string {
+  const t = raw.trim();
+  if (!t) return "查詢";
+  if (/^\d+(?:\.\d+)?$/.test(t)) {
+    const n = Number(t);
+    return Number.isFinite(n) && n > 0 ? `$${n.toLocaleString()}` : "查詢";
+  }
+  return t;
+}
+
+function buildCompactTagLabel(params: {
+  name: string;
+  priceType: VirtualShopPriceType;
+  price: number | null;
+  salePrice: number | null;
+  priceDisplay: string | null;
+  subItems?: Array<{ name: string; priceText: string }>;
+}): string {
+  const cleanName = params.name.trim();
+  const shortTitle = cleanName.length > 14 ? cleanName.slice(0, 14) : cleanName;
+
+  if (params.priceType === "dual") {
+    if (params.subItems && params.subItems.length > 0) {
+      const compact = params.subItems
+        .slice(0, 2)
+        .map((s) => {
+          const sn = s.name.trim();
+          const snShort = sn.length > 8 ? sn.slice(0, 8) : sn;
+          return `${snShort} ${normalizeSubItemPriceText(s.priceText)}`;
+        })
+        .join(" ");
+      const suffix = params.subItems.length > 2 ? "…" : "";
+      const joined = `${compact}${suffix}`.trim();
+      return joined.length > 42 ? joined.slice(0, 42) : joined;
+    }
+    const firstLine = (params.priceDisplay ?? "").split("\n")[0]?.replace(/^[・•\-]\s*/, "").trim() || "";
+    if (firstLine) {
+      const candidate = firstLine.length > 36 ? `${firstLine.slice(0, 35)}…` : firstLine;
+      return candidate;
+    }
+    return `${shortTitle} 多價`;
+  }
+
+  if (params.priceType === "sale" && params.salePrice != null && params.salePrice > 0) {
+    return `${shortTitle} 特價$${params.salePrice.toLocaleString()}`;
+  }
+  if (params.priceType === "fixed" && params.price != null && params.price > 0) {
+    return `${shortTitle} $${params.price.toLocaleString()}`;
+  }
+  return `${shortTitle} 查詢`;
+}
+
 export async function merchantUpdateVirtualShopItem(params: {
   itemId: number;
+  name?: string;
   status?: VirtualShopItemStatus;
-  priceType?: "fixed" | "sale" | "inquire";
+  priceType?: "fixed" | "sale" | "inquire" | "dual";
   price?: number | null;
   salePrice?: number | null;
+  priceDisplay?: string | null;
+  subItems?: Array<{ name: string; priceText: string }>;
   user: { id: number; role?: string | null };
 }): Promise<
   | {
       ok: true;
       item: {
         id: number;
+        name: string;
         status: VirtualShopItemStatus;
         priceType: VirtualShopPriceType;
         price: number | null;
@@ -2253,7 +2309,7 @@ export async function merchantUpdateVirtualShopItem(params: {
 
   const pool = await getRawPool();
   const [rowsRaw]: any = await pool.execute(
-    `SELECT id, status, priceType, price, salePrice, priceDisplay, tagLabel, isDualPrice
+    `SELECT id, name, status, priceType, price, salePrice, priceDisplay, tagLabel, isDualPrice
      FROM virtual_shop_items
      WHERE id = ?
      LIMIT 1`,
@@ -2262,6 +2318,19 @@ export async function merchantUpdateVirtualShopItem(params: {
   const cur = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
   if (!cur) {
     return { ok: false, code: "NOT_FOUND", message: "找不到該貨品" };
+  }
+
+  let nextName: string = String(cur.name ?? "").trim();
+  let nameChanged = false;
+  if (params.name !== undefined) {
+    const trimmedName = params.name.trim();
+    if (!trimmedName) {
+      return { ok: false, code: "BAD_REQUEST", message: "貨品標題不可空白" };
+    }
+    if (trimmedName !== nextName) {
+      nextName = trimmedName;
+      nameChanged = true;
+    }
   }
 
   let nextStatus: VirtualShopItemStatus =
@@ -2283,15 +2352,64 @@ export async function merchantUpdateVirtualShopItem(params: {
   const priceChanged =
     params.priceType !== undefined ||
     params.price !== undefined ||
-    params.salePrice !== undefined;
+    params.salePrice !== undefined ||
+    params.priceDisplay !== undefined ||
+    params.subItems !== undefined;
+
+  let normalizedSubItems: Array<{ name: string; priceText: string }> | undefined;
 
   if (priceChanged) {
-    const requestedType = params.priceType ?? (nextPriceType === "dual" ? "fixed" : nextPriceType);
-    if (requestedType === "inquire") {
+    const requestedType =
+      params.subItems !== undefined
+        ? "dual"
+        : (params.priceType ?? (nextPriceType === "dual" ? "dual" : nextPriceType));
+
+    if (requestedType === "dual") {
+      if (params.subItems !== undefined) {
+        const cleaned = params.subItems
+          .map((s) => ({ name: s.name.trim(), priceText: normalizeSubItemPriceText(s.priceText) }))
+          .filter((s) => s.name.length > 0 || s.priceText.length > 0);
+        if (cleaned.length === 0) {
+          return { ok: false, code: "BAD_REQUEST", message: "請至少保留一個合併子項" };
+        }
+        for (const row of cleaned) {
+          if (!row.name) {
+            return { ok: false, code: "BAD_REQUEST", message: "每個子項必須填寫名稱" };
+          }
+          if (!row.priceText) {
+            return { ok: false, code: "BAD_REQUEST", message: "每個子項必須填寫價錢" };
+          }
+        }
+        normalizedSubItems = cleaned;
+        nextPriceDisplay = cleaned.map((row) => `${row.name} ${row.priceText}`).join("\n");
+      } else if (params.priceDisplay !== undefined) {
+        const rawText = (params.priceDisplay ?? "").trim();
+        if (!rawText) {
+          return { ok: false, code: "BAD_REQUEST", message: "多價貨品必須填寫價錢文字" };
+        }
+        nextPriceDisplay = rawText;
+      }
+      nextPriceType = "dual";
+      nextPrice = null;
+      nextSalePrice = null;
+      nextIsDualPrice = true;
+      nextTagLabel = buildCompactTagLabel({
+        name: nextName,
+        priceType: nextPriceType,
+        price: nextPrice,
+        salePrice: nextSalePrice,
+        priceDisplay: nextPriceDisplay,
+        subItems: normalizedSubItems,
+      });
+    } else if (requestedType === "inquire") {
       nextPriceType = "inquire";
       nextPrice = null;
       nextSalePrice = null;
       nextIsDualPrice = false;
+      nextPriceDisplay = syncPriceDisplayWithPrice(nextPriceDisplay, nextPriceType, nextPrice, nextSalePrice);
+      nextTagLabel = nameChanged
+        ? buildCompactTagLabel({ name: nextName, priceType: nextPriceType, price: nextPrice, salePrice: nextSalePrice, priceDisplay: nextPriceDisplay })
+        : syncTagLabelWithPrice(nextTagLabel, nextPriceType, nextPrice, nextSalePrice);
     } else if (requestedType === "fixed") {
       const pVal = params.price !== undefined ? params.price : nextPrice;
       if (pVal == null || !Number.isFinite(pVal) || pVal <= 0) {
@@ -2305,6 +2423,10 @@ export async function merchantUpdateVirtualShopItem(params: {
         nextSalePrice = null;
         nextIsDualPrice = false;
       }
+      nextPriceDisplay = syncPriceDisplayWithPrice(nextPriceDisplay, nextPriceType, nextPrice, nextSalePrice);
+      nextTagLabel = nameChanged
+        ? buildCompactTagLabel({ name: nextName, priceType: nextPriceType, price: nextPrice, salePrice: nextSalePrice, priceDisplay: nextPriceDisplay })
+        : syncTagLabelWithPrice(nextTagLabel, nextPriceType, nextPrice, nextSalePrice);
     } else if (requestedType === "sale") {
       const spVal = params.salePrice !== undefined ? params.salePrice : nextSalePrice;
       const pVal = params.price !== undefined ? params.price : nextPrice;
@@ -2315,25 +2437,25 @@ export async function merchantUpdateVirtualShopItem(params: {
       nextSalePrice = spVal;
       nextPrice = pVal != null && Number.isFinite(pVal) && pVal > 0 ? pVal : null;
       nextIsDualPrice = false;
+      nextPriceDisplay = syncPriceDisplayWithPrice(nextPriceDisplay, nextPriceType, nextPrice, nextSalePrice);
+      nextTagLabel = nameChanged
+        ? buildCompactTagLabel({ name: nextName, priceType: nextPriceType, price: nextPrice, salePrice: nextSalePrice, priceDisplay: nextPriceDisplay })
+        : syncTagLabelWithPrice(nextTagLabel, nextPriceType, nextPrice, nextSalePrice);
     }
-
-    nextPriceDisplay = syncPriceDisplayWithPrice(
-      nextPriceDisplay,
-      nextPriceType,
-      nextPrice,
-      nextSalePrice
-    );
-    nextTagLabel = syncTagLabelWithPrice(
-      nextTagLabel,
-      nextPriceType,
-      nextPrice,
-      nextSalePrice
-    );
+  } else if (nameChanged) {
+    nextTagLabel = buildCompactTagLabel({
+      name: nextName,
+      priceType: nextPriceType,
+      price: nextPrice,
+      salePrice: nextSalePrice,
+      priceDisplay: nextPriceDisplay,
+    });
   }
 
   await pool.execute(
     `UPDATE virtual_shop_items
-     SET status = ?,
+     SET name = ?,
+         status = ?,
          priceType = ?,
          price = ?,
          salePrice = ?,
@@ -2342,6 +2464,7 @@ export async function merchantUpdateVirtualShopItem(params: {
          isDualPrice = ?
      WHERE id = ?`,
     [
+      nextName,
       nextStatus,
       nextPriceType,
       nextPrice,
@@ -2359,6 +2482,7 @@ export async function merchantUpdateVirtualShopItem(params: {
     ok: true,
     item: {
       id: auth.itemId,
+      name: nextName,
       status: nextStatus,
       priceType: nextPriceType,
       price: nextPrice,

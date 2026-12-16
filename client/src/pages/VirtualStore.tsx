@@ -17,6 +17,7 @@ import {
   Play,
   Lock,
   Store,
+  Plus,
   Trash2,
   Check,
   MessageCircle,
@@ -580,6 +581,7 @@ function uploadItemVideoWithProgress(
 }
 
 interface MerchantItemPatch {
+  name: string;
   status: ShopItem["status"];
   priceType: ShopItem["priceType"];
   price: number | null;
@@ -587,6 +589,92 @@ interface MerchantItemPatch {
   priceDisplay: string | null;
   tagLabel: string | null;
   isDualPrice: boolean;
+}
+
+interface MergedSubItemRow {
+  localKey: string;
+  name: string;
+  priceText: string;
+}
+
+function parseSingleSubItemLine(rawLine: string): { name: string; priceText: string } | null {
+  const cleaned = rawLine.replace(/^[・•\-\*]\s*/, "").trim();
+  if (!cleaned) return null;
+
+  // Pattern 1: "名稱：$150" / "名稱: $150 / 套" / "名稱：查詢"
+  const colonIdx = Math.max(cleaned.lastIndexOf("："), cleaned.lastIndexOf(":"));
+  if (colonIdx > 0 && colonIdx < cleaned.length - 1) {
+    const left = cleaned.slice(0, colonIdx).trim();
+    const right = cleaned.slice(colonIdx + 1).trim();
+    if (left && right && /[\$＄\d]|查詢/.test(right)) {
+      return { name: left, priceText: right };
+    }
+  }
+
+  // Pattern 2: "龍鈔 $120/張" / "0139龍鈔 $120" / "銅牛 HK$650"
+  const dollarMatch = cleaned.match(/^(.+?)\s+((?:HK|HKD)?\s*[\$＄]\s*\d[\d,]*(?:\.\d+)?(?:\s*\/\s*[^\s]+)?|價錢請查詢|查詢)$/i);
+  if (dollarMatch && dollarMatch[1].trim() && dollarMatch[2].trim()) {
+    return { name: dollarMatch[1].trim(), priceText: dollarMatch[2].trim() };
+  }
+
+  return null;
+}
+
+function parseMergedPriceDisplay(priceDisplay: string | null): {
+  parsed: boolean;
+  rows: MergedSubItemRow[];
+  raw: string;
+} {
+  const raw = (priceDisplay ?? "").trim();
+  if (!raw) {
+    return {
+      parsed: true,
+      rows: [
+        { localKey: "sub-0", name: "", priceText: "" },
+        { localKey: "sub-1", name: "", priceText: "" },
+      ],
+      raw: "",
+    };
+  }
+
+  // Try newline-separated lines first
+  const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length >= 2) {
+    const parsedLines = lines.map(parseSingleSubItemLine);
+    if (parsedLines.every((x): x is { name: string; priceText: string } => x !== null)) {
+      return {
+        parsed: true,
+        rows: parsedLines.map((x, idx) => ({
+          localKey: `sub-${idx}-${Date.now()}`,
+          name: x.name,
+          priceText: x.priceText,
+        })),
+        raw,
+      };
+    }
+    return { parsed: false, rows: [], raw };
+  }
+
+  // Try full-width slash "／"-separated items (e.g. "銅牛 $650／銀牛 $50/枚")
+  if (raw.includes("／") && !raw.includes("；") && !raw.includes("、")) {
+    const segs = raw.split("／").map((s) => s.trim()).filter(Boolean);
+    if (segs.length >= 2) {
+      const parsedSegs = segs.map(parseSingleSubItemLine);
+      if (parsedSegs.every((x): x is { name: string; priceText: string } => x !== null)) {
+        return {
+          parsed: true,
+          rows: parsedSegs.map((x, idx) => ({
+            localKey: `sub-${idx}-${Date.now()}`,
+            name: x.name,
+            priceText: x.priceText,
+          })),
+          raw,
+        };
+      }
+    }
+  }
+
+  return { parsed: false, rows: [], raw };
 }
 
 function PhotoManagerSheet({
@@ -617,23 +705,42 @@ function PhotoManagerSheet({
   } | null>(null);
   const deleteVideoMutation = trpc.virtualShop.deleteItemVideo.useMutation();
 
+  // 標題編輯 state
+  const [titleDraft, setTitleDraft] = useState<string>(item.name);
+
   // 狀態編輯 state
   const [statusDraft, setStatusDraft] = useState<ShopItem["status"]>(item.status);
 
   // 售價編輯 state（string-backed，跟從 replit.md 規則）
-  const initialPriceMode: "fixed" | "sale" | "inquire" =
-    item.priceType === "sale"
-      ? "sale"
-      : item.priceType === "inquire" || (item.price == null && item.salePrice == null)
-        ? "inquire"
-        : "fixed";
-  const [priceMode, setPriceMode] = useState<"fixed" | "sale" | "inquire">(initialPriceMode);
+  const initialIsMerged = Boolean(item.isDualPrice || item.priceType === "dual");
+  const initialParsedMerged = parseMergedPriceDisplay(item.priceDisplay);
+  const initialPriceMode: "fixed" | "sale" | "inquire" | "dual" =
+    initialIsMerged
+      ? "dual"
+      : item.priceType === "sale"
+        ? "sale"
+        : item.priceType === "inquire" || (item.price == null && item.salePrice == null)
+          ? "inquire"
+          : "fixed";
+  const [priceMode, setPriceMode] = useState<"fixed" | "sale" | "inquire" | "dual">(initialPriceMode);
   const [priceStr, setPriceStr] = useState<string>(
     item.price != null && item.price > 0 ? String(item.price) : ""
   );
   const [salePriceStr, setSalePriceStr] = useState<string>(
     item.salePrice != null && item.salePrice > 0 ? String(item.salePrice) : ""
   );
+  const [subItemRows, setSubItemRows] = useState<MergedSubItemRow[]>(() =>
+    initialParsedMerged.parsed
+      ? initialParsedMerged.rows
+      : [
+          { localKey: "sub-init-0", name: "", priceText: "" },
+          { localKey: "sub-init-1", name: "", priceText: "" },
+        ]
+  );
+  const [useRawDualText, setUseRawDualText] = useState<boolean>(
+    initialIsMerged && !initialParsedMerged.parsed
+  );
+  const [rawDualText, setRawDualText] = useState<string>(initialParsedMerged.raw);
   const [priceTouched, setPriceTouched] = useState(false);
 
   // 相片草稿 state
@@ -772,12 +879,48 @@ function PhotoManagerSheet({
 
   const handleSave = async () => {
     try {
+      const trimmedTitle = titleDraft.trim();
+      if (!trimmedTitle) {
+        toast.error("貨品標題不可空白", { className: "bb-toast-err", duration: 3500 });
+        return;
+      }
+      const titleChanged = trimmedTitle !== item.name.trim();
       const statusChanged = statusDraft !== item.status;
       let parsedPrice: number | null = null;
       let parsedSalePrice: number | null = null;
+      let validSubItems: Array<{ name: string; priceText: string }> | undefined;
+      let validRawDualText: string | undefined;
 
       if (priceTouched) {
-        if (priceMode === "fixed") {
+        if (priceMode === "dual") {
+          if (useRawDualText) {
+            const rawTrimmed = rawDualText.trim();
+            if (!rawTrimmed) {
+              toast.error("請輸入多價貨品的價錢文字", { className: "bb-toast-err", duration: 3500 });
+              return;
+            }
+            validRawDualText = rawTrimmed;
+          } else {
+            const cleaned = subItemRows.map((r) => ({
+              name: r.name.trim(),
+              priceText: r.priceText.trim(),
+            }));
+            if (cleaned.length === 0) {
+              toast.error("請至少保留一個合併子項", { className: "bb-toast-err", duration: 3500 });
+              return;
+            }
+            for (let i = 0; i < cleaned.length; i++) {
+              if (!cleaned[i].name || !cleaned[i].priceText) {
+                toast.error(`第 ${i + 1} 行子項請填寫完整名稱及價錢`, {
+                  className: "bb-toast-err",
+                  duration: 3500,
+                });
+                return;
+              }
+            }
+            validSubItems = cleaned;
+          }
+        } else if (priceMode === "fixed") {
           const trimmed = priceStr.trim();
           if (trimmed !== "") {
             const num = Number(trimmed);
@@ -803,19 +946,26 @@ function PhotoManagerSheet({
       }
 
       let updatedItemPatch: MerchantItemPatch | undefined;
-      if (statusChanged || priceTouched) {
+      if (titleChanged || statusChanged || priceTouched) {
         const res = await updateItemMutation.mutateAsync({
           itemId: item.id,
+          ...(titleChanged ? { name: trimmedTitle } : {}),
           status: statusDraft,
           ...(priceTouched
-            ? {
-                priceType: priceMode === "fixed" && parsedPrice == null ? "inquire" : priceMode,
-                price: priceMode === "inquire" ? null : parsedPrice,
-                salePrice: priceMode === "sale" ? parsedSalePrice : null,
-              }
+            ? priceMode === "dual"
+              ? {
+                  priceType: "dual" as const,
+                  ...(validSubItems ? { subItems: validSubItems } : { priceDisplay: validRawDualText }),
+                }
+              : {
+                  priceType: priceMode === "fixed" && parsedPrice == null ? "inquire" : priceMode,
+                  price: priceMode === "inquire" ? null : parsedPrice,
+                  salePrice: priceMode === "sale" ? parsedSalePrice : null,
+                }
             : {}),
         });
         updatedItemPatch = res.item;
+        trpcUtils.virtualShop.getShopData.invalidate();
       }
 
       let freshPhotos: ShopPhoto[] | undefined;
@@ -990,13 +1140,32 @@ function PhotoManagerSheet({
           </div>
         </div>
 
-        {/* 單一可滾動內容：1. 貨品狀態  2. 貨品售價  3. 相片管理 */}
+        {/* 單一可滾動內容：0. 貨品標題  1. 貨品狀態  2. 貨品售價／合併子項  3. 私人備註  4. 相片管理 */}
         <div
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
+          {/* 0. 貨品標題 */}
+          <div className="space-y-1.5">
+            <label htmlFor="merchant-item-title-input" className="block text-xs font-bold text-slate-700">
+              貨品標題
+            </label>
+            <input
+              id="merchant-item-title-input"
+              data-testid="merchant-item-title-input"
+              type="text"
+              maxLength={200}
+              disabled={isBusy}
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              placeholder="請輸入貨品標題（不可空白）"
+              className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+              style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+            />
+          </div>
+
           {/* 1. 貨品狀態 */}
-          <div className="space-y-2">
+          <div className="space-y-2 pt-3 border-t border-gray-100">
             <p className="text-xs font-bold text-slate-700">貨品狀態</p>
             <div className="grid grid-cols-3 gap-2">
               {(
@@ -1029,12 +1198,13 @@ function PhotoManagerSheet({
           {/* 2. 貨品售價 */}
           <div className="space-y-2 pt-3 border-t border-gray-100">
             <p className="text-xs font-bold text-slate-700">貨品售價（HKD）</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(
                 [
                   { value: "fixed", label: "定價" },
                   { value: "sale", label: "特價" },
                   { value: "inquire", label: "查詢／無售價" },
+                  { value: "dual", label: "多價／合併" },
                 ] as const
               ).map((opt) => {
                 const active = priceMode === opt.value;
@@ -1058,6 +1228,126 @@ function PhotoManagerSheet({
                 );
               })}
             </div>
+
+            {priceMode === "dual" && (
+              <div className="space-y-2.5 pt-1" data-testid="merchant-merged-subitems-editor">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11px] font-semibold text-slate-600">
+                    {useRawDualText ? "原始多價文字（後備編輯）" : `合併子項（共 ${subItemRows.length} 項）`}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => {
+                      if (!useRawDualText) {
+                        const composed = subItemRows
+                          .map((r) => `${r.name.trim()} ${r.priceText.trim()}`.trim())
+                          .filter(Boolean)
+                          .join("\n");
+                        if (composed) setRawDualText(composed);
+                        setUseRawDualText(true);
+                      } else {
+                        const reparsed = parseMergedPriceDisplay(rawDualText);
+                        if (reparsed.parsed && reparsed.rows.length > 0) {
+                          setSubItemRows(reparsed.rows);
+                        }
+                        setUseRawDualText(false);
+                      }
+                      setPriceTouched(true);
+                    }}
+                    className="text-[11px] font-semibold text-[#D81B60] underline cursor-pointer"
+                  >
+                    {useRawDualText ? "轉為逐行子項" : "改用原始文字"}
+                  </button>
+                </div>
+
+                {useRawDualText ? (
+                  <textarea
+                    rows={4}
+                    maxLength={1000}
+                    disabled={isBusy}
+                    value={rawDualText}
+                    onChange={(e) => {
+                      setRawDualText(e.target.value);
+                      setPriceTouched(true);
+                    }}
+                    placeholder={"例如：\n龍鈔 $120/張\n0139龍鈔 $120"}
+                    className="w-full px-3 py-2 text-sm text-slate-900 outline-none resize-y"
+                    style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+                  />
+                ) : (
+                  <div className="space-y-2">
+                    {subItemRows.map((row, idx) => (
+                      <div key={row.localKey} className="flex items-center gap-1.5" data-testid={`merged-subitem-row-${idx}`}>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          disabled={isBusy}
+                          value={row.name}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSubItemRows((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, name: val } : r))
+                            );
+                            setPriceTouched(true);
+                          }}
+                          placeholder={`子項 ${idx + 1} 名稱`}
+                          className="flex-1 min-w-0 px-2.5 py-2 text-sm text-slate-900 outline-none"
+                          style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+                        />
+                        <input
+                          type="text"
+                          maxLength={80}
+                          disabled={isBusy}
+                          value={row.priceText}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSubItemRows((prev) =>
+                              prev.map((r, i) => (i === idx ? { ...r, priceText: val } : r))
+                            );
+                            setPriceTouched(true);
+                          }}
+                          placeholder="$120/張"
+                          className="w-28 shrink-0 px-2.5 py-2 text-sm text-slate-900 outline-none"
+                          style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+                        />
+                        <button
+                          type="button"
+                          disabled={isBusy || subItemRows.length <= 1}
+                          onClick={() => {
+                            setSubItemRows((prev) => prev.filter((_, i) => i !== idx));
+                            setPriceTouched(true);
+                          }}
+                          aria-label={`刪除第 ${idx + 1} 個子項`}
+                          className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={isBusy || subItemRows.length >= 30}
+                      onClick={() => {
+                        setSubItemRows((prev) => [
+                          ...prev,
+                          { localKey: `sub-new-${Date.now()}-${prev.length}`, name: "", priceText: "" },
+                        ]);
+                        setPriceTouched(true);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#D81B60] bg-pink-50 hover:bg-pink-100 border border-pink-200 px-3 py-1.5 rounded-xl cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      新增子項
+                    </button>
+                  </div>
+                )}
+
+                <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2">
+                  多價錢合併貨不計入查詢清單總額，儲存後會逐項保留名稱與價錢並即時更新標籤短名。
+                </p>
+              </div>
+            )}
 
             {priceMode === "fixed" && (
               <div className="space-y-1">

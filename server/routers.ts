@@ -16216,19 +16216,28 @@ EXAMPLE OUTPUT (exact format):
     merchantUpdateItem: protectedProcedure
       .input(z.object({
         itemId: z.number().int().positive(),
+        name: z.string().max(200).optional(),
         status: z.enum(['available', 'reserved', 'sold']).optional(),
-        priceType: z.enum(['fixed', 'sale', 'inquire']).optional(),
+        priceType: z.enum(['fixed', 'sale', 'inquire', 'dual']).optional(),
         price: z.number().nonnegative().nullable().optional(),
         salePrice: z.number().nonnegative().nullable().optional(),
+        priceDisplay: z.string().max(1000).nullable().optional(),
+        subItems: z.array(z.object({
+          name: z.string().max(120),
+          priceText: z.string().max(80),
+        })).max(30).optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const { merchantUpdateVirtualShopItem } = await import('./virtualShop');
         const res = await merchantUpdateVirtualShopItem({
           itemId: input.itemId,
+          name: input.name,
           status: input.status,
           priceType: input.priceType,
           price: input.price,
           salePrice: input.salePrice,
+          priceDisplay: input.priceDisplay,
+          subItems: input.subItems,
           user: { id: ctx.user.id, role: ctx.user.role },
         });
         if (!res.ok) {

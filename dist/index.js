@@ -15255,12 +15255,50 @@ function syncPriceDisplayWithPrice(currentPriceDisplay, priceType, price, salePr
   }
   return null;
 }
+function normalizeSubItemPriceText(raw) {
+  const t2 = raw.trim();
+  if (!t2) return "\u67E5\u8A62";
+  if (/^\d+(?:\.\d+)?$/.test(t2)) {
+    const n = Number(t2);
+    return Number.isFinite(n) && n > 0 ? `$${n.toLocaleString()}` : "\u67E5\u8A62";
+  }
+  return t2;
+}
+function buildCompactTagLabel(params) {
+  const cleanName = params.name.trim();
+  const shortTitle = cleanName.length > 14 ? cleanName.slice(0, 14) : cleanName;
+  if (params.priceType === "dual") {
+    if (params.subItems && params.subItems.length > 0) {
+      const compact = params.subItems.slice(0, 2).map((s) => {
+        const sn = s.name.trim();
+        const snShort = sn.length > 8 ? sn.slice(0, 8) : sn;
+        return `${snShort} ${normalizeSubItemPriceText(s.priceText)}`;
+      }).join(" ");
+      const suffix = params.subItems.length > 2 ? "\u2026" : "";
+      const joined = `${compact}${suffix}`.trim();
+      return joined.length > 42 ? joined.slice(0, 42) : joined;
+    }
+    const firstLine = (params.priceDisplay ?? "").split("\n")[0]?.replace(/^[・•\-]\s*/, "").trim() || "";
+    if (firstLine) {
+      const candidate = firstLine.length > 36 ? `${firstLine.slice(0, 35)}\u2026` : firstLine;
+      return candidate;
+    }
+    return `${shortTitle} \u591A\u50F9`;
+  }
+  if (params.priceType === "sale" && params.salePrice != null && params.salePrice > 0) {
+    return `${shortTitle} \u7279\u50F9$${params.salePrice.toLocaleString()}`;
+  }
+  if (params.priceType === "fixed" && params.price != null && params.price > 0) {
+    return `${shortTitle} $${params.price.toLocaleString()}`;
+  }
+  return `${shortTitle} \u67E5\u8A62`;
+}
 async function merchantUpdateVirtualShopItem(params) {
   const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
   if (!auth.ok) return auth;
   const pool = await getRawPool();
   const [rowsRaw] = await pool.execute(
-    `SELECT id, status, priceType, price, salePrice, priceDisplay, tagLabel, isDualPrice
+    `SELECT id, name, status, priceType, price, salePrice, priceDisplay, tagLabel, isDualPrice
      FROM virtual_shop_items
      WHERE id = ?
      LIMIT 1`,
@@ -15269,6 +15307,18 @@ async function merchantUpdateVirtualShopItem(params) {
   const cur = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
   if (!cur) {
     return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u8CA8\u54C1" };
+  }
+  let nextName = String(cur.name ?? "").trim();
+  let nameChanged = false;
+  if (params.name !== void 0) {
+    const trimmedName = params.name.trim();
+    if (!trimmedName) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u8CA8\u54C1\u6A19\u984C\u4E0D\u53EF\u7A7A\u767D" };
+    }
+    if (trimmedName !== nextName) {
+      nextName = trimmedName;
+      nameChanged = true;
+    }
   }
   let nextStatus = cur.status === "sold" || cur.status === "reserved" ? cur.status : "available";
   if (params.status) {
@@ -15280,14 +15330,52 @@ async function merchantUpdateVirtualShopItem(params) {
   let nextPriceDisplay = cur.priceDisplay ? String(cur.priceDisplay) : null;
   let nextTagLabel = cur.tagLabel ? String(cur.tagLabel) : null;
   let nextIsDualPrice = Number(cur.isDualPrice ?? 0) === 1;
-  const priceChanged = params.priceType !== void 0 || params.price !== void 0 || params.salePrice !== void 0;
+  const priceChanged = params.priceType !== void 0 || params.price !== void 0 || params.salePrice !== void 0 || params.priceDisplay !== void 0 || params.subItems !== void 0;
+  let normalizedSubItems;
   if (priceChanged) {
-    const requestedType = params.priceType ?? (nextPriceType === "dual" ? "fixed" : nextPriceType);
-    if (requestedType === "inquire") {
+    const requestedType = params.subItems !== void 0 ? "dual" : params.priceType ?? (nextPriceType === "dual" ? "dual" : nextPriceType);
+    if (requestedType === "dual") {
+      if (params.subItems !== void 0) {
+        const cleaned = params.subItems.map((s) => ({ name: s.name.trim(), priceText: normalizeSubItemPriceText(s.priceText) })).filter((s) => s.name.length > 0 || s.priceText.length > 0);
+        if (cleaned.length === 0) {
+          return { ok: false, code: "BAD_REQUEST", message: "\u8ACB\u81F3\u5C11\u4FDD\u7559\u4E00\u500B\u5408\u4F75\u5B50\u9805" };
+        }
+        for (const row of cleaned) {
+          if (!row.name) {
+            return { ok: false, code: "BAD_REQUEST", message: "\u6BCF\u500B\u5B50\u9805\u5FC5\u9808\u586B\u5BEB\u540D\u7A31" };
+          }
+          if (!row.priceText) {
+            return { ok: false, code: "BAD_REQUEST", message: "\u6BCF\u500B\u5B50\u9805\u5FC5\u9808\u586B\u5BEB\u50F9\u9322" };
+          }
+        }
+        normalizedSubItems = cleaned;
+        nextPriceDisplay = cleaned.map((row) => `${row.name} ${row.priceText}`).join("\n");
+      } else if (params.priceDisplay !== void 0) {
+        const rawText = (params.priceDisplay ?? "").trim();
+        if (!rawText) {
+          return { ok: false, code: "BAD_REQUEST", message: "\u591A\u50F9\u8CA8\u54C1\u5FC5\u9808\u586B\u5BEB\u50F9\u9322\u6587\u5B57" };
+        }
+        nextPriceDisplay = rawText;
+      }
+      nextPriceType = "dual";
+      nextPrice = null;
+      nextSalePrice = null;
+      nextIsDualPrice = true;
+      nextTagLabel = buildCompactTagLabel({
+        name: nextName,
+        priceType: nextPriceType,
+        price: nextPrice,
+        salePrice: nextSalePrice,
+        priceDisplay: nextPriceDisplay,
+        subItems: normalizedSubItems
+      });
+    } else if (requestedType === "inquire") {
       nextPriceType = "inquire";
       nextPrice = null;
       nextSalePrice = null;
       nextIsDualPrice = false;
+      nextPriceDisplay = syncPriceDisplayWithPrice(nextPriceDisplay, nextPriceType, nextPrice, nextSalePrice);
+      nextTagLabel = nameChanged ? buildCompactTagLabel({ name: nextName, priceType: nextPriceType, price: nextPrice, salePrice: nextSalePrice, priceDisplay: nextPriceDisplay }) : syncTagLabelWithPrice(nextTagLabel, nextPriceType, nextPrice, nextSalePrice);
     } else if (requestedType === "fixed") {
       const pVal = params.price !== void 0 ? params.price : nextPrice;
       if (pVal == null || !Number.isFinite(pVal) || pVal <= 0) {
@@ -15301,6 +15389,8 @@ async function merchantUpdateVirtualShopItem(params) {
         nextSalePrice = null;
         nextIsDualPrice = false;
       }
+      nextPriceDisplay = syncPriceDisplayWithPrice(nextPriceDisplay, nextPriceType, nextPrice, nextSalePrice);
+      nextTagLabel = nameChanged ? buildCompactTagLabel({ name: nextName, priceType: nextPriceType, price: nextPrice, salePrice: nextSalePrice, priceDisplay: nextPriceDisplay }) : syncTagLabelWithPrice(nextTagLabel, nextPriceType, nextPrice, nextSalePrice);
     } else if (requestedType === "sale") {
       const spVal = params.salePrice !== void 0 ? params.salePrice : nextSalePrice;
       const pVal = params.price !== void 0 ? params.price : nextPrice;
@@ -15311,23 +15401,22 @@ async function merchantUpdateVirtualShopItem(params) {
       nextSalePrice = spVal;
       nextPrice = pVal != null && Number.isFinite(pVal) && pVal > 0 ? pVal : null;
       nextIsDualPrice = false;
+      nextPriceDisplay = syncPriceDisplayWithPrice(nextPriceDisplay, nextPriceType, nextPrice, nextSalePrice);
+      nextTagLabel = nameChanged ? buildCompactTagLabel({ name: nextName, priceType: nextPriceType, price: nextPrice, salePrice: nextSalePrice, priceDisplay: nextPriceDisplay }) : syncTagLabelWithPrice(nextTagLabel, nextPriceType, nextPrice, nextSalePrice);
     }
-    nextPriceDisplay = syncPriceDisplayWithPrice(
-      nextPriceDisplay,
-      nextPriceType,
-      nextPrice,
-      nextSalePrice
-    );
-    nextTagLabel = syncTagLabelWithPrice(
-      nextTagLabel,
-      nextPriceType,
-      nextPrice,
-      nextSalePrice
-    );
+  } else if (nameChanged) {
+    nextTagLabel = buildCompactTagLabel({
+      name: nextName,
+      priceType: nextPriceType,
+      price: nextPrice,
+      salePrice: nextSalePrice,
+      priceDisplay: nextPriceDisplay
+    });
   }
   await pool.execute(
     `UPDATE virtual_shop_items
-     SET status = ?,
+     SET name = ?,
+         status = ?,
          priceType = ?,
          price = ?,
          salePrice = ?,
@@ -15336,6 +15425,7 @@ async function merchantUpdateVirtualShopItem(params) {
          isDualPrice = ?
      WHERE id = ?`,
     [
+      nextName,
       nextStatus,
       nextPriceType,
       nextPrice,
@@ -15351,6 +15441,7 @@ async function merchantUpdateVirtualShopItem(params) {
     ok: true,
     item: {
       id: auth.itemId,
+      name: nextName,
       status: nextStatus,
       priceType: nextPriceType,
       price: nextPrice,
@@ -33190,18 +33281,27 @@ EXAMPLE OUTPUT (exact format):
     }),
     merchantUpdateItem: protectedProcedure.input(z2.object({
       itemId: z2.number().int().positive(),
+      name: z2.string().max(200).optional(),
       status: z2.enum(["available", "reserved", "sold"]).optional(),
-      priceType: z2.enum(["fixed", "sale", "inquire"]).optional(),
+      priceType: z2.enum(["fixed", "sale", "inquire", "dual"]).optional(),
       price: z2.number().nonnegative().nullable().optional(),
-      salePrice: z2.number().nonnegative().nullable().optional()
+      salePrice: z2.number().nonnegative().nullable().optional(),
+      priceDisplay: z2.string().max(1e3).nullable().optional(),
+      subItems: z2.array(z2.object({
+        name: z2.string().max(120),
+        priceText: z2.string().max(80)
+      })).max(30).optional()
     })).mutation(async ({ input, ctx }) => {
       const { merchantUpdateVirtualShopItem: merchantUpdateVirtualShopItem2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
       const res = await merchantUpdateVirtualShopItem2({
         itemId: input.itemId,
+        name: input.name,
         status: input.status,
         priceType: input.priceType,
         price: input.price,
         salePrice: input.salePrice,
+        priceDisplay: input.priceDisplay,
+        subItems: input.subItems,
         user: { id: ctx.user.id, role: ctx.user.role }
       });
       if (!res.ok) {
