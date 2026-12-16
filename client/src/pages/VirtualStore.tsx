@@ -33,6 +33,7 @@ import {
   Clock,
   ShieldAlert,
   Eye,
+  Flame,
   Pencil,
   X,
 } from "lucide-react";
@@ -109,6 +110,7 @@ interface ShopItem {
   infoText: string | null;
   sortOrder: number;
   viewCount?: number;
+  thumbnailUrl?: string | null;
   photos: ShopPhoto[];
 }
 
@@ -2611,6 +2613,33 @@ export default function VirtualStore() {
     return list;
   }, [currentCase, searchQuery, selectedCategory, sortMode]);
 
+  const hotItems = useMemo(() => {
+    const entries: Array<{
+      item: ShopItem;
+      caseIndex: number;
+      caseTitle: string;
+      caseWideImageUrl: string;
+    }> = [];
+    cases.forEach((c, idx) => {
+      for (const it of c.items) {
+        if (Number(it.viewCount ?? 0) > 0) {
+          entries.push({
+            item: it,
+            caseIndex: idx,
+            caseTitle: c.title,
+            caseWideImageUrl: c.wideImageUrl,
+          });
+        }
+      }
+    });
+    entries.sort((a, b) => {
+      const diff = Number(b.item.viewCount ?? 0) - Number(a.item.viewCount ?? 0);
+      if (diff !== 0) return diff;
+      return a.item.id - b.item.id;
+    });
+    return entries.slice(0, 10);
+  }, [cases]);
+
   const highlightedItem = useMemo(
     () => (highlightedItemId ? currentCase?.items.find((it) => it.id === highlightedItemId) ?? null : null),
     [highlightedItemId, currentCase]
@@ -2915,6 +2944,7 @@ export default function VirtualStore() {
                 )}
                 <button
                   type="button"
+                  data-testid="virtual-shop-guest-links-btn"
                   onClick={() => setGuestLinksOpen(true)}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#D81B60] hover:bg-[#C2185B] text-white shadow-xs shrink-0 cursor-pointer"
                 >
@@ -3150,6 +3180,130 @@ export default function VirtualStore() {
             </div>
           )}
         </section>
+
+        {/* 熱門貨品 Top 10（跨全部展櫃按瀏覽次數排名，只於虛擬商店頁內顯示；無瀏覽時隱藏） */}
+        {hotItems.length > 0 && (
+          <section
+            data-testid="virtual-shop-hot-items-section"
+            className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-3.5 space-y-2.5 min-w-0 overflow-hidden"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Flame className="w-4 h-4 text-[#D81B60] shrink-0" />
+                <h2 className="text-sm font-extrabold text-slate-900 truncate">熱門貨品</h2>
+                <span className="px-1.5 py-0.5 rounded-full bg-pink-50 text-[#D81B60] text-[10px] font-extrabold shrink-0">
+                  Top {hotItems.length}
+                </span>
+              </div>
+              <span className="text-[11px] text-slate-400 shrink-0">橫向滑動</span>
+            </div>
+
+            <div
+              data-testid="virtual-shop-hot-items-strip"
+              className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1"
+              style={{ WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}
+            >
+              {hotItems.map((entry, idx) => {
+                const { item: it, caseIndex, caseTitle, caseWideImageUrl } = entry;
+                const rank = idx + 1;
+                const thumbUrl = it.thumbnailUrl || it.photos?.[0]?.photoUrl || null;
+                const rankBadgeCls =
+                  rank === 1
+                    ? "bg-amber-400 text-slate-950"
+                    : rank === 2
+                      ? "bg-slate-200 text-slate-900"
+                      : rank === 3
+                        ? "bg-orange-300 text-slate-950"
+                        : "bg-slate-900/80 text-white";
+                return (
+                  <button
+                    key={it.id}
+                    type="button"
+                    data-testid={`hot-item-card-${it.id}`}
+                    data-rank={rank}
+                    onClick={() => {
+                      if (caseIndex >= 0 && caseIndex !== caseIdx) {
+                        setCaseIdx(caseIndex);
+                      }
+                      setHighlightedItemId(it.id);
+                      if (thumbUrl) prefetchImageUrl(thumbUrl, true);
+                      detailOpenSeqRef.current += 1;
+                      setDetailItem({
+                        item: it,
+                        caseTitle,
+                        openSeq: detailOpenSeqRef.current,
+                      });
+                    }}
+                    className="snap-start shrink-0 w-[138px] sm:w-[152px] rounded-xl bg-white border border-slate-200/90 hover:border-[#D81B60]/50 shadow-xs overflow-hidden text-left transition-colors cursor-pointer flex flex-col"
+                  >
+                    <div className="relative aspect-square w-full bg-slate-100 overflow-hidden">
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={it.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover"
+                          draggable={false}
+                        />
+                      ) : caseWideImageUrl ? (
+                        <CabinetCropPreview
+                          crop={{
+                            wideImageUrl: caseWideImageUrl,
+                            dotX: it.dotX,
+                            dotY: it.dotY,
+                            boxX: it.boxX,
+                            boxY: it.boxY,
+                            boxW: it.boxW,
+                            boxH: it.boxH,
+                          }}
+                          alt={it.name}
+                        />
+                      ) : null}
+
+                      <span
+                        data-testid={`hot-item-rank-${it.id}`}
+                        className={`absolute top-1.5 left-1.5 z-10 inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-full text-[10px] font-extrabold leading-none shadow-sm ${rankBadgeCls}`}
+                      >
+                        #{rank}
+                      </span>
+
+                      {it.status === "sold" && (
+                        <span className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-full bg-slate-900/75 text-white text-[9px] font-bold">
+                          已售
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="p-2 flex-1 flex flex-col justify-between gap-1 min-w-0">
+                      <p
+                        data-testid={`hot-item-name-${it.id}`}
+                        className="text-[11px] font-bold text-slate-900 line-clamp-2 leading-snug"
+                      >
+                        {it.name}
+                      </p>
+                      <div className="space-y-0.5 min-w-0">
+                        <p
+                          data-testid={`hot-item-price-${it.id}`}
+                          className="text-xs font-extrabold text-[#D81B60] truncate"
+                        >
+                          {formatPriceShort(it)}
+                        </p>
+                        <p
+                          data-testid={`hot-item-views-${it.id}`}
+                          className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 tabular-nums"
+                        >
+                          <Eye className="w-3 h-3 shrink-0" />
+                          <span>瀏覽 {Number(it.viewCount ?? 0).toLocaleString()}</span>
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* 搜尋列 + 價錢排序 */}
         <section ref={showcaseSectionRef} className="space-y-3 scroll-mt-16">

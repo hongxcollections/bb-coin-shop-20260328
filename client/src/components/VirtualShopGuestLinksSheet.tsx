@@ -292,6 +292,7 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
 
       {/* Sheet 主體 — relative z-10，無 paddingLeft/Right */}
       <div
+        data-testid="virtual-shop-guest-links-sheet"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
         style={{
           maxHeight: "86vh",
@@ -482,8 +483,31 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
                   </span>
                 </div>
 
-                <div className="px-2.5 py-2 rounded-lg bg-white border border-emerald-200/80 text-[11px] font-mono text-slate-800 break-all select-all">
-                  {buildGuestLinkUrl(justCreated.token)}
+                <div className="flex items-start gap-2">
+                  <div
+                    data-testid="guest-link-just-created-url"
+                    className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-white border border-emerald-200/80 text-[11px] font-mono text-slate-800 break-all select-all leading-relaxed"
+                  >
+                    {buildGuestLinkUrl(justCreated.token)}
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="guest-link-just-created-copy"
+                    onClick={() => void handleCopy(justCreated.token, justCreated.id)}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                  >
+                    {copiedId === justCreated.id ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>已複製</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>複製</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
                 <p className="text-[11px] text-emerald-900/90 leading-relaxed">
@@ -495,27 +519,10 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
                 <div className="flex gap-2 pt-0.5">
                   <button
                     type="button"
-                    onClick={() => void handleCopy(justCreated.token, justCreated.id)}
-                    className="flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    {copiedId === justCreated.id ? (
-                      <>
-                        <Check className="w-3.5 h-3.5" />
-                        已複製連結
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        複製連結
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
                     onClick={() =>
                       void handleShare(justCreated.token, justCreated.durationHours, justCreated.id)
                     }
-                    className="flex-1 py-2 rounded-xl text-xs font-bold bg-[#191D38] hover:bg-slate-800 text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-2 rounded-xl text-xs font-bold bg-[#191D38] hover:bg-slate-800 text-white flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <Share2 className="w-3.5 h-3.5" />
                     分享連結
@@ -555,9 +562,11 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
               <div className="space-y-2">
                 {activeLinks.map((link) => {
                   const isPending = link.status === "pending";
+                  const fullUrl = buildGuestLinkUrl(link.token);
                   return (
                     <div
                       key={link.id}
+                      data-testid={`guest-link-active-${link.id}`}
                       className="rounded-xl bg-white border border-slate-200 p-3 space-y-2 shadow-xs"
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -594,6 +603,34 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
                         </button>
                       </div>
 
+                      {/* 完整訪客連結文字（可見、可選取、break-all 換行）＋ 複製按鈕 */}
+                      <div className="flex items-start gap-2">
+                        <div
+                          data-testid={`guest-link-url-${link.id}`}
+                          className="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-800 break-all select-all leading-relaxed"
+                        >
+                          {fullUrl}
+                        </div>
+                        <button
+                          type="button"
+                          data-testid={`guest-link-copy-${link.id}`}
+                          onClick={() => void handleCopy(link.token, link.id)}
+                          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-lg text-[11px] font-bold bg-[#191D38] hover:bg-slate-800 text-white cursor-pointer"
+                        >
+                          {copiedId === link.id ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-400" />
+                              <span>已複製</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5" />
+                              <span>複製</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
                       <div className="text-[11px] text-slate-500 space-y-0.5">
                         {isPending ? (
                           <p>
@@ -615,25 +652,8 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
                       <div className="flex items-center gap-1.5 pt-0.5">
                         <button
                           type="button"
-                          onClick={() => void handleCopy(link.token, link.id)}
-                          className="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          {copiedId === link.id ? (
-                            <>
-                              <Check className="w-3 h-3 text-emerald-600" />
-                              已複製
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3 h-3" />
-                              複製連結
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => void handleShare(link.token, link.durationHours, link.id)}
-                          className="flex-1 py-1.5 rounded-lg text-[11px] font-bold bg-pink-50 hover:bg-pink-100 text-[#D81B60] flex items-center justify-center gap-1 cursor-pointer"
+                          className="w-full py-1.5 rounded-lg text-[11px] font-bold bg-pink-50 hover:bg-pink-100 text-[#D81B60] flex items-center justify-center gap-1 cursor-pointer"
                         >
                           <Share2 className="w-3 h-3" />
                           分享
@@ -651,7 +671,9 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
                 {inactiveLinks.map((link) => (
                   <div
                     key={link.id}
-                    className="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-slate-500"
+                    data-testid={`guest-link-inactive-${link.id}`}
+                    data-status={link.status}
+                    className="rounded-xl bg-slate-50 border border-slate-200/70 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-slate-500 opacity-85"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
@@ -662,7 +684,7 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
                               : "bg-slate-200 text-slate-600"
                           }`}
                         >
-                          {link.status === "revoked" ? "已撤銷" : "已過期"}
+                          {link.status === "revoked" ? "已撤銷（不可使用）" : "已過期（不可使用）"}
                         </span>
                         <span className="font-semibold text-slate-700">
                           {formatDurationLabel(link.durationHours)}

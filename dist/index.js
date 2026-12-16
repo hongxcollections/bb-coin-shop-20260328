@@ -13923,27 +13923,47 @@ async function getVirtualShopFullData(params) {
   const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
   const itemIds = itemRows.map((it) => Number(it.id));
   const photoMap = /* @__PURE__ */ new Map();
-  if (!lightweight && itemIds.length > 0) {
+  const thumbnailMap = /* @__PURE__ */ new Map();
+  if (itemIds.length > 0) {
     const placeholders = itemIds.map(() => "?").join(",");
-    const [photoRowsRaw] = await pool.execute(
-      `SELECT id, itemId, photoUrl, photoType, caption, sortOrder
-       FROM virtual_shop_item_photos
-       WHERE itemId IN (${placeholders})
-       ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
-      itemIds
-    );
-    const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
-    for (const p of photoRows) {
-      const iid = Number(p.itemId);
-      if (!photoMap.has(iid)) photoMap.set(iid, []);
-      photoMap.get(iid).push({
-        id: Number(p.id),
-        itemId: iid,
-        photoUrl: toVirtualShopCdnUrl(String(p.photoUrl)),
-        photoType: p.photoType === "merged" ? "merged" : "closeup",
-        caption: p.caption ? String(p.caption) : null,
-        sortOrder: Number(p.sortOrder ?? 0)
-      });
+    if (!lightweight) {
+      const [photoRowsRaw] = await pool.execute(
+        `SELECT id, itemId, photoUrl, photoType, caption, sortOrder
+         FROM virtual_shop_item_photos
+         WHERE itemId IN (${placeholders})
+         ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
+        itemIds
+      );
+      const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+      for (const p of photoRows) {
+        const iid = Number(p.itemId);
+        const cdnUrl = toVirtualShopCdnUrl(String(p.photoUrl));
+        if (!thumbnailMap.has(iid)) thumbnailMap.set(iid, cdnUrl);
+        if (!photoMap.has(iid)) photoMap.set(iid, []);
+        photoMap.get(iid).push({
+          id: Number(p.id),
+          itemId: iid,
+          photoUrl: cdnUrl,
+          photoType: p.photoType === "merged" ? "merged" : "closeup",
+          caption: p.caption ? String(p.caption) : null,
+          sortOrder: Number(p.sortOrder ?? 0)
+        });
+      }
+    } else {
+      const [thumbRowsRaw] = await pool.execute(
+        `SELECT itemId, photoUrl
+         FROM virtual_shop_item_photos
+         WHERE itemId IN (${placeholders})
+         ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
+        itemIds
+      );
+      const thumbRows = (Array.isArray(thumbRowsRaw[0]) ? thumbRowsRaw[0] : thumbRowsRaw) || [];
+      for (const p of thumbRows) {
+        const iid = Number(p.itemId);
+        if (!thumbnailMap.has(iid) && p.photoUrl) {
+          thumbnailMap.set(iid, toVirtualShopCdnUrl(String(p.photoUrl)));
+        }
+      }
     }
   }
   const itemsByCase = /* @__PURE__ */ new Map();
@@ -13976,6 +13996,7 @@ async function getVirtualShopFullData(params) {
       infoText: !lightweight && r.infoText ? String(r.infoText) : null,
       sortOrder: Number(r.sortOrder ?? 0),
       viewCount: Number(r.viewCount ?? 0),
+      thumbnailUrl: thumbnailMap.get(iid) ?? null,
       photos: photoMap.get(iid) ?? []
     };
     if (cid === null) {
@@ -15163,7 +15184,7 @@ function mapGuestLinkRow(r, nowEpochSec) {
   return {
     id: Number(r.id),
     shopId: Number(r.shopId),
-    token: String(r.token),
+    token: status === "revoked" || status === "expired" ? "" : String(r.token),
     durationHours,
     label: r.label ? String(r.label) : null,
     createdByUserId: Number(r.createdByUserId),
