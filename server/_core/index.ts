@@ -2416,11 +2416,33 @@ Output ONLY the JSON, nothing else.`;
         { loc: `${base}/guides`,            changefreq: 'weekly',  priority: '0.9', lastmod: now },
         { loc: `${base}/auctions`,          changefreq: 'hourly',  priority: '0.9', lastmod: now },
         { loc: `${base}/merchants`,         changefreq: 'daily',   priority: '0.7', lastmod: now },
+        { loc: `${base}/about`,             changefreq: 'monthly', priority: '0.6', lastmod: now },
         { loc: `${base}/plans`,             changefreq: 'monthly', priority: '0.5', lastmod: now },
         { loc: `${base}/collection-square`, changefreq: 'daily',   priority: '0.7', lastmod: now },
         { loc: `${base}/daily-challenge`,   changefreq: 'daily',   priority: '0.5', lastmod: now },
         { loc: `${base}/cardzx/market`,     changefreq: 'hourly',  priority: '0.8', lastmod: now },
       ];
+
+      // Approved public merchant store pages (strictly public /merchants/:userId, never /virtual-store or /v/)
+      let merchantStoreEntries: string[] = [];
+      try {
+        const merchantRows = await db!.execute(
+          `SELECT userId, updatedAt, createdAt FROM merchants
+           WHERE status = 'approved'
+           ORDER BY updatedAt DESC LIMIT 500`
+        ) as [Array<{ userId: number; updatedAt: Date | null; createdAt: Date | null }>, unknown];
+        const approvedMerchants = (Array.isArray(merchantRows[0]) ? merchantRows[0] : merchantRows) as Array<{ userId: number; updatedAt: Date | null; createdAt: Date | null }>;
+        merchantStoreEntries = approvedMerchants
+          .filter((m) => Number(m.userId) > 0)
+          .map((m) => {
+            const lastmod = m.updatedAt
+              ? new Date(m.updatedAt).toISOString().split('T')[0]
+              : (m.createdAt ? new Date(m.createdAt).toISOString().split('T')[0] : now);
+            return `  <url>\n    <loc>${base}/merchants/${m.userId}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`;
+          });
+      } catch (e) {
+        console.error('[Sitemap] merchant list failed:', e);
+      }
 
       let articleRows: Array<{ slug: string; updatedAt: Date | null; publishedAt: Date | null; createdAt: Date | null }> = [];
       try {
@@ -2462,7 +2484,7 @@ Output ONLY the JSON, nothing else.`;
         return toEntry(`${base}/guides/${encodeURIComponent(article.slug)}`, lastmod, 'monthly', '0.8');
       });
 
-      const allEntries = [...staticEntries, ...articleEntries, ...auctionEntries, ...productEntries, ...collectionEntries];
+      const allEntries = [...staticEntries, ...merchantStoreEntries, ...articleEntries, ...auctionEntries, ...productEntries, ...collectionEntries];
       const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${allEntries.join('\n')}\n</urlset>`;
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=3600');

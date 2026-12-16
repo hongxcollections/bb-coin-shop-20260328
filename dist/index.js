@@ -34069,54 +34069,158 @@ function formatEndTime(endTime) {
   }
   return `${year}\u5E74${month}\u6708${day}\u65E5 (${weekday}) ${period}${displayHour}:${minutes}`;
 }
-function injectStaticPageMeta(html, reqPath, base) {
+var CANONICAL_PROD_ORIGIN = "https://hongxcollections.com";
+function isNonProductionHost(host) {
+  const cleanHost = String(host || "").trim().toLowerCase();
+  if (!cleanHost) return false;
+  return !/^(?:www\.)?hongxcollections\.com(?::\d+)?$/.test(cleanHost);
+}
+function injectStaticPageMeta(html, reqPath, _base) {
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const prodBase = CANONICAL_PROD_ORIGIN;
+  const defaultOgImage = `${prodBase}/og-default.jpg`;
   const pages = {
     "/": {
-      title: "hongxcollections.com | \u9322\u5E63 \xB7 \u7AF6\u6295 \xB7 \u5373\u6642\u6210\u4EA4",
-      description: "\u9999\u6E2F\u6700\u5177\u898F\u6A21\u7684\u9322\u5E63\u7DB2\u4E0A\u62CD\u8CE3\u5E73\u53F0\uFF0C\u8CB7\u8CE3\u53E4\u5E63\u3001\u7D00\u5FF5\u5E63\u3001\u8A55\u7D1A\u5E63\uFF0C\u514D\u8CBB\u767B\u8A18\u7ACB\u5373\u51FA\u50F9\u3002",
-      canonical: base
+      title: "hongxcollections.com | \u9999\u6E2F\u9322\u5E63\u62CD\u8CE3 \xB7 \u7D00\u5FF5\u9214 \xB7 \u8A55\u7D1A\u5E63\u5373\u6642\u6210\u4EA4",
+      description: "\u9999\u6E2F\u5C08\u696D\u9322\u5E63\u7DB2\u4E0A\u62CD\u8CE3\u53CA\u5546\u6236\u76F4\u92B7\u5E73\u53F0\uFF0C\u532F\u805A\u53E4\u5E63\u3001\u9999\u6E2F\u9322\u5E63\u3001\u7D00\u5FF5\u9214\u3001PCGS\uFF0FNGC \u8A55\u7D1A\u5E63\u53CA TCG \u5361\u724C\uFF0C\u514D\u8CBB\u767B\u8A18\u7ACB\u5373\u7AF6\u6295\u3002",
+      canonical: `${prodBase}/`
     },
     "/auctions": {
-      title: "\u9322\u5E63\u62CD\u8CE3\uFF5C\u6240\u6709\u62CD\u54C1 \u2014 hongxcollections",
-      description: "\u700F\u89BD\u9999\u6E2F\u6700\u9F4A\u5168\u7684\u9322\u5E63\u62CD\u8CE3\u5217\u8868\uFF0C\u5305\u62EC\u53E4\u5E63\u3001\u8A55\u7D1A\u5E63\u3001\u7D00\u5FF5\u5E63\u3001\u820A\u7D19\u5E63\u7B49\uFF0C\u514D\u8CBB\u767B\u8A18\u5373\u53EF\u51FA\u50F9\u7AF6\u6295\u3002",
-      canonical: `${base}/auctions`
+      title: "\u9999\u6E2F\u9322\u5E63\u62CD\u8CE3\uFF5C\u6240\u6709\u62CD\u54C1 \u2014 hongxcollections",
+      description: "\u700F\u89BD\u9999\u6E2F\u6700\u9F4A\u5168\u7684\u9322\u5E63\u62CD\u8CE3\u5217\u8868\uFF0C\u6DB5\u84CB\u53E4\u5E63\u3001PCGS\uFF0FNGC \u8A55\u7D1A\u5E63\u3001\u7D00\u5FF5\u5E63\u3001\u7D00\u5FF5\u9214\u8207\u4E2D\u6E2F\u6FB3\u820A\u7D19\u5E63\uFF0C\u514D\u8CBB\u767B\u8A18\u5373\u53EF\u51FA\u50F9\u7AF6\u6295\u3002",
+      canonical: `${prodBase}/auctions`,
+      crumbName: "\u9322\u5E63\u62CD\u8CE3"
     },
     "/merchants": {
-      title: "\u9322\u5E63\u5546\u6236\u5E02\u96C6 \u2014 hongxcollections",
-      description: "\u9999\u6E2F\u9322\u5E63\u5546\u6236\u4E00\u89BD\uFF0C\u9078\u8CFC\u53E4\u5E63\u3001\u7D00\u5FF5\u5E63\u3001\u8A55\u7D1A\u5E63\u53CA\u5404\u985E\u6536\u85CF\u54C1\uFF0C\u5B89\u5168\u53EF\u9760\uFF0C\u76F4\u63A5\u8207\u5546\u6236\u4EA4\u6613\u3002",
-      canonical: `${base}/merchants`
+      title: "\u9999\u6E2F\u9322\u5E63\u5546\u6236\u5E02\u96C6 \u2014 hongxcollections",
+      description: "\u9999\u6E2F\u8A8D\u8B49\u9322\u5E63\u5546\u6236\u4E00\u89BD\uFF0C\u9078\u8CFC\u53E4\u5E63\u3001\u7D00\u5FF5\u5E63\u3001\u7D00\u5FF5\u9214\u3001\u8A55\u7D1A\u5E63\u53CA\u5404\u985E\u6536\u85CF\u54C1\uFF0C\u76F4\u63A5\u8207\u5546\u6236\u5B89\u5168\u4EA4\u6613\u3002",
+      canonical: `${prodBase}/merchants`,
+      crumbName: "\u9322\u5E63\u5546\u6236"
     },
     "/guides": {
       title: "\u9999\u6E2F\u9322\u5E63\u6536\u85CF\u77E5\u8B58\u5EAB \u2014 hongxcollections",
-      description: "\u7531\u9999\u6E2F\u9322\u5E63\u7814\u7A76\u7DE8\u8F2F\u90E8\u6574\u7406\u7684\u539F\u5275\u6536\u85CF\u6307\u5357\uFF0C\u6DB5\u84CB\u9322\u5E63\u8FA8\u507D\u3001PCGS \u8207 NGC \u8A55\u7D1A\u3001\u4FDD\u5B58\u9632\u6F6E\u3001\u9999\u6E2F\u786C\u5E63\u53CA\u62CD\u8CE3\u51FA\u50F9\u5BE6\u52D9\u3002",
-      canonical: `${base}/guides`
+      description: "\u7531\u9999\u6E2F\u9322\u5E63\u7814\u7A76\u7DE8\u8F2F\u90E8\u6574\u7406\u7684\u539F\u5275\u6536\u85CF\u6307\u5357\uFF0C\u6DB5\u84CB\u9322\u5E63\u8FA8\u507D\u3001PCGS \u8207 NGC \u8A55\u7D1A\u3001\u4FDD\u5B58\u9632\u6F6E\u3001\u9999\u6E2F\u786C\u5E63\u3001\u7D00\u5FF5\u9214\u53CA\u62CD\u8CE3\u51FA\u50F9\u5BE6\u52D9\u3002",
+      canonical: `${prodBase}/guides`,
+      crumbName: "\u9322\u5E63\u77E5\u8B58\u5EAB"
     },
     "/plans": {
       title: "\u6703\u54E1\u53CA\u5546\u6236\u65B9\u6848 \u2014 hongxcollections",
-      description: "\u4E86\u89E3 hongxcollections \u5404\u7D1A\u6703\u54E1\u53CA\u5546\u6236\u8A02\u95B1\u65B9\u6848\uFF0C\u4EAB\u53D7\u66F4\u591A\u7AF6\u6295\u512A\u60E0\u3001\u512A\u5148\u9810\u89BD\u53CA\u5546\u6236\u520A\u767B\u529F\u80FD\u3002",
-      canonical: `${base}/plans`
+      description: "\u4E86\u89E3 hongxcollections \u5404\u7D1A\u6703\u54E1\u53CA\u5546\u6236\u8A02\u95B1\u65B9\u6848\uFF0C\u4EAB\u53D7\u66F4\u591A\u9322\u5E63\u7AF6\u6295\u512A\u60E0\u3001\u512A\u5148\u9810\u89BD\u53CA\u5546\u6236\u520A\u767B\u529F\u80FD\u3002",
+      canonical: `${prodBase}/plans`,
+      crumbName: "\u6703\u54E1\u53CA\u5546\u6236\u65B9\u6848"
+    },
+    "/about": {
+      title: "\u95DC\u65BC\u6211\u5011\uFF5C\u9999\u6E2F\u9322\u5E63\u62CD\u8CE3\u5E73\u53F0 \u2014 hongxcollections",
+      description: "\u8A8D\u8B58 hongxcollections\uFF08\u5927BB\u9322\u5E63\u5E97\u5354\u529B\u6253\u9020\uFF09\u9999\u6E2F\u9322\u5E63\u62CD\u8CE3\u8207\u85CF\u5BB6\u793E\u7FA4\u5E73\u53F0\uFF0C\u5C08\u6CE8\u53E4\u5E63\u3001\u7D00\u5FF5\u9214\u3001\u8A55\u7D1A\u5E63\u900F\u660E\u5B89\u5168\u4EA4\u6613\u3002",
+      canonical: `${prodBase}/about`,
+      crumbName: "\u95DC\u65BC\u6211\u5011"
+    },
+    "/collection-square": {
+      title: "\u85CF\u5BB6\u5929\u5730\uFF5C\u9999\u6E2F\u9322\u5E63\u6536\u85CF\u793E\u7FA4 \u2014 hongxcollections",
+      description: "\u9999\u6E2F\u9322\u5E63\u8207\u7D19\u9214\u85CF\u5BB6\u4EA4\u6D41\u5EE3\u5834\uFF0C\u5206\u4EAB\u53E4\u5E63\u958B\u7BB1\u3001\u7D00\u5FF5\u9214\u8A55\u7D1A\u5FC3\u5F97\u3001\u73CD\u7A00\u85CF\u54C1\u9451\u8CDE\u8207\u6536\u85CF\u6545\u4E8B\u3002",
+      canonical: `${prodBase}/collection-square`,
+      crumbName: "\u85CF\u5BB6\u5929\u5730"
+    },
+    "/daily-challenge": {
+      title: "\u6BCF\u65E5\u9322\u5E63\u77E5\u8B58\u6311\u6230 \u2014 hongxcollections",
+      description: "\u6BCF\u65E5\u53C3\u8207\u9999\u6E2F\u9322\u5E63\u8207\u53E4\u5E63\u8DA3\u5473\u554F\u7B54\u6311\u6230\uFF0C\u7D2F\u7A4D\u6703\u54E1\u7A4D\u5206\u4E26\u8A8D\u8B58\u5404\u985E\u7D00\u5FF5\u9214\u8207\u8A55\u7D1A\u5E63\u77E5\u8B58\u3002",
+      canonical: `${prodBase}/daily-challenge`,
+      crumbName: "\u6BCF\u65E5\u6311\u6230"
+    },
+    "/group-auctions": {
+      title: "\u5546\u6236\u5C08\u5834\u62CD\u8CE3 \u2014 hongxcollections",
+      description: "\u700F\u89BD\u5404\u5927\u9999\u6E2F\u9322\u5E63\u5546\u6236\u8209\u8FA6\u7684\u5C08\u5834\u62CD\u8CE3\u6703\uFF0C\u96C6\u4E2D\u7AF6\u6295\u7CBE\u9078\u8A55\u7D1A\u5E63\u3001\u53E4\u5E63\u53CA\u7D00\u5FF5\u9214\u3002",
+      canonical: `${prodBase}/group-auctions`,
+      crumbName: "\u5C08\u5834\u62CD\u8CE3"
     },
     "/cardzx": {
       title: "CardZx AI \u5361\u7247\u9451\u5B9A \u2014 hongxcollections",
-      description: "\u4E0A\u50B3\u5361\u7247\u7167\u7247\uFF0CAI \u5373\u6642\u8B58\u5225\u54C1\u540D\u3001\u5957\u88DD\u3001\u7A00\u6709\u5EA6\u53CA\u5E02\u5834\u4F30\u503C\uFF0C\u652F\u63F4 Pok\xE9mon\u3001One Piece\u3001MTG \u7B49\u4E3B\u6D41 TCG\u3002",
-      canonical: `${base}/cardzx`
+      description: "\u4E0A\u50B3\u5361\u7247\u7167\u7247\uFF0CAI \u5373\u6642\u8B58\u5225\u54C1\u540D\u3001\u5957\u88DD\u3001\u7A00\u6709\u5EA6\u53CA\u5E02\u5834\u4F30\u503C\uFF0C\u652F\u63F4 Pok\xE9mon\u3001\u9F8D\u73E0\u3001One Piece\u3001MTG \u7B49\u4E3B\u6D41 TCG\u3002",
+      canonical: `${prodBase}/cardzx`,
+      crumbName: "CardZx AI \u9451\u5B9A"
+    },
+    "/cardzx/market": {
+      title: "CardZx \u5361\u724C\u4EA4\u6613\u5E02\u96C6 \u2014 hongxcollections",
+      description: "\u9999\u6E2F TCG \u5361\u724C\u8CB7\u8CE3\u5E02\u96C6\uFF0C\u700F\u89BD Pok\xE9mon\u3001\u9F8D\u73E0\u3001One Piece \u7B49\u71B1\u9580\u5361\u724C\u73FE\u8CA8\u8207\u6C42\u8CFC\u8CC7\u8A0A\u3002",
+      canonical: `${prodBase}/cardzx/market`,
+      crumbName: "\u5361\u724C\u5E02\u96C6"
     },
     "/cardzx/collection": {
       title: "\u6211\u7684 CardZx \u5361\u518A \u2014 hongxcollections",
       description: "CardZx AI \u5361\u7247\u9451\u5B9A\u5361\u518A\uFF0C\u8A18\u9304\u4F60\u7684 TCG \u6536\u85CF\u54C1\u540D\u3001\u7A00\u6709\u5EA6\u53CA\u4F30\u503C\u7E3D\u89BD\u3002",
-      canonical: `${base}/cardzx/collection`
+      canonical: `${prodBase}/cardzx/collection`
+    },
+    "/privacy": {
+      title: "\u96B1\u79C1\u653F\u7B56 \u2014 hongxcollections",
+      description: "\u67E5\u95B1 hongxcollections \u9999\u6E2F\u9322\u5E63\u62CD\u8CE3\u5E73\u53F0\u7684\u500B\u4EBA\u8CC7\u6599\u6536\u96C6\u3001\u4F7F\u7528\u53CA\u79C1\u96B1\u4FDD\u8B77\u653F\u7B56\u3002",
+      canonical: `${prodBase}/privacy`,
+      crumbName: "\u96B1\u79C1\u653F\u7B56"
+    },
+    "/terms": {
+      title: "\u670D\u52D9\u689D\u6B3E \u2014 hongxcollections",
+      description: "\u67E5\u95B1 hongxcollections \u9999\u6E2F\u9322\u5E63\u62CD\u8CE3\u5E73\u53F0\u7684\u6703\u54E1\u7AF6\u6295\u898F\u5247\u3001\u5546\u6236\u4EA4\u6613\u898F\u7BC4\u53CA\u670D\u52D9\u689D\u6B3E\u3002",
+      canonical: `${prodBase}/terms`,
+      crumbName: "\u670D\u52D9\u689D\u6B3E"
     }
   };
   let page = pages[reqPath];
   if (!page && /^\/merchants\/\d+\/?$/.test(reqPath)) {
+    const normalized = reqPath.replace(/\/$/, "");
     page = {
-      title: "hongxcollections\uFF5C\u9322\u5E63 \xB7 \u7AF6\u6295 \xB7 \u5373\u6642\u6210\u4EA4",
-      description: "\u9999\u6E2F\u9322\u5E63\u5546\u6236\u5E97\u92EA \u2014 \u53E4\u5E63\u3001\u7D00\u5FF5\u5E63\u3001\u8A55\u7D1A\u5E63\u3001\u820A\u7D19\u5E63\uFF0C\u5373\u6642\u7AF6\u6295\uFF0C\u5B89\u5168\u4EA4\u6536\u3002",
-      canonical: `${base}${reqPath.replace(/\/$/, "")}`
+      title: "\u9999\u6E2F\u9322\u5E63\u5546\u6236\u5E97\u92EA\uFF5Chongxcollections",
+      description: "\u9999\u6E2F\u9322\u5E63\u5546\u6236\u5C08\u9801 \u2014 \u9078\u8CFC\u53E4\u5E63\u3001\u7D00\u5FF5\u5E63\u3001\u7D00\u5FF5\u9214\u3001\u8A55\u7D1A\u5E63\u53CA\u820A\u7D19\u5E63\uFF0C\u5373\u6642\u7AF6\u6295\uFF0C\u5B89\u5FC3\u4EA4\u6536\u3002",
+      canonical: `${prodBase}${normalized}`,
+      crumbName: "\u5546\u6236\u5E97\u92EA"
     };
   }
   if (!page) return null;
+  const jsonLdScripts = [];
+  if (reqPath === "/") {
+    const orgJsonLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "hongxcollections",
+      "alternateName": ["Hong X Collections", "hongxcollections.com", "\u5927BB\u9322\u5E63\u5E97"],
+      "url": prodBase,
+      "logo": defaultOgImage,
+      "description": page.description,
+      "areaServed": "HK",
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "customer service",
+        "availableLanguage": ["zh-HK", "zh-TW"]
+      }
+    });
+    const websiteJsonLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "hongxcollections",
+      "url": prodBase,
+      "inLanguage": "zh-HK",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": {
+          "@type": "EntryPoint",
+          "urlTemplate": `${prodBase}/auctions?q={search_term_string}`
+        },
+        "query-input": "required name=search_term_string"
+      }
+    });
+    jsonLdScripts.push(
+      `<script type="application/ld+json">${orgJsonLd}</script>`,
+      `<script type="application/ld+json">${websiteJsonLd}</script>`
+    );
+  } else if (page.crumbName) {
+    const breadcrumbJsonLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "\u9996\u9801", "item": `${prodBase}/` },
+        { "@type": "ListItem", "position": 2, "name": page.crumbName, "item": page.canonical }
+      ]
+    });
+    jsonLdScripts.push(`<script type="application/ld+json">${breadcrumbJsonLd}</script>`);
+  }
   const metaTags = [
     `<title>${esc(page.title)}</title>`,
     `<meta name="description" content="${esc(page.description)}" />`,
@@ -34126,7 +34230,13 @@ function injectStaticPageMeta(html, reqPath, base) {
     `<meta property="og:url" content="${esc(page.canonical)}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="hongxcollections" />`,
-    `<meta property="og:locale" content="zh_HK" />`
+    `<meta property="og:image" content="${esc(defaultOgImage)}" />`,
+    `<meta property="og:locale" content="zh_HK" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${esc(page.title)}" />`,
+    `<meta name="twitter:description" content="${esc(page.description)}" />`,
+    `<meta name="twitter:image" content="${esc(defaultOgImage)}" />`,
+    ...jsonLdScripts
   ].join("\n    ");
   let result = html.replace(/<title>[^<]*<\/title>/gi, "").replace(/<meta\s+(?:property|name)="(?:og:|twitter:)[^"]*"[^>]*\/?>/gi, "").replace(/<meta\s+(?:name|property)="description"[^>]*\/?>/gi, "").replace(/<link\s+rel="canonical"[^>]*\/?>/gi, "").replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
   const viewportRe = /(<meta\s+name="viewport"[^>]*\/?>)/i;
@@ -34202,7 +34312,8 @@ async function injectGuideArticleMeta(html, reqPath, protocol, host) {
     return null;
   }
 }
-function applyIndexingPolicy(html, reqPath) {
+function shouldNoIndexRequest(reqPath, host) {
+  if (host && isNonProductionHost(host)) return true;
   const noIndexPatterns = [
     /^\/admin(?:\/|$)/,
     /^\/login\/?$/,
@@ -34216,9 +34327,14 @@ function applyIndexingPolicy(html, reqPath) {
     /^\/collection-square\/new\/?$/,
     /^\/cardzx\/collection\/?$/,
     /^\/cardzx\/market\/(?:my|sell|wtb)\/?$/,
-    /^\/group\/\d+\/(?:edit|flyer)\/?$/
+    /^\/group\/\d+\/(?:edit|flyer)\/?$/,
+    /^\/virtual-store(?:\/|$)/,
+    /^\/v(?:\/|$)/
   ];
-  if (!noIndexPatterns.some((pattern) => pattern.test(reqPath))) return html;
+  return noIndexPatterns.some((pattern) => pattern.test(reqPath));
+}
+function applyIndexingPolicy(html, reqPath, host) {
+  if (!shouldNoIndexRequest(reqPath, host)) return html;
   const robotsTag = `<meta name="robots" content="noindex, nofollow, noarchive" />`;
   const cleaned = html.replace(/<meta\s+(?:name|property)="robots"[^>]*\/?>/gi, "");
   const viewportRe = /(<meta\s+name="viewport"[^>]*\/?>)/i;
@@ -35135,7 +35251,10 @@ async function setupVite(app, server) {
       const base = `${protocol}://${host}`;
       const _cleanPath = req.originalUrl.split("?")[0].replace(/\/+$/, "") || "/";
       const ogHtml = await injectOgMeta(template, _cleanPath, protocol, host) ?? await injectProductOgMeta(template, _cleanPath, protocol, host) ?? await injectCollectionPostOgMeta(template, _cleanPath, protocol, host) ?? await injectGuideArticleMeta(template, _cleanPath, protocol, host) ?? await injectCardZzzzOgMeta(template, _cleanPath, protocol, host) ?? await injectGroupAuctionItemOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectGalleryOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectVirtualStoreOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectPublicItemLinkOgMeta(template, _cleanPath, protocol, host) ?? await injectCardMarketListingOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectCardMarketWTBOgMeta(template, _cleanPath, req.query, protocol, host) ?? injectCardMarketBrowseOgMeta(template, _cleanPath, req.query, protocol, host) ?? injectStaticPageMeta(template, _cleanPath, base);
-      const indexedHtml = applyIndexingPolicy(ogHtml ?? template, _cleanPath);
+      const indexedHtml = applyIndexingPolicy(ogHtml ?? template, _cleanPath, host);
+      if (shouldNoIndexRequest(_cleanPath, host)) {
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+      }
       if (ogHtml || indexedHtml !== template) {
         const ua = req.headers["user-agent"] ?? "";
         const isBot = /facebookexternalhit|Twitterbot|LinkedInBot|WhatsApp|Discordbot|TelegramBot|Slackbot|ia_archiver|msnbot|googlebot|bingbot/i.test(ua);
@@ -35273,7 +35392,10 @@ function serveStatic(app) {
     const cleanPath = req.path.split("?")[0].replace(/\/+$/, "") || "/";
     let html = await fs4.promises.readFile(indexPath, "utf-8");
     const ogHtml = await injectOgMeta(html, cleanPath, protocol, host) ?? await injectProductOgMeta(html, cleanPath, protocol, host) ?? await injectCollectionPostOgMeta(html, cleanPath, protocol, host) ?? await injectGuideArticleMeta(html, cleanPath, protocol, host) ?? await injectCardZzzzOgMeta(html, cleanPath, protocol, host) ?? await injectGroupAuctionItemOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectGalleryOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectVirtualStoreOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectPublicItemLinkOgMeta(html, cleanPath, protocol, host) ?? await injectCardMarketListingOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectCardMarketWTBOgMeta(html, cleanPath, req.query, protocol, host) ?? injectCardMarketBrowseOgMeta(html, cleanPath, req.query, protocol, host) ?? injectStaticPageMeta(html, cleanPath, base);
-    const indexedHtml = applyIndexingPolicy(ogHtml ?? html, cleanPath);
+    const indexedHtml = applyIndexingPolicy(ogHtml ?? html, cleanPath, host);
+    if (shouldNoIndexRequest(cleanPath, host)) {
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    }
     if (ogHtml || indexedHtml !== html) {
       res.status(200).set({ "Content-Type": "text/html", ...noCacheHeaders }).end(indexedHtml);
       return;
@@ -37574,11 +37696,32 @@ Output ONLY the JSON, nothing else.`;
         { loc: `${base}/guides`, changefreq: "weekly", priority: "0.9", lastmod: now },
         { loc: `${base}/auctions`, changefreq: "hourly", priority: "0.9", lastmod: now },
         { loc: `${base}/merchants`, changefreq: "daily", priority: "0.7", lastmod: now },
+        { loc: `${base}/about`, changefreq: "monthly", priority: "0.6", lastmod: now },
         { loc: `${base}/plans`, changefreq: "monthly", priority: "0.5", lastmod: now },
         { loc: `${base}/collection-square`, changefreq: "daily", priority: "0.7", lastmod: now },
         { loc: `${base}/daily-challenge`, changefreq: "daily", priority: "0.5", lastmod: now },
         { loc: `${base}/cardzx/market`, changefreq: "hourly", priority: "0.8", lastmod: now }
       ];
+      let merchantStoreEntries = [];
+      try {
+        const merchantRows = await db.execute(
+          `SELECT userId, updatedAt, createdAt FROM merchants
+           WHERE status = 'approved'
+           ORDER BY updatedAt DESC LIMIT 500`
+        );
+        const approvedMerchants = Array.isArray(merchantRows[0]) ? merchantRows[0] : merchantRows;
+        merchantStoreEntries = approvedMerchants.filter((m) => Number(m.userId) > 0).map((m) => {
+          const lastmod = m.updatedAt ? new Date(m.updatedAt).toISOString().split("T")[0] : m.createdAt ? new Date(m.createdAt).toISOString().split("T")[0] : now;
+          return `  <url>
+    <loc>${base}/merchants/${m.userId}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>`;
+        });
+      } catch (e) {
+        console.error("[Sitemap] merchant list failed:", e);
+      }
       let articleRows = [];
       try {
         const { getPublishedArticles: getPublishedArticles2 } = await Promise.resolve().then(() => (init_db(), db_exports));
@@ -37610,7 +37753,7 @@ Output ONLY the JSON, nothing else.`;
         const lastmod = lastmodSource ? new Date(lastmodSource).toISOString().split("T")[0] : now;
         return toEntry(`${base}/guides/${encodeURIComponent(article.slug)}`, lastmod, "monthly", "0.8");
       });
-      const allEntries = [...staticEntries, ...articleEntries, ...auctionEntries, ...productEntries, ...collectionEntries];
+      const allEntries = [...staticEntries, ...merchantStoreEntries, ...articleEntries, ...auctionEntries, ...productEntries, ...collectionEntries];
       const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${allEntries.join("\n")}

@@ -74,61 +74,168 @@ function formatEndTime(endTime: Date): string {
  * - og:url is included (required by Facebook for proper link preview)
  * - og:image includes width/height hints for high-quality rendering
  */
+const CANONICAL_PROD_ORIGIN = "https://hongxcollections.com";
+
+function isNonProductionHost(host: string): boolean {
+  const cleanHost = String(host || "").trim().toLowerCase();
+  if (!cleanHost) return false;
+  return !/^(?:www\.)?hongxcollections\.com(?::\d+)?$/.test(cleanHost);
+}
+
 /**
- * Inject page-specific meta tags for static pages (auctions list, merchants, plans).
+ * Inject page-specific meta tags for static pages (home, auctions list, merchants, guides, plans, about, etc.).
  * Returns modified HTML or null if not a known static page.
  */
-function injectStaticPageMeta(html: string, reqPath: string, base: string): string | null {
+function injectStaticPageMeta(html: string, reqPath: string, _base: string): string | null {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const prodBase = CANONICAL_PROD_ORIGIN;
+  const defaultOgImage = `${prodBase}/og-default.jpg`;
 
-  const pages: Record<string, { title: string; description: string; canonical: string }> = {
+  const pages: Record<string, { title: string; description: string; canonical: string; crumbName?: string }> = {
     "/": {
-      title: "hongxcollections.com | 錢幣 · 競投 · 即時成交",
-      description: "香港最具規模的錢幣網上拍賣平台，買賣古幣、紀念幣、評級幣，免費登記立即出價。",
-      canonical: base,
+      title: "hongxcollections.com | 香港錢幣拍賣 · 紀念鈔 · 評級幣即時成交",
+      description: "香港專業錢幣網上拍賣及商戶直銷平台，匯聚古幣、香港錢幣、紀念鈔、PCGS／NGC 評級幣及 TCG 卡牌，免費登記立即競投。",
+      canonical: `${prodBase}/`,
     },
     "/auctions": {
-      title: "錢幣拍賣｜所有拍品 — hongxcollections",
-      description: "瀏覽香港最齊全的錢幣拍賣列表，包括古幣、評級幣、紀念幣、舊紙幣等，免費登記即可出價競投。",
-      canonical: `${base}/auctions`,
+      title: "香港錢幣拍賣｜所有拍品 — hongxcollections",
+      description: "瀏覽香港最齊全的錢幣拍賣列表，涵蓋古幣、PCGS／NGC 評級幣、紀念幣、紀念鈔與中港澳舊紙幣，免費登記即可出價競投。",
+      canonical: `${prodBase}/auctions`,
+      crumbName: "錢幣拍賣",
     },
     "/merchants": {
-      title: "錢幣商戶市集 — hongxcollections",
-      description: "香港錢幣商戶一覽，選購古幣、紀念幣、評級幣及各類收藏品，安全可靠，直接與商戶交易。",
-      canonical: `${base}/merchants`,
+      title: "香港錢幣商戶市集 — hongxcollections",
+      description: "香港認證錢幣商戶一覽，選購古幣、紀念幣、紀念鈔、評級幣及各類收藏品，直接與商戶安全交易。",
+      canonical: `${prodBase}/merchants`,
+      crumbName: "錢幣商戶",
     },
     "/guides": {
       title: "香港錢幣收藏知識庫 — hongxcollections",
-      description: "由香港錢幣研究編輯部整理的原創收藏指南，涵蓋錢幣辨偽、PCGS 與 NGC 評級、保存防潮、香港硬幣及拍賣出價實務。",
-      canonical: `${base}/guides`,
+      description: "由香港錢幣研究編輯部整理的原創收藏指南，涵蓋錢幣辨偽、PCGS 與 NGC 評級、保存防潮、香港硬幣、紀念鈔及拍賣出價實務。",
+      canonical: `${prodBase}/guides`,
+      crumbName: "錢幣知識庫",
     },
     "/plans": {
       title: "會員及商戶方案 — hongxcollections",
-      description: "了解 hongxcollections 各級會員及商戶訂閱方案，享受更多競投優惠、優先預覽及商戶刊登功能。",
-      canonical: `${base}/plans`,
+      description: "了解 hongxcollections 各級會員及商戶訂閱方案，享受更多錢幣競投優惠、優先預覽及商戶刊登功能。",
+      canonical: `${prodBase}/plans`,
+      crumbName: "會員及商戶方案",
+    },
+    "/about": {
+      title: "關於我們｜香港錢幣拍賣平台 — hongxcollections",
+      description: "認識 hongxcollections（大BB錢幣店協力打造）香港錢幣拍賣與藏家社群平台，專注古幣、紀念鈔、評級幣透明安全交易。",
+      canonical: `${prodBase}/about`,
+      crumbName: "關於我們",
+    },
+    "/collection-square": {
+      title: "藏家天地｜香港錢幣收藏社群 — hongxcollections",
+      description: "香港錢幣與紙鈔藏家交流廣場，分享古幣開箱、紀念鈔評級心得、珍稀藏品鑑賞與收藏故事。",
+      canonical: `${prodBase}/collection-square`,
+      crumbName: "藏家天地",
+    },
+    "/daily-challenge": {
+      title: "每日錢幣知識挑戰 — hongxcollections",
+      description: "每日參與香港錢幣與古幣趣味問答挑戰，累積會員積分並認識各類紀念鈔與評級幣知識。",
+      canonical: `${prodBase}/daily-challenge`,
+      crumbName: "每日挑戰",
+    },
+    "/group-auctions": {
+      title: "商戶專場拍賣 — hongxcollections",
+      description: "瀏覽各大香港錢幣商戶舉辦的專場拍賣會，集中競投精選評級幣、古幣及紀念鈔。",
+      canonical: `${prodBase}/group-auctions`,
+      crumbName: "專場拍賣",
     },
     "/cardzx": {
       title: "CardZx AI 卡片鑑定 — hongxcollections",
-      description: "上傳卡片照片，AI 即時識別品名、套裝、稀有度及市場估值，支援 Pokémon、One Piece、MTG 等主流 TCG。",
-      canonical: `${base}/cardzx`,
+      description: "上傳卡片照片，AI 即時識別品名、套裝、稀有度及市場估值，支援 Pokémon、龍珠、One Piece、MTG 等主流 TCG。",
+      canonical: `${prodBase}/cardzx`,
+      crumbName: "CardZx AI 鑑定",
+    },
+    "/cardzx/market": {
+      title: "CardZx 卡牌交易市集 — hongxcollections",
+      description: "香港 TCG 卡牌買賣市集，瀏覽 Pokémon、龍珠、One Piece 等熱門卡牌現貨與求購資訊。",
+      canonical: `${prodBase}/cardzx/market`,
+      crumbName: "卡牌市集",
     },
     "/cardzx/collection": {
       title: "我的 CardZx 卡冊 — hongxcollections",
       description: "CardZx AI 卡片鑑定卡冊，記錄你的 TCG 收藏品名、稀有度及估值總覽。",
-      canonical: `${base}/cardzx/collection`,
+      canonical: `${prodBase}/cardzx/collection`,
+    },
+    "/privacy": {
+      title: "隱私政策 — hongxcollections",
+      description: "查閱 hongxcollections 香港錢幣拍賣平台的個人資料收集、使用及私隱保護政策。",
+      canonical: `${prodBase}/privacy`,
+      crumbName: "隱私政策",
+    },
+    "/terms": {
+      title: "服務條款 — hongxcollections",
+      description: "查閱 hongxcollections 香港錢幣拍賣平台的會員競投規則、商戶交易規範及服務條款。",
+      canonical: `${prodBase}/terms`,
+      crumbName: "服務條款",
     },
   };
 
   let page = pages[reqPath];
   // /merchants/:userId — 商戶店鋪頁（WeChat / 瀏覽器 tab title 用）
   if (!page && /^\/merchants\/\d+\/?$/.test(reqPath)) {
+    const normalized = reqPath.replace(/\/$/, "");
     page = {
-      title: "hongxcollections｜錢幣 · 競投 · 即時成交",
-      description: "香港錢幣商戶店鋪 — 古幣、紀念幣、評級幣、舊紙幣，即時競投，安全交收。",
-      canonical: `${base}${reqPath.replace(/\/$/, "")}`,
+      title: "香港錢幣商戶店鋪｜hongxcollections",
+      description: "香港錢幣商戶專頁 — 選購古幣、紀念幣、紀念鈔、評級幣及舊紙幣，即時競投，安心交收。",
+      canonical: `${prodBase}${normalized}`,
+      crumbName: "商戶店鋪",
     };
   }
   if (!page) return null;
+
+  const jsonLdScripts: string[] = [];
+  if (reqPath === "/") {
+    const orgJsonLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      "name": "hongxcollections",
+      "alternateName": ["Hong X Collections", "hongxcollections.com", "大BB錢幣店"],
+      "url": prodBase,
+      "logo": defaultOgImage,
+      "description": page.description,
+      "areaServed": "HK",
+      "contactPoint": {
+        "@type": "ContactPoint",
+        "contactType": "customer service",
+        "availableLanguage": ["zh-HK", "zh-TW"],
+      },
+    });
+    const websiteJsonLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "hongxcollections",
+      "url": prodBase,
+      "inLanguage": "zh-HK",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": {
+          "@type": "EntryPoint",
+          "urlTemplate": `${prodBase}/auctions?q={search_term_string}`,
+        },
+        "query-input": "required name=search_term_string",
+      },
+    });
+    jsonLdScripts.push(
+      `<script type="application/ld+json">${orgJsonLd}</script>`,
+      `<script type="application/ld+json">${websiteJsonLd}</script>`
+    );
+  } else if (page.crumbName) {
+    const breadcrumbJsonLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "首頁", "item": `${prodBase}/` },
+        { "@type": "ListItem", "position": 2, "name": page.crumbName, "item": page.canonical },
+      ],
+    });
+    jsonLdScripts.push(`<script type="application/ld+json">${breadcrumbJsonLd}</script>`);
+  }
 
   const metaTags = [
     `<title>${esc(page.title)}</title>`,
@@ -139,7 +246,13 @@ function injectStaticPageMeta(html: string, reqPath: string, base: string): stri
     `<meta property="og:url" content="${esc(page.canonical)}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:site_name" content="hongxcollections" />`,
+    `<meta property="og:image" content="${esc(defaultOgImage)}" />`,
     `<meta property="og:locale" content="zh_HK" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${esc(page.title)}" />`,
+    `<meta name="twitter:description" content="${esc(page.description)}" />`,
+    `<meta name="twitter:image" content="${esc(defaultOgImage)}" />`,
+    ...jsonLdScripts,
   ].join("\n    ");
 
   let result = html
@@ -250,7 +363,8 @@ async function injectGuideArticleMeta(html: string, reqPath: string, protocol: s
   }
 }
 
-function applyIndexingPolicy(html: string, reqPath: string): string {
+function shouldNoIndexRequest(reqPath: string, host?: string): boolean {
+  if (host && isNonProductionHost(host)) return true;
   const noIndexPatterns = [
     /^\/admin(?:\/|$)/,
     /^\/login\/?$/,
@@ -265,8 +379,14 @@ function applyIndexingPolicy(html: string, reqPath: string): string {
     /^\/cardzx\/collection\/?$/,
     /^\/cardzx\/market\/(?:my|sell|wtb)\/?$/,
     /^\/group\/\d+\/(?:edit|flyer)\/?$/,
+    /^\/virtual-store(?:\/|$)/,
+    /^\/v(?:\/|$)/,
   ];
-  if (!noIndexPatterns.some((pattern) => pattern.test(reqPath))) return html;
+  return noIndexPatterns.some((pattern) => pattern.test(reqPath));
+}
+
+function applyIndexingPolicy(html: string, reqPath: string, host?: string): string {
+  if (!shouldNoIndexRequest(reqPath, host)) return html;
 
   const robotsTag = `<meta name="robots" content="noindex, nofollow, noarchive" />`;
   const cleaned = html.replace(/<meta\s+(?:name|property)="robots"[^>]*\/?>/gi, "");
@@ -1453,7 +1573,10 @@ export async function setupVite(app: Express, server: Server) {
         ?? await injectCardMarketWTBOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? injectCardMarketBrowseOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? injectStaticPageMeta(template, _cleanPath, base);
-      const indexedHtml = applyIndexingPolicy(ogHtml ?? template, _cleanPath);
+      const indexedHtml = applyIndexingPolicy(ogHtml ?? template, _cleanPath, host);
+      if (shouldNoIndexRequest(_cleanPath, host)) {
+        res.setHeader("X-Robots-Tag", "noindex, nofollow");
+      }
       if (ogHtml || indexedHtml !== template) {
         // For bots: serve injected HTML directly (skip Vite transform to preserve tags)
         const ua = req.headers["user-agent"] ?? "";
@@ -1640,7 +1763,10 @@ export function serveStatic(app: Express) {
       ?? await injectCardMarketWTBOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? injectCardMarketBrowseOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? injectStaticPageMeta(html, cleanPath, base);
-    const indexedHtml = applyIndexingPolicy(ogHtml ?? html, cleanPath);
+    const indexedHtml = applyIndexingPolicy(ogHtml ?? html, cleanPath, host);
+    if (shouldNoIndexRequest(cleanPath, host)) {
+      res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    }
     if (ogHtml || indexedHtml !== html) {
       res.status(200).set({ "Content-Type": "text/html", ...noCacheHeaders }).end(indexedHtml);
       return;

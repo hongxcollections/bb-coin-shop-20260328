@@ -613,7 +613,19 @@ function CombinedHeroCarousel({
     }
   };
 
-  if (!displayItem) return null;
+  if (!displayItem) {
+    return (
+      <section className="pt-1 pb-1" aria-busy="true">
+        <div className="container">
+          <div className="mb-1.5" style={{ height: 42 }} />
+          <div
+            className="w-full rounded-2xl bg-amber-100/60 animate-pulse"
+            style={{ height: 260 }}
+          />
+        </div>
+      </section>
+    );
+  }
   const currentItem = displayItem;
 
   const labelMap: Record<string, string> = {
@@ -1232,7 +1244,7 @@ function CardListingTickerBanner() {
 
         {/* card image — 3px 上下左空位 */}
         {img && (
-          <img src={img} alt="" style={{
+          <img src={img} alt="" width={56} height={70} loading="lazy" decoding="async" style={{
             width: 56, height: 70, objectFit: "cover",
             flexShrink: 0, position: "relative",
             margin: "5px 0 5px 5px", borderRadius: 8,
@@ -1769,6 +1781,7 @@ export default function Home() {
       {/* Navigation */}
       <Header />
 
+      <main>
       {/* ── 商品拍賣主頁 Hero（深橙垂直漸變：頂部深 → 底部淺，無底線）── */}
       <div className="bg-gradient-to-b from-orange-500 via-orange-300 to-orange-100">
         <div className="max-w-5xl mx-auto px-4 pt-6 pb-7 relative">
@@ -2099,7 +2112,7 @@ export default function Home() {
         <div className="container">
           {/* Header */}
           <div className="flex items-center gap-3 mb-3">
-            <h1
+            <h2
               className="text-xl font-bold cursor-pointer select-none"
               style={{ filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.28))", marginBottom: 0 }}
               onClick={() => setAuctionListOpen(o => !o)}
@@ -2120,7 +2133,7 @@ export default function Home() {
                   </>
                 );
               })()}
-            </h1>
+            </h2>
             <button
               onClick={() => setAuctionListOpen(o => !o)}
               className={`flex items-center text-amber-500 transition-all border border-amber-200 rounded-full px-2 py-1 hover:bg-amber-50 focus:outline-none ${auctionListOpen ? "" : "bg-amber-50"}`}
@@ -2394,6 +2407,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      </main>
 
       {/* Footer */}
       <footer className="bg-amber-950 text-amber-100/60 py-4 pb-24 border-t border-amber-900/50">
