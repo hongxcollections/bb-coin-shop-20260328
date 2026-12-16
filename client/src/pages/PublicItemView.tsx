@@ -6,14 +6,14 @@ import {
   Check,
   Clock,
   Film,
+  HelpCircle,
   Loader2,
   Play,
   ShieldAlert,
   Store,
   Tag,
-  X,
-  ZoomIn,
 } from "lucide-react";
+import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
 
 const WhatsAppIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -88,7 +88,7 @@ export default function PublicItemView() {
 
   const [activeMediaKind, setActiveMediaKind] = useState<"photo" | "video">("photo");
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
-  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [videoActivated, setVideoActivated] = useState(false);
   const viewRecordedForToken = useRef<string | null>(null);
 
@@ -106,7 +106,7 @@ export default function PublicItemView() {
   useEffect(() => {
     setActiveMediaKind("photo");
     setActivePhotoIdx(0);
-    setLightboxUrl(null);
+    setInfoOpen(false);
     setVideoActivated(false);
   }, [token]);
 
@@ -161,6 +161,7 @@ export default function PublicItemView() {
   const hasVideo = Boolean(item.videoUrl);
   const isSold = item.status === "sold";
   const isReserved = item.status === "reserved";
+  const statusLabel = isSold ? "已售出" : isReserved ? "已預留" : "有貨可查詢";
   const priceText = formatPriceText(item);
   const singleLinePrice = priceText.replace(/\r?\n/g, " / ");
 
@@ -182,6 +183,45 @@ export default function PublicItemView() {
       });
     }
   };
+
+  const handleSwipeNext =
+    photos.length > 1
+      ? () => {
+          setActivePhotoIdx((i) => (i + 1) % photos.length);
+          setInfoOpen(false);
+        }
+      : undefined;
+
+  const handleSwipePrev =
+    photos.length > 1
+      ? () => {
+          setActivePhotoIdx((i) => (i - 1 + photos.length) % photos.length);
+          setInfoOpen(false);
+        }
+      : undefined;
+
+  const publicInfoOverlayContent = (
+    <div className="space-y-2 text-xs leading-relaxed text-slate-100">
+      <div className="grid grid-cols-[56px_1fr] gap-y-1.5 gap-x-2">
+        <span className="text-slate-400">品名</span>
+        <span className="font-bold text-white break-words">{item.name}</span>
+        <span className="text-slate-400">價錢</span>
+        <span className="font-bold text-pink-200 whitespace-pre-line">{priceText}</span>
+        <span className="text-slate-400">狀態</span>
+        <span>{statusLabel}</span>
+        <span className="text-slate-400">類別</span>
+        <span>{item.category}</span>
+      </div>
+      <div className="pt-2 border-t border-white/10">
+        <p className="text-slate-400 mb-1">簡介</p>
+        <p className="text-sm leading-relaxed text-slate-100 whitespace-pre-line break-words">
+          {item.infoText && item.infoText.trim()
+            ? item.infoText.trim()
+            : "資料待補／請向店主查詢"}
+        </p>
+      </div>
+    </div>
+  );
 
   return (
     <div
@@ -209,11 +249,11 @@ export default function PublicItemView() {
       </header>
 
       <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
-        {/* 高清相片／影片展示區 */}
+        {/* 高清相片（重用貨品詳情同款雙指縮放／雙擊放大／平移＋右上角「資訊」按鈕，不設分享按鈕）或影片 */}
         <section className="rounded-2xl bg-white border border-slate-200/80 shadow-sm overflow-hidden">
-          <div className="relative bg-slate-950 aspect-[4/3] flex items-center justify-center overflow-hidden">
-            {activeMediaKind === "video" && hasVideo && item.videoUrl ? (
-              videoActivated ? (
+          {activeMediaKind === "video" && hasVideo && item.videoUrl ? (
+            <div className="relative bg-slate-950 flex items-center justify-center overflow-hidden" style={{ height: 300 }}>
+              {videoActivated ? (
                 <video
                   data-testid="public-item-video"
                   src={item.videoUrl}
@@ -248,29 +288,55 @@ export default function PublicItemView() {
                     </span>
                   </div>
                 </button>
-              )
-            ) : currentPhoto ? (
+              )}
+            </div>
+          ) : currentPhoto ? (
+            <VirtualShopPinchZoomPhoto
+              src={currentPhoto.photoUrl}
+              alt={item.name}
+              height={300}
+              infoOpen={infoOpen}
+              infoText={item.infoText}
+              infoTitle="貨品資訊"
+              infoContent={publicInfoOverlayContent}
+              onToggleInfo={() => setInfoOpen((v) => !v)}
+              onSwipeNext={handleSwipeNext}
+              onSwipePrev={handleSwipePrev}
+              imgTestId="public-item-main-photo"
+            />
+          ) : (
+            <div className="relative w-full h-56 bg-slate-100 flex flex-col items-center justify-center text-slate-400">
+              <Store className="w-10 h-10 mb-1.5 opacity-50" />
+              <span className="text-xs">暫無貨品相片</span>
               <button
                 type="button"
-                data-testid="public-item-main-photo-btn"
-                onClick={() => setLightboxUrl(currentPhoto.photoUrl)}
-                className="relative w-full h-full flex items-center justify-center cursor-zoom-in"
+                data-testid="pinch-zoom-info-btn"
+                onClick={() => setInfoOpen((v) => !v)}
+                className="absolute top-3 right-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-black/70 text-white border border-white/25 cursor-pointer"
               >
-                <img
-                  data-testid="public-item-main-photo"
-                  src={currentPhoto.photoUrl}
-                  alt={item.name}
-                  className="w-full h-full object-contain"
-                />
-                <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 text-white text-[11px] font-semibold">
-                  <ZoomIn className="w-3.5 h-3.5" />
-                  點擊放大
-                </span>
+                <HelpCircle className="w-3.5 h-3.5 text-pink-300" />
+                資訊
               </button>
-            ) : (
-              <div className="text-xs text-slate-400">暫無貨品相片</div>
-            )}
-          </div>
+              {infoOpen && (
+                <div
+                  data-testid="pinch-zoom-info-overlay"
+                  className="absolute inset-0 z-30 bg-slate-950/92 text-white p-4 overflow-y-auto overscroll-contain"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-bold text-pink-300">貨品資訊</span>
+                    <button
+                      type="button"
+                      onClick={() => setInfoOpen(false)}
+                      className="text-xs px-2 py-0.5 rounded bg-white/15 cursor-pointer"
+                    >
+                      返回
+                    </button>
+                  </div>
+                  {publicInfoOverlayContent}
+                </div>
+              )}
+            </div>
+          )}
 
           {currentPhoto?.caption && activeMediaKind === "photo" && (
             <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-100 text-xs text-slate-600">
@@ -289,9 +355,11 @@ export default function PublicItemView() {
                   <button
                     key={p.id}
                     type="button"
+                    data-testid={`public-item-thumb-${idx}`}
                     onClick={() => {
                       setActiveMediaKind("photo");
                       setActivePhotoIdx(idx);
+                      setInfoOpen(false);
                     }}
                     className={`relative w-14 h-14 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
                       isActive ? "border-[#D81B60] ring-1 ring-[#D81B60]/30" : "border-slate-200 opacity-75"
@@ -304,9 +372,11 @@ export default function PublicItemView() {
               {hasVideo && (
                 <button
                   type="button"
+                  data-testid="public-item-video-thumb"
                   onClick={() => {
                     setActiveMediaKind("video");
                     setVideoActivated(false);
+                    setInfoOpen(false);
                   }}
                   className={`relative w-14 h-14 rounded-lg overflow-hidden shrink-0 border-2 bg-slate-900 flex flex-col items-center justify-center text-white gap-0.5 cursor-pointer ${
                     activeMediaKind === "video" ? "border-[#D81B60]" : "border-slate-200 opacity-80"
@@ -414,7 +484,7 @@ export default function PublicItemView() {
             </div>
           )}
 
-          {/* 聯繫落單按鈕（WhatsApp + Messenger） */}
+          {/* 聯繫落單按鈕（WhatsApp + Messenger；公開單件頁絕不設分享按鈕） */}
           <div className="grid grid-cols-2 gap-2.5 pt-1">
             {waUrl ? (
               <a
@@ -462,30 +532,6 @@ export default function PublicItemView() {
           )}
         </section>
       </main>
-
-      {/* 點擊大圖檢視燈箱 */}
-      {lightboxUrl && (
-        <div
-          data-testid="public-item-lightbox"
-          className="fixed inset-0 z-[9999] bg-black/95 flex items-center justify-center p-3"
-          onClick={() => setLightboxUrl(null)}
-        >
-          <button
-            type="button"
-            aria-label="關閉大圖"
-            onClick={() => setLightboxUrl(null)}
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          <img
-            src={lightboxUrl}
-            alt={item.name}
-            className="max-w-full max-h-[90vh] object-contain"
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
-      )}
     </div>
   );
 }

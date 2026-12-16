@@ -54,6 +54,7 @@ import {
 } from "@/components/VirtualShopFavoritesSheet";
 import { VirtualShopItemShareMenu } from "@/components/ShareMenu";
 import PublicItemLinksSheet from "@/components/PublicItemLinksSheet";
+import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
 import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
 
 const MORE_INFO_LINKS = [
@@ -383,7 +384,7 @@ function CabinetCropPreview({
   );
 }
 
-// ─── Pinch-to-Zoom Photo Viewer（即時顯示展櫃裁切或已快取高清圖，無縫切換高清原圖並以原圖放大） ──
+// ─── Pinch-to-Zoom Photo Viewer（重用共用 VirtualShopPinchZoomPhoto 元件） ──
 function PinchZoomPhoto({
   src,
   alt,
@@ -399,226 +400,26 @@ function PinchZoomPhoto({
   infoText: string | null;
   onToggleInfo: () => void;
 }) {
-  const [scale, setScale] = useState(1);
-  const [translate, setTranslate] = useState({ x: 0, y: 0 });
-  // 用 loadedSrc === src 判斷是否已載入，完全避免 useEffect 重設導致已快取圖片卡死喺載入畫面
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(() =>
-    src && _loadedImageUrls.has(src) ? src : null
-  );
-  const [erroredSrc, setErroredSrc] = useState<string | null>(null);
-  const [retryTick, setRetryTick] = useState(0);
-  const imgRef = useRef<HTMLImageElement | null>(null);
-  const pinchStartDist = useRef<number | null>(null);
-  const pinchStartScale = useRef(1);
-  const panStart = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
-  const lastTap = useRef(0);
-
-  const isLoaded = loadedSrc === src;
-  const isErrored = erroredSrc === src;
-
-  useLayoutEffect(() => {
-    setScale(1);
-    setTranslate({ x: 0, y: 0 });
-    if (!src) return;
-    if (_loadedImageUrls.has(src)) {
-      setLoadedSrc(src);
-      return;
-    }
-    const el = imgRef.current;
-    if (el && el.complete && el.naturalWidth > 0) {
-      markImageLoaded(src);
-      setLoadedSrc(src);
-    }
-  }, [src, retryTick]);
-
-  const toggleDoubleZoom = () => {
-    if (scale > 1.1) {
-      setScale(1);
-      setTranslate({ x: 0, y: 0 });
-    } else {
-      setScale(2.2);
-    }
-  };
-
-  const getTouchDist = (touches: React.TouchList) => {
-    const dx = touches[0].clientX - touches[1].clientX;
-    const dy = touches[0].clientY - touches[1].clientY;
-    return Math.hypot(dx, dy);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (e.touches.length === 2) {
-      e.stopPropagation();
-      pinchStartDist.current = getTouchDist(e.touches);
-      pinchStartScale.current = scale;
-      panStart.current = null;
-    } else if (e.touches.length === 1) {
-      const now = Date.now();
-      if (now - lastTap.current < 280) {
-        toggleDoubleZoom();
-        lastTap.current = 0;
-        return;
-      }
-      lastTap.current = now;
-      if (scale > 1.05) {
-        e.stopPropagation();
-        panStart.current = {
-          x: e.touches[0].clientX,
-          y: e.touches[0].clientY,
-          tx: translate.x,
-          ty: translate.y,
-        };
-      }
-    }
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (e.touches.length === 2 && pinchStartDist.current) {
-      e.stopPropagation();
-      const dist = getTouchDist(e.touches);
-      const next = Math.max(1, Math.min(4, pinchStartScale.current * (dist / pinchStartDist.current)));
-      setScale(next);
-      if (next <= 1.02) setTranslate({ x: 0, y: 0 });
-    } else if (e.touches.length === 1 && panStart.current && scale > 1.05) {
-      e.stopPropagation();
-      const dx = e.touches[0].clientX - panStart.current.x;
-      const dy = e.touches[0].clientY - panStart.current.y;
-      setTranslate({ x: panStart.current.tx + dx, y: panStart.current.ty + dy });
-    }
-  };
-
-  const handleTouchEnd = () => {
-    pinchStartDist.current = null;
-    panStart.current = null;
-    if (scale <= 1.05) {
-      setScale(1);
-      setTranslate({ x: 0, y: 0 });
-    }
-  };
-
   return (
-    <div
-      className="relative w-full bg-slate-950 overflow-hidden select-none"
-      style={{ height: 280, touchAction: scale > 1.05 ? "none" : "pan-y" }}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onDoubleClick={toggleDoubleZoom}
-    >
-      {/* 即時畫面底層：高清圖未完成前顯示已載入嘅展櫃相裁切（0ms 即時見圖，絕不黑底空白） */}
-      {!isLoaded && fallbackCrop && (
-        <CabinetCropPreview
-          crop={fallbackCrop}
-          alt={`${alt}（展櫃即時預覽）`}
-          badgeText={isErrored ? undefined : "高清載入中..."}
-        />
-      )}
-
-      {/* 無展櫃相可裁切時（例如未分配展櫃搜尋貨品）才顯示輕量骨架 */}
-      {!isLoaded && !fallbackCrop && !isErrored && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-900">
-          <Loader2 className="w-6 h-6 animate-spin text-pink-400" />
-          <span className="mt-2 text-[11px] text-slate-300">載入高清近照中...</span>
-        </div>
-      )}
-
-      {/* 載入失敗可重試（不卡死） */}
-      {isErrored && !isLoaded && (
-        <div className="absolute bottom-2.5 right-3 z-20">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              setErroredSrc(null);
-              setRetryTick((n) => n + 1);
-            }}
-            className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-pink-600 text-white shadow cursor-pointer"
-          >
-            重試高清圖
-          </button>
-        </div>
-      )}
-
-      {/* 原解像度高清 WebP（quality 92），載入完成無縫覆蓋，雙指／雙擊放大全程用高清原圖 */}
-      <img
-        ref={imgRef}
-        key={`${src}-${retryTick}`}
-        src={src}
-        alt={alt}
-        loading="eager"
-        fetchPriority="high"
-        decoding="async"
-        onLoad={() => {
-          markImageLoaded(src);
-          setErroredSrc(null);
-          setLoadedSrc(src);
-        }}
-        onError={() => {
-          _inflightImages.delete(src);
-          setErroredSrc(src);
-        }}
-        className={`relative z-10 w-full h-full object-contain transition-opacity duration-150 ${
-          isLoaded ? "opacity-100" : "opacity-0"
-        }`}
-        style={{
-          transform: `translate3d(${translate.x}px, ${translate.y}px, 0) scale(${scale})`,
-        }}
-        draggable={false}
-      />
-
-      {/* 右上角「？資訊」按鈕 */}
-      <button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onToggleInfo();
-        }}
-        className="absolute top-3 right-3 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-black/70 hover:bg-black/85 text-white border border-white/25 backdrop-blur-sm cursor-pointer"
-      >
-        <HelpCircle className="w-3.5 h-3.5 text-pink-300" />
-        資訊
-      </button>
-
-      {/* 雙指放大提示 */}
-      <div className="absolute bottom-2.5 left-3 z-20 px-2 py-0.5 rounded-full text-[10px] font-medium bg-black/55 text-white/90 pointer-events-none">
-        {scale > 1.05 ? `${scale.toFixed(1)}x（雙擊還原）` : "支援雙指放大 / 雙擊放大"}
-      </div>
-
-      {/* 「？資訊」背景覆蓋層（僅顯示品種背景，無市場價） */}
-      {infoOpen && (
-        <div
-          className="absolute inset-0 z-30 bg-slate-950/90 text-white p-4 flex flex-col justify-between overflow-y-auto overscroll-contain"
-          style={{ WebkitOverflowScrolling: "touch" }}
-          onClick={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          onTouchMove={(e) => e.stopPropagation()}
-        >
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-pink-300">
-                <Info className="w-3.5 h-3.5" />
-                品種背景資訊
-              </span>
-              <button
-                type="button"
-                onClick={onToggleInfo}
-                className="text-xs font-semibold text-white/80 hover:text-white px-2 py-0.5 rounded bg-white/10"
-              >
-                返回相片
-              </button>
-            </div>
-            <p className="text-sm leading-relaxed text-slate-100 whitespace-pre-line">
-              {infoText && infoText.trim()
-                ? infoText.trim()
-                : "資料待補／請向店主查詢"}
-            </p>
-          </div>
-          <p className="text-[11px] text-slate-400 pt-3 border-t border-white/10 mt-3">
-            僅提供藏品背景簡介，不包含市場估價。
-          </p>
-        </div>
-      )}
-    </div>
+    <VirtualShopPinchZoomPhoto
+      src={src}
+      alt={alt}
+      height={280}
+      infoOpen={infoOpen}
+      infoText={infoText}
+      onToggleInfo={onToggleInfo}
+      onImageLoad={(url) => markImageLoaded(url)}
+      onImageError={(url) => _inflightImages.delete(url)}
+      fallbackNode={
+        fallbackCrop ? (
+          <CabinetCropPreview
+            crop={fallbackCrop}
+            alt={`${alt}（展櫃即時預覽）`}
+            badgeText="高清載入中..."
+          />
+        ) : undefined
+      }
+    />
   );
 }
 
