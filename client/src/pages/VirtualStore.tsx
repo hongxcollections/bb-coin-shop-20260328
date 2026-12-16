@@ -36,6 +36,8 @@ import {
   Flame,
   Pencil,
   Video,
+  Share2,
+  Copy,
   X,
 } from "lucide-react";
 import VirtualShopGuestLinksSheet, {
@@ -133,6 +135,19 @@ interface ShopCase {
   wideImageHeight: number | null;
   createdAt?: string | null;
   items: ShopItem[];
+}
+
+interface ShopCover {
+  id: number;
+  shopId: number;
+  imageUrl: string;
+  isDefault: boolean;
+  sortOrder: number;
+  createdAt?: string | null;
+}
+
+function isItemOnSale(item: Pick<ShopItem, "priceType" | "salePrice">): boolean {
+  return item.priceType === "sale" && item.salePrice != null && item.salePrice > 0;
 }
 
 const NEW_BADGE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -1890,6 +1905,431 @@ function CabinetManagerSheet({
   );
 }
 
+// ─── Cover Manager Bottom Sheet（商戶／超級管理員管理多張商店封面圖）─────────
+function CoverManagerSheet({
+  shopId,
+  covers,
+  onUpdated,
+  onClose,
+}: {
+  shopId: number;
+  covers: ShopCover[];
+  onUpdated: () => void;
+  onClose: () => void;
+}) {
+  useBodyScrollLock(true);
+  const confirm = useConfirm();
+  const [localCovers, setLocalCovers] = useState<ShopCover[]>(covers);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const uploadCoverMut = trpc.virtualShop.uploadCover.useMutation();
+  const setDefaultMut = trpc.virtualShop.setDefaultCover.useMutation();
+  const deleteCoverMut = trpc.virtualShop.deleteCover.useMutation();
+
+  useEffect(() => {
+    setLocalCovers(covers);
+  }, [covers]);
+
+  const readAndCompressToBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("讀取圖片失敗"));
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        const img = new Image();
+        img.onerror = () => resolve(dataUrl);
+        img.onload = () => {
+          const maxDim = 1600;
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return resolve(dataUrl);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.86));
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+
+  const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    setUploading(true);
+    try {
+      for (const f of files) {
+        const b64 = await readAndCompressToBase64(f);
+        const res = await uploadCoverMut.mutateAsync({
+          shopId,
+          imageBase64: b64,
+        });
+        setLocalCovers(res.covers as ShopCover[]);
+      }
+      toast.success(`已上載 ${files.length} 張商店封面圖`, {
+        className: "bb-toast-success",
+        duration: 3500,
+      });
+      onUpdated();
+    } catch (err: any) {
+      toast.error(err?.message || "上載封面圖失敗", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSetDefault = async (coverId: number) => {
+    try {
+      const res = await setDefaultMut.mutateAsync({ shopId, coverId });
+      setLocalCovers(res.covers as ShopCover[]);
+      toast.success("已更新預設商店封面", {
+        className: "bb-toast-success",
+        duration: 3000,
+      });
+      onUpdated();
+    } catch (err: any) {
+      toast.error(err?.message || "設定預設封面失敗", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
+
+  const handleDelete = async (coverId: number, isDef: boolean) => {
+    const ok = await confirm({
+      title: "刪除商店封面圖？",
+      description: isDef
+        ? "此為目前預設封面，刪除後系統會自動以另一張封面作為預設封面（如無其他封面則用系統預設圖）。"
+        : "確定要永久刪除此封面圖嗎？",
+      confirmText: "確定刪除",
+      cancelText: "取消",
+      variant: "destructive",
+    });
+    if (!ok) return;
+    try {
+      const res = await deleteCoverMut.mutateAsync({ shopId, coverId });
+      setLocalCovers(res.covers as ShopCover[]);
+      toast.success("已刪除封面圖", {
+        className: "bb-toast-success",
+        duration: 3000,
+      });
+      onUpdated();
+    } catch (err: any) {
+      toast.error(err?.message || "刪除封面圖失敗", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
+
+  const busy = uploading || setDefaultMut.isPending || deleteCoverMut.isPending;
+
+  return (
+    <div
+      data-testid="virtual-shop-cover-manager-backdrop"
+      className="fixed inset-0 z-[10020] flex items-end overscroll-none"
+      onClick={onClose}
+    >
+      <div className="absolute inset-0 bg-black/50 touch-none" />
+      <div
+        data-testid="virtual-shop-cover-manager-sheet"
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{ maxHeight: "85vh" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
+          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        </div>
+
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-slate-900">管理商店封面圖（{localCovers.length} 張）</h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              可上載多張封面並設定預設封面；分享虛擬商店時可挑選任意封面產生專屬預覽連結。
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="關閉封面管理"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={handleFilesSelected}
+          />
+          <button
+            type="button"
+            data-testid="virtual-shop-cover-upload-btn"
+            disabled={busy}
+            onClick={() => fileInputRef.current?.click()}
+            className="w-full py-2.5 px-4 rounded-xl border-2 border-dashed border-pink-300 bg-pink-50/60 hover:bg-pink-50 text-[#D81B60] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            {uploading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>壓縮並上載封面中...</span>
+              </>
+            ) : (
+              <>
+                <Upload className="w-4 h-4" />
+                <span>上載新商店封面圖（可多選）</span>
+              </>
+            )}
+          </button>
+
+          {localCovers.length === 0 ? (
+            <p className="text-center text-xs text-slate-400 py-6">
+              暫未上載自訂封面圖，分享時會使用系統預設圖。
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5">
+              {localCovers.map((c, idx) => (
+                <div
+                  key={c.id}
+                  data-testid={`cover-manager-card-${c.id}`}
+                  className={`rounded-xl overflow-hidden border bg-slate-50 flex flex-col ${
+                    c.isDefault ? "border-[#D81B60] ring-1 ring-[#D81B60]/30" : "border-slate-200"
+                  }`}
+                >
+                  <div className="relative aspect-[16/10] bg-slate-200 overflow-hidden">
+                    <img
+                      src={c.imageUrl}
+                      alt={`商店封面 ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                    {c.isDefault && (
+                      <span
+                        data-testid={`cover-default-badge-${c.id}`}
+                        className="absolute top-1.5 left-1.5 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#D81B60] text-white text-[10px] font-bold shadow-sm"
+                      >
+                        <Star className="w-2.5 h-2.5 fill-current" />
+                        預設封面
+                      </span>
+                    )}
+                  </div>
+                  <div className="p-2 flex items-center justify-between gap-1.5">
+                    {c.isDefault ? (
+                      <span className="text-[10px] font-semibold text-[#D81B60]">目前預設</span>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid={`cover-set-default-${c.id}`}
+                        disabled={busy}
+                        onClick={() => handleSetDefault(c.id)}
+                        className="px-2 py-1 rounded-lg bg-white border border-slate-200 hover:border-pink-400 text-[10px] font-bold text-slate-700 cursor-pointer disabled:opacity-50"
+                      >
+                        設為預設
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      data-testid={`cover-delete-${c.id}`}
+                      disabled={busy}
+                      onClick={() => handleDelete(c.id, c.isDefault)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer disabled:opacity-50"
+                      aria-label="刪除此封面"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="h-6 flex-shrink-0" />
+      </div>
+    </div>
+  );
+}
+
+// ─── Virtual Shop Share Bottom Sheet（選擇分享封面 + 專屬 OG 分享連結）─────────
+function VirtualShopShareSheet({
+  shop,
+  covers,
+  onClose,
+}: {
+  shop: ShopMeta;
+  covers: ShopCover[];
+  onClose: () => void;
+}) {
+  useBodyScrollLock(true);
+  const defaultCover = covers.find((c) => c.isDefault) ?? covers[0] ?? null;
+  const [selectedCoverId, setSelectedCoverId] = useState<number | null>(defaultCover?.id ?? null);
+
+  // 分享連結只含公開商店路徑與所選 coverId，絕不包含訪客 token 或任何私人資料
+  const shareUrl = useMemo(() => {
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://hongxcollections.com";
+    const base = `${origin}/virtual-store/${shop.merchantUserId}`;
+    return selectedCoverId ? `${base}?cover=${selectedCoverId}` : base;
+  }, [shop.merchantUserId, selectedCoverId]);
+
+  const shareText = `歡迎參觀「${shop.shopName}」虛擬商店！`;
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      toast.success("已複製虛擬商店分享連結", {
+        className: "bb-toast-success",
+        duration: 3000,
+      });
+    } catch {
+      toast.info(shareUrl, { className: "bb-toast-info", duration: 4000 });
+    }
+  };
+
+  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
+  const facebookHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+
+  return (
+    <div
+      data-testid="virtual-shop-share-backdrop"
+      className="fixed inset-0 z-[10020] flex items-end overscroll-none"
+      onClick={onClose}
+    >
+      <div className="absolute inset-0 bg-black/50 touch-none" />
+      <div
+        data-testid="virtual-shop-share-sheet"
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{ maxHeight: "85vh" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
+          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        </div>
+
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-slate-900">分享虛擬商店</h3>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              選擇分享預覽封面圖，不同封面會產生對應的專屬預覽連結。
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="關閉分享選單"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3.5">
+          {covers.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-slate-800">
+                選擇分享封面（共 {covers.length} 張）
+              </p>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                {covers.map((c, idx) => {
+                  const isSel = c.id === selectedCoverId;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      data-testid={`share-cover-option-${c.id}`}
+                      aria-pressed={isSel}
+                      onClick={() => setSelectedCoverId(c.id)}
+                      className={`relative w-28 aspect-[16/10] rounded-xl overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${
+                        isSel
+                          ? "border-[#D81B60] ring-2 ring-[#D81B60]/30"
+                          : "border-slate-200 opacity-80 hover:opacity-100"
+                      }`}
+                    >
+                      <img
+                        src={c.imageUrl}
+                        alt={`封面 ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                      {c.isDefault && (
+                        <span className="absolute top-1 left-1 px-1.5 py-px rounded-full bg-black/65 text-white text-[9px] font-bold">
+                          預設
+                        </span>
+                      )}
+                      {isSel && (
+                        <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[#D81B60] text-white flex items-center justify-center shadow">
+                          <Check className="w-2.5 h-2.5" />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2">
+            <p className="text-[10px] font-semibold text-slate-500 mb-0.5">專屬分享連結</p>
+            <p
+              data-testid="share-selected-url"
+              className="text-xs font-mono text-slate-800 break-all select-all"
+            >
+              {shareUrl}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              data-testid="share-copy-link-btn"
+              onClick={handleCopy}
+              className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer"
+            >
+              <Copy className="w-4 h-4" />
+              <span>複製連結</span>
+            </button>
+            <a
+              data-testid="share-whatsapp-btn"
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>WhatsApp</span>
+            </a>
+            <a
+              data-testid="share-facebook-btn"
+              href={facebookHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex flex-col items-center justify-center gap-1.5 py-3 px-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold"
+            >
+              <Share2 className="w-4 h-4" />
+              <span>Facebook</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="h-6 flex-shrink-0" />
+      </div>
+    </div>
+  );
+}
+
 // ─── Item Detail Bottom Sheet (嚴格跟從 bottom-sheet-modal-pattern.md，無右上角 X，支援向下拉關閉) ─
 function ItemDetailSheet({
   item,
@@ -2221,6 +2661,14 @@ function ItemDetailSheet({
               className="absolute top-3 left-3 z-20 inline-flex items-center px-2.5 py-1 rounded-full bg-[#EC3B83] text-white text-[11px] font-extrabold tracking-wide leading-none shadow-md pointer-events-none"
             >
               NEW
+            </span>
+          )}
+          {activeMediaKind === "photo" && isItemOnSale(item) && (
+            <span
+              data-testid="detail-item-sale-badge"
+              className="absolute bottom-3 left-3 z-20 inline-flex items-center px-2.5 py-1 rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[11px] font-extrabold tracking-wide leading-none shadow-md pointer-events-none"
+            >
+              特價
             </span>
           )}
           {activeMediaKind === "video" && resolvedVideo.videoUrl ? (
@@ -2880,6 +3328,8 @@ export default function VirtualStore() {
 
   const [guestLinksOpen, setGuestLinksOpen] = useState(false);
   const [cabinetManagerOpen, setCabinetManagerOpen] = useState(false);
+  const [coverManagerOpen, setCoverManagerOpen] = useState(false);
+  const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [guestRemainingSec, setGuestRemainingSec] = useState<number | null>(null);
   const guestExpiryTriggeredRef = useRef(false);
 
@@ -2919,6 +3369,7 @@ export default function VirtualStore() {
   const caseLastTap = useRef(0);
 
   const shop = shopQuery.data?.shop as ShopMeta | undefined;
+  const covers = ((shopQuery.data as any)?.covers ?? []) as ShopCover[];
   const cases = useMemo(
     () => sortShopCasesForDisplay((shopQuery.data?.cases ?? []) as ShopCase[]),
     [shopQuery.data?.cases]
@@ -3496,6 +3947,15 @@ export default function VirtualStore() {
                 )}
                 <button
                   type="button"
+                  data-testid="virtual-shop-cover-manager-btn"
+                  onClick={() => setCoverManagerOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white hover:bg-pink-100 text-[#D81B60] border border-pink-300 shadow-xs shrink-0 cursor-pointer"
+                >
+                  <Images className="w-3.5 h-3.5" />
+                  <span>封面管理</span>
+                </button>
+                <button
+                  type="button"
                   data-testid="virtual-shop-guest-links-btn"
                   onClick={() => setGuestLinksOpen(true)}
                   className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#D81B60] hover:bg-[#C2185B] text-white shadow-xs shrink-0 cursor-pointer"
@@ -3526,6 +3986,17 @@ export default function VirtualStore() {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {/* 分享商店（含封面選擇與專屬 OG 連結） */}
+            <button
+              type="button"
+              data-testid="virtual-shop-share-btn"
+              onClick={() => setShareSheetOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5 text-amber-700" />
+              <span>分享</span>
+            </button>
+
             {/* 詢問AI客服（依規格：只彈出「功能有待開發中。。。」） */}
             <button
               type="button"
@@ -3850,6 +4321,15 @@ export default function VirtualStore() {
                         </span>
                       )}
 
+                      {isItemOnSale(it) && (
+                        <span
+                          data-testid={`hot-item-sale-badge-${it.id}`}
+                          className="absolute bottom-1.5 left-1.5 z-10 inline-flex items-center justify-center h-5 px-2 rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[9px] font-extrabold tracking-wide leading-none shadow-sm pointer-events-none"
+                        >
+                          特價
+                        </span>
+                      )}
+
                       {/* 相片右下角分享按鈕：重用詳情同款 VirtualShopItemShareMenu，完全隔離卡片點擊 */}
                       <div
                         className="absolute bottom-1.5 right-1.5 z-20 pointer-events-auto"
@@ -3879,9 +4359,20 @@ export default function VirtualStore() {
                       <div className="space-y-0.5 min-w-0">
                         <p
                           data-testid={`hot-item-price-${it.id}`}
-                          className="text-xs font-extrabold text-[#D81B60] truncate"
+                          className="text-xs font-extrabold text-[#D81B60] truncate flex items-baseline gap-1"
                         >
-                          {priceText}
+                          {isItemOnSale(it) ? (
+                            <>
+                              <span className="text-[#EA580C]">${it.salePrice!.toLocaleString()}</span>
+                              {it.price != null && it.price > it.salePrice! && (
+                                <span className="text-[10px] font-medium text-slate-400 line-through">
+                                  ${it.price.toLocaleString()}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span>{priceText}</span>
+                          )}
                         </p>
                         <p
                           data-testid={`hot-item-views-${it.id}`}
@@ -4010,6 +4501,14 @@ export default function VirtualStore() {
                                 NEW
                               </span>
                             )}
+                            {isItemOnSale(it) && (
+                              <span
+                                data-testid={`search-item-sale-badge-${it.id}`}
+                                className="absolute bottom-0.5 left-0.5 z-10 px-1.5 py-[1px] rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[8px] font-extrabold tracking-wide leading-tight shadow-sm"
+                              >
+                                特價
+                              </span>
+                            )}
                           </div>
                         )}
                         <div className="min-w-0 flex-1">
@@ -4022,6 +4521,14 @@ export default function VirtualStore() {
                                 NEW
                               </span>
                             )}
+                            {isItemOnSale(it) && !thumb && (
+                              <span
+                                data-testid={`search-item-sale-badge-${it.id}`}
+                                className="inline-flex items-center px-1.5 py-px rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[9px] font-extrabold tracking-wide leading-tight shrink-0"
+                              >
+                                特價
+                              </span>
+                            )}
                             <span className="inline-flex items-center px-1.5 py-px rounded bg-pink-100 text-pink-700 text-[10px] font-bold shrink-0">
                               {cIdx !== null ? `展櫃${cIdx + 1} · #${it.itemNumber}` : "未分配展櫃"}
                             </span>
@@ -4031,9 +4538,24 @@ export default function VirtualStore() {
                           </div>
                           <p className="text-xs font-semibold text-slate-800 truncate">{it.name}</p>
                         </div>
-                        <span className="text-xs font-bold text-slate-900 shrink-0 tabular-nums">
-                          {formatPriceShort(it)}
-                        </span>
+                        <div className="text-right shrink-0 tabular-nums">
+                          {isItemOnSale(it) ? (
+                            <div className="flex flex-col items-end">
+                              <span className="text-xs font-extrabold text-[#EA580C]">
+                                ${it.salePrice!.toLocaleString()}
+                              </span>
+                              {it.price != null && it.price > it.salePrice! && (
+                                <span className="text-[10px] text-slate-400 line-through">
+                                  ${it.price.toLocaleString()}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs font-bold text-slate-900">
+                              {formatPriceShort(it)}
+                            </span>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
@@ -4353,6 +4875,14 @@ export default function VirtualStore() {
                               NEW
                             </span>
                           )}
+                          {isItemOnSale(it) && (
+                            <span
+                              data-testid={`list-item-sale-badge-${it.id}`}
+                              className="inline-flex items-center px-1.5 py-px rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[8px] font-extrabold tracking-wide leading-tight shrink-0"
+                            >
+                              特價
+                            </span>
+                          )}
                           <span className="max-w-[230px] truncate">{pillLabel}</span>
                         </button>
                       );
@@ -4497,6 +5027,27 @@ export default function VirtualStore() {
           shopId={shop.id}
           shopName={shop.shopName}
           onClose={() => setGuestLinksOpen(false)}
+        />
+      )}
+
+      {/* 商戶／超級管理員：封面圖管理底層彈窗 */}
+      {canManageShop && coverManagerOpen && (
+        <CoverManagerSheet
+          shopId={shop.id}
+          covers={covers}
+          onUpdated={() => {
+            void trpcUtils.virtualShop.getShopData.invalidate();
+          }}
+          onClose={() => setCoverManagerOpen(false)}
+        />
+      )}
+
+      {/* 分享虛擬商店底層彈窗（含封面選擇與專屬 OG 連結） */}
+      {shareSheetOpen && (
+        <VirtualShopShareSheet
+          shop={shop}
+          covers={covers}
+          onClose={() => setShareSheetOpen(false)}
         />
       )}
 

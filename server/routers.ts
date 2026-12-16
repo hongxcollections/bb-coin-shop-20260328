@@ -15998,6 +15998,62 @@ EXAMPLE OUTPUT (exact format):
         return { success: true, itemId: res.itemId, deletedKeys: res.deletedKeys };
       }),
 
+    uploadCover: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+        imageBase64: z.string().min(16),
+        setAsDefault: z.boolean().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { uploadVirtualShopCover } = await import('./virtualShop');
+        const res = await uploadVirtualShopCover({
+          shopId: input.shopId,
+          imageBase64: input.imageBase64,
+          setAsDefault: input.setAsDefault,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { cover: res.cover, covers: res.covers };
+      }),
+
+    setDefaultCover: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+        coverId: z.number().int().positive(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { setDefaultVirtualShopCover } = await import('./virtualShop');
+        const res = await setDefaultVirtualShopCover({
+          shopId: input.shopId,
+          coverId: input.coverId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { covers: res.covers };
+      }),
+
+    deleteCover: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+        coverId: z.number().int().positive(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { deleteVirtualShopCover } = await import('./virtualShop');
+        const res = await deleteVirtualShopCover({
+          shopId: input.shopId,
+          coverId: input.coverId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { covers: res.covers, deletedS3Key: res.deletedS3Key };
+      }),
+
     merchantUpdateItem: protectedProcedure
       .input(z.object({
         itemId: z.number().int().positive(),

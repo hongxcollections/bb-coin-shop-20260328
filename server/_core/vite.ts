@@ -1230,6 +1230,86 @@ async function injectGalleryOgMeta(html: string, reqPath: string, reqQuery: Reco
   }
 }
 
+/**
+ * 虛擬商店專屬 OG meta 注入（/virtual-store/:merchantId 及 ?cover={coverId}）
+ * 不影響既有拍賣／商品／圖集 FB sharing 實作；分享連結絕不帶入訪客 token 或私人參數。
+ */
+async function injectVirtualStoreOgMeta(
+  html: string,
+  reqPath: string,
+  reqQuery: Record<string, string | string[] | undefined>,
+  protocol: string,
+  host: string
+): Promise<string | null> {
+  try {
+    const match = reqPath.match(/^\/virtual-store\/(\d+)$/);
+    if (!match) return null;
+    const merchantUserId = parseInt(match[1], 10);
+    if (!Number.isInteger(merchantUserId) || merchantUserId <= 0) return null;
+
+    const coverParamRaw = typeof reqQuery.cover === "string" ? reqQuery.cover : undefined;
+    const parsedCoverId = coverParamRaw && /^\d+$/.test(coverParamRaw) ? parseInt(coverParamRaw, 10) : null;
+
+    const { getVirtualShopOgData } = await import("../virtualShop");
+    const data = await getVirtualShopOgData({ merchantUserId, coverId: parsedCoverId });
+    if (!data) return null;
+
+    const esc = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    const ogTitle = `${data.shopName} 虛擬商店 | hongxcollections.com`;
+    const ogDesc = `歡迎瀏覽 ${data.shopName} 線上實景展櫃（共 ${data.caseCount} 個展櫃 · ${data.itemCount} 件藏品）| 香港錢幣 hongxcollections`;
+    const fullUrl = data.matchedCoverId
+      ? `${protocol}://${host}/virtual-store/${merchantUserId}?cover=${data.matchedCoverId}`
+      : `${protocol}://${host}/virtual-store/${merchantUserId}`;
+    const ogImageUrl = data.coverUrl || `${protocol}://${host}/og-default.jpg`;
+    const imgMime = ogImageUrl.toLowerCase().endsWith(".png")
+      ? "image/png"
+      : ogImageUrl.toLowerCase().endsWith(".webp")
+        ? "image/webp"
+        : "image/jpeg";
+
+    const ogMeta = [
+      `<meta property="og:type" content="website" />`,
+      `<meta property="og:site_name" content="hongxcollections" />`,
+      `<meta property="og:title" content="${esc(ogTitle)}" />`,
+      `<meta property="og:description" content="${esc(ogDesc)}" />`,
+      `<meta property="og:url" content="${esc(fullUrl)}" />`,
+      `<meta property="og:locale" content="zh_HK" />`,
+      `<meta property="og:image" content="${esc(ogImageUrl)}" />`,
+      `<meta property="og:image:secure_url" content="${esc(ogImageUrl)}" />`,
+      `<meta property="og:image:type" content="${imgMime}" />`,
+      `<meta property="og:image:width" content="1200" />`,
+      `<meta property="og:image:height" content="630" />`,
+      `<meta name="twitter:card" content="summary_large_image" />`,
+      `<meta name="twitter:title" content="${esc(ogTitle)}" />`,
+      `<meta name="twitter:description" content="${esc(ogDesc)}" />`,
+      `<meta name="twitter:image" content="${esc(ogImageUrl)}" />`,
+      `<meta name="description" content="${esc(ogDesc)}" />`,
+      `<link rel="canonical" href="${esc(fullUrl)}" />`,
+      `<title>${esc(ogTitle)}</title>`,
+    ].join("\n    ");
+
+    let result = html
+      .replace(/<title>[^<]*<\/title>/gi, "")
+      .replace(/<meta\s+(?:property|name)="(?:og:|twitter:)[^"]*"[^>]*\/?>/gi, "")
+      .replace(/<meta\s+(?:name|property)="description"[^>]*\/?>/gi, "")
+      .replace(/<link\s+rel="canonical"[^>]*\/?>/gi, "")
+      .replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
+
+    const viewportRe = /(<meta\s+name="viewport"[^>]*\/?>)/i;
+    result = viewportRe.test(result)
+      ? result.replace(viewportRe, (m) => `${m}\n    ${ogMeta}`)
+      : result.replace("</head>", () => `    ${ogMeta}\n  </head>`);
+
+    console.log(`[OG Meta] Injected for virtual-store/${merchantUserId} (cover=${data.matchedCoverId ?? "default"}): image=${ogImageUrl}`);
+    return result;
+  } catch (err) {
+    console.error("[OG Meta] Error generating virtual-store OG tags:", err);
+    return null;
+  }
+}
+
 export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
     middlewareMode: true,
@@ -1278,6 +1358,7 @@ export async function setupVite(app: Express, server: Server) {
         ?? await injectCardZzzzOgMeta(template, _cleanPath, protocol, host)
         ?? await injectGroupAuctionItemOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? await injectGalleryOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
+        ?? await injectVirtualStoreOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? await injectCardMarketListingOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? await injectCardMarketWTBOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
         ?? injectCardMarketBrowseOgMeta(template, _cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
@@ -1463,6 +1544,7 @@ export function serveStatic(app: Express) {
       ?? await injectCardZzzzOgMeta(html, cleanPath, protocol, host)
       ?? await injectGroupAuctionItemOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? await injectGalleryOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
+      ?? await injectVirtualStoreOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? await injectCardMarketListingOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? await injectCardMarketWTBOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? injectCardMarketBrowseOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)

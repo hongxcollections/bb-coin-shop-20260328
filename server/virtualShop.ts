@@ -2,7 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { getRawPool } from "./db";
-import { storagePut } from "./storage";
+import { storagePut, storageDelete, extractS3KeyFromUrl } from "./storage";
+import sharp from "sharp";
 
 export const VIRTUAL_SHOP_CATEGORIES = [
   "現代幣",
@@ -87,6 +88,15 @@ export interface VirtualShopItemRecord {
   createdAt: string | null;
   thumbnailUrl: string | null;
   photos: VirtualShopPhotoRecord[];
+}
+
+export interface VirtualShopCoverRecord {
+  id: number;
+  shopId: number;
+  imageUrl: string;
+  isDefault: boolean;
+  sortOrder: number;
+  createdAt: string | null;
 }
 
 export interface VirtualShopCaseRecord {
@@ -290,6 +300,40 @@ export async function ensureVirtualShopTables(): Promise<void> {
       KEY idx_vsip_item_sort (itemId, photoType, sortOrder)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_covers (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      imageUrl VARCHAR(500) NOT NULL,
+      isDefault TINYINT(1) NOT NULL DEFAULT 0,
+      sortOrder INT NOT NULL DEFAULT 0,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_vscover_shop (shopId, isDefault, sortOrder)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
+  // 將既有商戶的 introPosterUrl 自動轉為第一張預設封面（若尚無封面記錄），確保既有封面不遺失
+  try {
+    const [shopsWithPosterRaw]: any = await pool.execute(
+      `SELECT id, introPosterUrl FROM virtual_shops WHERE introPosterUrl IS NOT NULL AND introPosterUrl <> ''`
+    );
+    const shopsWithPoster = (Array.isArray(shopsWithPosterRaw[0]) ? shopsWithPosterRaw[0] : shopsWithPosterRaw) || [];
+    for (const s of shopsWithPoster) {
+      const sid = Number(s.id);
+      const [cntRaw]: any = await pool.execute(
+        `SELECT COUNT(*) AS cnt FROM virtual_shop_covers WHERE shopId = ?`,
+        [sid]
+      );
+      const cntRows = Array.isArray(cntRaw[0]) ? cntRaw[0] : cntRaw;
+      if (Number(cntRows?.[0]?.cnt ?? 0) === 0) {
+        await pool.execute(
+          `INSERT INTO virtual_shop_covers (shopId, imageUrl, isDefault, sortOrder) VALUES (?, ?, 1, 1)`,
+          [sid, String(s.introPosterUrl)]
+        );
+      }
+    }
+  } catch { /* ignore */ }
 
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS virtual_shop_guest_links (
@@ -669,7 +713,12 @@ export interface VirtualShopItemDetailPayload {
 const SHOP_CACHE_TTL_MS = 60_000;
 const _shopCasesCache = new Map<
   number,
-  { expiresAt: number; cases: VirtualShopCaseRecord[]; unassignedItems: VirtualShopItemRecord[] }
+  {
+    expiresAt: number;
+    covers: VirtualShopCoverRecord[];
+    cases: VirtualShopCaseRecord[];
+    unassignedItems: VirtualShopItemRecord[];
+  }
 >();
 const _caseDetailsCache = new Map<
   number,
@@ -703,6 +752,7 @@ export async function getVirtualShopFullData(params: {
   | {
       ok: true;
       shop: VirtualShopRecord & { merchantIcon: string | null };
+      covers: VirtualShopCoverRecord[];
       cases: VirtualShopCaseRecord[];
       unassignedItems: VirtualShopItemRecord[];
     }
@@ -738,12 +788,14 @@ export async function getVirtualShopFullData(params: {
   if (lightweight) {
     const cached = _shopCasesCache.get(shop.id);
     if (cached && cached.expiresAt > Date.now()) {
-      return { ok: true, shop, cases: cached.cases, unassignedItems: cached.unassignedItems };
+      const defCover = cached.covers.find((c) => c.isDefault) ?? cached.covers[0] ?? null;
+      const shopWithCover = defCover ? { ...shop, introPosterUrl: defCover.imageUrl } : shop;
+      return { ok: true, shop: shopWithCover, covers: cached.covers, cases: cached.cases, unassignedItems: cached.unassignedItems };
     }
   }
 
   const pool = await getRawPool();
-  const [[caseRowsRaw], [itemRowsRaw]]: any = await Promise.all([
+  const [[caseRowsRaw], [itemRowsRaw], [coverRowsRaw]]: any = await Promise.all([
     pool.execute(
       `SELECT id, shopId, caseCode, title, sortOrder, manualSortLocked, wideImageUrl, wideImageWidth, wideImageHeight, createdAt
        FROM virtual_shop_cases
@@ -761,9 +813,29 @@ export async function getVirtualShopFullData(params: {
        ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
       [shop.id]
     ),
+    pool.execute(
+      `SELECT id, shopId, imageUrl, isDefault, sortOrder, createdAt
+       FROM virtual_shop_covers
+       WHERE shopId = ?
+       ORDER BY isDefault DESC, sortOrder ASC, id ASC`,
+      [shop.id]
+    ),
   ]);
   const caseRows = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw) || [];
   const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
+  const coverRows = (Array.isArray(coverRowsRaw[0]) ? coverRowsRaw[0] : coverRowsRaw) || [];
+  const covers: VirtualShopCoverRecord[] = coverRows.map((c: any) => ({
+    id: Number(c.id),
+    shopId: Number(c.shopId),
+    imageUrl: toVirtualShopCdnUrl(String(c.imageUrl)),
+    isDefault: Boolean(c.isDefault),
+    sortOrder: Number(c.sortOrder ?? 0),
+    createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
+  }));
+  const activeDefCover = covers.find((c) => c.isDefault) ?? covers[0] ?? null;
+  if (activeDefCover) {
+    shop = { ...shop, introPosterUrl: activeDefCover.imageUrl };
+  }
 
   const itemIds = itemRows.map((it: any) => Number(it.id));
   const photoMap = new Map<number, VirtualShopPhotoRecord[]>();
@@ -882,12 +954,13 @@ export async function getVirtualShopFullData(params: {
   if (lightweight) {
     _shopCasesCache.set(shop.id, {
       expiresAt: Date.now() + SHOP_CACHE_TTL_MS,
+      covers,
       cases,
       unassignedItems,
     });
   }
 
-  return { ok: true, shop, cases, unassignedItems };
+  return { ok: true, shop, covers, cases, unassignedItems };
 }
 
 export async function getVirtualShopCaseDetails(params: {
@@ -3136,4 +3209,312 @@ export async function updateVirtualShopCases(params: {
   invalidateVirtualShopCache(params.shopId);
 
   return { ok: true, cases: updated };
+}
+
+/**
+ * 查詢商店所有封面圖（預設封面置前）
+ */
+export async function listVirtualShopCovers(shopId: number): Promise<VirtualShopCoverRecord[]> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, shopId, imageUrl, isDefault, sortOrder, createdAt
+     FROM virtual_shop_covers
+     WHERE shopId = ?
+     ORDER BY isDefault DESC, sortOrder ASC, id ASC`,
+    [shopId]
+  );
+  const rows = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw) || [];
+  return rows.map((c: any) => ({
+    id: Number(c.id),
+    shopId: Number(c.shopId),
+    imageUrl: toVirtualShopCdnUrl(String(c.imageUrl)),
+    isDefault: Boolean(c.isDefault),
+    sortOrder: Number(c.sortOrder ?? 0),
+    createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null,
+  }));
+}
+
+/**
+ * 商戶本人或超級管理員上載商店封面圖（自動以 Sharp 壓縮縮放至最闊 1600px JPEG 並存 S3）
+ */
+export async function uploadVirtualShopCover(params: {
+  shopId: number;
+  imageBase64: string;
+  setAsDefault?: boolean;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; cover: VirtualShopCoverRecord; covers: VirtualShopCoverRecord[] }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message:
+        auth.code === "FORBIDDEN"
+          ? "只有該商戶店主或超級管理員可以管理商店封面圖"
+          : auth.message,
+    };
+  }
+
+  const raw = String(params.imageBase64 || "").trim();
+  const b64 = raw.includes(",") ? raw.split(",").pop() || "" : raw;
+  if (!b64) {
+    return { ok: false, code: "BAD_REQUEST", message: "請提供有效的圖片資料" };
+  }
+  const inputBuf = Buffer.from(b64, "base64");
+  if (inputBuf.length < 16 || inputBuf.length > 15 * 1024 * 1024) {
+    return { ok: false, code: "BAD_REQUEST", message: "圖片大小須介乎 16B 至 15MB 之間" };
+  }
+
+  let outputBuf: Buffer;
+  try {
+    outputBuf = await sharp(inputBuf)
+      .rotate()
+      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 86, mozjpeg: true })
+      .toBuffer();
+  } catch {
+    return { ok: false, code: "BAD_REQUEST", message: "無法解析圖片，請上載 JPG、PNG 或 WebP 圖片" };
+  }
+
+  const pool = await getRawPool();
+  const [shopRowsRaw]: any = await pool.execute(
+    `SELECT merchantUserId FROM virtual_shops WHERE id = ? LIMIT 1`,
+    [params.shopId]
+  );
+  const shopRows = (Array.isArray(shopRowsRaw[0]) ? shopRowsRaw[0] : shopRowsRaw) || [];
+  const merchantUserId = Number(shopRows?.[0]?.merchantUserId ?? params.user.id);
+
+  const hash = crypto.randomBytes(4).toString("hex");
+  const s3Key = `virtual-shop/${merchantUserId}/covers/cover_${Date.now()}_${hash}.jpg`;
+  const { url: s3Url } = await storagePut(s3Key, outputBuf, "image/jpeg");
+
+  const [existingRaw]: any = await pool.execute(
+    `SELECT COUNT(*) AS cnt, COALESCE(MAX(sortOrder), 0) AS maxSort FROM virtual_shop_covers WHERE shopId = ?`,
+    [params.shopId]
+  );
+  const existingRow = (Array.isArray(existingRaw[0]) ? existingRaw[0] : existingRaw)?.[0];
+  const existingCount = Number(existingRow?.cnt ?? 0);
+  const nextSort = Number(existingRow?.maxSort ?? 0) + 1;
+  const makeDefault = existingCount === 0 || Boolean(params.setAsDefault);
+
+  if (makeDefault) {
+    await pool.execute(`UPDATE virtual_shop_covers SET isDefault = 0 WHERE shopId = ?`, [params.shopId]);
+  }
+  const [ins]: any = await pool.execute(
+    `INSERT INTO virtual_shop_covers (shopId, imageUrl, isDefault, sortOrder) VALUES (?, ?, ?, ?)`,
+    [params.shopId, s3Url, makeDefault ? 1 : 0, nextSort]
+  );
+  const insertedId = Number((Array.isArray(ins) ? ins[0] : ins)?.insertId ?? 0);
+
+  if (makeDefault) {
+    await pool.execute(`UPDATE virtual_shops SET introPosterUrl = ? WHERE id = ?`, [s3Url, params.shopId]);
+  }
+
+  invalidateVirtualShopCache(params.shopId);
+  const covers = await listVirtualShopCovers(params.shopId);
+  const cover = covers.find((c) => c.id === insertedId) ?? covers[0];
+  return { ok: true, cover, covers };
+}
+
+/**
+ * 商戶本人或超級管理員設定預設封面圖
+ */
+export async function setDefaultVirtualShopCover(params: {
+  shopId: number;
+  coverId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; covers: VirtualShopCoverRecord[] }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message:
+        auth.code === "FORBIDDEN"
+          ? "只有該商戶店主或超級管理員可以設定預設封面圖"
+          : auth.message,
+    };
+  }
+
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, imageUrl FROM virtual_shop_covers WHERE id = ? AND shopId = ? LIMIT 1`,
+    [params.coverId, params.shopId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該封面圖" };
+  }
+
+  await pool.execute(`UPDATE virtual_shop_covers SET isDefault = 0 WHERE shopId = ?`, [params.shopId]);
+  await pool.execute(`UPDATE virtual_shop_covers SET isDefault = 1 WHERE id = ? AND shopId = ?`, [
+    params.coverId,
+    params.shopId,
+  ]);
+  await pool.execute(`UPDATE virtual_shops SET introPosterUrl = ? WHERE id = ?`, [
+    String(row.imageUrl),
+    params.shopId,
+  ]);
+
+  invalidateVirtualShopCache(params.shopId);
+  const covers = await listVirtualShopCovers(params.shopId);
+  return { ok: true, covers };
+}
+
+/**
+ * 商戶本人或超級管理員刪除封面圖（刪除預設封面時自動改以另一張為預設，並清理 S3 物件）
+ */
+export async function deleteVirtualShopCover(params: {
+  shopId: number;
+  coverId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; covers: VirtualShopCoverRecord[]; deletedS3Key: string | null }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message:
+        auth.code === "FORBIDDEN"
+          ? "只有該商戶店主或超級管理員可以刪除封面圖"
+          : auth.message,
+    };
+  }
+
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, imageUrl, isDefault FROM virtual_shop_covers WHERE id = ? AND shopId = ? LIMIT 1`,
+    [params.coverId, params.shopId]
+  );
+  const target = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!target) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該封面圖" };
+  }
+
+  await pool.execute(`DELETE FROM virtual_shop_covers WHERE id = ? AND shopId = ?`, [
+    params.coverId,
+    params.shopId,
+  ]);
+
+  if (Boolean(target.isDefault)) {
+    const [nextRaw]: any = await pool.execute(
+      `SELECT id, imageUrl FROM virtual_shop_covers WHERE shopId = ? ORDER BY sortOrder ASC, id ASC LIMIT 1`,
+      [params.shopId]
+    );
+    const nextRow = (Array.isArray(nextRaw[0]) ? nextRaw[0] : nextRaw)?.[0];
+    if (nextRow) {
+      await pool.execute(`UPDATE virtual_shop_covers SET isDefault = 1 WHERE id = ?`, [Number(nextRow.id)]);
+      await pool.execute(`UPDATE virtual_shops SET introPosterUrl = ? WHERE id = ?`, [
+        String(nextRow.imageUrl),
+        params.shopId,
+      ]);
+    } else {
+      await pool.execute(`UPDATE virtual_shops SET introPosterUrl = NULL WHERE id = ?`, [params.shopId]);
+    }
+  }
+
+  // 安全清理 S3 物件（僅限 covers/ 目錄下的上載檔案，避免誤刪舊版共用入店封面）
+  let deletedS3Key: string | null = null;
+  const key = extractS3KeyFromUrl(String(target.imageUrl));
+  if (key && key.includes("/covers/")) {
+    try {
+      await storageDelete(key);
+      deletedS3Key = key;
+    } catch {
+      /* ignore best-effort cleanup */
+    }
+  }
+
+  invalidateVirtualShopCache(params.shopId);
+  const covers = await listVirtualShopCovers(params.shopId);
+  return { ok: true, covers, deletedS3Key };
+}
+
+/**
+ * 供 server 端 OG meta 注入使用（不需登入即可讀取公開店名、展櫃／貨品數及指定／預設封面 S3 絕對網址）
+ */
+export async function getVirtualShopOgData(params: {
+  merchantUserId: number;
+  coverId?: number | null;
+}): Promise<{
+  shopName: string;
+  merchantUserId: number;
+  caseCount: number;
+  itemCount: number;
+  coverUrl: string | null;
+  matchedCoverId: number | null;
+} | null> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [shopRowsRaw]: any = await pool.execute(
+    `SELECT id, merchantUserId, shopName, introPosterUrl FROM virtual_shops WHERE merchantUserId = ? LIMIT 1`,
+    [params.merchantUserId]
+  );
+  const shopRow = (Array.isArray(shopRowsRaw[0]) ? shopRowsRaw[0] : shopRowsRaw)?.[0];
+  if (!shopRow) return null;
+
+  const shopId = Number(shopRow.id);
+  const [[cntCaseRaw], [cntItemRaw], [coverRowsRaw]]: any = await Promise.all([
+    pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_cases WHERE shopId = ?`, [shopId]),
+    pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_items WHERE shopId = ?`, [shopId]),
+    pool.execute(
+      `SELECT id, imageUrl, isDefault FROM virtual_shop_covers WHERE shopId = ? ORDER BY isDefault DESC, sortOrder ASC, id ASC`,
+      [shopId]
+    ),
+  ]);
+  const caseCount = Number((Array.isArray(cntCaseRaw[0]) ? cntCaseRaw[0] : cntCaseRaw)?.[0]?.cnt ?? 0);
+  const itemCount = Number((Array.isArray(cntItemRaw[0]) ? cntItemRaw[0] : cntItemRaw)?.[0]?.cnt ?? 0);
+  const coverRows = (Array.isArray(coverRowsRaw[0]) ? coverRowsRaw[0] : coverRowsRaw) || [];
+
+  let chosenRow: any = null;
+  let matchedCoverId: number | null = null;
+  if (params.coverId && Number.isInteger(params.coverId) && params.coverId > 0) {
+    chosenRow = coverRows.find((r: any) => Number(r.id) === params.coverId) ?? null;
+    if (chosenRow) matchedCoverId = Number(chosenRow.id);
+  }
+  if (!chosenRow) {
+    chosenRow = coverRows.find((r: any) => Boolean(r.isDefault)) ?? coverRows[0] ?? null;
+  }
+
+  // 輸出絕對 S3/CDN 網址供爬蟲（facebookexternalhit 等）直接抓取
+  const rawUrl: string | null = chosenRow?.imageUrl
+    ? String(chosenRow.imageUrl)
+    : shopRow.introPosterUrl
+      ? String(shopRow.introPosterUrl)
+      : null;
+
+  let absoluteUrl: string | null = null;
+  if (rawUrl) {
+    if (/^https?:\/\//i.test(rawUrl)) {
+      absoluteUrl = rawUrl;
+    } else if (rawUrl.startsWith("/vs-media/")) {
+      const bucket = process.env.S3_BUCKET || "bb-coin-shop-images-2026";
+      const region = process.env.S3_REGION || "ap-southeast-1";
+      absoluteUrl = `https://${bucket}.s3.${region}.amazonaws.com/${rawUrl.slice("/vs-media/".length)}`;
+    } else {
+      absoluteUrl = rawUrl;
+    }
+  }
+
+  return {
+    shopName: String(shopRow.shopName),
+    merchantUserId: Number(shopRow.merchantUserId),
+    caseCount,
+    itemCount,
+    coverUrl: absoluteUrl,
+    matchedCoverId,
+  };
 }

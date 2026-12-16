@@ -8705,6 +8705,19 @@ export async function bootstrapCardTradingTables() {
   try { await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoSizeBytes INT NULL AFTER videoDurationSec`); } catch {}
   try { await pool.execute(`ALTER TABLE virtual_shops ADD COLUMN newBadgeBackfilled TINYINT(1) NOT NULL DEFAULT 0`); } catch {}
   try { await pool.execute(`ALTER TABLE virtual_shop_cases ADD COLUMN manualSortLocked TINYINT(1) NOT NULL DEFAULT 0 AFTER sortOrder`); } catch {}
+  try {
+    await pool.execute(`
+      CREATE TABLE IF NOT EXISTS virtual_shop_covers (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        shopId INT NOT NULL,
+        imageUrl VARCHAR(500) NOT NULL,
+        isDefault TINYINT(1) NOT NULL DEFAULT 0,
+        sortOrder INT NOT NULL DEFAULT 0,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_vscover_shop (shopId, isDefault, sortOrder)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+  } catch {}
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS cardListingCommentLikes (
       id INT AUTO_INCREMENT PRIMARY KEY,

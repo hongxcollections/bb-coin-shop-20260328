@@ -8350,6 +8350,20 @@ async function bootstrapCardTradingTables() {
     await pool.execute(`ALTER TABLE virtual_shop_cases ADD COLUMN manualSortLocked TINYINT(1) NOT NULL DEFAULT 0 AFTER sortOrder`);
   } catch {
   }
+  try {
+    await pool.execute(`
+      CREATE TABLE IF NOT EXISTS virtual_shop_covers (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        shopId INT NOT NULL,
+        imageUrl VARCHAR(500) NOT NULL,
+        isDefault TINYINT(1) NOT NULL DEFAULT 0,
+        sortOrder INT NOT NULL DEFAULT 0,
+        createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_vscover_shop (shopId, isDefault, sortOrder)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+  } catch {
+  }
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS cardListingCommentLikes (
       id INT AUTO_INCREMENT PRIMARY KEY,
@@ -13471,6 +13485,7 @@ __export(virtualShop_exports, {
   assertCanManageVirtualShopItem: () => assertCanManageVirtualShopItem,
   canMemberAccessShop: () => canMemberAccessShop,
   createVirtualShopGuestLink: () => createVirtualShopGuestLink,
+  deleteVirtualShopCover: () => deleteVirtualShopCover,
   ensureVirtualShopTables: () => ensureVirtualShopTables,
   getVirtualShopByMerchant: () => getVirtualShopByMerchant,
   getVirtualShopCaseDetails: () => getVirtualShopCaseDetails,
@@ -13480,6 +13495,7 @@ __export(virtualShop_exports, {
   getVirtualShopItemDetail: () => getVirtualShopItemDetail,
   getVirtualShopItemDetailForGuest: () => getVirtualShopItemDetailForGuest,
   getVirtualShopItemPrivateNote: () => getVirtualShopItemPrivateNote,
+  getVirtualShopOgData: () => getVirtualShopOgData,
   getVirtualShopStatusForMerchant: () => getVirtualShopStatusForMerchant,
   importVirtualShopPackage: () => importVirtualShopPackage,
   invalidateVirtualShopCache: () => invalidateVirtualShopCache,
@@ -13487,22 +13503,26 @@ __export(virtualShop_exports, {
   isVirtualShopCaseAutoFronted: () => isVirtualShopCaseAutoFronted,
   listAccessibleVirtualShops: () => listAccessibleVirtualShops,
   listAllVirtualShops: () => listAllVirtualShops,
+  listVirtualShopCovers: () => listVirtualShopCovers,
   listVirtualShopGuestLinks: () => listVirtualShopGuestLinks,
   merchantUpdateVirtualShopItem: () => merchantUpdateVirtualShopItem,
   recordVirtualShopItemView: () => recordVirtualShopItemView,
   recordVirtualShopItemViewForGuest: () => recordVirtualShopItemViewForGuest,
   revokeVirtualShopGuestLink: () => revokeVirtualShopGuestLink,
   saveVirtualShopItemPhotos: () => saveVirtualShopItemPhotos,
+  setDefaultVirtualShopCover: () => setDefaultVirtualShopCover,
   sortVirtualShopCasesForDisplay: () => sortVirtualShopCasesForDisplay,
   toVirtualShopCdnUrl: () => toVirtualShopCdnUrl,
   updateVirtualShopCases: () => updateVirtualShopCases,
   updateVirtualShopItemPrivateNote: () => updateVirtualShopItemPrivateNote,
+  uploadVirtualShopCover: () => uploadVirtualShopCover,
   uploadVirtualShopItemPhoto: () => uploadVirtualShopItemPhoto,
   verifyAndBindGuestLink: () => verifyAndBindGuestLink
 });
 import crypto4 from "node:crypto";
 import fs from "node:fs";
 import path2 from "node:path";
+import sharp2 from "sharp";
 function isVirtualShopCaseAutoFronted(c, nowMs = Date.now()) {
   if (Boolean(c.manualSortLocked)) return false;
   if (!c.createdAt) return false;
@@ -13682,6 +13702,38 @@ async function ensureVirtualShopTables() {
       KEY idx_vsip_item_sort (itemId, photoType, sortOrder)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_covers (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      imageUrl VARCHAR(500) NOT NULL,
+      isDefault TINYINT(1) NOT NULL DEFAULT 0,
+      sortOrder INT NOT NULL DEFAULT 0,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_vscover_shop (shopId, isDefault, sortOrder)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  try {
+    const [shopsWithPosterRaw] = await pool.execute(
+      `SELECT id, introPosterUrl FROM virtual_shops WHERE introPosterUrl IS NOT NULL AND introPosterUrl <> ''`
+    );
+    const shopsWithPoster = (Array.isArray(shopsWithPosterRaw[0]) ? shopsWithPosterRaw[0] : shopsWithPosterRaw) || [];
+    for (const s of shopsWithPoster) {
+      const sid = Number(s.id);
+      const [cntRaw] = await pool.execute(
+        `SELECT COUNT(*) AS cnt FROM virtual_shop_covers WHERE shopId = ?`,
+        [sid]
+      );
+      const cntRows = Array.isArray(cntRaw[0]) ? cntRaw[0] : cntRaw;
+      if (Number(cntRows?.[0]?.cnt ?? 0) === 0) {
+        await pool.execute(
+          `INSERT INTO virtual_shop_covers (shopId, imageUrl, isDefault, sortOrder) VALUES (?, ?, 1, 1)`,
+          [sid, String(s.introPosterUrl)]
+        );
+      }
+    }
+  } catch {
+  }
   await pool.execute(`
     CREATE TABLE IF NOT EXISTS virtual_shop_guest_links (
       id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -14025,11 +14077,13 @@ async function getVirtualShopFullData(params) {
   if (lightweight) {
     const cached2 = _shopCasesCache.get(shop.id);
     if (cached2 && cached2.expiresAt > Date.now()) {
-      return { ok: true, shop, cases: cached2.cases, unassignedItems: cached2.unassignedItems };
+      const defCover = cached2.covers.find((c) => c.isDefault) ?? cached2.covers[0] ?? null;
+      const shopWithCover = defCover ? { ...shop, introPosterUrl: defCover.imageUrl } : shop;
+      return { ok: true, shop: shopWithCover, covers: cached2.covers, cases: cached2.cases, unassignedItems: cached2.unassignedItems };
     }
   }
   const pool = await getRawPool();
-  const [[caseRowsRaw], [itemRowsRaw]] = await Promise.all([
+  const [[caseRowsRaw], [itemRowsRaw], [coverRowsRaw]] = await Promise.all([
     pool.execute(
       `SELECT id, shopId, caseCode, title, sortOrder, manualSortLocked, wideImageUrl, wideImageWidth, wideImageHeight, createdAt
        FROM virtual_shop_cases
@@ -14046,10 +14100,30 @@ async function getVirtualShopFullData(params) {
        WHERE shopId = ?
        ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
       [shop.id]
+    ),
+    pool.execute(
+      `SELECT id, shopId, imageUrl, isDefault, sortOrder, createdAt
+       FROM virtual_shop_covers
+       WHERE shopId = ?
+       ORDER BY isDefault DESC, sortOrder ASC, id ASC`,
+      [shop.id]
     )
   ]);
   const caseRows = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw) || [];
   const itemRows = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw) || [];
+  const coverRows = (Array.isArray(coverRowsRaw[0]) ? coverRowsRaw[0] : coverRowsRaw) || [];
+  const covers = coverRows.map((c) => ({
+    id: Number(c.id),
+    shopId: Number(c.shopId),
+    imageUrl: toVirtualShopCdnUrl(String(c.imageUrl)),
+    isDefault: Boolean(c.isDefault),
+    sortOrder: Number(c.sortOrder ?? 0),
+    createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null
+  }));
+  const activeDefCover = covers.find((c) => c.isDefault) ?? covers[0] ?? null;
+  if (activeDefCover) {
+    shop = { ...shop, introPosterUrl: activeDefCover.imageUrl };
+  }
   const itemIds = itemRows.map((it) => Number(it.id));
   const photoMap = /* @__PURE__ */ new Map();
   const thumbnailMap = /* @__PURE__ */ new Map();
@@ -14158,11 +14232,12 @@ async function getVirtualShopFullData(params) {
   if (lightweight) {
     _shopCasesCache.set(shop.id, {
       expiresAt: Date.now() + SHOP_CACHE_TTL_MS,
+      covers,
       cases,
       unassignedItems
     });
   }
-  return { ok: true, shop, cases, unassignedItems };
+  return { ok: true, shop, covers, cases, unassignedItems };
 }
 async function getVirtualShopCaseDetails(params) {
   await ensureVirtualShopTables();
@@ -14550,8 +14625,8 @@ async function importVirtualShopPackage(params) {
     if (!dryRun && isCompressibleImage) {
       try {
         const sharpMod = await import("sharp");
-        const sharp2 = sharpMod.default;
-        uploadBuf = await sharp2(found.buf).rotate().webp({ quality: 92, smartSubsample: true, effort: 4 }).toBuffer();
+        const sharp3 = sharpMod.default;
+        uploadBuf = await sharp3(found.buf).rotate().webp({ quality: 92, smartSubsample: true, effort: 4 }).toBuffer();
         uploadExt = ".webp";
         uploadContentType = "image/webp";
       } catch {
@@ -15807,6 +15882,221 @@ async function updateVirtualShopCases(params) {
   }
   invalidateVirtualShopCache(params.shopId);
   return { ok: true, cases: updated };
+}
+async function listVirtualShopCovers(shopId) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT id, shopId, imageUrl, isDefault, sortOrder, createdAt
+     FROM virtual_shop_covers
+     WHERE shopId = ?
+     ORDER BY isDefault DESC, sortOrder ASC, id ASC`,
+    [shopId]
+  );
+  const rows = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw) || [];
+  return rows.map((c) => ({
+    id: Number(c.id),
+    shopId: Number(c.shopId),
+    imageUrl: toVirtualShopCdnUrl(String(c.imageUrl)),
+    isDefault: Boolean(c.isDefault),
+    sortOrder: Number(c.sortOrder ?? 0),
+    createdAt: c.createdAt ? new Date(c.createdAt).toISOString() : null
+  }));
+}
+async function uploadVirtualShopCover(params) {
+  await ensureVirtualShopTables();
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message: auth.code === "FORBIDDEN" ? "\u53EA\u6709\u8A72\u5546\u6236\u5E97\u4E3B\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u4EE5\u7BA1\u7406\u5546\u5E97\u5C01\u9762\u5716" : auth.message
+    };
+  }
+  const raw = String(params.imageBase64 || "").trim();
+  const b64 = raw.includes(",") ? raw.split(",").pop() || "" : raw;
+  if (!b64) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u8ACB\u63D0\u4F9B\u6709\u6548\u7684\u5716\u7247\u8CC7\u6599" };
+  }
+  const inputBuf = Buffer.from(b64, "base64");
+  if (inputBuf.length < 16 || inputBuf.length > 15 * 1024 * 1024) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u5716\u7247\u5927\u5C0F\u9808\u4ECB\u4E4E 16B \u81F3 15MB \u4E4B\u9593" };
+  }
+  let outputBuf;
+  try {
+    outputBuf = await sharp2(inputBuf).rotate().resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+  } catch {
+    return { ok: false, code: "BAD_REQUEST", message: "\u7121\u6CD5\u89E3\u6790\u5716\u7247\uFF0C\u8ACB\u4E0A\u8F09 JPG\u3001PNG \u6216 WebP \u5716\u7247" };
+  }
+  const pool = await getRawPool();
+  const [shopRowsRaw] = await pool.execute(
+    `SELECT merchantUserId FROM virtual_shops WHERE id = ? LIMIT 1`,
+    [params.shopId]
+  );
+  const shopRows = (Array.isArray(shopRowsRaw[0]) ? shopRowsRaw[0] : shopRowsRaw) || [];
+  const merchantUserId = Number(shopRows?.[0]?.merchantUserId ?? params.user.id);
+  const hash = crypto4.randomBytes(4).toString("hex");
+  const s3Key = `virtual-shop/${merchantUserId}/covers/cover_${Date.now()}_${hash}.jpg`;
+  const { url: s3Url } = await storagePut(s3Key, outputBuf, "image/jpeg");
+  const [existingRaw] = await pool.execute(
+    `SELECT COUNT(*) AS cnt, COALESCE(MAX(sortOrder), 0) AS maxSort FROM virtual_shop_covers WHERE shopId = ?`,
+    [params.shopId]
+  );
+  const existingRow = (Array.isArray(existingRaw[0]) ? existingRaw[0] : existingRaw)?.[0];
+  const existingCount = Number(existingRow?.cnt ?? 0);
+  const nextSort = Number(existingRow?.maxSort ?? 0) + 1;
+  const makeDefault = existingCount === 0 || Boolean(params.setAsDefault);
+  if (makeDefault) {
+    await pool.execute(`UPDATE virtual_shop_covers SET isDefault = 0 WHERE shopId = ?`, [params.shopId]);
+  }
+  const [ins] = await pool.execute(
+    `INSERT INTO virtual_shop_covers (shopId, imageUrl, isDefault, sortOrder) VALUES (?, ?, ?, ?)`,
+    [params.shopId, s3Url, makeDefault ? 1 : 0, nextSort]
+  );
+  const insertedId = Number((Array.isArray(ins) ? ins[0] : ins)?.insertId ?? 0);
+  if (makeDefault) {
+    await pool.execute(`UPDATE virtual_shops SET introPosterUrl = ? WHERE id = ?`, [s3Url, params.shopId]);
+  }
+  invalidateVirtualShopCache(params.shopId);
+  const covers = await listVirtualShopCovers(params.shopId);
+  const cover = covers.find((c) => c.id === insertedId) ?? covers[0];
+  return { ok: true, cover, covers };
+}
+async function setDefaultVirtualShopCover(params) {
+  await ensureVirtualShopTables();
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message: auth.code === "FORBIDDEN" ? "\u53EA\u6709\u8A72\u5546\u6236\u5E97\u4E3B\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u4EE5\u8A2D\u5B9A\u9810\u8A2D\u5C01\u9762\u5716" : auth.message
+    };
+  }
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT id, imageUrl FROM virtual_shop_covers WHERE id = ? AND shopId = ? LIMIT 1`,
+    [params.coverId, params.shopId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u5C01\u9762\u5716" };
+  }
+  await pool.execute(`UPDATE virtual_shop_covers SET isDefault = 0 WHERE shopId = ?`, [params.shopId]);
+  await pool.execute(`UPDATE virtual_shop_covers SET isDefault = 1 WHERE id = ? AND shopId = ?`, [
+    params.coverId,
+    params.shopId
+  ]);
+  await pool.execute(`UPDATE virtual_shops SET introPosterUrl = ? WHERE id = ?`, [
+    String(row.imageUrl),
+    params.shopId
+  ]);
+  invalidateVirtualShopCache(params.shopId);
+  const covers = await listVirtualShopCovers(params.shopId);
+  return { ok: true, covers };
+}
+async function deleteVirtualShopCover(params) {
+  await ensureVirtualShopTables();
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) {
+    return {
+      ok: false,
+      code: auth.code,
+      message: auth.code === "FORBIDDEN" ? "\u53EA\u6709\u8A72\u5546\u6236\u5E97\u4E3B\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u4EE5\u522A\u9664\u5C01\u9762\u5716" : auth.message
+    };
+  }
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT id, imageUrl, isDefault FROM virtual_shop_covers WHERE id = ? AND shopId = ? LIMIT 1`,
+    [params.coverId, params.shopId]
+  );
+  const target = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!target) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u5C01\u9762\u5716" };
+  }
+  await pool.execute(`DELETE FROM virtual_shop_covers WHERE id = ? AND shopId = ?`, [
+    params.coverId,
+    params.shopId
+  ]);
+  if (Boolean(target.isDefault)) {
+    const [nextRaw] = await pool.execute(
+      `SELECT id, imageUrl FROM virtual_shop_covers WHERE shopId = ? ORDER BY sortOrder ASC, id ASC LIMIT 1`,
+      [params.shopId]
+    );
+    const nextRow = (Array.isArray(nextRaw[0]) ? nextRaw[0] : nextRaw)?.[0];
+    if (nextRow) {
+      await pool.execute(`UPDATE virtual_shop_covers SET isDefault = 1 WHERE id = ?`, [Number(nextRow.id)]);
+      await pool.execute(`UPDATE virtual_shops SET introPosterUrl = ? WHERE id = ?`, [
+        String(nextRow.imageUrl),
+        params.shopId
+      ]);
+    } else {
+      await pool.execute(`UPDATE virtual_shops SET introPosterUrl = NULL WHERE id = ?`, [params.shopId]);
+    }
+  }
+  let deletedS3Key = null;
+  const key = extractS3KeyFromUrl(String(target.imageUrl));
+  if (key && key.includes("/covers/")) {
+    try {
+      await storageDelete(key);
+      deletedS3Key = key;
+    } catch {
+    }
+  }
+  invalidateVirtualShopCache(params.shopId);
+  const covers = await listVirtualShopCovers(params.shopId);
+  return { ok: true, covers, deletedS3Key };
+}
+async function getVirtualShopOgData(params) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [shopRowsRaw] = await pool.execute(
+    `SELECT id, merchantUserId, shopName, introPosterUrl FROM virtual_shops WHERE merchantUserId = ? LIMIT 1`,
+    [params.merchantUserId]
+  );
+  const shopRow = (Array.isArray(shopRowsRaw[0]) ? shopRowsRaw[0] : shopRowsRaw)?.[0];
+  if (!shopRow) return null;
+  const shopId = Number(shopRow.id);
+  const [[cntCaseRaw], [cntItemRaw], [coverRowsRaw]] = await Promise.all([
+    pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_cases WHERE shopId = ?`, [shopId]),
+    pool.execute(`SELECT COUNT(*) AS cnt FROM virtual_shop_items WHERE shopId = ?`, [shopId]),
+    pool.execute(
+      `SELECT id, imageUrl, isDefault FROM virtual_shop_covers WHERE shopId = ? ORDER BY isDefault DESC, sortOrder ASC, id ASC`,
+      [shopId]
+    )
+  ]);
+  const caseCount = Number((Array.isArray(cntCaseRaw[0]) ? cntCaseRaw[0] : cntCaseRaw)?.[0]?.cnt ?? 0);
+  const itemCount = Number((Array.isArray(cntItemRaw[0]) ? cntItemRaw[0] : cntItemRaw)?.[0]?.cnt ?? 0);
+  const coverRows = (Array.isArray(coverRowsRaw[0]) ? coverRowsRaw[0] : coverRowsRaw) || [];
+  let chosenRow = null;
+  let matchedCoverId = null;
+  if (params.coverId && Number.isInteger(params.coverId) && params.coverId > 0) {
+    chosenRow = coverRows.find((r) => Number(r.id) === params.coverId) ?? null;
+    if (chosenRow) matchedCoverId = Number(chosenRow.id);
+  }
+  if (!chosenRow) {
+    chosenRow = coverRows.find((r) => Boolean(r.isDefault)) ?? coverRows[0] ?? null;
+  }
+  const rawUrl = chosenRow?.imageUrl ? String(chosenRow.imageUrl) : shopRow.introPosterUrl ? String(shopRow.introPosterUrl) : null;
+  let absoluteUrl = null;
+  if (rawUrl) {
+    if (/^https?:\/\//i.test(rawUrl)) {
+      absoluteUrl = rawUrl;
+    } else if (rawUrl.startsWith("/vs-media/")) {
+      const bucket = process.env.S3_BUCKET || "bb-coin-shop-images-2026";
+      const region = process.env.S3_REGION || "ap-southeast-1";
+      absoluteUrl = `https://${bucket}.s3.${region}.amazonaws.com/${rawUrl.slice("/vs-media/".length)}`;
+    } else {
+      absoluteUrl = rawUrl;
+    }
+  }
+  return {
+    shopName: String(shopRow.shopName),
+    merchantUserId: Number(shopRow.merchantUserId),
+    caseCount,
+    itemCount,
+    coverUrl: absoluteUrl,
+    matchedCoverId
+  };
 }
 var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, NEW_CASE_AUTO_FRONT_MS, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES, GUEST_DEVICE_COOKIE_NAME;
 var init_virtualShop = __esm({
@@ -17794,8 +18084,8 @@ async function convertToWebP(input, originalMime) {
     return { buffer: input, mimeType: originalMime };
   }
   try {
-    const sharp2 = (await import("sharp")).default;
-    const buffer = await sharp2(input).webp({ quality: 85, effort: 4 }).toBuffer();
+    const sharp3 = (await import("sharp")).default;
+    const buffer = await sharp3(input).webp({ quality: 85, effort: 4 }).toBuffer();
     return { buffer, mimeType: "image/webp" };
   } catch (err) {
     console.warn("[imageUtils] WebP conversion failed, using original:", err);
@@ -18108,18 +18398,18 @@ function cacheSet(key, value) {
 function quantizeTargetH(targetH) {
   return Math.max(8, Math.round(targetH / 8) * 8);
 }
-async function buildWatermarkLayer(sharp2, text2, options, targetH, rotationAngle) {
-  const rawTextBuf = await sharp2({
+async function buildWatermarkLayer(sharp3, text2, options, targetH, rotationAngle) {
+  const rawTextBuf = await sharp3({
     text: { text: text2, fontfile: FONT_PATH, rgba: true, dpi: 300 }
   }).png().toBuffer();
-  const tm = await sharp2(rawTextBuf).metadata();
+  const tm = await sharp3(rawTextBuf).metadata();
   const origW = tm.width ?? 200;
   const origH = tm.height ?? 40;
   const scale = targetH / origH;
   const scaledW = Math.max(1, Math.round(origW * scale));
   const scaledH = targetH;
-  const scaledTextBuf = await sharp2(rawTextBuf).resize(scaledW, scaledH, { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
-  const rawPx = await sharp2(scaledTextBuf).raw().toBuffer();
+  const scaledTextBuf = await sharp3(rawTextBuf).resize(scaledW, scaledH, { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
+  const rawPx = await sharp3(scaledTextBuf).raw().toBuffer();
   const totalBytes = rawPx.length;
   let maxAlpha = 0;
   for (let i = 3; i < totalBytes; i += 4) {
@@ -18143,17 +18433,17 @@ async function buildWatermarkLayer(sharp2, text2, options, targetH, rotationAngl
     shadowPx[i + 2] = 0;
     shadowPx[i + 3] = sa;
   }
-  const whiteTextBuf = await sharp2(whitePx, {
+  const whiteTextBuf = await sharp3(whitePx, {
     raw: { width: scaledW, height: scaledH, channels: 4 }
   }).png().toBuffer();
-  const shadowTextRaw = sharp2(shadowPx, {
+  const shadowTextRaw = sharp3(shadowPx, {
     raw: { width: scaledW, height: scaledH, channels: 4 }
   });
   const shadowTextBuf = options.shadow ? await shadowTextRaw.blur(Math.max(2, Math.round(scaledH * 0.18))).png().toBuffer() : await shadowTextRaw.png().toBuffer();
   const rotateOpts = { background: { r: 0, g: 0, b: 0, alpha: 0 } };
-  const rotatedWhite = await sharp2(whiteTextBuf).rotate(rotationAngle, rotateOpts).png().toBuffer();
-  const rotatedShadow = await sharp2(shadowTextBuf).rotate(rotationAngle, rotateOpts).png().toBuffer();
-  const rm = await sharp2(rotatedWhite).metadata();
+  const rotatedWhite = await sharp3(whiteTextBuf).rotate(rotationAngle, rotateOpts).png().toBuffer();
+  const rotatedShadow = await sharp3(shadowTextBuf).rotate(rotationAngle, rotateOpts).png().toBuffer();
+  const rm = await sharp3(rotatedWhite).metadata();
   return {
     finalWhite: rotatedWhite,
     finalShadow: rotatedShadow,
@@ -18163,14 +18453,14 @@ async function buildWatermarkLayer(sharp2, text2, options, targetH, rotationAngl
 }
 async function applyWatermark(buffer, text2, mimeType = "image/jpeg", opts) {
   const options = { ...DEFAULT_OPTS, ...opts };
-  let sharp2;
+  let sharp3;
   try {
-    sharp2 = (await import("sharp")).default;
+    sharp3 = (await import("sharp")).default;
   } catch {
     console.warn("[watermark] sharp not available, skipping watermark");
     return buffer;
   }
-  const img = sharp2(buffer);
+  const img = sharp3(buffer);
   const meta = await img.metadata();
   const w = meta.width ?? 800;
   const h = meta.height ?? 600;
@@ -18191,7 +18481,7 @@ async function applyWatermark(buffer, text2, mimeType = "image/jpeg", opts) {
     ].join("|");
     let layer = cacheGet(cacheKey);
     if (!layer) {
-      const built = await buildWatermarkLayer(sharp2, text2, options, targetH, rotationAngle);
+      const built = await buildWatermarkLayer(sharp3, text2, options, targetH, rotationAngle);
       if (!built) return buffer;
       cacheSet(cacheKey, built);
       layer = built;
@@ -18203,8 +18493,8 @@ async function applyWatermark(buffer, text2, mimeType = "image/jpeg", opts) {
       const downScale = Math.min(maxW / rw, maxH / rh);
       const newRw = Math.max(1, Math.round(rw * downScale));
       const newRh = Math.max(1, Math.round(rh * downScale));
-      finalWhite = await sharp2(finalWhite).resize(newRw, newRh, { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
-      finalShadow = await sharp2(finalShadow).resize(newRw, newRh, { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
+      finalWhite = await sharp3(finalWhite).resize(newRw, newRh, { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
+      finalShadow = await sharp3(finalShadow).resize(newRw, newRh, { fit: "fill", kernel: "lanczos3" }).png().toBuffer();
       rw = newRw;
       rh = newRh;
     }
@@ -18243,7 +18533,7 @@ async function applyWatermark(buffer, text2, mimeType = "image/jpeg", opts) {
       { input: finalShadow, left: sl, top: st, blend: "over" },
       { input: finalWhite, left: safeLeft, top: safeTop, blend: "over" }
     ];
-    const composed = await sharp2(buffer).composite(composites);
+    const composed = await sharp3(buffer).composite(composites);
     if (mimeType === "image/png") return await composed.png({ compressionLevel: 8 }).toBuffer();
     if (mimeType === "image/webp") return await composed.webp({ quality: 88 }).toBuffer();
     return await composed.jpeg({ quality: 90 }).toBuffer();
@@ -29279,7 +29569,7 @@ EXAMPLE OUTPUT (exact format):
       if (imageUrls.length === 0) {
         throw new TRPCError3({ code: "BAD_REQUEST", message: "\u5716\u7247\u96C6\u66AB\u7121\u5546\u54C1\u5716\u7247" });
       }
-      const sharp2 = (await import("sharp")).default;
+      const sharp3 = (await import("sharp")).default;
       const W = 1200, H = 630;
       const cols = imageUrls.length === 1 ? 1 : imageUrls.length <= 4 ? 2 : 3;
       const rows = Math.ceil(imageUrls.length / cols);
@@ -29291,7 +29581,7 @@ EXAMPLE OUTPUT (exact format):
           const resp = await fetch(imageUrls[i], { signal: AbortSignal.timeout(1e4) });
           if (!resp.ok) continue;
           const buf = Buffer.from(await resp.arrayBuffer());
-          const resized = await sharp2(buf).resize(cellW, cellH, { fit: "cover", position: "centre" }).jpeg({ quality: 85 }).toBuffer();
+          const resized = await sharp3(buf).resize(cellW, cellH, { fit: "cover", position: "centre" }).jpeg({ quality: 85 }).toBuffer();
           const col = i % cols;
           const row = Math.floor(i / cols);
           composites.push({ input: resized, left: col * cellW, top: row * cellH });
@@ -29301,7 +29591,7 @@ EXAMPLE OUTPUT (exact format):
       if (composites.length === 0) {
         throw new TRPCError3({ code: "INTERNAL_SERVER_ERROR", message: "\u7121\u6CD5\u8B80\u53D6\u5716\u7247\uFF0C\u8ACB\u91CD\u8A66" });
       }
-      const finalBuf = await sharp2({
+      const finalBuf = await sharp3({
         create: { width: W, height: H, channels: 3, background: { r: 20, g: 20, b: 24 } }
       }).composite(composites).webp({ quality: 85 }).toBuffer();
       const uid = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -30228,7 +30518,7 @@ EXAMPLE OUTPUT (exact format):
       if (imageUrls.length === 0) {
         throw new TRPCError3({ code: "BAD_REQUEST", message: "\u5716\u7247\u96C6\u66AB\u7121\u5546\u54C1\u5716\u7247" });
       }
-      const sharp2 = (await import("sharp")).default;
+      const sharp3 = (await import("sharp")).default;
       const W = 1200, H = 630;
       const cols = imageUrls.length === 1 ? 1 : imageUrls.length <= 4 ? 2 : 3;
       const rows = Math.ceil(imageUrls.length / cols);
@@ -30240,7 +30530,7 @@ EXAMPLE OUTPUT (exact format):
           const resp = await fetch(imageUrls[i], { signal: AbortSignal.timeout(1e4) });
           if (!resp.ok) continue;
           const buf = Buffer.from(await resp.arrayBuffer());
-          const resized = await sharp2(buf).resize(cellW, cellH, { fit: "cover", position: "centre" }).jpeg({ quality: 85 }).toBuffer();
+          const resized = await sharp3(buf).resize(cellW, cellH, { fit: "cover", position: "centre" }).jpeg({ quality: 85 }).toBuffer();
           const col = i % cols;
           const row = Math.floor(i / cols);
           composites.push({ input: resized, left: col * cellW, top: row * cellH });
@@ -30250,7 +30540,7 @@ EXAMPLE OUTPUT (exact format):
       if (composites.length === 0) {
         throw new TRPCError3({ code: "INTERNAL_SERVER_ERROR", message: "\u7121\u6CD5\u8B80\u53D6\u5716\u7247\uFF0C\u8ACB\u91CD\u8A66" });
       }
-      const finalBuf = await sharp2({
+      const finalBuf = await sharp3({
         create: { width: W, height: H, channels: 3, background: { r: 20, g: 20, b: 24 } }
       }).composite(composites).webp({ quality: 85 }).toBuffer();
       const uid = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -31909,6 +32199,53 @@ EXAMPLE OUTPUT (exact format):
         throw new TRPCError3({ code: res.code, message: res.message });
       }
       return { success: true, itemId: res.itemId, deletedKeys: res.deletedKeys };
+    }),
+    uploadCover: protectedProcedure.input(z2.object({
+      shopId: z2.number().int().positive(),
+      imageBase64: z2.string().min(16),
+      setAsDefault: z2.boolean().optional()
+    })).mutation(async ({ input, ctx }) => {
+      const { uploadVirtualShopCover: uploadVirtualShopCover2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await uploadVirtualShopCover2({
+        shopId: input.shopId,
+        imageBase64: input.imageBase64,
+        setAsDefault: input.setAsDefault,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { cover: res.cover, covers: res.covers };
+    }),
+    setDefaultCover: protectedProcedure.input(z2.object({
+      shopId: z2.number().int().positive(),
+      coverId: z2.number().int().positive()
+    })).mutation(async ({ input, ctx }) => {
+      const { setDefaultVirtualShopCover: setDefaultVirtualShopCover2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await setDefaultVirtualShopCover2({
+        shopId: input.shopId,
+        coverId: input.coverId,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { covers: res.covers };
+    }),
+    deleteCover: protectedProcedure.input(z2.object({
+      shopId: z2.number().int().positive(),
+      coverId: z2.number().int().positive()
+    })).mutation(async ({ input, ctx }) => {
+      const { deleteVirtualShopCover: deleteVirtualShopCover2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await deleteVirtualShopCover2({
+        shopId: input.shopId,
+        coverId: input.coverId,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { covers: res.covers, deletedS3Key: res.deletedS3Key };
     }),
     merchantUpdateItem: protectedProcedure.input(z2.object({
       itemId: z2.number().int().positive(),
@@ -33722,6 +34059,55 @@ async function injectGalleryOgMeta(html, reqPath, reqQuery, protocol, host) {
     return null;
   }
 }
+async function injectVirtualStoreOgMeta(html, reqPath, reqQuery, protocol, host) {
+  try {
+    const match = reqPath.match(/^\/virtual-store\/(\d+)$/);
+    if (!match) return null;
+    const merchantUserId = parseInt(match[1], 10);
+    if (!Number.isInteger(merchantUserId) || merchantUserId <= 0) return null;
+    const coverParamRaw = typeof reqQuery.cover === "string" ? reqQuery.cover : void 0;
+    const parsedCoverId = coverParamRaw && /^\d+$/.test(coverParamRaw) ? parseInt(coverParamRaw, 10) : null;
+    const { getVirtualShopOgData: getVirtualShopOgData2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+    const data = await getVirtualShopOgData2({ merchantUserId, coverId: parsedCoverId });
+    if (!data) return null;
+    const esc = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const ogTitle = `${data.shopName} \u865B\u64EC\u5546\u5E97 | hongxcollections.com`;
+    const ogDesc = `\u6B61\u8FCE\u700F\u89BD ${data.shopName} \u7DDA\u4E0A\u5BE6\u666F\u5C55\u6AC3\uFF08\u5171 ${data.caseCount} \u500B\u5C55\u6AC3 \xB7 ${data.itemCount} \u4EF6\u85CF\u54C1\uFF09| \u9999\u6E2F\u9322\u5E63 hongxcollections`;
+    const fullUrl = data.matchedCoverId ? `${protocol}://${host}/virtual-store/${merchantUserId}?cover=${data.matchedCoverId}` : `${protocol}://${host}/virtual-store/${merchantUserId}`;
+    const ogImageUrl = data.coverUrl || `${protocol}://${host}/og-default.jpg`;
+    const imgMime = ogImageUrl.toLowerCase().endsWith(".png") ? "image/png" : ogImageUrl.toLowerCase().endsWith(".webp") ? "image/webp" : "image/jpeg";
+    const ogMeta = [
+      `<meta property="og:type" content="website" />`,
+      `<meta property="og:site_name" content="hongxcollections" />`,
+      `<meta property="og:title" content="${esc(ogTitle)}" />`,
+      `<meta property="og:description" content="${esc(ogDesc)}" />`,
+      `<meta property="og:url" content="${esc(fullUrl)}" />`,
+      `<meta property="og:locale" content="zh_HK" />`,
+      `<meta property="og:image" content="${esc(ogImageUrl)}" />`,
+      `<meta property="og:image:secure_url" content="${esc(ogImageUrl)}" />`,
+      `<meta property="og:image:type" content="${imgMime}" />`,
+      `<meta property="og:image:width" content="1200" />`,
+      `<meta property="og:image:height" content="630" />`,
+      `<meta name="twitter:card" content="summary_large_image" />`,
+      `<meta name="twitter:title" content="${esc(ogTitle)}" />`,
+      `<meta name="twitter:description" content="${esc(ogDesc)}" />`,
+      `<meta name="twitter:image" content="${esc(ogImageUrl)}" />`,
+      `<meta name="description" content="${esc(ogDesc)}" />`,
+      `<link rel="canonical" href="${esc(fullUrl)}" />`,
+      `<title>${esc(ogTitle)}</title>`
+    ].join("\n    ");
+    let result = html.replace(/<title>[^<]*<\/title>/gi, "").replace(/<meta\s+(?:property|name)="(?:og:|twitter:)[^"]*"[^>]*\/?>/gi, "").replace(/<meta\s+(?:name|property)="description"[^>]*\/?>/gi, "").replace(/<link\s+rel="canonical"[^>]*\/?>/gi, "").replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, "");
+    const viewportRe = /(<meta\s+name="viewport"[^>]*\/?>)/i;
+    result = viewportRe.test(result) ? result.replace(viewportRe, (m) => `${m}
+    ${ogMeta}`) : result.replace("</head>", () => `    ${ogMeta}
+  </head>`);
+    console.log(`[OG Meta] Injected for virtual-store/${merchantUserId} (cover=${data.matchedCoverId ?? "default"}): image=${ogImageUrl}`);
+    return result;
+  } catch (err) {
+    console.error("[OG Meta] Error generating virtual-store OG tags:", err);
+    return null;
+  }
+}
 async function setupVite(app, server) {
   const serverOptions = {
     middlewareMode: true,
@@ -33754,7 +34140,7 @@ async function setupVite(app, server) {
       const host = req.get("host") || "";
       const base = `${protocol}://${host}`;
       const _cleanPath = req.originalUrl.split("?")[0].replace(/\/+$/, "") || "/";
-      const ogHtml = await injectOgMeta(template, _cleanPath, protocol, host) ?? await injectProductOgMeta(template, _cleanPath, protocol, host) ?? await injectCollectionPostOgMeta(template, _cleanPath, protocol, host) ?? await injectGuideArticleMeta(template, _cleanPath, protocol, host) ?? await injectCardZzzzOgMeta(template, _cleanPath, protocol, host) ?? await injectGroupAuctionItemOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectGalleryOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectCardMarketListingOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectCardMarketWTBOgMeta(template, _cleanPath, req.query, protocol, host) ?? injectCardMarketBrowseOgMeta(template, _cleanPath, req.query, protocol, host) ?? injectStaticPageMeta(template, _cleanPath, base);
+      const ogHtml = await injectOgMeta(template, _cleanPath, protocol, host) ?? await injectProductOgMeta(template, _cleanPath, protocol, host) ?? await injectCollectionPostOgMeta(template, _cleanPath, protocol, host) ?? await injectGuideArticleMeta(template, _cleanPath, protocol, host) ?? await injectCardZzzzOgMeta(template, _cleanPath, protocol, host) ?? await injectGroupAuctionItemOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectGalleryOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectVirtualStoreOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectCardMarketListingOgMeta(template, _cleanPath, req.query, protocol, host) ?? await injectCardMarketWTBOgMeta(template, _cleanPath, req.query, protocol, host) ?? injectCardMarketBrowseOgMeta(template, _cleanPath, req.query, protocol, host) ?? injectStaticPageMeta(template, _cleanPath, base);
       const indexedHtml = applyIndexingPolicy(ogHtml ?? template, _cleanPath);
       if (ogHtml || indexedHtml !== template) {
         const ua = req.headers["user-agent"] ?? "";
@@ -33892,7 +34278,7 @@ function serveStatic(app) {
     const base = `${protocol}://${host}`;
     const cleanPath = req.path.split("?")[0].replace(/\/+$/, "") || "/";
     let html = await fs4.promises.readFile(indexPath, "utf-8");
-    const ogHtml = await injectOgMeta(html, cleanPath, protocol, host) ?? await injectProductOgMeta(html, cleanPath, protocol, host) ?? await injectCollectionPostOgMeta(html, cleanPath, protocol, host) ?? await injectGuideArticleMeta(html, cleanPath, protocol, host) ?? await injectCardZzzzOgMeta(html, cleanPath, protocol, host) ?? await injectGroupAuctionItemOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectGalleryOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectCardMarketListingOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectCardMarketWTBOgMeta(html, cleanPath, req.query, protocol, host) ?? injectCardMarketBrowseOgMeta(html, cleanPath, req.query, protocol, host) ?? injectStaticPageMeta(html, cleanPath, base);
+    const ogHtml = await injectOgMeta(html, cleanPath, protocol, host) ?? await injectProductOgMeta(html, cleanPath, protocol, host) ?? await injectCollectionPostOgMeta(html, cleanPath, protocol, host) ?? await injectGuideArticleMeta(html, cleanPath, protocol, host) ?? await injectCardZzzzOgMeta(html, cleanPath, protocol, host) ?? await injectGroupAuctionItemOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectGalleryOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectVirtualStoreOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectCardMarketListingOgMeta(html, cleanPath, req.query, protocol, host) ?? await injectCardMarketWTBOgMeta(html, cleanPath, req.query, protocol, host) ?? injectCardMarketBrowseOgMeta(html, cleanPath, req.query, protocol, host) ?? injectStaticPageMeta(html, cleanPath, base);
     const indexedHtml = applyIndexingPolicy(ogHtml ?? html, cleanPath);
     if (ogHtml || indexedHtml !== html) {
       res.status(200).set({ "Content-Type": "text/html", ...noCacheHeaders }).end(indexedHtml);
@@ -35514,8 +35900,8 @@ Output ONLY the JSON, nothing else.`;
   }
   async function cropToOgSize(buf) {
     try {
-      const sharp2 = (await import("sharp")).default;
-      return await sharp2(buf).resize(1200, 630, { fit: "cover", position: "centre" }).jpeg({ quality: 85 }).toBuffer();
+      const sharp3 = (await import("sharp")).default;
+      return await sharp3(buf).resize(1200, 630, { fit: "cover", position: "centre" }).jpeg({ quality: 85 }).toBuffer();
     } catch {
       return buf;
     }
