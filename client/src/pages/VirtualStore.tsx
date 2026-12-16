@@ -4240,10 +4240,10 @@ export default function VirtualStore() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F6FA] pb-32">
+    <div className="min-h-screen bg-[#F5F6FA] overflow-x-clip pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))]">
       <Header />
 
-      {/* 頂部商戶標題列 + 右上角八大類別篩選 + 詢問AI客服 + 查詢清單 + 訪客倒數／商戶訪客連結 */}
+      {/* 頂部商戶標題列 + 八大類別篩選 + 詢問AI客服 + 查詢清單 + 訪客倒數／商戶訪客連結 */}
       <div className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
         {isGuestMode && guestPass && !user && (
           <div
@@ -4254,9 +4254,9 @@ export default function VirtualStore() {
                 : "bg-[#191D38] border-[#D81B60]/40 text-white"
             }`}
           >
-            <div className="container max-w-3xl mx-auto flex flex-col gap-1.5">
+            <div className="container max-w-3xl mx-auto flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                <span className="inline-flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1.5 min-w-0 whitespace-nowrap">
                   <Clock className="w-3.5 h-3.5 text-pink-400 shrink-0" />
                   <span data-testid="guest-countdown-timer" className="font-mono font-extrabold tabular-nums">
                     剩餘 {formatCountdown(guestRemainingSec ?? guestPass.remainingSeconds)}
@@ -4268,7 +4268,7 @@ export default function VirtualStore() {
                   onClick={() =>
                     navigate(`/login?mode=register&from=${encodeURIComponent(buildReturnUrl())}`)
                   }
-                  className="px-2.5 py-1 rounded-full bg-[#EC3B83] hover:bg-[#D81B60] text-white text-[10px] font-extrabold shrink-0 shadow-xs cursor-pointer"
+                  className="px-2.5 py-1 rounded-full bg-[#EC3B83] hover:bg-[#D81B60] text-white text-[10px] font-extrabold whitespace-nowrap shrink-0 shadow-xs cursor-pointer"
                 >
                   免費註冊
                 </button>
@@ -4283,20 +4283,23 @@ export default function VirtualStore() {
           </div>
         )}
         {canManageShop && (
-          <div className="border-b border-slate-200/80 bg-slate-900 text-white px-3 py-1.5">
-            <div className="container max-w-3xl mx-auto flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-slate-300 truncate">
+          <div
+            data-testid="virtual-shop-admin-bar"
+            className="border-b border-slate-200/80 bg-slate-900 text-white px-3 py-2"
+          >
+            <div className="container max-w-3xl mx-auto flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-300 whitespace-nowrap shrink-0">
                 店主／管理員模式
               </span>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {cases.length > 0 && (
                   <button
                     type="button"
                     data-testid="virtual-shop-manage-cases-btn"
                     onClick={() => setCabinetManagerOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-slate-700 hover:bg-slate-600 text-white border border-slate-600 shadow-xs shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-slate-700 hover:bg-slate-600 text-white border border-slate-600 shadow-xs shrink-0 cursor-pointer"
                   >
-                    <Pencil className="w-3 h-3" />
+                    <Pencil className="w-3 h-3 shrink-0" />
                     <span>管理展櫃</span>
                   </button>
                 )}
@@ -4304,52 +4307,68 @@ export default function VirtualStore() {
                   type="button"
                   data-testid="virtual-shop-analytics-btn"
                   onClick={() => setAnalyticsOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs shrink-0 cursor-pointer"
                 >
-                  <BarChart3 className="w-3.5 h-3.5" />
+                  <BarChart3 className="w-3.5 h-3.5 shrink-0" />
                   <span>數據報告</span>
                 </button>
                 <button
                   type="button"
                   data-testid="virtual-shop-cover-manager-btn"
                   onClick={() => setCoverManagerOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-white hover:bg-pink-100 text-[#D81B60] border border-pink-300 shadow-xs shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-white hover:bg-pink-100 text-[#D81B60] border border-pink-300 shadow-xs shrink-0 cursor-pointer"
                 >
-                  <Images className="w-3.5 h-3.5" />
+                  <Images className="w-3.5 h-3.5 shrink-0" />
                   <span>封面管理</span>
                 </button>
                 <button
                   type="button"
                   data-testid="virtual-shop-guest-links-btn"
                   onClick={() => setGuestLinksOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-[#D81B60] hover:bg-[#C2185B] text-white shadow-xs shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-[#D81B60] hover:bg-[#C2185B] text-white shadow-xs shrink-0 cursor-pointer"
                 >
-                  <Link2 className="w-3.5 h-3.5" />
+                  <Link2 className="w-3.5 h-3.5 shrink-0" />
                   <span>訪客通行連結</span>
                 </button>
               </div>
             </div>
           </div>
         )}
-        <div className="container max-w-3xl mx-auto px-3 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div
+          data-testid="virtual-shop-toolbar"
+          className="container max-w-3xl mx-auto px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+        >
+          {/* 商店標題＋展櫃統計：手機版佔滿整行橫排顯示，絕不逐字直排 */}
+          <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => navigate("/merchants")}
-              className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-600 shrink-0 cursor-pointer"
+              className="p-1.5 -ml-1 rounded-lg hover:bg-slate-100 text-slate-600 shrink-0 cursor-pointer"
               aria-label="返回商戶頁"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold text-slate-900 truncate">{shop.shopName} · 虛擬商店</h1>
-              <p className="text-[11px] text-slate-500">
+            <div className="min-w-0 flex-1">
+              <h1
+                data-testid="virtual-shop-title"
+                className="text-sm font-bold text-slate-900 leading-tight truncate"
+              >
+                {shop.shopName} · 虛擬商店
+              </h1>
+              <p
+                data-testid="virtual-shop-stats"
+                className="text-[11px] text-slate-500 leading-tight whitespace-nowrap mt-0.5"
+              >
                 {cases.length > 0 ? `共 ${cases.length} 個展櫃 · ${allItems.length} 件貨品` : "展櫃資料待匯入"}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* 操作按鈕列：手機版整齊 wrap（文字單行、不縮形、不溢出、不裁切類別下拉選單） */}
+          <div
+            data-testid="virtual-shop-action-bar"
+            className="flex flex-wrap items-center gap-1.5 sm:shrink-0"
+          >
             {/* 收藏清單按鈕（會員開啟收藏清單；訪客彈出免費註冊提示） */}
             <button
               type="button"
@@ -4361,10 +4380,11 @@ export default function VirtualStore() {
                   setFavoritesOpen(true);
                 }
               }}
-              className="relative inline-flex items-center gap-1 px-2 py-1.5 rounded-full text-[11px] font-bold bg-pink-50 hover:bg-pink-100 text-[#D81B60] border border-pink-200 cursor-pointer"
+              className="relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 bg-pink-50 hover:bg-pink-100 text-[#D81B60] border border-pink-200 cursor-pointer"
               aria-label="我的收藏"
             >
-              <Heart className={`w-3.5 h-3.5 ${favoriteItemIds.size > 0 ? "fill-current" : ""}`} />
+              <Heart className={`w-3.5 h-3.5 shrink-0 ${favoriteItemIds.size > 0 ? "fill-current" : ""}`} />
+              <span>我的收藏</span>
               {favoriteItemIds.size > 0 && (
                 <span className="text-[10px] font-extrabold tabular-nums">
                   {favoriteItemIds.size}
@@ -4377,24 +4397,25 @@ export default function VirtualStore() {
               type="button"
               data-testid="virtual-shop-share-btn"
               onClick={() => setShareSheetOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 cursor-pointer"
             >
-              <Share2 className="w-3.5 h-3.5 text-amber-700" />
+              <Share2 className="w-3.5 h-3.5 shrink-0 text-amber-700" />
               <span>分享</span>
             </button>
 
             {/* 詢問AI客服（依規格：只彈出「功能有待開發中。。。」） */}
             <button
               type="button"
+              data-testid="virtual-shop-ai-btn"
               onClick={() =>
                 toast.info("功能有待開發中。。。", {
                   className: "bb-toast-info",
                   duration: 3500,
                 })
               }
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
             >
-              <Bot className="w-3.5 h-3.5 text-slate-600" />
+              <Bot className="w-3.5 h-3.5 shrink-0 text-slate-600" />
               <span className="hidden sm:inline">詢問AI客服</span>
               <span className="sm:hidden">AI客服</span>
             </button>
@@ -4402,10 +4423,11 @@ export default function VirtualStore() {
             {/* 查詢清單按鈕 */}
             <button
               type="button"
+              data-testid="virtual-shop-inquiry-btn"
               onClick={() => setInquiryOpen(true)}
-              className="relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold bg-pink-600 hover:bg-pink-700 text-white cursor-pointer"
+              className="relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 bg-pink-600 hover:bg-pink-700 text-white cursor-pointer"
             >
-              <ShoppingBag className="w-3.5 h-3.5" />
+              <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
               <span>清單</span>
               {inquiryIds.length > 0 && (
                 <span className="ml-0.5 px-1.5 py-px rounded-full bg-white text-pink-700 text-[10px] font-extrabold">
@@ -4414,18 +4436,19 @@ export default function VirtualStore() {
               )}
             </button>
 
-            {/* 右上角八大類別篩選 */}
-            <div className="relative">
+            {/* 八大類別篩選 */}
+            <div className="relative shrink-0">
               <button
                 type="button"
+                data-testid="virtual-shop-category-btn"
                 onClick={() => setCatMenuOpen((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold border cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap border cursor-pointer ${
                   selectedCategory !== "全部類別"
                     ? "bg-pink-50 text-pink-700 border-pink-300"
                     : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                 }`}
               >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                 <span className="max-w-[72px] truncate">{selectedCategory === "全部類別" ? "類別" : selectedCategory}</span>
               </button>
 
@@ -4613,8 +4636,8 @@ export default function VirtualStore() {
 
             <div
               data-testid="virtual-shop-hot-items-strip"
-              className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-1"
-              style={{ WebkitOverflowScrolling: "touch", scrollbarWidth: "none" }}
+              className="flex gap-2.5 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-1"
+              style={{ WebkitOverflowScrolling: "touch" }}
             >
               {hotItems.map((entry, idx) => {
                 const { item: it, caseIndex, caseTitle, caseWideImageUrl } = entry;
@@ -5005,11 +5028,12 @@ export default function VirtualStore() {
             </div>
           ) : currentCase ? (
             <div className="space-y-3">
-              {/* 展櫃快速切換 Tabs（橫向捲動，預留上方 pt-3.5 令新展櫃 NEW icon 不被容器裁切，保留原有白圓黑字數量 badge） */}
+              {/* 展櫃快速切換 Tabs（橫向捲動，隱藏捲動條，預留上方 pt-3.5 令新展櫃 NEW icon 不被容器裁切，保留原有白圓黑字數量 badge） */}
               <div
                 ref={caseTabsRef}
                 data-testid="cabinet-tabs-strip"
-                className="relative flex items-center gap-1.5 overflow-x-auto pt-3.5 pb-1"
+                className="relative flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-3.5 pb-1"
+                style={{ WebkitOverflowScrolling: "touch" }}
               >
                 {cases.map((c, idx) => {
                   const isActive = idx === caseIdx;
@@ -5247,11 +5271,11 @@ export default function VirtualStore() {
 
               {/* 下面白色卡「展櫃X標籤（N件）」＋粉紅邊自動換行細字標籤牌 */}
               <div className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-extrabold text-slate-900 shrink-0">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="text-sm font-extrabold text-slate-900 shrink-0 whitespace-nowrap">
                     展櫃{caseIdx + 1}標籤（{filteredAndSortedItems.length}件）
                   </h3>
-                  <span className="text-[11px] text-slate-500 truncate">
+                  <span className="text-[11px] text-slate-500">
                     撳標籤，展櫃相入面會框住件貨
                   </span>
                 </div>
@@ -5355,15 +5379,16 @@ export default function VirtualStore() {
         </footer>
       </div>
 
-      {/* 右下粉紅「查詢清單」浮動掣連數量（位於 BottomNav 上方不遮擋） */}
+      {/* 右下粉紅「查詢清單」浮動掣連數量（位於 BottomNav 上方安全距離，不遮擋「進入展櫃」與底部內容） */}
       <button
         type="button"
+        data-testid="virtual-shop-floating-inquiry-btn"
         onClick={() => setInquiryOpen(true)}
-        className="fixed right-4 bottom-20 z-40 inline-flex items-center gap-2.5 pl-4 pr-3 py-2.5 rounded-full bg-[#D81B60] hover:bg-[#C2185B] text-white text-sm font-extrabold shadow-[0_6px_20px_rgba(216,27,96,0.42)] transition-transform active:scale-95 cursor-pointer"
+        className="fixed right-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 inline-flex items-center gap-2 pl-3.5 pr-2.5 py-2 rounded-full bg-[#D81B60] hover:bg-[#C2185B] text-white text-xs sm:text-sm font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(216,27,96,0.42)] transition-transform active:scale-95 cursor-pointer"
         aria-label={`開啟查詢清單（目前 ${inquiryIds.length} 件）`}
       >
         <span>查詢清單</span>
-        <span className="w-6 h-6 rounded-full bg-white text-[#D81B60] text-xs font-extrabold inline-flex items-center justify-center">
+        <span className="w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-white text-[#D81B60] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center tabular-nums">
           {inquiryIds.length}
         </span>
       </button>

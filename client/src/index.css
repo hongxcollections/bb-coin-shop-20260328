@@ -874,8 +874,13 @@
 }
 
 /* ── Merchant product horizontal strip — hide scrollbar ── */
-.product-strip-scroll::-webkit-scrollbar {
+.product-strip-scroll::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* ── FB Card Animations ── */
