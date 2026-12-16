@@ -2886,79 +2886,90 @@ function ItemDetailSheet({
 
           {/* 貨品資訊主體 */}
           <div className="px-4 py-3.5 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                      isSold ? "bg-gray-200 text-gray-600" : "bg-pink-100 text-pink-700"
-                    }`}
+            {/* 展櫃 / 類別 / 狀態 / 瀏覽 pills（全闊橫排 wrap，絕不被右側按鈕擠壓成窄欄） */}
+            <div data-testid="detail-item-pills" className="flex items-center gap-1.5 flex-wrap w-full">
+              <span
+                data-testid="detail-item-case-pill"
+                className={`inline-flex items-center max-w-full px-2.5 py-0.5 rounded-lg text-[11px] font-bold leading-snug ${
+                  isSold ? "bg-gray-200 text-gray-600" : "bg-pink-100 text-pink-700"
+                }`}
+              >
+                {caseTitle} · #{item.itemNumber}
+              </span>
+              <span
+                data-testid="detail-item-category-pill"
+                className="inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600"
+              >
+                {item.category}
+              </span>
+              <span
+                data-testid="detail-item-status-pill"
+                className={`inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                  isSold
+                    ? "bg-gray-200 text-gray-600"
+                    : item.status === "reserved"
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-emerald-100 text-emerald-700"
+                }`}
+              >
+                {formatStatusLabel(item.status)}
+              </span>
+              <span
+                data-testid="virtual-shop-item-view-count"
+                className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-1.5 py-0.5 text-[11px] font-medium text-slate-400 tabular-nums"
+              >
+                <Eye className="w-3 h-3 shrink-0" />
+                瀏覽 {displayViewCount.toLocaleString()}
+              </span>
+            </div>
+
+            {/* 貨品標題（100% 全闊橫排換行，不受任何按鈕或 pill 擠壓） */}
+            <h3
+              data-testid="detail-item-title"
+              className={`w-full text-base font-bold leading-snug break-words ${isSold ? "text-gray-500 line-through" : "text-gray-900"}`}
+            >
+              {item.name}
+            </h3>
+
+            {/* 詳情操作按鈕列（收藏 / 公開連結 / 商戶管理：單行文字、橫排 wrap、零重疊） */}
+            <div data-testid="detail-item-actions" className="flex items-center gap-2 flex-wrap w-full">
+              <button
+                type="button"
+                data-testid="detail-item-fav-btn"
+                aria-label={isFavorited ? "取消收藏" : "收藏此貨品"}
+                aria-pressed={isFavorited}
+                onClick={onToggleFavorite}
+                className={`inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer active:scale-95 ${
+                  isFavorited
+                    ? "bg-pink-50 border-pink-300 text-[#EC3B83]"
+                    : "bg-slate-50 hover:bg-pink-50 border-slate-200 text-slate-600 hover:text-[#EC3B83]"
+                }`}
+              >
+                <Heart className={`w-4 h-4 shrink-0 ${isFavorited ? "fill-current" : ""}`} />
+                {isFavorited ? "已收藏" : "收藏"}
+              </button>
+              {canManagePhotos && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="item-public-links-btn"
+                    onClick={() => setPublicLinksOpen(true)}
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-white hover:bg-rose-50 border border-[#F4A7C3] text-[#AD1457] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-transform"
                   >
-                    {caseTitle} · #{item.itemNumber}
-                  </span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
-                    {item.category}
-                  </span>
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                      isSold
-                        ? "bg-gray-200 text-gray-600"
-                        : item.status === "reserved"
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-emerald-100 text-emerald-700"
-                    }`}
+                    <Link2 className="w-3.5 h-3.5 shrink-0" />
+                    公開連結
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="item-merchant-manage-btn"
+                    onClick={() => setPhotoManagerOpen(true)}
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-[#FCE4EC] hover:bg-[#F8BBD0] border border-[#F4A7C3] text-[#AD1457] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-transform"
                   >
-                    {formatStatusLabel(item.status)}
-                  </span>
-                  <span
-                    data-testid="virtual-shop-item-view-count"
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[11px] font-medium text-slate-400 tabular-nums"
-                  >
-                    <Eye className="w-3 h-3 shrink-0" />
-                    瀏覽 {displayViewCount.toLocaleString()}
-                  </span>
-                </div>
-                <h3 className={`text-base font-bold leading-snug ${isSold ? "text-gray-500 line-through" : "text-gray-900"}`}>
-                  {item.name}
-                </h3>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  data-testid="detail-item-fav-btn"
-                  aria-label={isFavorited ? "取消收藏" : "收藏此貨品"}
-                  aria-pressed={isFavorited}
-                  onClick={onToggleFavorite}
-                  className={`inline-flex items-center justify-center w-9 h-9 rounded-xl border transition-all cursor-pointer active:scale-95 ${
-                    isFavorited
-                      ? "bg-pink-50 border-pink-300 text-[#EC3B83]"
-                      : "bg-slate-50 hover:bg-pink-50 border-slate-200 text-slate-500 hover:text-[#EC3B83]"
-                  }`}
-                >
-                  <Heart className={`w-4 h-4 ${isFavorited ? "fill-current" : ""}`} />
-                </button>
-                {canManagePhotos && (
-                  <>
-                    <button
-                      type="button"
-                      data-testid="item-public-links-btn"
-                      onClick={() => setPublicLinksOpen(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-[#F4A7C3] text-[#AD1457] text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
-                    >
-                      <Link2 className="w-3.5 h-3.5" />
-                      公開連結
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPhotoManagerOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FCE4EC] hover:bg-[#F8BBD0] border border-[#F4A7C3] text-[#AD1457] text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
-                    >
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
-                      商戶管理
-                    </button>
-                  </>
-                )}
-              </div>
+                    <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
+                    商戶管理
+                  </button>
+                </>
+              )}
             </div>
 
             {/* 價錢顯示區 */}
@@ -3094,9 +3105,9 @@ function ItemDetailSheet({
                     href={waUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-[#25D366] hover:bg-[#1ebe5d] text-white transition-colors"
+                    className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-[#25D366] hover:bg-[#1ebe5d] text-white transition-colors"
                   >
-                    <WhatsAppIcon className="w-4 h-4" />
+                    <WhatsAppIcon className="w-4 h-4 shrink-0" />
                     WhatsApp 聯繫落單
                   </a>
                 ) : (
@@ -3105,9 +3116,9 @@ function ItemDetailSheet({
                     onClick={() =>
                       toast.info("此商戶尚未設定 WhatsApp 號碼", { className: "bb-toast-info", duration: 3500 })
                     }
-                    className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-gray-100 text-gray-500"
+                    className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-gray-100 text-gray-500"
                   >
-                    <WhatsAppIcon className="w-4 h-4" />
+                    <WhatsAppIcon className="w-4 h-4 shrink-0" />
                     WhatsApp 聯繫落單
                   </button>
                 )}
@@ -3115,9 +3126,9 @@ function ItemDetailSheet({
                 <button
                   type="button"
                   onClick={handleMessengerOrder}
-                  className="flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold bg-[#0084FF] hover:bg-[#0073e6] text-white transition-colors cursor-pointer"
+                  className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-[#0084FF] hover:bg-[#0073e6] text-white transition-colors cursor-pointer"
                 >
-                  <MessengerIcon className="w-4 h-4" />
+                  <MessengerIcon className="w-4 h-4 shrink-0" />
                   Messenger 聯繫落單
                 </button>
               </div>

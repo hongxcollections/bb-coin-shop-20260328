@@ -393,39 +393,39 @@ export default function PublicItemView() {
         {/* 貨品資訊卡 */}
         <section className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-4 space-y-3.5">
           {/* 狀態與類別 */}
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap w-full">
             <span
               data-testid="public-item-category"
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold"
+              className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold"
             >
-              <Tag className="w-3 h-3 text-[#D81B60]" />
+              <Tag className="w-3 h-3 text-[#D81B60] shrink-0" />
               {item.category}
             </span>
             {isSold ? (
               <span
                 data-testid="public-item-status"
-                className="px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-700 text-xs font-bold"
+                className="inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full bg-gray-200 text-gray-700 text-xs font-bold"
               >
                 已售出
               </span>
             ) : isReserved ? (
               <span
                 data-testid="public-item-status"
-                className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold"
+                className="inline-flex items-center whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold"
               >
                 已預留
               </span>
             ) : (
               <span
                 data-testid="public-item-status"
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold"
+                className="inline-flex items-center gap-1 whitespace-nowrap shrink-0 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold"
               >
-                <Check className="w-3 h-3" />
+                <Check className="w-3 h-3 shrink-0" />
                 有貨可查詢
               </span>
             )}
             {item.priceType === "sale" && item.salePrice != null && (
-              <span className="px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 text-xs font-bold">
+              <span className="inline-flex items-center whitespace-nowrap shrink-0 px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 text-xs font-bold">
                 頁面特價
               </span>
             )}
@@ -434,7 +434,7 @@ export default function PublicItemView() {
           {/* 品名 */}
           <h1
             data-testid="public-item-name"
-            className="text-lg font-extrabold text-slate-900 leading-snug break-words"
+            className="w-full text-lg font-extrabold text-slate-900 leading-snug break-words"
           >
             {item.name}
           </h1>
@@ -492,7 +492,7 @@ export default function PublicItemView() {
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs font-bold bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-sm transition-colors"
+                className="flex items-center justify-center gap-1.5 px-2 py-3 rounded-xl text-xs font-bold whitespace-nowrap bg-[#25D366] hover:bg-[#1ebe5d] text-white shadow-sm transition-colors"
               >
                 <WhatsAppIcon className="w-4 h-4 shrink-0" />
                 <span>WhatsApp 查詢</span>
@@ -507,7 +507,7 @@ export default function PublicItemView() {
                     duration: 3500,
                   })
                 }
-                className="flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs font-bold bg-slate-100 text-slate-500"
+                className="flex items-center justify-center gap-1.5 px-2 py-3 rounded-xl text-xs font-bold whitespace-nowrap bg-slate-100 text-slate-500"
               >
                 <WhatsAppIcon className="w-4 h-4 shrink-0" />
                 <span>WhatsApp 查詢</span>
@@ -518,7 +518,7 @@ export default function PublicItemView() {
               type="button"
               data-testid="public-item-messenger-btn"
               onClick={handleMessengerOrder}
-              className="flex items-center justify-center gap-1.5 py-3 rounded-xl text-xs font-bold bg-[#0084FF] hover:bg-[#0073e6] text-white shadow-sm transition-colors cursor-pointer"
+              className="flex items-center justify-center gap-1.5 px-2 py-3 rounded-xl text-xs font-bold whitespace-nowrap bg-[#0084FF] hover:bg-[#0073e6] text-white shadow-sm transition-colors cursor-pointer"
             >
               <MessengerIcon className="w-4 h-4 shrink-0" />
               <span>Messenger 查詢</span>
