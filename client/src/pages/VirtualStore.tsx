@@ -3108,38 +3108,42 @@ export default function VirtualStore() {
             </div>
           )}
 
-          <div className="p-3 flex items-center justify-between gap-2 bg-white">
-            <span className="text-xs text-slate-500">
-              {cases.length > 0 ? "橫向滑動切換展櫃，點擊粉紅圓點查看詳情" : "資料包匯入後將即時顯示全部展櫃"}
-            </span>
-            <button
-              type="button"
-              onClick={handleEnterShowcase}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-pink-600 hover:bg-pink-700 text-white shadow-sm shrink-0 cursor-pointer"
+          <div className="p-3 space-y-2.5 bg-white">
+            <p
+              data-testid="virtual-shop-intro-hint"
+              className="text-xs text-slate-500 leading-relaxed"
             >
-              進入展櫃
-              <ArrowDown className="w-3.5 h-3.5" />
-            </button>
+              {cases.length > 0 ? "橫向滑動切換展櫃，點擊粉紅圓點查看詳情" : "資料包匯入後將即時顯示全部展櫃"}
+            </p>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                data-testid="virtual-shop-more-info-btn"
+                onClick={() => setMoreInfoOpen((v) => !v)}
+                aria-expanded={moreInfoOpen}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-[#D81B60] hover:bg-[#C2185B] text-white shadow-sm transition-colors cursor-pointer"
+              >
+                <span>更多資訊...</span>
+                <span className="text-[10px] leading-none" aria-hidden="true">
+                  {moreInfoOpen ? "▲" : "▼"}
+                </span>
+              </button>
+              <button
+                type="button"
+                data-testid="virtual-shop-enter-showcase-btn"
+                onClick={handleEnterShowcase}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-pink-600 hover:bg-pink-700 text-white shadow-sm transition-colors cursor-pointer"
+              >
+                <span>進入展櫃</span>
+                <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+              </button>
+            </div>
           </div>
         </section>
 
-        {/* 試點版「更多資訊...」按鈕＋展開四條粉紅連結卡與 QR code */}
-        <section className="space-y-3">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setMoreInfoOpen((v) => !v)}
-              aria-expanded={moreInfoOpen}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#D81B60] hover:bg-[#C2185B] text-white text-sm font-extrabold shadow-md transition-colors cursor-pointer"
-            >
-              <span>更多資訊...</span>
-              <span className="text-[10px] leading-none" aria-hidden="true">
-                {moreInfoOpen ? "▲" : "▼"}
-              </span>
-            </button>
-          </div>
-
-          {moreInfoOpen && (
+        {/* 「更多資訊...」展開四條粉紅連結卡與 QR code */}
+        {moreInfoOpen && (
+          <section data-testid="virtual-shop-more-info-panel" className="space-y-3">
             <div className="rounded-2xl bg-white border border-slate-200/85 shadow-md p-4 space-y-2.5">
               {MORE_INFO_LINKS.map((link) => (
                 <a
@@ -3178,8 +3182,8 @@ export default function VirtualStore() {
                 </p>
               </div>
             </div>
-          )}
-        </section>
+          </section>
+        )}
 
         {/* 熱門貨品 Top 10（跨全部展櫃按瀏覽次數排名，只於虛擬商店頁內顯示；無瀏覽時隱藏） */}
         {hotItems.length > 0 && (
