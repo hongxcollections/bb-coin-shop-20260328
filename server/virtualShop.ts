@@ -5345,16 +5345,186 @@ export async function deleteVirtualShopItemByOwner(params: {
   itemId: number;
   user: { id: number; role?: string | null };
 }): Promise<
-  | { ok: true; shopId: number }
-  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+  | { ok: true; shopId: number; caseId: number | null; remainingCount: number }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "INTERNAL_SERVER_ERROR"; message: string }
 > {
   const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
   if (!auth.ok) return auth;
   const pool = await getRawPool();
-  await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [auth.itemId]);
-  await pool.execute(`DELETE FROM virtual_shop_item_links WHERE itemId = ?`, [auth.itemId]);
-  await pool.execute(`DELETE FROM virtual_shop_promo_queue WHERE itemId = ?`, [auth.itemId]);
-  await pool.execute(`DELETE FROM virtual_shop_items WHERE id = ?`, [auth.itemId]);
+  const conn = await pool.getConnection();
+  let deletedCaseId: number | null = null;
+  let remainingCount = 0;
+
+  try {
+    await conn.beginTransaction();
+
+    const [itemRaw]: any = await conn.execute(
+      `SELECT id, shopId, caseId FROM virtual_shop_items WHERE id = ? FOR UPDATE`,
+      [auth.itemId]
+    );
+    const itemRow = (Array.isArray(itemRaw[0]) ? itemRaw[0] : itemRaw)?.[0];
+    if (!itemRow) {
+      await conn.rollback();
+      return { ok: false, code: "NOT_FOUND", message: "找不到此貨品" };
+    }
+    deletedCaseId = itemRow.caseId != null ? Number(itemRow.caseId) : null;
+
+    // 原子刪除所有關聯資料（相片、收藏、單件連結、優惠排程、事件引用、貨品本體含粉紅點座標與標籤）
+    await conn.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_favorites WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_item_links WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_promo_queue WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_events WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_items WHERE id = ?`, [auth.itemId]);
+
+    // 同一展櫃餘下貨品／粉紅點自動重新編排為連續編號 1..N
+    if (deletedCaseId != null) {
+      const [remRaw]: any = await conn.execute(
+        `SELECT id FROM virtual_shop_items
+         WHERE caseId = ?
+         ORDER BY sortOrder ASC, itemNumber ASC, id ASC
+         FOR UPDATE`,
+        [deletedCaseId]
+      );
+      const remRows: any[] = Array.isArray(remRaw[0]) ? remRaw[0] : remRaw;
+      remainingCount = remRows.length;
+      for (let idx = 0; idx < remRows.length; idx++) {
+        const nextNum = idx + 1;
+        await conn.execute(
+          `UPDATE virtual_shop_items SET itemNumber = ?, sortOrder = ? WHERE id = ?`,
+          [nextNum, nextNum, Number(remRows[idx].id)]
+        );
+      }
+    }
+
+    await conn.commit();
+  } catch (err) {
+    try {
+      await conn.rollback();
+    } catch {
+      // ignore rollback error
+    }
+    console.error("[virtualShop] deleteVirtualShopItemByOwner failed:", err);
+    return { ok: false, code: "INTERNAL_SERVER_ERROR", message: "刪除貨品失敗，已還原變更" };
+  } finally {
+    conn.release();
+  }
+
   invalidateVirtualShopCache(auth.shopId);
-  return { ok: true, shopId: auth.shopId };
+  return { ok: true, shopId: auth.shopId, caseId: deletedCaseId, remainingCount };
+}
+
+function readImageDimensions(buf: Buffer, mime: string): { width: number | null; height: number | null } {
+  try {
+    // PNG: signature 8 bytes + IHDR chunk (width at 16, height at 20, big-endian uint32)
+    if (mime === "image/png" && buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50) {
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+    }
+    // JPEG: scan SOF0/SOF1/SOF2 markers
+    if (mime === "image/jpeg" && buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let offset = 2;
+      while (offset + 9 < buf.length) {
+        if (buf[offset] !== 0xff) break;
+        const marker = buf[offset + 1];
+        if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+          return { width: buf.readUInt16BE(offset + 7), height: buf.readUInt16BE(offset + 5) };
+        }
+        const len = buf.readUInt16BE(offset + 2);
+        if (len < 2) break;
+        offset += 2 + len;
+      }
+    }
+  } catch {
+    // fallback null dimensions
+  }
+  return { width: null, height: null };
+}
+
+/**
+ * 商戶／超級管理員新增屬於自己商店的空展櫃（保留原圖 HD 闊相直傳 S3，絕不壓縮或裁切）
+ */
+export async function createVirtualShopCaseByOwner(params: {
+  shopId: number;
+  title: string;
+  wideImage: { base64Data: string; mimeType: string };
+  user: { id: number; role?: string | null };
+}): Promise<
+  | {
+      ok: true;
+      case: {
+        id: number;
+        shopId: number;
+        caseCode: string;
+        title: string;
+        sortOrder: number;
+        wideImageUrl: string;
+        wideImageWidth: number | null;
+        wideImageHeight: number | null;
+        imageBytes: number;
+      };
+    }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) return auth;
+
+  const cleanTitle = String(params.title || "").replace(/\r?\n/g, " ").trim();
+  if (!cleanTitle) {
+    return { ok: false, code: "BAD_REQUEST", message: "請輸入展櫃名稱" };
+  }
+  if (cleanTitle.length > 120) {
+    return { ok: false, code: "BAD_REQUEST", message: "展櫃名稱最多 120 個字元" };
+  }
+
+  const mapped = ALLOWED_PHOTO_MIME_EXT[String(params.wideImage?.mimeType || "").toLowerCase()];
+  if (!mapped) {
+    return { ok: false, code: "BAD_REQUEST", message: "只支援 JPG、PNG 或 WebP 格式原圖" };
+  }
+  const stripped = String(params.wideImage.base64Data || "").replace(/^data:[^;]+;base64,/, "");
+  const buf = Buffer.from(stripped, "base64");
+  if (buf.length === 0) {
+    return { ok: false, code: "BAD_REQUEST", message: "無效的展櫃圖片資料" };
+  }
+  if (buf.length > MAX_UPLOAD_PHOTO_BYTES) {
+    return { ok: false, code: "BAD_REQUEST", message: "展櫃原圖不可超過 20MB" };
+  }
+
+  const dims = readImageDimensions(buf, mapped.mime);
+  const rand = crypto.randomBytes(6).toString("hex");
+  const caseCode = `case-${params.shopId}-${Date.now()}-${rand}`;
+  const key = `virtual-shop/shop-${params.shopId}/cases/${caseCode}.${mapped.ext}`;
+  const { url } = await storagePut(key, buf, mapped.mime, VIRTUAL_SHOP_CACHE_CONTROL);
+
+  const pool = await getRawPool();
+  const [maxRaw]: any = await pool.execute(
+    `SELECT COALESCE(MAX(sortOrder), 0) AS maxSort FROM virtual_shop_cases WHERE shopId = ?`,
+    [params.shopId]
+  );
+  const maxRow = (Array.isArray(maxRaw[0]) ? maxRaw[0] : maxRaw)?.[0];
+  const nextSort = Number(maxRow?.maxSort ?? 0) + 1;
+
+  // manualSortLocked = 1 確保新展櫃排在現有展櫃之後，不會亂跳到最前
+  const [ins]: any = await pool.execute(
+    `INSERT INTO virtual_shop_cases
+       (shopId, caseCode, title, sortOrder, manualSortLocked, wideImageUrl, wideImageWidth, wideImageHeight)
+     VALUES (?, ?, ?, ?, 1, ?, ?, ?)`,
+    [params.shopId, caseCode, cleanTitle, nextSort, url, dims.width, dims.height]
+  );
+  const caseId = Number(ins?.insertId ?? ins?.[0]?.insertId ?? 0);
+
+  invalidateVirtualShopCache(params.shopId);
+  return {
+    ok: true,
+    case: {
+      id: caseId,
+      shopId: params.shopId,
+      caseCode,
+      title: cleanTitle,
+      sortOrder: nextSort,
+      wideImageUrl: toVirtualShopCdnUrl(url),
+      wideImageWidth: dims.width,
+      wideImageHeight: dims.height,
+      imageBytes: buf.length,
+    },
+  };
 }

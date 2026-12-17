@@ -1794,12 +1794,14 @@ function CabinetManagerSheet({
   shopId,
   cases,
   onSaved,
+  onCreated,
   onDeleted,
   onClose,
 }: {
   shopId: number;
   cases: ShopCase[];
   onSaved: (updated: Array<{ id: number; title: string; sortOrder: number }>) => void;
+  onCreated?: (createdCaseId: number) => void;
   onDeleted: (deletedCaseId: number, deletedItemIds: number[]) => void;
   onClose: () => void;
 }) {
@@ -1813,6 +1815,16 @@ function CabinetManagerSheet({
       autoFronted: isCaseAutoFronted(c),
     }))
   );
+  const [addCaseOpen, setAddCaseOpen] = useState(false);
+  const [newCaseTitle, setNewCaseTitle] = useState("");
+  const [newCasePhoto, setNewCasePhoto] = useState<{
+    name: string;
+    mimeType: string;
+    base64Data: string;
+    previewUrl: string;
+    sizeBytes: number;
+  } | null>(null);
+  const newCaseFileRef = useRef<HTMLInputElement | null>(null);
   const [deleteFlow, setDeleteFlow] = useState<{
     id: number;
     title: string;
@@ -1821,7 +1833,88 @@ function CabinetManagerSheet({
     typedName: string;
   } | null>(null);
   const updateCasesMutation = trpc.virtualShop.updateCases.useMutation();
+  const createCaseMutation = trpc.virtualShop.createCase.useMutation();
   const deleteCaseMutation = trpc.virtualShop.deleteCase.useMutation();
+
+  const handleNewCasePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const allowed = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+    if (!allowed.has(file.type.toLowerCase())) {
+      toast.error("只支援 JPG、PNG 或 WebP 格式原圖", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("展櫃原圖不可超過 20MB", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    // 直接讀取原圖 bytes（不經 canvas 壓縮或裁切，保留完整 HD 闊相質素）
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      if (!dataUrl) return;
+      setNewCasePhoto({
+        name: file.name,
+        mimeType: file.type || "image/jpeg",
+        base64Data: dataUrl,
+        previewUrl: dataUrl,
+        sizeBytes: file.size,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreateCase = async () => {
+    if (createCaseMutation.isPending) return;
+    const cleanTitle = newCaseTitle.replace(/\r?\n/g, " ").trim();
+    if (!cleanTitle) {
+      toast.error("請輸入展櫃名稱", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    if (cleanTitle.length > 120) {
+      toast.error("展櫃名稱最多 120 個字元", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    if (!newCasePhoto) {
+      toast.error("請上載展櫃闊相原圖", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    try {
+      const res = await createCaseMutation.mutateAsync({
+        shopId,
+        title: cleanTitle,
+        wideImage: {
+          base64Data: newCasePhoto.base64Data,
+          mimeType: newCasePhoto.mimeType,
+        },
+      });
+      setDraft((prev) => [
+        ...prev,
+        {
+          id: res.case.id,
+          origTitle: res.case.title,
+          title: res.case.title,
+          itemCount: 0,
+          autoFronted: false,
+        },
+      ]);
+      setNewCaseTitle("");
+      setNewCasePhoto(null);
+      setAddCaseOpen(false);
+      toast.success(`已新增展櫃「${res.case.title}」，可進入加點模式新增貨品`, {
+        className: "bb-toast-success",
+        duration: 3500,
+      });
+      onCreated?.(res.case.id);
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "新增展櫃失敗，請重試", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
 
   const handleConfirmPermanentDelete = async () => {
     if (!deleteFlow || deleteFlow.step !== 3 || deleteCaseMutation.isPending) return;
@@ -1919,13 +2012,23 @@ function CabinetManagerSheet({
         </div>
 
         {/* Header（統一向下拉關閉，無右上角 X） */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-100 flex-shrink-0">
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-slate-900">管理展櫃名稱與排序</h3>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              可修改展櫃名稱並使用上移／下移調整顯示次序；手動儲存後會按此自訂次序顯示，取消 7 日內新展櫃自動置頂。
+              可新增展櫃、修改名稱、上移／下移排序或刪除展櫃。
             </p>
           </div>
+          <button
+            type="button"
+            data-testid="cabinet-add-new-btn"
+            disabled={createCaseMutation.isPending}
+            onClick={() => setAddCaseOpen((v) => !v)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#D81B60] hover:bg-[#AD1457] text-white text-xs font-bold shadow-xs shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{addCaseOpen ? "收起表單" : "新增展櫃"}</span>
+          </button>
         </div>
 
         {/* 可滾動展櫃清單 */}
@@ -1934,6 +2037,99 @@ function CabinetManagerSheet({
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-2.5"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
+          {/* 新增展櫃表單（原圖 HD 闊相直傳，不壓縮不裁切） */}
+          {addCaseOpen && (
+            <div
+              data-testid="cabinet-create-form"
+              className="p-3 rounded-xl bg-pink-50/60 border border-pink-200 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-extrabold text-[#AD1457]">新增空展櫃（排於現有展櫃之後）</p>
+                <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                  {newCaseTitle.length}/120
+                </span>
+              </div>
+              <input
+                type="text"
+                data-testid="cabinet-create-title-input"
+                maxLength={120}
+                disabled={createCaseMutation.isPending}
+                value={newCaseTitle}
+                onChange={(e) => setNewCaseTitle(e.target.value)}
+                placeholder="輸入展櫃名稱，例如：2026 香港塑膠鈔專櫃"
+                className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+                style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+              />
+              <input
+                ref={newCaseFileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleNewCasePhotoSelect}
+              />
+              {newCasePhoto ? (
+                <div className="space-y-1.5">
+                  <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-900/5">
+                    <img
+                      src={newCasePhoto.previewUrl}
+                      alt="展櫃闊相預覽"
+                      className="w-full h-auto max-h-44 object-contain block mx-auto"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] gap-2">
+                    <span className="text-emerald-700 font-semibold truncate">
+                      HD 原圖直送 · {newCasePhoto.name}（{(newCasePhoto.sizeBytes / 1024).toFixed(0)} KB）
+                    </span>
+                    <button
+                      type="button"
+                      disabled={createCaseMutation.isPending}
+                      onClick={() => setNewCasePhoto(null)}
+                      className="text-rose-600 font-bold shrink-0 cursor-pointer"
+                    >
+                      重選相片
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="cabinet-create-upload-btn"
+                  disabled={createCaseMutation.isPending}
+                  onClick={() => newCaseFileRef.current?.click()}
+                  className="w-full py-3 px-3 rounded-xl border border-dashed border-pink-300 bg-white hover:bg-pink-50/70 text-xs font-bold text-[#AD1457] flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Upload className="w-4 h-4" />
+                  上載展櫃闊相（保留 HD 原圖尺寸與比例，不壓縮）
+                </button>
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={createCaseMutation.isPending}
+                  onClick={() => {
+                    setAddCaseOpen(false);
+                    setNewCaseTitle("");
+                    setNewCasePhoto(null);
+                  }}
+                  className="flex-1 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer disabled:opacity-50"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  data-testid="cabinet-create-submit-btn"
+                  disabled={createCaseMutation.isPending}
+                  onClick={() => {
+                    void handleCreateCase();
+                  }}
+                  className="flex-[1.5] py-2 rounded-xl bg-[#D81B60] hover:bg-[#AD1457] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {createCaseMutation.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  建立展櫃
+                </button>
+              </div>
+            </div>
+          )}
           {draft.map((row, idx) => {
             const trimmed = row.title.trim();
             const isEmpty = trimmed.length === 0;
@@ -2754,6 +2950,7 @@ function ItemDetailSheet({
   openSessionKey,
   onViewCountUpdated,
   onItemManaged,
+  onItemDeleted,
   inInquiry,
   onToggleInquiry,
   isFavorited,
@@ -2785,6 +2982,7 @@ function ItemDetailSheet({
     itemPatch?: MerchantItemPatch;
     videoPatch?: MerchantVideoPatch;
   }) => void;
+  onItemDeleted?: (deletedItemId: number) => void;
   inInquiry: boolean;
   onToggleInquiry: () => void;
   isFavorited: boolean;
@@ -2793,6 +2991,33 @@ function ItemDetailSheet({
 }) {
   useBodyScrollLock(true);
   const confirm = useConfirm();
+  const deleteItemMutation = trpc.virtualShop.deleteItem.useMutation();
+  const handleDeleteItem = async () => {
+    if (deleteItemMutation.isPending) return;
+    const ok = await confirm({
+      title: `永久刪除「#${item.itemNumber} ${item.name}」？`,
+      description:
+        "此操作無法復原，將會一併刪除展櫃粉紅點、編號標籤、所有相片及影片記錄、收藏及查詢清單引用；同展櫃餘下貨品編號將自動重新連續編排。",
+      confirmText: "永久刪除",
+      cancelText: "取消",
+      tone: "danger",
+    });
+    if (!ok) return;
+    try {
+      await deleteItemMutation.mutateAsync({ itemId: item.id });
+      toast.success(`已刪除 #${item.itemNumber} ${item.name}，同展櫃編號已自動重新編排`, {
+        className: "bb-toast-success",
+        duration: 3500,
+      });
+      onItemDeleted?.(item.id);
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "刪除貨品失敗，請重試", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
   const [localPhotos, setLocalPhotos] = useState<ShopPhoto[] | null>(null);
   const [localVideo, setLocalVideo] = useState<MerchantVideoPatch | null>(null);
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
@@ -3528,6 +3753,28 @@ function ItemDetailSheet({
                     )}
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* 商戶／超級管理員：刪除單件貨品與粉紅點 */}
+            {canManagePhotos && (
+              <div className="pt-0.5">
+                <button
+                  type="button"
+                  data-testid="item-detail-delete-btn"
+                  disabled={deleteItemMutation.isPending}
+                  onClick={() => {
+                    void handleDeleteItem();
+                  }}
+                  className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {deleteItemMutation.isPending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>刪除貨品（連同粉紅點、相片影片及引用）</span>
+                </button>
               </div>
             )}
 
@@ -5566,17 +5813,15 @@ export default function VirtualStore() {
                     <span>{addDotMode ? "退出加點模式" : "加點模式"}</span>
                   </button>
                 )}
-                {cases.length > 0 && (
-                  <button
-                    type="button"
-                    data-testid="virtual-shop-manage-cases-btn"
-                    onClick={() => setCabinetManagerOpen(true)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-slate-700 hover:bg-slate-600 text-white border border-slate-600 shadow-xs shrink-0 cursor-pointer"
-                  >
-                    <Pencil className="w-3 h-3 shrink-0" />
-                    <span>管理展櫃</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  data-testid="virtual-shop-manage-cases-btn"
+                  onClick={() => setCabinetManagerOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-slate-700 hover:bg-slate-600 text-white border border-slate-600 shadow-xs shrink-0 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3 shrink-0" />
+                  <span>管理展櫃</span>
+                </button>
                 <button
                   type="button"
                   data-testid="virtual-shop-analytics-btn"
@@ -6791,6 +7036,14 @@ export default function VirtualStore() {
                 }
               }
             }}
+            onItemDeleted={(deletedItemId) => {
+              setInquiryIds((prev) => prev.filter((id) => id !== deletedItemId));
+              setDetailItem(null);
+              void trpcUtils.virtualShop.getShopData.invalidate();
+              void trpcUtils.virtualShop.getCaseItemDetails.invalidate();
+              void trpcUtils.virtualShop.listFavorites.invalidate();
+              void promoQueueQuery.refetch();
+            }}
             inInquiry={inquiryIds.includes(liveItem.id)}
             onToggleInquiry={() => toggleInquiry(liveItem.id)}
             isFavorited={favoriteItemIds.has(liveItem.id)}
@@ -6919,6 +7172,11 @@ export default function VirtualStore() {
               const nextIdx = updatedCases.findIndex((u) => u.id === activeCaseId);
               if (nextIdx >= 0) setCaseIdx(nextIdx);
             }
+            void trpcUtils.virtualShop.getShopData.invalidate();
+          }}
+          onCreated={() => {
+            const nextIdx = cases.length;
+            setCaseIdx(nextIdx);
             void trpcUtils.virtualShop.getShopData.invalidate();
           }}
           onDeleted={(deletedCaseId, deletedItemIds) => {

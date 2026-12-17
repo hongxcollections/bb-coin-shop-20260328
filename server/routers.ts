@@ -16420,7 +16420,35 @@ EXAMPLE OUTPUT (exact format):
         if (!res.ok) {
           throw new TRPCError({ code: res.code, message: res.message });
         }
-        return { deleted: true, itemId: input.itemId };
+        return {
+          deleted: true,
+          itemId: input.itemId,
+          caseId: res.caseId,
+          remainingCount: res.remainingCount,
+        };
+      }),
+
+    createCase: protectedProcedure
+      .input(z.object({
+        shopId: z.number().int().positive(),
+        title: z.string().min(1).max(120),
+        wideImage: z.object({
+          base64Data: z.string().min(1),
+          mimeType: z.string().min(1).max(64),
+        }),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { createVirtualShopCaseByOwner } = await import('./virtualShop');
+        const res = await createVirtualShopCaseByOwner({
+          shopId: input.shopId,
+          title: input.title,
+          wideImage: input.wideImage,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { case: res.case };
       }),
   }),
 });

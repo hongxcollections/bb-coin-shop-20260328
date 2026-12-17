@@ -13527,6 +13527,7 @@ __export(virtualShop_exports, {
   canMemberAccessShop: () => canMemberAccessShop,
   createPublicItemLink: () => createPublicItemLink,
   createVirtualShopCabinetDotItem: () => createVirtualShopCabinetDotItem,
+  createVirtualShopCaseByOwner: () => createVirtualShopCaseByOwner,
   createVirtualShopGuestLink: () => createVirtualShopGuestLink,
   createVirtualShopPromoPostTask: () => createVirtualShopPromoPostTask,
   deleteVirtualShopCase: () => deleteVirtualShopCase,
@@ -17495,12 +17496,137 @@ async function deleteVirtualShopItemByOwner(params) {
   const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
   if (!auth.ok) return auth;
   const pool = await getRawPool();
-  await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [auth.itemId]);
-  await pool.execute(`DELETE FROM virtual_shop_item_links WHERE itemId = ?`, [auth.itemId]);
-  await pool.execute(`DELETE FROM virtual_shop_promo_queue WHERE itemId = ?`, [auth.itemId]);
-  await pool.execute(`DELETE FROM virtual_shop_items WHERE id = ?`, [auth.itemId]);
+  const conn = await pool.getConnection();
+  let deletedCaseId = null;
+  let remainingCount = 0;
+  try {
+    await conn.beginTransaction();
+    const [itemRaw] = await conn.execute(
+      `SELECT id, shopId, caseId FROM virtual_shop_items WHERE id = ? FOR UPDATE`,
+      [auth.itemId]
+    );
+    const itemRow = (Array.isArray(itemRaw[0]) ? itemRaw[0] : itemRaw)?.[0];
+    if (!itemRow) {
+      await conn.rollback();
+      return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u6B64\u8CA8\u54C1" };
+    }
+    deletedCaseId = itemRow.caseId != null ? Number(itemRow.caseId) : null;
+    await conn.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_favorites WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_item_links WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_promo_queue WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_events WHERE itemId = ?`, [auth.itemId]);
+    await conn.execute(`DELETE FROM virtual_shop_items WHERE id = ?`, [auth.itemId]);
+    if (deletedCaseId != null) {
+      const [remRaw] = await conn.execute(
+        `SELECT id FROM virtual_shop_items
+         WHERE caseId = ?
+         ORDER BY sortOrder ASC, itemNumber ASC, id ASC
+         FOR UPDATE`,
+        [deletedCaseId]
+      );
+      const remRows = Array.isArray(remRaw[0]) ? remRaw[0] : remRaw;
+      remainingCount = remRows.length;
+      for (let idx = 0; idx < remRows.length; idx++) {
+        const nextNum = idx + 1;
+        await conn.execute(
+          `UPDATE virtual_shop_items SET itemNumber = ?, sortOrder = ? WHERE id = ?`,
+          [nextNum, nextNum, Number(remRows[idx].id)]
+        );
+      }
+    }
+    await conn.commit();
+  } catch (err) {
+    try {
+      await conn.rollback();
+    } catch {
+    }
+    console.error("[virtualShop] deleteVirtualShopItemByOwner failed:", err);
+    return { ok: false, code: "INTERNAL_SERVER_ERROR", message: "\u522A\u9664\u8CA8\u54C1\u5931\u6557\uFF0C\u5DF2\u9084\u539F\u8B8A\u66F4" };
+  } finally {
+    conn.release();
+  }
   invalidateVirtualShopCache(auth.shopId);
-  return { ok: true, shopId: auth.shopId };
+  return { ok: true, shopId: auth.shopId, caseId: deletedCaseId, remainingCount };
+}
+function readImageDimensions(buf, mime) {
+  try {
+    if (mime === "image/png" && buf.length >= 24 && buf[0] === 137 && buf[1] === 80) {
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+    }
+    if (mime === "image/jpeg" && buf.length >= 4 && buf[0] === 255 && buf[1] === 216) {
+      let offset = 2;
+      while (offset + 9 < buf.length) {
+        if (buf[offset] !== 255) break;
+        const marker = buf[offset + 1];
+        if (marker === 192 || marker === 193 || marker === 194) {
+          return { width: buf.readUInt16BE(offset + 7), height: buf.readUInt16BE(offset + 5) };
+        }
+        const len = buf.readUInt16BE(offset + 2);
+        if (len < 2) break;
+        offset += 2 + len;
+      }
+    }
+  } catch {
+  }
+  return { width: null, height: null };
+}
+async function createVirtualShopCaseByOwner(params) {
+  const auth = await assertCanManageVirtualShop(params.shopId, params.user);
+  if (!auth.ok) return auth;
+  const cleanTitle = String(params.title || "").replace(/\r?\n/g, " ").trim();
+  if (!cleanTitle) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u8ACB\u8F38\u5165\u5C55\u6AC3\u540D\u7A31" };
+  }
+  if (cleanTitle.length > 120) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u5C55\u6AC3\u540D\u7A31\u6700\u591A 120 \u500B\u5B57\u5143" };
+  }
+  const mapped = ALLOWED_PHOTO_MIME_EXT[String(params.wideImage?.mimeType || "").toLowerCase()];
+  if (!mapped) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u53EA\u652F\u63F4 JPG\u3001PNG \u6216 WebP \u683C\u5F0F\u539F\u5716" };
+  }
+  const stripped = String(params.wideImage.base64Data || "").replace(/^data:[^;]+;base64,/, "");
+  const buf = Buffer.from(stripped, "base64");
+  if (buf.length === 0) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u7121\u6548\u7684\u5C55\u6AC3\u5716\u7247\u8CC7\u6599" };
+  }
+  if (buf.length > MAX_UPLOAD_PHOTO_BYTES) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u5C55\u6AC3\u539F\u5716\u4E0D\u53EF\u8D85\u904E 20MB" };
+  }
+  const dims = readImageDimensions(buf, mapped.mime);
+  const rand = crypto4.randomBytes(6).toString("hex");
+  const caseCode = `case-${params.shopId}-${Date.now()}-${rand}`;
+  const key = `virtual-shop/shop-${params.shopId}/cases/${caseCode}.${mapped.ext}`;
+  const { url } = await storagePut(key, buf, mapped.mime, VIRTUAL_SHOP_CACHE_CONTROL);
+  const pool = await getRawPool();
+  const [maxRaw] = await pool.execute(
+    `SELECT COALESCE(MAX(sortOrder), 0) AS maxSort FROM virtual_shop_cases WHERE shopId = ?`,
+    [params.shopId]
+  );
+  const maxRow = (Array.isArray(maxRaw[0]) ? maxRaw[0] : maxRaw)?.[0];
+  const nextSort = Number(maxRow?.maxSort ?? 0) + 1;
+  const [ins] = await pool.execute(
+    `INSERT INTO virtual_shop_cases
+       (shopId, caseCode, title, sortOrder, manualSortLocked, wideImageUrl, wideImageWidth, wideImageHeight)
+     VALUES (?, ?, ?, ?, 1, ?, ?, ?)`,
+    [params.shopId, caseCode, cleanTitle, nextSort, url, dims.width, dims.height]
+  );
+  const caseId = Number(ins?.insertId ?? ins?.[0]?.insertId ?? 0);
+  invalidateVirtualShopCache(params.shopId);
+  return {
+    ok: true,
+    case: {
+      id: caseId,
+      shopId: params.shopId,
+      caseCode,
+      title: cleanTitle,
+      sortOrder: nextSort,
+      wideImageUrl: toVirtualShopCdnUrl(url),
+      wideImageWidth: dims.width,
+      wideImageHeight: dims.height,
+      imageBytes: buf.length
+    }
+  };
 }
 var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, NEW_CASE_AUTO_FRONT_MS, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES, GUEST_DEVICE_COOKIE_NAME, PUBLIC_ITEM_TOKEN_RE;
 var init_virtualShop = __esm({
@@ -33963,7 +34089,32 @@ EXAMPLE OUTPUT (exact format):
       if (!res.ok) {
         throw new TRPCError3({ code: res.code, message: res.message });
       }
-      return { deleted: true, itemId: input.itemId };
+      return {
+        deleted: true,
+        itemId: input.itemId,
+        caseId: res.caseId,
+        remainingCount: res.remainingCount
+      };
+    }),
+    createCase: protectedProcedure.input(z2.object({
+      shopId: z2.number().int().positive(),
+      title: z2.string().min(1).max(120),
+      wideImage: z2.object({
+        base64Data: z2.string().min(1),
+        mimeType: z2.string().min(1).max(64)
+      })
+    })).mutation(async ({ input, ctx }) => {
+      const { createVirtualShopCaseByOwner: createVirtualShopCaseByOwner2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await createVirtualShopCaseByOwner2({
+        shopId: input.shopId,
+        title: input.title,
+        wideImage: input.wideImage,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { case: res.case };
     })
   })
 });
