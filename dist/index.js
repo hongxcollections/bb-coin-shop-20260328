@@ -17664,68 +17664,85 @@ async function createVirtualShopCaseByOwner(params) {
   };
 }
 async function generateVirtualShopItemInfoWithAI(params) {
-  const GG = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-  const attempts = [];
-  if (ENV.geminiApiKey) attempts.push({ key: ENV.geminiApiKey, model: "gemini-2.5-flash" });
-  if (ENV.geminiApiKey2) attempts.push({ key: ENV.geminiApiKey2, model: "gemini-2.5-flash" });
-  if (ENV.geminiApiKey) attempts.push({ key: ENV.geminiApiKey, model: "gemini-2.0-flash" });
-  if (ENV.geminiApiKey2) attempts.push({ key: ENV.geminiApiKey2, model: "gemini-2.0-flash" });
-  if (attempts.length === 0) {
+  const keys = [ENV.geminiApiKey, ENV.geminiApiKey2].filter((k) => Boolean(k && k.trim()));
+  if (keys.length === 0) {
     console.warn("[virtualShop] AI info skipped: no Gemini API key configured");
     return null;
   }
-  const dataUrl = `data:${params.photoMime};base64,${params.photoBuf.toString("base64")}`;
-  const systemPrompt = [
+  let aiImgBuf = params.photoBuf;
+  let aiMime = params.photoMime;
+  try {
+    aiImgBuf = await sharp2(params.photoBuf).rotate().resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
+    aiMime = "image/jpeg";
+  } catch {
+  }
+  const imgBase64 = aiImgBuf.toString("base64");
+  const prompt = [
     "\u4F60\u4FC2\u9999\u6E2F\u9322\u5E63\uFF0F\u7D19\u5E63\uFF0F\u6536\u85CF\u54C1\u8CC7\u6599\u6574\u7406\u52A9\u624B\u3002",
-    "\u8ACB\u53EA\u6839\u64DA\u5716\u7247\u8207\u8CA8\u54C1\u540D\u7A31\uFF0C\u7528\u7E41\u9AD4\u4E2D\u6587\uFF08\u9999\u6E2F\u7528\u8A9E\uFF09\u64B0\u5BEB\u7C21\u6F54\u5BE6\u7528\u7684\u57FA\u672C\u80CC\u666F\u8CC7\u8A0A\uFF0C\u7D14\u6587\u5B57\u5206\u6BB5\u8F38\u51FA\uFF08\u4E0D\u8981\u4F7F\u7528 Markdown \u661F\u865F\u6216 HTML \u6A19\u7C64\uFF09\u3002",
-    "\u5EFA\u8B70\u6DB5\u84CB\uFF1A\u767C\u884C\u5E74\u4EFD\uFF0F\u6642\u671F\u3001\u570B\u5BB6\u6216\u5730\u5340\u3001\u9762\u984D\u3001\u6750\u8CEA\u6216\u5370\u5237\u7279\u5FB5\u3001\u4E3B\u8981\u5716\u6848\uFF0F\u8A2D\u8A08\u7C21\u4ECB\u3001\u6B77\u53F2\u6216\u6536\u85CF\u80CC\u666F\u3002",
+    "\u8ACB\u53EA\u6839\u64DA\u9644\u5716\u8207\u8CA8\u54C1\u540D\u7A31\uFF0C\u7528\u7E41\u9AD4\u4E2D\u6587\uFF08\u9999\u6E2F\u7528\u8A9E\uFF09\u64B0\u5BEB\u7C21\u6F54\u5BE6\u7528\u7684\u57FA\u672C\u80CC\u666F\u8CC7\u8A0A\uFF0C\u7D14\u6587\u5B57\u5206\u6BB5\u8F38\u51FA\uFF08\u4E0D\u8981\u4F7F\u7528 Markdown \u661F\u865F\u6216 HTML \u6A19\u7C64\uFF09\u3002",
+    "\u5EFA\u8B70\u6DB5\u84CB\uFF1A\u767C\u884C\u5E74\u4EFD\uFF0F\u6642\u671F\u3001\u570B\u5BB6\u6216\u5730\u5340\u3001\u9762\u984D\u6216\u7CFB\u5217\u3001\u6750\u8CEA\u6216\u5370\u5237\u7279\u5FB5\u3001\u4E3B\u8981\u5716\u6848\uFF0F\u8A2D\u8A08\u7C21\u4ECB\u3001\u6B77\u53F2\u6216\u6536\u85CF\u80CC\u666F\u3002",
     "\u56B4\u683C\u898F\u5247\uFF1A",
     "1. \u7D55\u5C0D\u4E0D\u53EF\u4EE5\u63D0\u53CA\u4EFB\u4F55\u5E02\u5834\u50F9\u683C\u3001\u4F30\u50F9\u3001\u53C3\u8003\u50F9\u3001\u5347\u503C\u9810\u6E2C\u3001\u884C\u60C5\u8DA8\u52E2\u6216\u8CB7\u8CE3\u6295\u8CC7\u5EFA\u8B70\u3002",
     "2. \u7121\u6CD5\u5F9E\u5716\u7247\u53CA\u8CA8\u54C1\u540D\u7A31\u78BA\u5B9A\u7684\u9805\u76EE\uFF0C\u5207\u52FF\u731C\u6E2C\u6216\u865B\u69CB\uFF0C\u8A72\u9805\u8ACB\u76F4\u63A5\u5BEB\u300C\u8CC7\u6599\u5F85\u88DC\u300D\u3002",
-    "3. \u5B57\u6578\u7CBE\u7C21\uFF08\u7D04 120\u2013300 \u5B57\uFF09\uFF0C\u65B9\u4FBF\u8CB7\u5BB6\u5728\u624B\u6A5F\u5FEB\u901F\u95B1\u8B80\u3002"
+    "3. \u5B57\u6578\u7CBE\u7C21\uFF08\u7D04 120\u2013300 \u5B57\uFF09\uFF0C\u65B9\u4FBF\u8CB7\u5BB6\u5728\u624B\u6A5F\u5FEB\u901F\u95B1\u8B80\u3002",
+    "",
+    `\u8CA8\u54C1\u540D\u7A31\uFF1A${params.itemName}`
   ].join("\n");
-  const userPrompt = `\u8CA8\u54C1\u540D\u7A31\uFF1A${params.itemName}
-\u8ACB\u914D\u5408\u5716\u7247\u6574\u7406\u9019\u4EF6\u8CA8\u54C1\u7684\u57FA\u672C\u80CC\u666F\u8CC7\u8A0A\u3002`;
-  for (const attempt of attempts) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 18e3);
-    try {
-      const resp = await fetch(GG, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${attempt.key}`
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: attempt.model,
-          max_tokens: 700,
-          temperature: 0.2,
-          messages: [
-            { role: "system", content: systemPrompt },
-            {
-              role: "user",
-              content: [
-                { type: "text", text: userPrompt },
-                { type: "image_url", image_url: { url: dataUrl } }
-              ]
+  const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"];
+  for (const key of keys) {
+    for (const model of models) {
+      for (let retry = 0; retry < 2; retry++) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 18e3);
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    { text: prompt },
+                    { inline_data: { mime_type: aiMime, data: imgBase64 } }
+                  ]
+                }
+              ],
+              generationConfig: {
+                temperature: 0.2,
+                maxOutputTokens: 700,
+                ...model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}
+              }
+            })
+          });
+          clearTimeout(timer);
+          if (resp.status === 503 || resp.status === 429) {
+            console.warn(`[virtualShop] AI info transient HTTP ${resp.status} (${model}, retry=${retry})`);
+            if (retry === 0) {
+              await new Promise((r) => setTimeout(r, 1500));
+              continue;
             }
-          ]
-        })
-      });
-      clearTimeout(timer);
-      if (!resp.ok) {
-        console.warn(`[virtualShop] AI info attempt failed (${attempt.model}, HTTP ${resp.status})`);
-        continue;
+            break;
+          }
+          if (!resp.ok) {
+            console.warn(`[virtualShop] AI info attempt failed (${model}, HTTP ${resp.status})`);
+            break;
+          }
+          const json = await resp.json();
+          const parts = json?.candidates?.[0]?.content?.parts ?? [];
+          const rawText = parts.map((p) => String(p?.text ?? "")).join("").trim();
+          if (!rawText) break;
+          const plain = rawText.replace(/<[^>]*>/g, "").replace(/\*\*/g, "").trim().slice(0, 4e3);
+          if (plain.length > 0) return plain;
+          break;
+        } catch (err) {
+          clearTimeout(timer);
+          console.warn(`[virtualShop] AI info attempt error (${model}):`, String(err?.message || err));
+          break;
+        }
       }
-      const json = await resp.json();
-      const rawText = String(json?.choices?.[0]?.message?.content ?? "").trim();
-      if (!rawText) continue;
-      const plain = rawText.replace(/<[^>]*>/g, "").replace(/\*\*/g, "").trim().slice(0, 4e3);
-      if (plain.length > 0) return plain;
-    } catch (err) {
-      clearTimeout(timer);
-      console.warn(`[virtualShop] AI info attempt error (${attempt.model}):`, String(err?.message || err));
     }
   }
   return null;

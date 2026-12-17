@@ -5574,81 +5574,106 @@ export async function createVirtualShopCaseByOwner(params: {
 /**
  * 重用現有 Google Gemini Vision 整合（GEMINI_API_KEY / GEMINI_API_KEY_2），
  * 以首張相片＋貨品名稱生成簡潔純文字背景資訊（絕不含市場價格／估值／預測，不確定處寫「資料待補」）。
+ * 注意：僅於記憶體為 AI 輸入製作輕量縮圖，S3 儲存之貨品原圖保持 100% HD 原檔不變。
  */
 async function generateVirtualShopItemInfoWithAI(params: {
   itemName: string;
   photoBuf: Buffer;
   photoMime: string;
 }): Promise<string | null> {
-  const GG = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-  const attempts: Array<{ key: string; model: string }> = [];
-  if (ENV.geminiApiKey) attempts.push({ key: ENV.geminiApiKey, model: "gemini-2.5-flash" });
-  if (ENV.geminiApiKey2) attempts.push({ key: ENV.geminiApiKey2, model: "gemini-2.5-flash" });
-  if (ENV.geminiApiKey) attempts.push({ key: ENV.geminiApiKey, model: "gemini-2.0-flash" });
-  if (ENV.geminiApiKey2) attempts.push({ key: ENV.geminiApiKey2, model: "gemini-2.0-flash" });
-  if (attempts.length === 0) {
+  const keys = [ENV.geminiApiKey, ENV.geminiApiKey2].filter((k) => Boolean(k && k.trim()));
+  if (keys.length === 0) {
     console.warn("[virtualShop] AI info skipped: no Gemini API key configured");
     return null;
   }
 
-  const dataUrl = `data:${params.photoMime};base64,${params.photoBuf.toString("base64")}`;
-  const systemPrompt = [
+  // 僅用於 AI Vision 輸入的記憶體輕量副本（不影響已寫入 S3 的 HD 原圖）
+  let aiImgBuf = params.photoBuf;
+  let aiMime = params.photoMime;
+  try {
+    aiImgBuf = await sharp(params.photoBuf)
+      .rotate()
+      .resize({ width: 1024, height: 1024, fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+    aiMime = "image/jpeg";
+  } catch {
+    // 若 sharp 無法處理該格式則直接使用原 buffer
+  }
+  const imgBase64 = aiImgBuf.toString("base64");
+
+  const prompt = [
     "你係香港錢幣／紙幣／收藏品資料整理助手。",
-    "請只根據圖片與貨品名稱，用繁體中文（香港用語）撰寫簡潔實用的基本背景資訊，純文字分段輸出（不要使用 Markdown 星號或 HTML 標籤）。",
-    "建議涵蓋：發行年份／時期、國家或地區、面額、材質或印刷特徵、主要圖案／設計簡介、歷史或收藏背景。",
+    "請只根據附圖與貨品名稱，用繁體中文（香港用語）撰寫簡潔實用的基本背景資訊，純文字分段輸出（不要使用 Markdown 星號或 HTML 標籤）。",
+    "建議涵蓋：發行年份／時期、國家或地區、面額或系列、材質或印刷特徵、主要圖案／設計簡介、歷史或收藏背景。",
     "嚴格規則：",
     "1. 絕對不可以提及任何市場價格、估價、參考價、升值預測、行情趨勢或買賣投資建議。",
     "2. 無法從圖片及貨品名稱確定的項目，切勿猜測或虛構，該項請直接寫「資料待補」。",
     "3. 字數精簡（約 120–300 字），方便買家在手機快速閱讀。",
+    "",
+    `貨品名稱：${params.itemName}`,
   ].join("\n");
 
-  const userPrompt = `貨品名稱：${params.itemName}\n請配合圖片整理這件貨品的基本背景資訊。`;
+  const models = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"];
 
-  for (const attempt of attempts) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 18_000);
-    try {
-      const resp = await fetch(GG, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${attempt.key}`,
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: attempt.model,
-          max_tokens: 700,
-          temperature: 0.2,
-          messages: [
-            { role: "system", content: systemPrompt },
-            {
-              role: "user",
-              content: [
-                { type: "text", text: userPrompt },
-                { type: "image_url", image_url: { url: dataUrl } },
+  for (const key of keys) {
+    for (const model of models) {
+      for (let retry = 0; retry < 2; retry++) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 18_000);
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    { text: prompt },
+                    { inline_data: { mime_type: aiMime, data: imgBase64 } },
+                  ],
+                },
               ],
-            },
-          ],
-        }),
-      });
-      clearTimeout(timer);
-      if (!resp.ok) {
-        console.warn(`[virtualShop] AI info attempt failed (${attempt.model}, HTTP ${resp.status})`);
-        continue;
+              generationConfig: {
+                temperature: 0.2,
+                maxOutputTokens: 700,
+                ...(model.startsWith("gemini-2.5") ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+              },
+            }),
+          });
+          clearTimeout(timer);
+          if (resp.status === 503 || resp.status === 429) {
+            console.warn(`[virtualShop] AI info transient HTTP ${resp.status} (${model}, retry=${retry})`);
+            if (retry === 0) {
+              await new Promise((r) => setTimeout(r, 1500));
+              continue;
+            }
+            break;
+          }
+          if (!resp.ok) {
+            console.warn(`[virtualShop] AI info attempt failed (${model}, HTTP ${resp.status})`);
+            break;
+          }
+          const json: any = await resp.json();
+          const parts: any[] = json?.candidates?.[0]?.content?.parts ?? [];
+          const rawText = parts.map((p: any) => String(p?.text ?? "")).join("").trim();
+          if (!rawText) break;
+          const plain = rawText
+            .replace(/<[^>]*>/g, "")
+            .replace(/\*\*/g, "")
+            .trim()
+            .slice(0, 4000);
+          if (plain.length > 0) return plain;
+          break;
+        } catch (err) {
+          clearTimeout(timer);
+          console.warn(`[virtualShop] AI info attempt error (${model}):`, String((err as any)?.message || err));
+          break;
+        }
       }
-      const json: any = await resp.json();
-      const rawText = String(json?.choices?.[0]?.message?.content ?? "").trim();
-      if (!rawText) continue;
-      // 純文字清理（移除潛在 HTML 標籤及多餘 Markdown 符號）
-      const plain = rawText
-        .replace(/<[^>]*>/g, "")
-        .replace(/\*\*/g, "")
-        .trim()
-        .slice(0, 4000);
-      if (plain.length > 0) return plain;
-    } catch (err) {
-      clearTimeout(timer);
-      console.warn(`[virtualShop] AI info attempt error (${attempt.model}):`, String((err as any)?.message || err));
     }
   }
   return null;
