@@ -2378,6 +2378,77 @@ Output ONLY the JSON, nothing else.`;
 </body></html>`);
   });
 
+  // ── 限時優惠出帖排程輪詢 API（供 Muse / 超級管理員使用；絕不公開暴露） ───────────────
+  const authorizePromoQueueRest = async (req: express.Request): Promise<{ id: number; role: string } | null> => {
+    const envToken = (process.env.PROMO_QUEUE_API_TOKEN || "").trim();
+    const headerToken = String(req.headers["x-promo-queue-token"] || "").trim();
+    if (envToken && headerToken) {
+      const cryptoMod = await import("node:crypto");
+      const a = Buffer.from(envToken);
+      const b = Buffer.from(headerToken);
+      if (a.length === b.length && cryptoMod.timingSafeEqual(a, b)) {
+        return { id: 0, role: "admin" };
+      }
+    }
+    try {
+      const { sdk } = await import("./sdk");
+      const user = await sdk.authenticateRequest(req);
+      if (user && user.role === "admin") {
+        return { id: user.id, role: user.role };
+      }
+      if (user) {
+        return { id: user.id, role: user.role || "user" };
+      }
+    } catch { /* unauthenticated */ }
+    return null;
+  };
+
+  app.get("/api/promo-queue", async (req, res) => {
+    const actor = await authorizePromoQueueRest(req);
+    if (!actor) {
+      return res.status(401).json({ error: "UNAUTHORIZED" });
+    }
+    const rawStatus = String(req.query.status || "pending");
+    const status = (rawStatus === "pending" || rawStatus === "posted" || rawStatus === "closed" || rawStatus === "all")
+      ? rawStatus
+      : "pending";
+    const limit = Math.min(Math.max(1, Number(req.query.limit || 50)), 200);
+    const { listVirtualShopPromoPostTasks } = await import("../virtualShop");
+    const result = await listVirtualShopPromoPostTasks({ status, limit, user: actor });
+    if (!result.ok) {
+      return res.status(403).json({ error: result.code, message: result.message });
+    }
+    return res.json({ tasks: result.tasks });
+  });
+
+  app.patch("/api/promo-queue/:id", async (req, res) => {
+    const actor = await authorizePromoQueueRest(req);
+    if (!actor) {
+      return res.status(401).json({ error: "UNAUTHORIZED" });
+    }
+    const taskId = Number(req.params.id);
+    if (!Number.isInteger(taskId) || taskId <= 0) {
+      return res.status(400).json({ error: "BAD_REQUEST", message: "無效的排程 ID" });
+    }
+    const status = req.body?.status;
+    if (status !== "posted" && status !== "closed") {
+      return res.status(400).json({ error: "BAD_REQUEST", message: "status 只接受 posted 或 closed" });
+    }
+    const facebookPostUrl = req.body?.facebookPostUrl !== undefined ? String(req.body.facebookPostUrl || "") : undefined;
+    const { updateVirtualShopPromoPostTask } = await import("../virtualShop");
+    const result = await updateVirtualShopPromoPostTask({
+      taskId,
+      status,
+      facebookPostUrl,
+      user: actor,
+    });
+    if (!result.ok) {
+      const code = result.code === "NOT_FOUND" ? 404 : result.code === "FORBIDDEN" ? 403 : 400;
+      return res.status(code).json({ error: result.code, message: result.message });
+    }
+    return res.json({ task: result.task });
+  });
+
   // ── 動態 sitemap.xml ───────────────────────────────────────────────────────
   app.get('/sitemap.xml', async (_req, res) => {
     try {

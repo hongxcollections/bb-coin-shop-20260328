@@ -408,6 +408,32 @@ export async function ensureVirtualShopTables(): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
 
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_promo_queue (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      merchantUserId INT NOT NULL,
+      itemId INT NOT NULL,
+      itemName VARCHAR(255) NOT NULL,
+      firstPhotoUrl VARCHAR(500) NULL,
+      originalPrice DECIMAL(12,2) NULL,
+      originalPriceDisplay VARCHAR(255) NULL,
+      promoPrice DECIMAL(12,2) NOT NULL,
+      expiresAt TIMESTAMP NOT NULL,
+      publicLinkId INT NOT NULL,
+      publicToken VARCHAR(96) NOT NULL,
+      status ENUM('pending','posted','closed') NOT NULL DEFAULT 'pending',
+      facebookPostUrl VARCHAR(500) NULL,
+      postedAt TIMESTAMP NULL,
+      closedAt TIMESTAMP NULL,
+      createdByUserId INT NOT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_vspq_status_expires (status, expiresAt),
+      KEY idx_vspq_shop_created (shopId, createdAt),
+      KEY idx_vspq_link (publicLinkId)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+
   _tablesEnsured = true;
 
   // Ensure the flagship merchant ("大BB錢幣店") has an enabled virtual_shops row by default (no fake items)
@@ -4501,6 +4527,13 @@ export interface PublicSingleItemPayload {
     stockNotice: string;
   };
   expiresAt: string;
+  promo?: {
+    promoPrice: number;
+    originalPrice: number | null;
+    originalPriceDisplay: string | null;
+    expiresAt: string;
+    expiresAtHkt: string;
+  } | null;
 }
 
 /**
@@ -4554,6 +4587,38 @@ export async function getPublicItemByToken(params: {
   );
   const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
 
+  // 若此公開連結關聯限時優惠排程，一併帶出公開優惠價與到期時間（絕不含 privateNote）
+  let promoInfo: {
+    promoPrice: number;
+    originalPrice: number | null;
+    originalPriceDisplay: string | null;
+    expiresAt: string;
+    expiresAtHkt: string;
+  } | null = null;
+  try {
+    const [promoRaw]: any = await pool.execute(
+      `SELECT promoPrice, originalPrice, originalPriceDisplay, expiresAt, status
+       FROM virtual_shop_promo_queue
+       WHERE publicLinkId = ?
+       LIMIT 1`,
+      [Number(row.linkId)]
+    );
+    const pRow = (Array.isArray(promoRaw[0]) ? promoRaw[0] : promoRaw)?.[0];
+    if (pRow) {
+      if (pRow.status === "closed" || new Date(pRow.expiresAt).getTime() <= Date.now()) {
+        return { ok: false, reason: "expired" };
+      }
+      const expIso = new Date(pRow.expiresAt).toISOString();
+      promoInfo = {
+        promoPrice: Number(pRow.promoPrice),
+        originalPrice: pRow.originalPrice != null ? Number(pRow.originalPrice) : null,
+        originalPriceDisplay: pRow.originalPriceDisplay ? String(pRow.originalPriceDisplay) : null,
+        expiresAt: expIso,
+        expiresAtHkt: formatHktDateTime(new Date(pRow.expiresAt)),
+      };
+    }
+  } catch { /* ignore if table not yet populated */ }
+
   return {
     ok: true,
     data: {
@@ -4586,6 +4651,7 @@ export async function getPublicItemByToken(params: {
         stockNotice: row.stockNotice ? String(row.stockNotice) : DEFAULT_STOCK_NOTICE,
       },
       expiresAt: new Date(row.expiresAt).toISOString(),
+      promo: promoInfo,
     },
   };
 }
@@ -4700,4 +4766,389 @@ export async function getPublicItemLinkOgData(token: string): Promise<{
     shopName: String(row.shopName || "").trim(),
     imageUrl: firstPhoto?.photoUrl ? toVirtualShopCdnUrl(String(firstPhoto.photoUrl)) : null,
   };
+}
+
+// ── 限時優惠出帖排程（Queue Only — 絕不由網站直接出 Facebook 帖） ──────────────────
+
+export type PromoQueueStatus = "pending" | "posted" | "closed";
+export type PromoExpiryPreset = "1h" | "tonight_23" | "24h" | "custom";
+
+export interface PromoPostTaskRecord {
+  id: number;
+  shopId: number;
+  merchantUserId: number;
+  itemId: number;
+  itemName: string;
+  firstPhotoUrl: string | null;
+  originalPrice: number | null;
+  originalPriceDisplay: string | null;
+  promoPrice: number;
+  expiresAt: string;
+  expiresAtHkt: string;
+  publicLinkId: number;
+  publicToken: string;
+  publicUrl: string;
+  status: PromoQueueStatus;
+  facebookPostUrl: string | null;
+  postedAt: string | null;
+  closedAt: string | null;
+  createdAt: string;
+}
+
+export function formatHktDateTime(d: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Hong_Kong",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")} HKT`;
+}
+
+function computePromoExpiresAt(
+  preset: PromoExpiryPreset,
+  customExpiresAt?: string
+): { ok: true; expiresAt: Date } | { ok: false; message: string } {
+  const nowMs = Date.now();
+  if (preset === "1h") {
+    return { ok: true, expiresAt: new Date(nowMs + 3600 * 1000) };
+  }
+  if (preset === "24h") {
+    return { ok: true, expiresAt: new Date(nowMs + 24 * 3600 * 1000) };
+  }
+  if (preset === "tonight_23") {
+    // 計算香港時間今日 23:00；若已超過 23:00 HKT 則自動順延至翌日 23:00 HKT
+    const hktDateStr = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Hong_Kong",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(nowMs));
+    let target = new Date(`${hktDateStr}T23:00:00+08:00`);
+    if (target.getTime() <= nowMs + 60_000) {
+      target = new Date(target.getTime() + 24 * 3600 * 1000);
+    }
+    return { ok: true, expiresAt: target };
+  }
+
+  const raw = String(customExpiresAt ?? "").trim();
+  if (!raw) {
+    return { ok: false, message: "請選擇自訂到期時間" };
+  }
+  // datetime-local 無時區時一律視為香港時間 (+08:00)
+  const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(raw)
+    ? `${raw.length === 16 ? `${raw}:00` : raw}+08:00`
+    : raw;
+  const parsed = new Date(normalized);
+  if (Number.isNaN(parsed.getTime())) {
+    return { ok: false, message: "自訂到期時間格式不正確" };
+  }
+  if (parsed.getTime() <= nowMs + 60_000) {
+    return { ok: false, message: "到期時間必須晚於現時至少 1 分鐘" };
+  }
+  if (parsed.getTime() > nowMs + 30 * 24 * 3600 * 1000) {
+    return { ok: false, message: "限時優惠到期時間不可超過 30 日" };
+  }
+  return { ok: true, expiresAt: parsed };
+}
+
+function mapPromoQueueRow(r: any): PromoPostTaskRecord {
+  const expDate = new Date(r.expiresAt);
+  const token = String(r.publicToken);
+  return {
+    id: Number(r.id),
+    shopId: Number(r.shopId),
+    merchantUserId: Number(r.merchantUserId),
+    itemId: Number(r.itemId),
+    itemName: String(r.itemName),
+    firstPhotoUrl: r.firstPhotoUrl ? toVirtualShopCdnUrl(String(r.firstPhotoUrl)) : null,
+    originalPrice: r.originalPrice != null ? Number(r.originalPrice) : null,
+    originalPriceDisplay: r.originalPriceDisplay ? String(r.originalPriceDisplay) : null,
+    promoPrice: Number(r.promoPrice),
+    expiresAt: expDate.toISOString(),
+    expiresAtHkt: formatHktDateTime(expDate),
+    publicLinkId: Number(r.publicLinkId),
+    publicToken: token,
+    publicUrl: `/v/${token}`,
+    status: (r.status === "posted" || r.status === "closed" ? r.status : "pending") as PromoQueueStatus,
+    facebookPostUrl: r.facebookPostUrl ? String(r.facebookPostUrl) : null,
+    postedAt: r.postedAt ? new Date(r.postedAt).toISOString() : null,
+    closedAt: r.closedAt ? new Date(r.closedAt).toISOString() : null,
+    createdAt: new Date(r.createdAt).toISOString(),
+  };
+}
+
+export async function createVirtualShopPromoPostTask(params: {
+  itemId: number;
+  promoPrice: number;
+  preset: PromoExpiryPreset;
+  customExpiresAt?: string;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; task: PromoPostTaskRecord }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+
+  const promoPrice = Number(params.promoPrice);
+  if (!Number.isFinite(promoPrice) || promoPrice <= 0) {
+    return { ok: false, code: "BAD_REQUEST", message: "請輸入有效的限時優惠價" };
+  }
+
+  const exp = computePromoExpiresAt(params.preset, params.customExpiresAt);
+  if (!exp.ok) {
+    return { ok: false, code: "BAD_REQUEST", message: exp.message };
+  }
+
+  const pool = await getRawPool();
+  // 嚴格只讀取公開貨品欄位（絕不查、不存、不回傳 privateNote）
+  const [itemRaw]: any = await pool.execute(
+    `SELECT id, name, price, salePrice, priceDisplay
+     FROM virtual_shop_items
+     WHERE id = ? AND shopId = ?
+     LIMIT 1`,
+    [auth.itemId, auth.shopId]
+  );
+  const itemRow = (Array.isArray(itemRaw[0]) ? itemRaw[0] : itemRaw)?.[0];
+  if (!itemRow) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該貨品" };
+  }
+
+  const [photoRaw]: any = await pool.execute(
+    `SELECT photoUrl
+     FROM virtual_shop_item_photos
+     WHERE itemId = ?
+     ORDER BY sortOrder ASC, FIELD(photoType, 'closeup', 'merged') ASC, id ASC
+     LIMIT 1`,
+    [auth.itemId]
+  );
+  const firstPhotoRow = (Array.isArray(photoRaw[0]) ? photoRaw[0] : photoRaw)?.[0];
+  const firstPhotoUrl = firstPhotoRow?.photoUrl
+    ? toVirtualShopCdnUrl(String(firstPhotoRow.photoUrl))
+    : null;
+
+  // 產生不可猜測 32-byte base64url token，並以完全一致的 expiresAt 建立公開單件連結
+  const rawToken = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = hashPublicItemToken(rawToken);
+  const tokenPrefix = rawToken.slice(0, 8);
+  const durationHours = Math.max(1, Math.ceil((exp.expiresAt.getTime() - Date.now()) / (3600 * 1000)));
+
+  const [linkIns]: any = await pool.execute(
+    `INSERT INTO virtual_shop_item_links
+       (shopId, merchantUserId, itemId, tokenHash, tokenPrefix, durationHours, expiresAt, createdByUserId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      auth.shopId,
+      auth.merchantUserId,
+      auth.itemId,
+      tokenHash,
+      tokenPrefix,
+      durationHours,
+      exp.expiresAt,
+      params.user.id,
+    ]
+  );
+  const publicLinkId = Number(linkIns?.insertId ?? linkIns?.[0]?.insertId ?? 0);
+
+  const originalPrice =
+    itemRow.price != null && Number(itemRow.price) > 0
+      ? Number(itemRow.price)
+      : itemRow.salePrice != null && Number(itemRow.salePrice) > 0
+        ? Number(itemRow.salePrice)
+        : null;
+  const originalPriceDisplay = itemRow.priceDisplay ? String(itemRow.priceDisplay) : null;
+
+  const [qIns]: any = await pool.execute(
+    `INSERT INTO virtual_shop_promo_queue
+       (shopId, merchantUserId, itemId, itemName, firstPhotoUrl, originalPrice, originalPriceDisplay,
+        promoPrice, expiresAt, publicLinkId, publicToken, status, createdByUserId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+    [
+      auth.shopId,
+      auth.merchantUserId,
+      auth.itemId,
+      String(itemRow.name),
+      firstPhotoUrl,
+      originalPrice,
+      originalPriceDisplay,
+      promoPrice,
+      exp.expiresAt,
+      publicLinkId,
+      rawToken,
+      params.user.id,
+    ]
+  );
+  const queueId = Number(qIns?.insertId ?? qIns?.[0]?.insertId ?? 0);
+  const [createdRaw]: any = await pool.execute(
+    `SELECT id, shopId, merchantUserId, itemId, itemName, firstPhotoUrl, originalPrice, originalPriceDisplay,
+            promoPrice, expiresAt, publicLinkId, publicToken, status, facebookPostUrl, postedAt, closedAt, createdAt
+     FROM virtual_shop_promo_queue
+     WHERE id = ?
+     LIMIT 1`,
+    [queueId]
+  );
+  const createdRow = (Array.isArray(createdRaw[0]) ? createdRaw[0] : createdRaw)?.[0];
+  return { ok: true, task: mapPromoQueueRow(createdRow) };
+}
+
+export async function listVirtualShopPromoPostTasks(params: {
+  status?: PromoQueueStatus | "all";
+  shopId?: number;
+  limit?: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; tasks: PromoPostTaskRecord[] }
+  | { ok: false; code: "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const isAdmin = params.user.role === "admin";
+  const limit = Math.min(Math.max(1, Number(params.limit ?? 50)), 200);
+
+  const whereParts: string[] = [];
+  const args: any[] = [];
+
+  if (!isAdmin) {
+    // 非 super admin 只可查詢自己擁有的虛擬商店排程
+    const [ownShopsRaw]: any = await pool.execute(
+      `SELECT id FROM virtual_shops WHERE merchantUserId = ?`,
+      [params.user.id]
+    );
+    const ownShops = (Array.isArray(ownShopsRaw[0]) ? ownShopsRaw[0] : ownShopsRaw) || [];
+    if (ownShops.length === 0) {
+      return { ok: false, code: "FORBIDDEN", message: "只有該商店商戶本人或超級管理員可查閱限時優惠排程" };
+    }
+    whereParts.push(`merchantUserId = ?`);
+    args.push(params.user.id);
+  }
+  if (params.shopId) {
+    whereParts.push(`shopId = ?`);
+    args.push(params.shopId);
+  }
+  if (params.status && params.status !== "all") {
+    whereParts.push(`status = ?`);
+    args.push(params.status);
+  }
+
+  const whereSql = whereParts.length > 0 ? `WHERE ${whereParts.join(" AND ")}` : "";
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, shopId, merchantUserId, itemId, itemName, firstPhotoUrl, originalPrice, originalPriceDisplay,
+            promoPrice, expiresAt, publicLinkId, publicToken, status, facebookPostUrl, postedAt, closedAt, createdAt
+     FROM virtual_shop_promo_queue
+     ${whereSql}
+     ORDER BY createdAt DESC, id DESC
+     LIMIT ${limit}`,
+    args
+  );
+  const rows = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw) || [];
+  return { ok: true, tasks: rows.map(mapPromoQueueRow) };
+}
+
+export async function updateVirtualShopPromoPostTask(params: {
+  taskId: number;
+  status: "posted" | "closed";
+  facebookPostUrl?: string | null;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; task: PromoPostTaskRecord }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, shopId, merchantUserId, publicLinkId, status
+     FROM virtual_shop_promo_queue
+     WHERE id = ?
+     LIMIT 1`,
+    [params.taskId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該限時優惠排程" };
+  }
+  const isAdmin = params.user.role === "admin";
+  if (!isAdmin && Number(row.merchantUserId) !== params.user.id) {
+    return { ok: false, code: "FORBIDDEN", message: "只有該商店商戶本人或超級管理員可更新限時優惠排程" };
+  }
+
+  const fbUrl = params.facebookPostUrl != null ? params.facebookPostUrl.trim() || null : undefined;
+  if (fbUrl && !/^https?:\/\//i.test(fbUrl)) {
+    return { ok: false, code: "BAD_REQUEST", message: "Facebook 帖文網址必須以 http:// 或 https:// 開頭" };
+  }
+
+  if (params.status === "posted") {
+    await pool.execute(
+      `UPDATE virtual_shop_promo_queue
+       SET status = 'posted',
+           facebookPostUrl = COALESCE(?, facebookPostUrl),
+           postedAt = COALESCE(postedAt, NOW())
+       WHERE id = ?`,
+      [fbUrl ?? null, params.taskId]
+    );
+  } else {
+    await pool.execute(
+      `UPDATE virtual_shop_promo_queue
+       SET status = 'closed',
+           facebookPostUrl = COALESCE(?, facebookPostUrl),
+           closedAt = COALESCE(closedAt, NOW())
+       WHERE id = ?`,
+      [fbUrl ?? null, params.taskId]
+    );
+    // 同步結束關聯公開單件連結，確保關閉後不可再用
+    await pool.execute(
+      `UPDATE virtual_shop_item_links
+       SET revokedAt = COALESCE(revokedAt, NOW())
+       WHERE id = ?`,
+      [Number(row.publicLinkId)]
+    );
+  }
+
+  const [afterRaw]: any = await pool.execute(
+    `SELECT id, shopId, merchantUserId, itemId, itemName, firstPhotoUrl, originalPrice, originalPriceDisplay,
+            promoPrice, expiresAt, publicLinkId, publicToken, status, facebookPostUrl, postedAt, closedAt, createdAt
+     FROM virtual_shop_promo_queue
+     WHERE id = ?
+     LIMIT 1`,
+    [params.taskId]
+  );
+  const afterRow = (Array.isArray(afterRaw[0]) ? afterRaw[0] : afterRaw)?.[0];
+  return { ok: true, task: mapPromoQueueRow(afterRow) };
+}
+
+export async function deleteVirtualShopPromoPostTask(params: {
+  taskId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rowsRaw]: any = await pool.execute(
+    `SELECT id, merchantUserId, publicLinkId
+     FROM virtual_shop_promo_queue
+     WHERE id = ?
+     LIMIT 1`,
+    [params.taskId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到該限時優惠排程" };
+  }
+  const isAdmin = params.user.role === "admin";
+  if (!isAdmin && Number(row.merchantUserId) !== params.user.id) {
+    return { ok: false, code: "FORBIDDEN", message: "只有該商店商戶本人或超級管理員可刪除限時優惠排程" };
+  }
+
+  await pool.execute(
+    `UPDATE virtual_shop_item_links SET revokedAt = COALESCE(revokedAt, NOW()) WHERE id = ?`,
+    [Number(row.publicLinkId)]
+  );
+  await pool.execute(`DELETE FROM virtual_shop_promo_queue WHERE id = ?`, [params.taskId]);
+  return { ok: true };
 }

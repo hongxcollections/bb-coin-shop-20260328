@@ -439,12 +439,33 @@ export default function PublicItemView() {
             {item.name}
           </h1>
 
-          {/* 價錢區 */}
+          {/* 價錢區（若為限時優惠公開連結，顯示優惠價／原價與 HKT 到期時間） */}
           <div
             data-testid="public-item-price"
             className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5"
           >
-            {item.priceType === "sale" && item.salePrice != null ? (
+            {itemQuery.data.data.promo ? (
+              <div className="space-y-1.5" data-testid="public-item-promo-box">
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-extrabold">
+                    限時優惠
+                  </span>
+                  <span className="text-xl font-extrabold text-[#D81B60]">
+                    HKD ${itemQuery.data.data.promo.promoPrice.toLocaleString()}
+                  </span>
+                  {itemQuery.data.data.promo.originalPrice != null &&
+                    itemQuery.data.data.promo.originalPrice > 0 && (
+                      <span className="text-xs text-slate-400 line-through">
+                        原價 HKD ${itemQuery.data.data.promo.originalPrice.toLocaleString()}
+                      </span>
+                    )}
+                </div>
+                <p className="text-xs font-semibold text-amber-700 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  優惠到期：{itemQuery.data.data.promo.expiresAtHkt}
+                </p>
+              </div>
+            ) : item.priceType === "sale" && item.salePrice != null ? (
               <div className="flex items-baseline gap-2.5 flex-wrap">
                 <span className="text-xl font-extrabold text-[#D81B60]">
                   HKD ${item.salePrice.toLocaleString()}

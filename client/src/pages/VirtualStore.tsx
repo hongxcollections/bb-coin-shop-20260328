@@ -2696,6 +2696,7 @@ function ItemDetailSheet({
   const [localVideo, setLocalVideo] = useState<MerchantVideoPatch | null>(null);
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
   const [publicLinksOpen, setPublicLinksOpen] = useState(false);
+  const [promoPostOpen, setPromoPostOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
   const [activeMediaKind, setActiveMediaKind] = useState<"photo" | "video">("photo");
   const itemVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -3258,6 +3259,15 @@ function ItemDetailSheet({
                     <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                     商戶管理
                   </button>
+                  <button
+                    type="button"
+                    data-testid="item-promo-post-btn"
+                    onClick={() => setPromoPostOpen(true)}
+                    className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-transform"
+                  >
+                    <Flame className="w-3.5 h-3.5 shrink-0" />
+                    限時優惠出帖
+                  </button>
                 </>
               )}
             </div>
@@ -3439,6 +3449,15 @@ function ItemDetailSheet({
         />
       )}
 
+      {/* 限時優惠出帖排程彈窗（僅超級管理員或該商店商戶開啟；只建立 pending 排程，不由網站直接出 Facebook 帖） */}
+      {canManagePhotos && promoPostOpen && (
+        <PromoPostQueueSheet
+          item={item}
+          firstPhotoUrl={orderedPhotos[0]?.photoUrl ?? null}
+          onClose={() => setPromoPostOpen(false)}
+        />
+      )}
+
       {/* 商戶管理彈窗（狀態＋售價＋私人備註＋相片＋影片，僅超級管理員或該商店商戶開啟） */}
       {canManagePhotos && photoManagerOpen && (
         <PhotoManagerSheet
@@ -3463,6 +3482,257 @@ function ItemDetailSheet({
           onClose={() => setPhotoManagerOpen(false)}
         />
       )}
+    </div>
+  );
+}
+
+// ─── Promo Post Queue Bottom Sheet (Merchant / Super-Admin Only) ─────────────
+
+function PromoPostQueueSheet({
+  item,
+  firstPhotoUrl,
+  onClose,
+}: {
+  item: ShopItem;
+  firstPhotoUrl: string | null;
+  onClose: () => void;
+}) {
+  useBodyScrollLock(true);
+  const [promoPriceStr, setPromoPriceStr] = useState<string>("");
+  const [preset, setPreset] = useState<"1h" | "tonight_23" | "24h" | "custom">("tonight_23");
+  const [customExpiresAt, setCustomExpiresAt] = useState<string>("");
+  const [createdTask, setCreatedTask] = useState<{
+    id: number;
+    promoPrice: number;
+    expiresAtHkt: string;
+    publicUrl: string;
+  } | null>(null);
+
+  const createPromoMut = trpc.virtualShop.createPromoPostTask.useMutation();
+
+  const handleSubmit = async () => {
+    const num = Number(promoPriceStr.trim());
+    if (!promoPriceStr.trim() || !Number.isFinite(num) || num <= 0) {
+      toast.error("請輸入有效的限時優惠價（HKD）", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    if (preset === "custom" && !customExpiresAt.trim()) {
+      toast.error("請選擇自訂到期時間（HKT）", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    try {
+      const res = await createPromoMut.mutateAsync({
+        itemId: item.id,
+        promoPrice: num,
+        preset,
+        ...(preset === "custom" ? { customExpiresAt: customExpiresAt.trim() } : {}),
+      });
+      setCreatedTask({
+        id: res.task.id,
+        promoPrice: res.task.promoPrice,
+        expiresAtHkt: res.task.expiresAtHkt,
+        publicUrl: res.task.publicUrl,
+      });
+      toast.success("已建立限時優惠待發帖排程（pending）", {
+        className: "bb-toast-success",
+        duration: 3500,
+      });
+    } catch (err: any) {
+      toast.error(err?.message || "建立排程失敗，請稍後再試", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
+
+  const fullPublicUrl = createdTask
+    ? `${typeof window !== "undefined" ? window.location.origin : "https://hongxcollections.com"}${createdTask.publicUrl}`
+    : "";
+
+  return (
+    <div
+      className="fixed inset-0 z-[10000] flex items-end overscroll-none"
+      onClick={() => {
+        if (!createPromoMut.isPending) onClose();
+      }}
+    >
+      <div className="absolute inset-0 bg-black/60 touch-none" />
+      <div
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{ maxHeight: "88vh" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+        </div>
+
+        <div className="px-4 pb-3 border-b border-gray-100 flex items-center justify-between gap-2 flex-shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-gray-900 flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-amber-600" />
+              限時優惠出帖
+            </h3>
+            <p className="text-xs text-gray-500 truncate mt-0.5">
+              #{item.itemNumber} {item.name}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={createPromoMut.isPending}
+            onClick={onClose}
+            className="text-xs font-semibold text-gray-500 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 cursor-pointer shrink-0"
+          >
+            關閉
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4">
+          {createdTask ? (
+            <div className="space-y-3" data-testid="promo-queue-created-box">
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-1.5">
+                <p className="text-sm font-bold text-emerald-800 flex items-center gap-1.5">
+                  <Check className="w-4 h-4" />
+                  已建立待發帖排程（Queue #{createdTask.id} · pending）
+                </p>
+                <p className="text-xs text-emerald-700">
+                  優惠價：HKD ${createdTask.promoPrice.toLocaleString()}｜到期：{createdTask.expiresAtHkt}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <p className="text-xs font-bold text-slate-700">同步到期公開單件連結（不含私人備註）</p>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs font-mono text-slate-700 break-all">
+                  {fullPublicUrl}
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await copyTextSafe(fullPublicUrl);
+                    toast.success("已複製公開單件連結", { className: "bb-toast-success", duration: 2500 });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#D81B60] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  複製連結
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center gap-3 rounded-xl bg-slate-50 border border-slate-200/80 p-2.5">
+                {firstPhotoUrl ? (
+                  <img
+                    src={firstPhotoUrl}
+                    alt={item.name}
+                    className="w-12 h-12 rounded-lg object-cover shrink-0 border border-slate-200"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-lg bg-slate-200 shrink-0" />
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-slate-900 line-clamp-2">{item.name}</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">原價：{formatPriceShort(item)}</p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label htmlFor="promo-price-input" className="block text-xs font-bold text-slate-700">
+                  限時優惠價（HKD）
+                </label>
+                <input
+                  id="promo-price-input"
+                  data-testid="promo-price-input"
+                  type="number"
+                  inputMode="decimal"
+                  min="1"
+                  step="any"
+                  disabled={createPromoMut.isPending}
+                  value={promoPriceStr}
+                  onChange={(e) => setPromoPriceStr(e.target.value)}
+                  placeholder="例如：180"
+                  className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+                  style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-bold text-slate-700">優惠到期時間（HKT）</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { value: "1h", label: "1 小時" },
+                      { value: "tonight_23", label: "今晚 23:00 HKT" },
+                      { value: "24h", label: "24 小時" },
+                      { value: "custom", label: "自訂時間" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={createPromoMut.isPending}
+                      onClick={() => setPreset(opt.value)}
+                      className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                        preset === opt.value
+                          ? "bg-[#D81B60] text-white border-[#D81B60]"
+                          : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {preset === "custom" && (
+                  <input
+                    type="datetime-local"
+                    disabled={createPromoMut.isPending}
+                    value={customExpiresAt}
+                    onChange={(e) => setCustomExpiresAt(e.target.value)}
+                    className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+                    style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+                  />
+                )}
+              </div>
+
+              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-xl px-3 py-2 leading-relaxed">
+                確認後只會建立待發帖排程（status: pending）及同步到期的公開單件連結，絕不會由網站直接出 Facebook 帖，亦絕不會包含任何私人備註。
+              </p>
+            </>
+          )}
+        </div>
+
+        <div className="px-4 py-3 border-t border-gray-100 flex items-center gap-2 flex-shrink-0 bg-white">
+          {createdTask ? (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-2.5 rounded-xl bg-[#D81B60] text-white text-sm font-bold cursor-pointer"
+            >
+              完成
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={createPromoMut.isPending}
+                onClick={onClose}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-sm font-bold cursor-pointer"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                data-testid="promo-queue-submit-btn"
+                disabled={createPromoMut.isPending}
+                onClick={handleSubmit}
+                className="flex-[1.5] py-2.5 rounded-xl bg-[#D81B60] hover:bg-[#AD1457] text-white text-sm font-bold disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+              >
+                {createPromoMut.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                建立排程（Pending）
+              </button>
+            </>
+          )}
+        </div>
+        <div className="h-6 flex-shrink-0" />
+      </div>
     </div>
   );
 }

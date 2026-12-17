@@ -9542,6 +9542,10 @@ var init_errors = __esm({
 });
 
 // server/_core/sdk.ts
+var sdk_exports = {};
+__export(sdk_exports, {
+  sdk: () => sdk
+});
 import axios from "axios";
 import { parse as parseCookieHeader } from "cookie";
 import { SignJWT, jwtVerify } from "jose";
@@ -13523,9 +13527,12 @@ __export(virtualShop_exports, {
   canMemberAccessShop: () => canMemberAccessShop,
   createPublicItemLink: () => createPublicItemLink,
   createVirtualShopGuestLink: () => createVirtualShopGuestLink,
+  createVirtualShopPromoPostTask: () => createVirtualShopPromoPostTask,
   deleteVirtualShopCase: () => deleteVirtualShopCase,
   deleteVirtualShopCover: () => deleteVirtualShopCover,
+  deleteVirtualShopPromoPostTask: () => deleteVirtualShopPromoPostTask,
   ensureVirtualShopTables: () => ensureVirtualShopTables,
+  formatHktDateTime: () => formatHktDateTime,
   getPublicItemByToken: () => getPublicItemByToken,
   getPublicItemLinkOgData: () => getPublicItemLinkOgData,
   getVirtualShopAnalyticsReport: () => getVirtualShopAnalyticsReport,
@@ -13549,6 +13556,7 @@ __export(virtualShop_exports, {
   listVirtualShopCovers: () => listVirtualShopCovers,
   listVirtualShopFavorites: () => listVirtualShopFavorites,
   listVirtualShopGuestLinks: () => listVirtualShopGuestLinks,
+  listVirtualShopPromoPostTasks: () => listVirtualShopPromoPostTasks,
   merchantUpdateVirtualShopItem: () => merchantUpdateVirtualShopItem,
   recordPublicItemLinkView: () => recordPublicItemLinkView,
   recordVirtualShopEvent: () => recordVirtualShopEvent,
@@ -13563,6 +13571,7 @@ __export(virtualShop_exports, {
   toggleVirtualShopFavorite: () => toggleVirtualShopFavorite,
   updateVirtualShopCases: () => updateVirtualShopCases,
   updateVirtualShopItemPrivateNote: () => updateVirtualShopItemPrivateNote,
+  updateVirtualShopPromoPostTask: () => updateVirtualShopPromoPostTask,
   uploadVirtualShopCover: () => uploadVirtualShopCover,
   uploadVirtualShopItemPhoto: () => uploadVirtualShopItemPhoto,
   verifyAndBindGuestLink: () => verifyAndBindGuestLink
@@ -13849,6 +13858,31 @@ async function ensureVirtualShopTables() {
       UNIQUE KEY uq_vsil_token_hash (tokenHash),
       KEY idx_vsil_item (itemId, createdAt),
       KEY idx_vsil_shop (shopId, itemId)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS virtual_shop_promo_queue (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shopId INT NOT NULL,
+      merchantUserId INT NOT NULL,
+      itemId INT NOT NULL,
+      itemName VARCHAR(255) NOT NULL,
+      firstPhotoUrl VARCHAR(500) NULL,
+      originalPrice DECIMAL(12,2) NULL,
+      originalPriceDisplay VARCHAR(255) NULL,
+      promoPrice DECIMAL(12,2) NOT NULL,
+      expiresAt TIMESTAMP NOT NULL,
+      publicLinkId INT NOT NULL,
+      publicToken VARCHAR(96) NOT NULL,
+      status ENUM('pending','posted','closed') NOT NULL DEFAULT 'pending',
+      facebookPostUrl VARCHAR(500) NULL,
+      postedAt TIMESTAMP NULL,
+      closedAt TIMESTAMP NULL,
+      createdByUserId INT NOT NULL,
+      createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY idx_vspq_status_expires (status, expiresAt),
+      KEY idx_vspq_shop_created (shopId, createdAt),
+      KEY idx_vspq_link (publicLinkId)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
   `);
   _tablesEnsured = true;
@@ -16885,6 +16919,31 @@ async function getPublicItemByToken(params) {
     [Number(row.itemId)]
   );
   const photoRows = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw) || [];
+  let promoInfo = null;
+  try {
+    const [promoRaw] = await pool.execute(
+      `SELECT promoPrice, originalPrice, originalPriceDisplay, expiresAt, status
+       FROM virtual_shop_promo_queue
+       WHERE publicLinkId = ?
+       LIMIT 1`,
+      [Number(row.linkId)]
+    );
+    const pRow = (Array.isArray(promoRaw[0]) ? promoRaw[0] : promoRaw)?.[0];
+    if (pRow) {
+      if (pRow.status === "closed" || new Date(pRow.expiresAt).getTime() <= Date.now()) {
+        return { ok: false, reason: "expired" };
+      }
+      const expIso = new Date(pRow.expiresAt).toISOString();
+      promoInfo = {
+        promoPrice: Number(pRow.promoPrice),
+        originalPrice: pRow.originalPrice != null ? Number(pRow.originalPrice) : null,
+        originalPriceDisplay: pRow.originalPriceDisplay ? String(pRow.originalPriceDisplay) : null,
+        expiresAt: expIso,
+        expiresAtHkt: formatHktDateTime(new Date(pRow.expiresAt))
+      };
+    }
+  } catch {
+  }
   return {
     ok: true,
     data: {
@@ -16916,7 +16975,8 @@ async function getPublicItemByToken(params) {
         messengerUrl: row.messengerUrl ? String(row.messengerUrl) : null,
         stockNotice: row.stockNotice ? String(row.stockNotice) : DEFAULT_STOCK_NOTICE
       },
-      expiresAt: new Date(row.expiresAt).toISOString()
+      expiresAt: new Date(row.expiresAt).toISOString(),
+      promo: promoInfo
     }
   };
 }
@@ -16999,6 +17059,292 @@ async function getPublicItemLinkOgData(token) {
     shopName: String(row.shopName || "").trim(),
     imageUrl: firstPhoto?.photoUrl ? toVirtualShopCdnUrl(String(firstPhoto.photoUrl)) : null
   };
+}
+function formatHktDateTime(d) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Hong_Kong",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(d);
+  const get = (t2) => parts.find((p) => p.type === t2)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")} HKT`;
+}
+function computePromoExpiresAt(preset, customExpiresAt) {
+  const nowMs = Date.now();
+  if (preset === "1h") {
+    return { ok: true, expiresAt: new Date(nowMs + 3600 * 1e3) };
+  }
+  if (preset === "24h") {
+    return { ok: true, expiresAt: new Date(nowMs + 24 * 3600 * 1e3) };
+  }
+  if (preset === "tonight_23") {
+    const hktDateStr = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Hong_Kong",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date(nowMs));
+    let target = /* @__PURE__ */ new Date(`${hktDateStr}T23:00:00+08:00`);
+    if (target.getTime() <= nowMs + 6e4) {
+      target = new Date(target.getTime() + 24 * 3600 * 1e3);
+    }
+    return { ok: true, expiresAt: target };
+  }
+  const raw = String(customExpiresAt ?? "").trim();
+  if (!raw) {
+    return { ok: false, message: "\u8ACB\u9078\u64C7\u81EA\u8A02\u5230\u671F\u6642\u9593" };
+  }
+  const normalized = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(raw) ? `${raw.length === 16 ? `${raw}:00` : raw}+08:00` : raw;
+  const parsed = new Date(normalized);
+  if (Number.isNaN(parsed.getTime())) {
+    return { ok: false, message: "\u81EA\u8A02\u5230\u671F\u6642\u9593\u683C\u5F0F\u4E0D\u6B63\u78BA" };
+  }
+  if (parsed.getTime() <= nowMs + 6e4) {
+    return { ok: false, message: "\u5230\u671F\u6642\u9593\u5FC5\u9808\u665A\u65BC\u73FE\u6642\u81F3\u5C11 1 \u5206\u9418" };
+  }
+  if (parsed.getTime() > nowMs + 30 * 24 * 3600 * 1e3) {
+    return { ok: false, message: "\u9650\u6642\u512A\u60E0\u5230\u671F\u6642\u9593\u4E0D\u53EF\u8D85\u904E 30 \u65E5" };
+  }
+  return { ok: true, expiresAt: parsed };
+}
+function mapPromoQueueRow(r) {
+  const expDate = new Date(r.expiresAt);
+  const token = String(r.publicToken);
+  return {
+    id: Number(r.id),
+    shopId: Number(r.shopId),
+    merchantUserId: Number(r.merchantUserId),
+    itemId: Number(r.itemId),
+    itemName: String(r.itemName),
+    firstPhotoUrl: r.firstPhotoUrl ? toVirtualShopCdnUrl(String(r.firstPhotoUrl)) : null,
+    originalPrice: r.originalPrice != null ? Number(r.originalPrice) : null,
+    originalPriceDisplay: r.originalPriceDisplay ? String(r.originalPriceDisplay) : null,
+    promoPrice: Number(r.promoPrice),
+    expiresAt: expDate.toISOString(),
+    expiresAtHkt: formatHktDateTime(expDate),
+    publicLinkId: Number(r.publicLinkId),
+    publicToken: token,
+    publicUrl: `/v/${token}`,
+    status: r.status === "posted" || r.status === "closed" ? r.status : "pending",
+    facebookPostUrl: r.facebookPostUrl ? String(r.facebookPostUrl) : null,
+    postedAt: r.postedAt ? new Date(r.postedAt).toISOString() : null,
+    closedAt: r.closedAt ? new Date(r.closedAt).toISOString() : null,
+    createdAt: new Date(r.createdAt).toISOString()
+  };
+}
+async function createVirtualShopPromoPostTask(params) {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  const promoPrice = Number(params.promoPrice);
+  if (!Number.isFinite(promoPrice) || promoPrice <= 0) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u8ACB\u8F38\u5165\u6709\u6548\u7684\u9650\u6642\u512A\u60E0\u50F9" };
+  }
+  const exp = computePromoExpiresAt(params.preset, params.customExpiresAt);
+  if (!exp.ok) {
+    return { ok: false, code: "BAD_REQUEST", message: exp.message };
+  }
+  const pool = await getRawPool();
+  const [itemRaw] = await pool.execute(
+    `SELECT id, name, price, salePrice, priceDisplay
+     FROM virtual_shop_items
+     WHERE id = ? AND shopId = ?
+     LIMIT 1`,
+    [auth.itemId, auth.shopId]
+  );
+  const itemRow = (Array.isArray(itemRaw[0]) ? itemRaw[0] : itemRaw)?.[0];
+  if (!itemRow) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u8CA8\u54C1" };
+  }
+  const [photoRaw] = await pool.execute(
+    `SELECT photoUrl
+     FROM virtual_shop_item_photos
+     WHERE itemId = ?
+     ORDER BY sortOrder ASC, FIELD(photoType, 'closeup', 'merged') ASC, id ASC
+     LIMIT 1`,
+    [auth.itemId]
+  );
+  const firstPhotoRow = (Array.isArray(photoRaw[0]) ? photoRaw[0] : photoRaw)?.[0];
+  const firstPhotoUrl = firstPhotoRow?.photoUrl ? toVirtualShopCdnUrl(String(firstPhotoRow.photoUrl)) : null;
+  const rawToken = crypto4.randomBytes(32).toString("base64url");
+  const tokenHash = hashPublicItemToken(rawToken);
+  const tokenPrefix = rawToken.slice(0, 8);
+  const durationHours = Math.max(1, Math.ceil((exp.expiresAt.getTime() - Date.now()) / (3600 * 1e3)));
+  const [linkIns] = await pool.execute(
+    `INSERT INTO virtual_shop_item_links
+       (shopId, merchantUserId, itemId, tokenHash, tokenPrefix, durationHours, expiresAt, createdByUserId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      auth.shopId,
+      auth.merchantUserId,
+      auth.itemId,
+      tokenHash,
+      tokenPrefix,
+      durationHours,
+      exp.expiresAt,
+      params.user.id
+    ]
+  );
+  const publicLinkId = Number(linkIns?.insertId ?? linkIns?.[0]?.insertId ?? 0);
+  const originalPrice = itemRow.price != null && Number(itemRow.price) > 0 ? Number(itemRow.price) : itemRow.salePrice != null && Number(itemRow.salePrice) > 0 ? Number(itemRow.salePrice) : null;
+  const originalPriceDisplay = itemRow.priceDisplay ? String(itemRow.priceDisplay) : null;
+  const [qIns] = await pool.execute(
+    `INSERT INTO virtual_shop_promo_queue
+       (shopId, merchantUserId, itemId, itemName, firstPhotoUrl, originalPrice, originalPriceDisplay,
+        promoPrice, expiresAt, publicLinkId, publicToken, status, createdByUserId)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+    [
+      auth.shopId,
+      auth.merchantUserId,
+      auth.itemId,
+      String(itemRow.name),
+      firstPhotoUrl,
+      originalPrice,
+      originalPriceDisplay,
+      promoPrice,
+      exp.expiresAt,
+      publicLinkId,
+      rawToken,
+      params.user.id
+    ]
+  );
+  const queueId = Number(qIns?.insertId ?? qIns?.[0]?.insertId ?? 0);
+  const [createdRaw] = await pool.execute(
+    `SELECT id, shopId, merchantUserId, itemId, itemName, firstPhotoUrl, originalPrice, originalPriceDisplay,
+            promoPrice, expiresAt, publicLinkId, publicToken, status, facebookPostUrl, postedAt, closedAt, createdAt
+     FROM virtual_shop_promo_queue
+     WHERE id = ?
+     LIMIT 1`,
+    [queueId]
+  );
+  const createdRow = (Array.isArray(createdRaw[0]) ? createdRaw[0] : createdRaw)?.[0];
+  return { ok: true, task: mapPromoQueueRow(createdRow) };
+}
+async function listVirtualShopPromoPostTasks(params) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const isAdmin = params.user.role === "admin";
+  const limit = Math.min(Math.max(1, Number(params.limit ?? 50)), 200);
+  const whereParts = [];
+  const args = [];
+  if (!isAdmin) {
+    const [ownShopsRaw] = await pool.execute(
+      `SELECT id FROM virtual_shops WHERE merchantUserId = ?`,
+      [params.user.id]
+    );
+    const ownShops = (Array.isArray(ownShopsRaw[0]) ? ownShopsRaw[0] : ownShopsRaw) || [];
+    if (ownShops.length === 0) {
+      return { ok: false, code: "FORBIDDEN", message: "\u53EA\u6709\u8A72\u5546\u5E97\u5546\u6236\u672C\u4EBA\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u67E5\u95B1\u9650\u6642\u512A\u60E0\u6392\u7A0B" };
+    }
+    whereParts.push(`merchantUserId = ?`);
+    args.push(params.user.id);
+  }
+  if (params.shopId) {
+    whereParts.push(`shopId = ?`);
+    args.push(params.shopId);
+  }
+  if (params.status && params.status !== "all") {
+    whereParts.push(`status = ?`);
+    args.push(params.status);
+  }
+  const whereSql = whereParts.length > 0 ? `WHERE ${whereParts.join(" AND ")}` : "";
+  const [rowsRaw] = await pool.execute(
+    `SELECT id, shopId, merchantUserId, itemId, itemName, firstPhotoUrl, originalPrice, originalPriceDisplay,
+            promoPrice, expiresAt, publicLinkId, publicToken, status, facebookPostUrl, postedAt, closedAt, createdAt
+     FROM virtual_shop_promo_queue
+     ${whereSql}
+     ORDER BY createdAt DESC, id DESC
+     LIMIT ${limit}`,
+    args
+  );
+  const rows = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw) || [];
+  return { ok: true, tasks: rows.map(mapPromoQueueRow) };
+}
+async function updateVirtualShopPromoPostTask(params) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT id, shopId, merchantUserId, publicLinkId, status
+     FROM virtual_shop_promo_queue
+     WHERE id = ?
+     LIMIT 1`,
+    [params.taskId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u9650\u6642\u512A\u60E0\u6392\u7A0B" };
+  }
+  const isAdmin = params.user.role === "admin";
+  if (!isAdmin && Number(row.merchantUserId) !== params.user.id) {
+    return { ok: false, code: "FORBIDDEN", message: "\u53EA\u6709\u8A72\u5546\u5E97\u5546\u6236\u672C\u4EBA\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u66F4\u65B0\u9650\u6642\u512A\u60E0\u6392\u7A0B" };
+  }
+  const fbUrl = params.facebookPostUrl != null ? params.facebookPostUrl.trim() || null : void 0;
+  if (fbUrl && !/^https?:\/\//i.test(fbUrl)) {
+    return { ok: false, code: "BAD_REQUEST", message: "Facebook \u5E16\u6587\u7DB2\u5740\u5FC5\u9808\u4EE5 http:// \u6216 https:// \u958B\u982D" };
+  }
+  if (params.status === "posted") {
+    await pool.execute(
+      `UPDATE virtual_shop_promo_queue
+       SET status = 'posted',
+           facebookPostUrl = COALESCE(?, facebookPostUrl),
+           postedAt = COALESCE(postedAt, NOW())
+       WHERE id = ?`,
+      [fbUrl ?? null, params.taskId]
+    );
+  } else {
+    await pool.execute(
+      `UPDATE virtual_shop_promo_queue
+       SET status = 'closed',
+           facebookPostUrl = COALESCE(?, facebookPostUrl),
+           closedAt = COALESCE(closedAt, NOW())
+       WHERE id = ?`,
+      [fbUrl ?? null, params.taskId]
+    );
+    await pool.execute(
+      `UPDATE virtual_shop_item_links
+       SET revokedAt = COALESCE(revokedAt, NOW())
+       WHERE id = ?`,
+      [Number(row.publicLinkId)]
+    );
+  }
+  const [afterRaw] = await pool.execute(
+    `SELECT id, shopId, merchantUserId, itemId, itemName, firstPhotoUrl, originalPrice, originalPriceDisplay,
+            promoPrice, expiresAt, publicLinkId, publicToken, status, facebookPostUrl, postedAt, closedAt, createdAt
+     FROM virtual_shop_promo_queue
+     WHERE id = ?
+     LIMIT 1`,
+    [params.taskId]
+  );
+  const afterRow = (Array.isArray(afterRaw[0]) ? afterRaw[0] : afterRaw)?.[0];
+  return { ok: true, task: mapPromoQueueRow(afterRow) };
+}
+async function deleteVirtualShopPromoPostTask(params) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [rowsRaw] = await pool.execute(
+    `SELECT id, merchantUserId, publicLinkId
+     FROM virtual_shop_promo_queue
+     WHERE id = ?
+     LIMIT 1`,
+    [params.taskId]
+  );
+  const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+  if (!row) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u9650\u6642\u512A\u60E0\u6392\u7A0B" };
+  }
+  const isAdmin = params.user.role === "admin";
+  if (!isAdmin && Number(row.merchantUserId) !== params.user.id) {
+    return { ok: false, code: "FORBIDDEN", message: "\u53EA\u6709\u8A72\u5546\u5E97\u5546\u6236\u672C\u4EBA\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u522A\u9664\u9650\u6642\u512A\u60E0\u6392\u7A0B" };
+  }
+  await pool.execute(
+    `UPDATE virtual_shop_item_links SET revokedAt = COALESCE(revokedAt, NOW()) WHERE id = ?`,
+    [Number(row.publicLinkId)]
+  );
+  await pool.execute(`DELETE FROM virtual_shop_promo_queue WHERE id = ?`, [params.taskId]);
+  return { ok: true };
 }
 var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, NEW_CASE_AUTO_FRONT_MS, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES, GUEST_DEVICE_COOKIE_NAME, PUBLIC_ITEM_TOKEN_RE;
 var init_virtualShop = __esm({
@@ -33336,6 +33682,72 @@ EXAMPLE OUTPUT (exact format):
         throw new TRPCError3({ code: res.code, message: res.message });
       }
       return { itemId: res.itemId, privateNote: res.privateNote };
+    }),
+    createPromoPostTask: protectedProcedure.input(z2.object({
+      itemId: z2.number().int().positive(),
+      promoPrice: z2.number().positive(),
+      preset: z2.enum(["1h", "tonight_23", "24h", "custom"]),
+      customExpiresAt: z2.string().max(64).optional()
+    })).mutation(async ({ input, ctx }) => {
+      const { createVirtualShopPromoPostTask: createVirtualShopPromoPostTask2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await createVirtualShopPromoPostTask2({
+        itemId: input.itemId,
+        promoPrice: input.promoPrice,
+        preset: input.preset,
+        customExpiresAt: input.customExpiresAt,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { task: res.task };
+    }),
+    listPromoPostTasks: protectedProcedure.input(z2.object({
+      status: z2.enum(["pending", "posted", "closed", "all"]).optional(),
+      shopId: z2.number().int().positive().optional(),
+      limit: z2.number().int().min(1).max(200).optional()
+    }).optional()).query(async ({ input, ctx }) => {
+      const { listVirtualShopPromoPostTasks: listVirtualShopPromoPostTasks2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await listVirtualShopPromoPostTasks2({
+        status: input?.status ?? "all",
+        shopId: input?.shopId,
+        limit: input?.limit ?? 50,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { tasks: res.tasks };
+    }),
+    updatePromoPostTask: protectedProcedure.input(z2.object({
+      taskId: z2.number().int().positive(),
+      status: z2.enum(["posted", "closed"]),
+      facebookPostUrl: z2.string().max(500).nullable().optional()
+    })).mutation(async ({ input, ctx }) => {
+      const { updateVirtualShopPromoPostTask: updateVirtualShopPromoPostTask2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await updateVirtualShopPromoPostTask2({
+        taskId: input.taskId,
+        status: input.status,
+        facebookPostUrl: input.facebookPostUrl,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { task: res.task };
+    }),
+    deletePromoPostTask: protectedProcedure.input(z2.object({
+      taskId: z2.number().int().positive()
+    })).mutation(async ({ input, ctx }) => {
+      const { deleteVirtualShopPromoPostTask: deleteVirtualShopPromoPostTask2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await deleteVirtualShopPromoPostTask2({
+        taskId: input.taskId,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { deleted: true, taskId: input.taskId };
     })
   })
 });
@@ -37765,6 +38177,72 @@ Output ONLY the JSON, nothing else.`;
 <h2>\u806F\u7D61\u6211\u5011</h2>
 <p>\u5982\u6709\u7591\u554F\uFF0C\u8ACB\u96FB\u90F5\u81F3\uFF1A<a href="mailto:ywkyee@gmail.com">ywkyee@gmail.com</a></p>
 </body></html>`);
+  });
+  const authorizePromoQueueRest = async (req) => {
+    const envToken = (process.env.PROMO_QUEUE_API_TOKEN || "").trim();
+    const headerToken = String(req.headers["x-promo-queue-token"] || "").trim();
+    if (envToken && headerToken) {
+      const cryptoMod = await import("node:crypto");
+      const a = Buffer.from(envToken);
+      const b = Buffer.from(headerToken);
+      if (a.length === b.length && cryptoMod.timingSafeEqual(a, b)) {
+        return { id: 0, role: "admin" };
+      }
+    }
+    try {
+      const { sdk: sdk2 } = await Promise.resolve().then(() => (init_sdk(), sdk_exports));
+      const user = await sdk2.authenticateRequest(req);
+      if (user && user.role === "admin") {
+        return { id: user.id, role: user.role };
+      }
+      if (user) {
+        return { id: user.id, role: user.role || "user" };
+      }
+    } catch {
+    }
+    return null;
+  };
+  app.get("/api/promo-queue", async (req, res) => {
+    const actor = await authorizePromoQueueRest(req);
+    if (!actor) {
+      return res.status(401).json({ error: "UNAUTHORIZED" });
+    }
+    const rawStatus = String(req.query.status || "pending");
+    const status = rawStatus === "pending" || rawStatus === "posted" || rawStatus === "closed" || rawStatus === "all" ? rawStatus : "pending";
+    const limit = Math.min(Math.max(1, Number(req.query.limit || 50)), 200);
+    const { listVirtualShopPromoPostTasks: listVirtualShopPromoPostTasks2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+    const result = await listVirtualShopPromoPostTasks2({ status, limit, user: actor });
+    if (!result.ok) {
+      return res.status(403).json({ error: result.code, message: result.message });
+    }
+    return res.json({ tasks: result.tasks });
+  });
+  app.patch("/api/promo-queue/:id", async (req, res) => {
+    const actor = await authorizePromoQueueRest(req);
+    if (!actor) {
+      return res.status(401).json({ error: "UNAUTHORIZED" });
+    }
+    const taskId = Number(req.params.id);
+    if (!Number.isInteger(taskId) || taskId <= 0) {
+      return res.status(400).json({ error: "BAD_REQUEST", message: "\u7121\u6548\u7684\u6392\u7A0B ID" });
+    }
+    const status = req.body?.status;
+    if (status !== "posted" && status !== "closed") {
+      return res.status(400).json({ error: "BAD_REQUEST", message: "status \u53EA\u63A5\u53D7 posted \u6216 closed" });
+    }
+    const facebookPostUrl = req.body?.facebookPostUrl !== void 0 ? String(req.body.facebookPostUrl || "") : void 0;
+    const { updateVirtualShopPromoPostTask: updateVirtualShopPromoPostTask2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+    const result = await updateVirtualShopPromoPostTask2({
+      taskId,
+      status,
+      facebookPostUrl,
+      user: actor
+    });
+    if (!result.ok) {
+      const code = result.code === "NOT_FOUND" ? 404 : result.code === "FORBIDDEN" ? 403 : 400;
+      return res.status(code).json({ error: result.code, message: result.message });
+    }
+    return res.json({ task: result.task });
   });
   app.get("/sitemap.xml", async (_req, res) => {
     try {

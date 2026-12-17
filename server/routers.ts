@@ -16279,6 +16279,84 @@ EXAMPLE OUTPUT (exact format):
         }
         return { itemId: res.itemId, privateNote: res.privateNote };
       }),
+
+    createPromoPostTask: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        promoPrice: z.number().positive(),
+        preset: z.enum(['1h', 'tonight_23', '24h', 'custom']),
+        customExpiresAt: z.string().max(64).optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { createVirtualShopPromoPostTask } = await import('./virtualShop');
+        const res = await createVirtualShopPromoPostTask({
+          itemId: input.itemId,
+          promoPrice: input.promoPrice,
+          preset: input.preset,
+          customExpiresAt: input.customExpiresAt,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { task: res.task };
+      }),
+
+    listPromoPostTasks: protectedProcedure
+      .input(z.object({
+        status: z.enum(['pending', 'posted', 'closed', 'all']).optional(),
+        shopId: z.number().int().positive().optional(),
+        limit: z.number().int().min(1).max(200).optional(),
+      }).optional())
+      .query(async ({ input, ctx }) => {
+        const { listVirtualShopPromoPostTasks } = await import('./virtualShop');
+        const res = await listVirtualShopPromoPostTasks({
+          status: input?.status ?? 'all',
+          shopId: input?.shopId,
+          limit: input?.limit ?? 50,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { tasks: res.tasks };
+      }),
+
+    updatePromoPostTask: protectedProcedure
+      .input(z.object({
+        taskId: z.number().int().positive(),
+        status: z.enum(['posted', 'closed']),
+        facebookPostUrl: z.string().max(500).nullable().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { updateVirtualShopPromoPostTask } = await import('./virtualShop');
+        const res = await updateVirtualShopPromoPostTask({
+          taskId: input.taskId,
+          status: input.status,
+          facebookPostUrl: input.facebookPostUrl,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { task: res.task };
+      }),
+
+    deletePromoPostTask: protectedProcedure
+      .input(z.object({
+        taskId: z.number().int().positive(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { deleteVirtualShopPromoPostTask } = await import('./virtualShop');
+        const res = await deleteVirtualShopPromoPostTask({
+          taskId: input.taskId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { deleted: true, taskId: input.taskId };
+      }),
   }),
 });
 export type AppRouter = typeof appRouter;
