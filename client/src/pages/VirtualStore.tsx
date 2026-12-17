@@ -41,6 +41,7 @@ import {
   Copy,
   Heart,
   BarChart3,
+  RefreshCw,
   X,
 } from "lucide-react";
 import VirtualShopGuestLinksSheet, {
@@ -2644,6 +2645,77 @@ function VirtualShopShareSheet({
   );
 }
 
+interface PromoQueueTaskItem {
+  id: number;
+  shopId: number;
+  merchantUserId: number;
+  itemId: number;
+  itemName: string;
+  firstPhotoUrl: string | null;
+  originalPrice: number | null;
+  originalPriceDisplay: string | null;
+  promoPrice: number;
+  expiresAt: string;
+  expiresAtHkt: string;
+  publicLinkId: number;
+  publicToken: string;
+  publicUrl: string;
+  status: "pending" | "posted" | "closed";
+  facebookPostUrl: string | null;
+  postedAt: string | null;
+  closedAt: string | null;
+  createdAt: string;
+}
+
+type PromoQueueFilter = "all" | "active" | "pending" | "posted" | "closed" | "expired";
+
+function isPromoTaskExpired(task: Pick<PromoQueueTaskItem, "expiresAt">, nowMs: number): boolean {
+  const ts = new Date(task.expiresAt).getTime();
+  return !Number.isFinite(ts) || ts <= nowMs;
+}
+
+function isPromoTaskActive(
+  task: Pick<PromoQueueTaskItem, "status" | "expiresAt">,
+  nowMs: number
+): boolean {
+  return (task.status === "pending" || task.status === "posted") && !isPromoTaskExpired(task, nowMs);
+}
+
+function derivePromoPublicLinkState(
+  task: Pick<PromoQueueTaskItem, "status" | "expiresAt" | "publicUrl">,
+  nowMs: number
+): { kind: "valid" | "expired" | "revoked" | "none"; label: string; usable: boolean } {
+  if (!task.publicUrl || !task.publicUrl.trim()) {
+    return { kind: "none", label: "無公開連結", usable: false };
+  }
+  if (task.status === "closed") {
+    return { kind: "revoked", label: "已撤銷／不可用", usable: false };
+  }
+  if (isPromoTaskExpired(task, nowMs)) {
+    return { kind: "expired", label: "已過期", usable: false };
+  }
+  return { kind: "valid", label: "有效", usable: true };
+}
+
+function formatPromoStatusMeta(
+  task: Pick<PromoQueueTaskItem, "status" | "expiresAt">,
+  nowMs: number
+): { label: string; toneClass: string } {
+  if (task.status === "closed") {
+    return { label: "已結束 closed", toneClass: "bg-slate-200 text-slate-700" };
+  }
+  if (isPromoTaskExpired(task, nowMs)) {
+    return {
+      label: task.status === "posted" ? "已過期（已出帖）" : "已過期（待出帖）",
+      toneClass: "bg-orange-100 text-orange-800",
+    };
+  }
+  if (task.status === "posted") {
+    return { label: "進行中 · 已出帖 posted", toneClass: "bg-emerald-100 text-emerald-800" };
+  }
+  return { label: "進行中 · 待出帖 pending", toneClass: "bg-amber-100 text-amber-800" };
+}
+
 // ─── Item Detail Bottom Sheet (嚴格跟從 bottom-sheet-modal-pattern.md，無右上角 X，支援向下拉關閉) ─
 function ItemDetailSheet({
   item,
@@ -2653,6 +2725,8 @@ function ItemDetailSheet({
   prefetchedDetail,
   guestToken,
   canManagePhotos,
+  promoTasks,
+  onPromoCreated,
   openSessionKey,
   onViewCountUpdated,
   onItemManaged,
@@ -2678,6 +2752,8 @@ function ItemDetailSheet({
   } | null;
   guestToken?: string;
   canManagePhotos: boolean;
+  promoTasks: PromoQueueTaskItem[];
+  onPromoCreated: () => void;
   openSessionKey: number;
   onViewCountUpdated?: (itemId: number, viewCount: number) => void;
   onItemManaged: (result: {
@@ -2692,6 +2768,7 @@ function ItemDetailSheet({
   onClose: () => void;
 }) {
   useBodyScrollLock(true);
+  const confirm = useConfirm();
   const [localPhotos, setLocalPhotos] = useState<ShopPhoto[] | null>(null);
   const [localVideo, setLocalVideo] = useState<MerchantVideoPatch | null>(null);
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
@@ -2942,6 +3019,33 @@ function ItemDetailSheet({
   };
 
   const isSold = item.status === "sold";
+  const activeItemPromos = useMemo(() => {
+    if (!canManagePhotos || promoTasks.length === 0) return [];
+    const nowMs = Date.now();
+    return promoTasks
+      .filter((t) => t.itemId === item.id && isPromoTaskActive(t, nowMs))
+      .sort((a, b) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime());
+  }, [canManagePhotos, promoTasks, item.id]);
+  const earliestActivePromo = activeItemPromos[0] ?? null;
+
+  const handleOpenPromoPost = async () => {
+    if (earliestActivePromo) {
+      const statusText = earliestActivePromo.status === "posted" ? "已出帖 posted" : "待出帖 pending";
+      const countLine =
+        activeItemPromos.length > 1
+          ? `此貨品目前共有 ${activeItemPromos.length} 筆限時優惠進行中，最快到期時間為 ${earliestActivePromo.expiresAtHkt}`
+          : `此貨品目前已有 1 筆限時優惠進行中（${statusText}，優惠價 HKD $${earliestActivePromo.promoPrice.toLocaleString()}），到期時間為 ${earliestActivePromo.expiresAtHkt}`;
+      const ok = await confirm({
+        title: "此貨品已有限時優惠進行中",
+        description: `${countLine}。為免重複出帖，確定仍要再建立一筆限時優惠排程嗎？`,
+        confirmText: "確定繼續建立",
+        cancelText: "取消",
+        tone: "danger",
+      });
+      if (!ok) return;
+    }
+    setPromoPostOpen(true);
+  };
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-end overscroll-none" onClick={onClose}>
@@ -3262,7 +3366,9 @@ function ItemDetailSheet({
                   <button
                     type="button"
                     data-testid="item-promo-post-btn"
-                    onClick={() => setPromoPostOpen(true)}
+                    onClick={() => {
+                      void handleOpenPromoPost();
+                    }}
                     className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-transform"
                   >
                     <Flame className="w-3.5 h-3.5 shrink-0" />
@@ -3271,6 +3377,26 @@ function ItemDetailSheet({
                 </>
               )}
             </div>
+
+            {/* 商戶／擁有者重複出帖警告（只對進行中 pending/posted 且未過期未 closed 顯示） */}
+            {canManagePhotos && earliestActivePromo && (
+              <div
+                role="alert"
+                data-testid="item-active-promo-warning"
+                className="rounded-xl bg-red-50 border border-red-300 px-3 py-2 text-xs text-red-800 space-y-0.5"
+              >
+                <p className="font-extrabold">
+                  ⚠ 已有限時優惠進行中
+                  {activeItemPromos.length > 1 ? `（共 ${activeItemPromos.length} 筆）` : ""}
+                </p>
+                <p className="leading-snug text-red-700">
+                  {activeItemPromos.length > 1 ? "最快到期：" : "到期："}
+                  {earliestActivePromo.expiresAtHkt}｜狀態：
+                  {earliestActivePromo.status === "posted" ? "已出帖 posted" : "待出帖 pending"}｜優惠價 HKD $
+                  {earliestActivePromo.promoPrice.toLocaleString()}
+                </p>
+              </div>
+            )}
 
             {/* 價錢顯示區 */}
             <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
@@ -3454,6 +3580,7 @@ function ItemDetailSheet({
         <PromoPostQueueSheet
           item={item}
           firstPhotoUrl={orderedPhotos[0]?.photoUrl ?? null}
+          onCreated={onPromoCreated}
           onClose={() => setPromoPostOpen(false)}
         />
       )}
@@ -3491,10 +3618,12 @@ function ItemDetailSheet({
 function PromoPostQueueSheet({
   item,
   firstPhotoUrl,
+  onCreated,
   onClose,
 }: {
   item: ShopItem;
   firstPhotoUrl: string | null;
+  onCreated?: () => void;
   onClose: () => void;
 }) {
   useBodyScrollLock(true);
@@ -3533,6 +3662,7 @@ function PromoPostQueueSheet({
         expiresAtHkt: res.task.expiresAtHkt,
         publicUrl: res.task.publicUrl,
       });
+      onCreated?.();
       toast.success("已建立限時優惠待發帖排程（pending）", {
         className: "bb-toast-success",
         duration: 3500,
@@ -3731,6 +3861,273 @@ function PromoPostQueueSheet({
             </>
           )}
         </div>
+        <div className="h-6 flex-shrink-0" />
+      </div>
+    </div>
+  );
+}
+
+// ─── Promo Queue List Bottom Sheet (Owner / Super-Admin Only) ────────────────
+
+function PromoQueueListSheet({
+  tasks,
+  isLoading,
+  isError,
+  errorMessage,
+  onRetry,
+  onClose,
+}: {
+  tasks: PromoQueueTaskItem[];
+  isLoading: boolean;
+  isError: boolean;
+  errorMessage?: string;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
+  useBodyScrollLock(true);
+  const [filter, setFilter] = useState<PromoQueueFilter>("all");
+  const nowMs = Date.now();
+
+  const counts = useMemo(() => {
+    let active = 0;
+    let pending = 0;
+    let posted = 0;
+    let closed = 0;
+    let expired = 0;
+    for (const t of tasks) {
+      if (isPromoTaskActive(t, nowMs)) active++;
+      if (t.status === "pending") pending++;
+      if (t.status === "posted") posted++;
+      if (t.status === "closed") closed++;
+      if (t.status !== "closed" && isPromoTaskExpired(t, nowMs)) expired++;
+    }
+    return { all: tasks.length, active, pending, posted, closed, expired };
+  }, [tasks, nowMs]);
+
+  const filtered = useMemo(() => {
+    return tasks.filter((t) => {
+      if (filter === "all") return true;
+      if (filter === "active") return isPromoTaskActive(t, nowMs);
+      if (filter === "pending") return t.status === "pending";
+      if (filter === "posted") return t.status === "posted";
+      if (filter === "closed") return t.status === "closed";
+      if (filter === "expired") return t.status !== "closed" && isPromoTaskExpired(t, nowMs);
+      return true;
+    });
+  }, [tasks, filter, nowMs]);
+
+  const origin =
+    typeof window !== "undefined" ? window.location.origin : "https://hongxcollections.com";
+
+  return (
+    <div
+      className="fixed inset-0 z-[10000] flex items-end overscroll-none"
+      onClick={onClose}
+    >
+      <div className="absolute inset-0 bg-black/60 touch-none" />
+      <div
+        data-testid="promo-queue-list"
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{ maxHeight: "88vh" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+        </div>
+
+        <div className="px-4 pb-3 border-b border-gray-100 flex items-center justify-between gap-2 flex-shrink-0">
+          <div className="min-w-0">
+            <h3 className="text-base font-bold text-gray-900 flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-amber-600" />
+              限時優惠排程
+            </h3>
+            <p className="text-xs text-gray-500 mt-0.5">
+              共 {counts.all} 筆｜進行中 {counts.active} 筆（絕不含私人備註）
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
+              重新整理
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="text-xs font-semibold text-gray-500 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 cursor-pointer"
+            >
+              關閉
+            </button>
+          </div>
+        </div>
+
+        {/* 篩選列 */}
+        <div className="px-4 py-2.5 border-b border-gray-100 flex items-center gap-1.5 overflow-x-auto flex-shrink-0">
+          {(
+            [
+              { key: "all", label: `全部 (${counts.all})` },
+              { key: "active", label: `進行中 (${counts.active})` },
+              { key: "pending", label: `待出帖 (${counts.pending})` },
+              { key: "posted", label: `已出帖 (${counts.posted})` },
+              { key: "closed", label: `已結束 (${counts.closed})` },
+              { key: "expired", label: `已過期 (${counts.expired})` },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              onClick={() => setFilter(opt.key)}
+              className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                filter === opt.key
+                  ? "bg-[#D81B60] text-white border-[#D81B60]"
+                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3">
+          {isLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center text-slate-500 gap-2">
+              <Loader2 className="w-6 h-6 animate-spin text-[#D81B60]" />
+              <p className="text-xs font-medium">載入限時優惠排程中...</p>
+            </div>
+          ) : isError ? (
+            <div className="rounded-xl bg-red-50 border border-red-200 p-4 text-center space-y-2.5">
+              <p className="text-xs font-bold text-red-700">
+                {errorMessage || "載入限時優惠排程失敗，請稍後重試"}
+              </p>
+              <button
+                type="button"
+                onClick={onRetry}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                重試
+              </button>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="py-12 text-center space-y-1">
+              <p className="text-sm font-bold text-slate-600">目前沒有符合條件的限時優惠排程</p>
+              <p className="text-xs text-slate-400">可於貨品詳情點擊「限時優惠出帖」建立新排程。</p>
+            </div>
+          ) : (
+            filtered.map((task) => {
+              const statusMeta = formatPromoStatusMeta(task, nowMs);
+              const linkState = derivePromoPublicLinkState(task, nowMs);
+              const fullPublicUrl = task.publicUrl ? `${origin}${task.publicUrl}` : "";
+              const origPriceText =
+                task.originalPrice != null && task.originalPrice > 0
+                  ? `HKD $${task.originalPrice.toLocaleString()}`
+                  : task.originalPriceDisplay || "—";
+
+              return (
+                <div
+                  key={task.id}
+                  data-testid={`promo-queue-row-${task.id}`}
+                  className="rounded-xl border border-slate-200 bg-white p-3 space-y-2 shadow-2xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-slate-900 break-words leading-snug">
+                        {task.itemName}
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Queue #{task.id} · 貨品 #{task.itemId}
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 ${statusMeta.toneClass}`}
+                    >
+                      {statusMeta.label}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs bg-slate-50 rounded-lg px-2.5 py-2">
+                    <div>
+                      <span className="text-slate-400">原價：</span>
+                      <span className="font-semibold text-slate-700">{origPriceText}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400">優惠價：</span>
+                      <span className="font-extrabold text-[#D81B60]">
+                        HKD ${task.promoPrice.toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="text-slate-400">到期時間：</span>
+                      <span className="font-semibold text-slate-800">{task.expiresAtHkt}</span>
+                    </div>
+                    <div className="col-span-2 flex items-center gap-1 flex-wrap">
+                      <span className="text-slate-400">Facebook 帖文：</span>
+                      {task.facebookPostUrl ? (
+                        <a
+                          href={task.facebookPostUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-0.5 font-semibold text-blue-600 hover:underline break-all"
+                        >
+                          開啟帖文
+                          <ArrowUpRight className="w-3 h-3 shrink-0" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </div>
+                    <div className="col-span-2 flex items-center justify-between gap-2 flex-wrap pt-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-slate-400">公開連結：</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${
+                            linkState.usable
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-200 text-slate-600"
+                          }`}
+                        >
+                          {linkState.label}
+                        </span>
+                      </div>
+                      {linkState.usable && fullPublicUrl && (
+                        <div className="flex items-center gap-1.5">
+                          <a
+                            href={fullPublicUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                          >
+                            開啟
+                            <ArrowUpRight className="w-3 h-3" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await copyTextSafe(fullPublicUrl);
+                              toast.success("已複製公開單件連結", {
+                                className: "bb-toast-success",
+                                duration: 2500,
+                              });
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FCE4EC] border border-[#F4A7C3] text-[11px] font-bold text-[#AD1457] cursor-pointer"
+                          >
+                            <Copy className="w-3 h-3" />
+                            複製
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
         <div className="h-6 flex-shrink-0" />
       </div>
     </div>
@@ -3967,6 +4364,7 @@ export default function VirtualStore() {
   const [coverManagerOpen, setCoverManagerOpen] = useState(false);
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
+  const [promoQueueOpen, setPromoQueueOpen] = useState(false);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [favPromptReturnUrl, setFavPromptReturnUrl] = useState<string | null>(null);
   const recordedEventsRef = useRef<Set<string>>(new Set());
@@ -4037,6 +4435,21 @@ export default function VirtualStore() {
       shop &&
       (user.role === "admin" || user.id === shop.merchantUserId)
   );
+
+  // 僅限商戶本人或超級管理員讀取限時優惠排程（訪客／一般用戶絕不 fetch 亦不渲染）
+  const promoQueueQuery = trpc.virtualShop.listPromoPostTasks.useQuery(
+    { status: "all", shopId: shop?.id, limit: 200 },
+    {
+      enabled: Boolean(canManageShop && shop?.id),
+      staleTime: 30_000,
+      retry: false,
+    }
+  );
+  const promoQueueTasks = (canManageShop ? promoQueueQuery.data?.tasks : undefined) ?? [];
+  const activePromoCount = useMemo(() => {
+    const nowMs = Date.now();
+    return promoQueueTasks.filter((t) => isPromoTaskActive(t, nowMs)).length;
+  }, [promoQueueTasks]);
 
   // Sync guest countdown to server remainingSeconds, tick every 1s, and re-verify on expiry
   useEffect(() => {
@@ -4714,6 +5127,15 @@ export default function VirtualStore() {
                 >
                   <Images className="w-3.5 h-3.5 shrink-0" />
                   <span>封面管理</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="virtual-shop-promo-queue-btn"
+                  onClick={() => setPromoQueueOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-amber-500 hover:bg-amber-600 text-white shadow-xs shrink-0 cursor-pointer"
+                >
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
+                  <span>限時優惠排程{activePromoCount > 0 ? ` (${activePromoCount})` : ""}</span>
                 </button>
                 <button
                   type="button"
@@ -5803,6 +6225,10 @@ export default function VirtualStore() {
             prefetchedDetail={caseDetailsQuery.data?.[liveItem.id] ?? null}
             guestToken={guestToken}
             canManagePhotos={canManageShop}
+            promoTasks={promoQueueTasks}
+            onPromoCreated={() => {
+              void promoQueueQuery.refetch();
+            }}
             openSessionKey={detailItem.openSeq}
             onViewCountUpdated={(itemId, nextCount) => {
               setDetailItem((prev) =>
@@ -5890,6 +6316,20 @@ export default function VirtualStore() {
             void trpcUtils.virtualShop.getShopData.invalidate();
           }}
           onClose={() => setCoverManagerOpen(false)}
+        />
+      )}
+
+      {/* 商戶／超級管理員：限時優惠排程列表底層彈窗 */}
+      {canManageShop && promoQueueOpen && (
+        <PromoQueueListSheet
+          tasks={promoQueueTasks}
+          isLoading={promoQueueQuery.isLoading || promoQueueQuery.isFetching}
+          isError={promoQueueQuery.isError}
+          errorMessage={promoQueueQuery.error?.message}
+          onRetry={() => {
+            void promoQueueQuery.refetch();
+          }}
+          onClose={() => setPromoQueueOpen(false)}
         />
       )}
 
