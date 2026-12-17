@@ -49,6 +49,10 @@ import VirtualShopGuestLinksSheet, {
   formatDateTimeHK,
 } from "@/components/VirtualShopGuestLinksSheet";
 import VirtualShopAnalyticsSheet from "@/components/VirtualShopAnalyticsSheet";
+import BottomSheet, {
+  useBottomSheetPullDismiss,
+  useBottomSheetScrollLock,
+} from "@/components/BottomSheet";
 import {
   VirtualShopFavoritesSheet,
   FavoriteAuthPromptSheet,
@@ -1101,6 +1105,13 @@ function PhotoManagerSheet({
     updateItemMutation.isPending ||
     savePrivateNoteMutation.isPending;
 
+  const photoMgrScrollRef = useRef<HTMLDivElement | null>(null);
+  const photoMgrPull = useBottomSheetPullDismiss({
+    onClose,
+    disabled: isBusy,
+    scrollRef: photoMgrScrollRef,
+  });
+
   return (
     <div
       className="fixed inset-0 z-[9999] flex items-end overscroll-none"
@@ -1110,15 +1121,18 @@ function PhotoManagerSheet({
     >
       <div className="absolute inset-0 bg-black/60 touch-none" />
       <div
+        data-bottom-sheet="unified"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
-        style={{ maxHeight: "90vh" }}
+        style={{ maxHeight: "90vh", ...photoMgrPull.sheetTransformStyle }}
         onClick={(e) => e.stopPropagation()}
+        {...photoMgrPull.sheetTouchProps}
       >
-        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 touch-none">
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
           <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
-        {/* 標題 */}
+        {/* 標題（統一向下拉關閉，無右上角按鈕；底部保留取消） */}
         <div className="px-4 pb-3 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
@@ -1130,19 +1144,12 @@ function PhotoManagerSheet({
                 #{item.itemNumber} {item.name}
               </p>
             </div>
-            <button
-              type="button"
-              disabled={isBusy}
-              onClick={onClose}
-              className="text-xs font-semibold text-gray-500 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:opacity-50 cursor-pointer shrink-0"
-            >
-              返回
-            </button>
           </div>
         </div>
 
         {/* 單一可滾動內容：0. 貨品標題  1. 貨品狀態  2. 貨品售價／合併子項  3. 私人備註  4. 相片管理 */}
         <div
+          ref={photoMgrScrollRef}
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
@@ -1882,6 +1889,12 @@ function CabinetManagerSheet({
     }
   };
 
+  const cabScrollRef = useRef<HTMLDivElement | null>(null);
+  const cabPull = useBottomSheetPullDismiss({
+    onClose,
+    scrollRef: cabScrollRef,
+  });
+
   return (
     <div
       data-testid="virtual-shop-cabinet-manager-backdrop"
@@ -1894,15 +1907,18 @@ function CabinetManagerSheet({
       {/* Sheet 主體 — relative z-10，不加 paddingLeft/Right */}
       <div
         data-testid="virtual-shop-cabinet-manager-sheet"
+        data-bottom-sheet="unified"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
-        style={{ maxHeight: "85vh" }}
+        style={{ maxHeight: "85vh", ...cabPull.sheetTransformStyle }}
         onClick={(e) => e.stopPropagation()}
+        {...cabPull.sheetTouchProps}
       >
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
-        {/* Header */}
+        {/* Header（統一向下拉關閉，無右上角 X） */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-slate-900">管理展櫃名稱與排序</h3>
@@ -1910,18 +1926,11 @@ function CabinetManagerSheet({
               可修改展櫃名稱並使用上移／下移調整顯示次序；手動儲存後會按此自訂次序顯示，取消 7 日內新展櫃自動置頂。
             </p>
           </div>
-          <button
-            type="button"
-            aria-label="關閉展櫃管理"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* 可滾動展櫃清單 */}
         <div
+          ref={cabScrollRef}
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-2.5"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
@@ -2360,21 +2369,33 @@ function CoverManagerSheet({
 
   const busy = uploading || setDefaultMut.isPending || deleteCoverMut.isPending;
 
+  const coverScrollRef = useRef<HTMLDivElement | null>(null);
+  const coverPull = useBottomSheetPullDismiss({
+    onClose,
+    disabled: busy,
+    scrollRef: coverScrollRef,
+  });
+
   return (
     <div
       data-testid="virtual-shop-cover-manager-backdrop"
       className="fixed inset-0 z-[10020] flex items-end overscroll-none"
-      onClick={onClose}
+      onClick={() => {
+        if (!busy) onClose();
+      }}
     >
       <div className="absolute inset-0 bg-black/50 touch-none" />
       <div
         data-testid="virtual-shop-cover-manager-sheet"
+        data-bottom-sheet="unified"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
-        style={{ maxHeight: "85vh" }}
+        style={{ maxHeight: "85vh", ...coverPull.sheetTransformStyle }}
         onClick={(e) => e.stopPropagation()}
+        {...coverPull.sheetTouchProps}
       >
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
@@ -2384,17 +2405,9 @@ function CoverManagerSheet({
               可上載多張封面並設定預設封面；分享虛擬商店時可挑選任意封面產生專屬預覽連結。
             </p>
           </div>
-          <button
-            type="button"
-            aria-label="關閉封面管理"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3">
+        <div ref={coverScrollRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3">
           <input
             ref={fileInputRef}
             type="file"
@@ -2528,6 +2541,12 @@ function VirtualShopShareSheet({
   const whatsappHref = `https://wa.me/?text=${encodeURIComponent(`${shareText}\n${shareUrl}`)}`;
   const facebookHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
 
+  const shareScrollRef = useRef<HTMLDivElement | null>(null);
+  const sharePull = useBottomSheetPullDismiss({
+    onClose,
+    scrollRef: shareScrollRef,
+  });
+
   return (
     <div
       data-testid="virtual-shop-share-backdrop"
@@ -2537,12 +2556,15 @@ function VirtualShopShareSheet({
       <div className="absolute inset-0 bg-black/50 touch-none" />
       <div
         data-testid="virtual-shop-share-sheet"
+        data-bottom-sheet="unified"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
-        style={{ maxHeight: "85vh" }}
+        style={{ maxHeight: "85vh", ...sharePull.sheetTransformStyle }}
         onClick={(e) => e.stopPropagation()}
+        {...sharePull.sheetTouchProps}
       >
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
@@ -2552,17 +2574,9 @@ function VirtualShopShareSheet({
               選擇分享預覽封面圖，不同封面會產生對應的專屬預覽連結。
             </p>
           </div>
-          <button
-            type="button"
-            aria-label="關閉分享選單"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3.5">
+        <div ref={shareScrollRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3.5">
           {covers.length > 0 && (
             <div className="space-y-2">
               <p className="text-xs font-bold text-slate-800">
@@ -3689,6 +3703,13 @@ function PromoPostQueueSheet({
     ? `${typeof window !== "undefined" ? window.location.origin : "https://hongxcollections.com"}${createdTask.publicUrl}`
     : "";
 
+  const promoPostScrollRef = useRef<HTMLDivElement | null>(null);
+  const promoPostPull = useBottomSheetPullDismiss({
+    onClose,
+    disabled: createPromoMut.isPending,
+    scrollRef: promoPostScrollRef,
+  });
+
   return (
     <div
       className="fixed inset-0 z-[10000] flex items-end overscroll-none"
@@ -3698,12 +3719,15 @@ function PromoPostQueueSheet({
     >
       <div className="absolute inset-0 bg-black/60 touch-none" />
       <div
+        data-bottom-sheet="unified"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
-        style={{ maxHeight: "88vh" }}
+        style={{ maxHeight: "88vh", ...promoPostPull.sheetTransformStyle }}
         onClick={(e) => e.stopPropagation()}
+        {...promoPostPull.sheetTouchProps}
       >
-        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 touch-none">
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
           <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
         <div className="px-4 pb-3 border-b border-gray-100 flex items-center justify-between gap-2 flex-shrink-0">
@@ -3716,17 +3740,9 @@ function PromoPostQueueSheet({
               #{item.itemNumber} {item.name}
             </p>
           </div>
-          <button
-            type="button"
-            disabled={createPromoMut.isPending}
-            onClick={onClose}
-            className="text-xs font-semibold text-gray-500 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 cursor-pointer shrink-0"
-          >
-            關閉
-          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4">
+        <div ref={promoPostScrollRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4">
           {createdTask ? (
             <div className="space-y-3" data-testid="promo-queue-created-box">
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5 space-y-1.5">
@@ -4001,6 +4017,12 @@ function PromoQueueListSheet({
   const origin =
     typeof window !== "undefined" ? window.location.origin : "https://hongxcollections.com";
 
+  const promoListScrollRef = useRef<HTMLDivElement | null>(null);
+  const promoListPull = useBottomSheetPullDismiss({
+    onClose,
+    scrollRef: promoListScrollRef,
+  });
+
   return (
     <div
       className="fixed inset-0 z-[10000] flex items-end overscroll-none"
@@ -4009,12 +4031,15 @@ function PromoQueueListSheet({
       <div className="absolute inset-0 bg-black/60 touch-none" />
       <div
         data-testid="promo-queue-list"
+        data-bottom-sheet="unified"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
-        style={{ maxHeight: "88vh" }}
+        style={{ maxHeight: "88vh", ...promoListPull.sheetTransformStyle }}
         onClick={(e) => e.stopPropagation()}
+        {...promoListPull.sheetTouchProps}
       >
-        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 touch-none">
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
           <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
         <div className="px-4 pb-3 border-b border-gray-100 flex items-center justify-between gap-2 flex-shrink-0">
@@ -4036,13 +4061,6 @@ function PromoQueueListSheet({
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
               重新整理
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-xs font-semibold text-gray-500 px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 cursor-pointer"
-            >
-              關閉
             </button>
           </div>
         </div>
@@ -4074,7 +4092,7 @@ function PromoQueueListSheet({
           ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3">
+        <div ref={promoListScrollRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3">
           {isLoading ? (
             <div className="py-12 flex flex-col items-center justify-center text-slate-500 gap-2">
               <Loader2 className="w-6 h-6 animate-spin text-[#D81B60]" />
@@ -4289,6 +4307,276 @@ function PromoQueueListSheet({
         <div className="h-6 flex-shrink-0" />
       </div>
     </div>
+  );
+}
+
+// ─── Add Dot Item Bottom Sheet (Merchant / Super-Admin Only; HD Original Photo) ─
+
+function AddDotItemSheet({
+  caseId,
+  caseTitle,
+  dotX,
+  dotY,
+  onCreated,
+  onClose,
+}: {
+  caseId: number;
+  caseTitle: string;
+  dotX: number;
+  dotY: number;
+  onCreated: () => void;
+  onClose: () => void;
+}) {
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [priceType, setPriceType] = useState<"fixed" | "inquire">("fixed");
+  const [priceStr, setPriceStr] = useState("");
+  const [photoFile, setPhotoFile] = useState<{
+    name: string;
+    mimeType: string;
+    base64Data: string;
+    previewUrl: string;
+    sizeBytes: number;
+  } | null>(null);
+
+  const createDotMut = trpc.virtualShop.createCabinetDotItem.useMutation();
+
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const allowed = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp"]);
+    if (!allowed.has(file.type.toLowerCase())) {
+      toast.error("只支援 JPG、PNG 或 WebP 格式原圖", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      toast.error("單張原圖不可超過 20MB", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    // 直接讀取原始檔案 bytes（絕不經 canvas 縮圖或壓縮，保留完整 HD 原圖質素）
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || "");
+      if (!dataUrl) return;
+      setPhotoFile({
+        name: file.name,
+        mimeType: file.type || "image/jpeg",
+        base64Data: dataUrl,
+        previewUrl: dataUrl,
+        sizeBytes: file.size,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = async () => {
+    if (createDotMut.isPending) return;
+    const cleanName = nameDraft.replace(/\r?\n/g, " ").trim();
+    if (!cleanName) {
+      toast.error("請輸入貨品名稱", { className: "bb-toast-err", duration: 3500 });
+      return;
+    }
+    let priceVal: number | null = null;
+    if (priceType === "fixed") {
+      const parsed = Number(priceStr.trim());
+      if (!priceStr.trim() || !Number.isFinite(parsed) || parsed <= 0) {
+        toast.error("請輸入有效的貨品價格（HKD）", { className: "bb-toast-err", duration: 3500 });
+        return;
+      }
+      priceVal = parsed;
+    }
+    try {
+      const res = await createDotMut.mutateAsync({
+        caseId,
+        name: cleanName,
+        priceType,
+        price: priceVal,
+        dotX,
+        dotY,
+        photo: photoFile
+          ? { base64Data: photoFile.base64Data, mimeType: photoFile.mimeType }
+          : null,
+      });
+      toast.success(`已於展櫃新增 #${res.item.itemNumber} ${res.item.name}`, {
+        className: "bb-toast-success",
+        duration: 3000,
+      });
+      onCreated();
+      onClose();
+    } catch (err: any) {
+      toast.error(err?.message || "新增貨品失敗，請重試", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
+
+  return (
+    <BottomSheet
+      testId="add-dot-item-sheet"
+      onClose={onClose}
+      disabled={createDotMut.isPending}
+      scrollRef={scrollRef}
+    >
+      <div className="px-4 pb-3 border-b border-gray-100 flex-shrink-0">
+        <h3 className="text-base font-bold text-gray-900 flex items-center gap-1.5">
+          <Plus className="w-4 h-4 text-[#D81B60]" />
+          展櫃加點新增貨品
+        </h3>
+        <p className="text-xs text-gray-500 mt-0.5 truncate">
+          {caseTitle} · 座標 ({dotX.toFixed(1)}%, {dotY.toFixed(1)}%)
+        </p>
+      </div>
+
+      <div
+        ref={scrollRef}
+        className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4"
+        style={{ WebkitOverflowScrolling: "touch" }}
+      >
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="add-dot-item-name" className="block text-xs font-bold text-slate-700">
+              貨品名稱（必填）
+            </label>
+            <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+              {nameDraft.length}/200
+            </span>
+          </div>
+          <textarea
+            id="add-dot-item-name"
+            data-testid="add-dot-item-name"
+            rows={2}
+            maxLength={200}
+            disabled={createDotMut.isPending}
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value.replace(/\r?\n/g, " "))}
+            placeholder="例如：PMG67 2019 拾圓塑膠鈔"
+            className="w-full px-3 py-2 text-sm text-slate-900 outline-none resize-none leading-snug"
+            style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-bold text-slate-700">價格設定</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={createDotMut.isPending}
+              onClick={() => setPriceType("fixed")}
+              className={`py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
+                priceType === "fixed"
+                  ? "bg-[#D81B60] text-white border-[#D81B60]"
+                  : "bg-white text-slate-700 border-slate-200"
+              }`}
+            >
+              固定售價（HKD）
+            </button>
+            <button
+              type="button"
+              disabled={createDotMut.isPending}
+              onClick={() => setPriceType("inquire")}
+              className={`py-2 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
+                priceType === "inquire"
+                  ? "bg-[#D81B60] text-white border-[#D81B60]"
+                  : "bg-white text-slate-700 border-slate-200"
+              }`}
+            >
+              查詢報價
+            </button>
+          </div>
+          {priceType === "fixed" && (
+            <input
+              type="number"
+              inputMode="decimal"
+              min="1"
+              step="any"
+              data-testid="add-dot-item-price"
+              disabled={createDotMut.isPending}
+              value={priceStr}
+              onChange={(e) => setPriceStr(e.target.value)}
+              placeholder="輸入 HKD 售價，例如：280"
+              className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+              style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+            />
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold text-slate-700">近鏡原圖（選填，保留 HD 原檔）</p>
+            {photoFile && (
+              <button
+                type="button"
+                disabled={createDotMut.isPending}
+                onClick={() => setPhotoFile(null)}
+                className="text-[11px] font-bold text-rose-600 cursor-pointer"
+              >
+                移除相片
+              </button>
+            )}
+          </div>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={handlePhotoSelect}
+          />
+          {photoFile ? (
+            <div className="flex items-center gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <img
+                src={photoFile.previewUrl}
+                alt="近鏡原圖預覽"
+                className="w-16 h-16 rounded-lg object-cover border border-slate-200 shrink-0"
+              />
+              <div className="min-w-0 text-xs">
+                <p className="font-bold text-slate-800 truncate">{photoFile.name}</p>
+                <p className="text-[11px] text-emerald-700 mt-0.5">
+                  HD 原圖直送 · {(photoFile.sizeBytes / 1024).toFixed(0)} KB（不縮圖、不壓縮）
+                </p>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-testid="add-dot-upload-photo-btn"
+              disabled={createDotMut.isPending}
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full py-3 px-3 rounded-xl border border-dashed border-pink-300 bg-pink-50/50 hover:bg-pink-50 text-xs font-bold text-[#AD1457] flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Upload className="w-4 h-4" />
+              選擇近鏡相片（保留 HD 原圖質素）
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="px-4 py-3 border-t border-gray-100 flex items-center gap-2 flex-shrink-0 bg-white">
+        <button
+          type="button"
+          data-testid="add-dot-cancel-btn"
+          disabled={createDotMut.isPending}
+          onClick={onClose}
+          className="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-sm font-bold cursor-pointer disabled:opacity-50"
+        >
+          取消
+        </button>
+        <button
+          type="button"
+          data-testid="add-dot-save-btn"
+          disabled={createDotMut.isPending}
+          onClick={() => {
+            void handleSubmit();
+          }}
+          className="flex-[1.5] py-2.5 rounded-xl bg-[#D81B60] hover:bg-[#AD1457] text-white text-sm font-bold disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5"
+        >
+          {createDotMut.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+          儲存貨品
+        </button>
+      </div>
+    </BottomSheet>
   );
 }
 
@@ -4523,6 +4811,8 @@ export default function VirtualStore() {
   const [shareSheetOpen, setShareSheetOpen] = useState(false);
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [promoQueueOpen, setPromoQueueOpen] = useState(false);
+  const [addDotMode, setAddDotMode] = useState(false);
+  const [pendingDot, setPendingDot] = useState<{ caseId: number; caseTitle: string; dotX: number; dotY: number } | null>(null);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [favPromptReturnUrl, setFavPromptReturnUrl] = useState<string | null>(null);
   const recordedEventsRef = useRef<Set<string>>(new Set());
@@ -5257,6 +5547,25 @@ export default function VirtualStore() {
                 店主／管理員模式
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
+                {cases.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="virtual-shop-add-dot-toggle"
+                    onClick={() => {
+                      setAddDotMode((v) => !v);
+                      setPendingDot(null);
+                      setHighlightedItemId(null);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shadow-xs shrink-0 cursor-pointer transition-colors ${
+                      addDotMode
+                        ? "bg-[#EC3B83] text-white ring-2 ring-pink-300"
+                        : "bg-pink-600/90 hover:bg-pink-600 text-white"
+                    }`}
+                  >
+                    <Plus className="w-3.5 h-3.5 shrink-0" />
+                    <span>{addDotMode ? "退出加點模式" : "加點模式"}</span>
+                  </button>
+                )}
                 {cases.length > 0 && (
                   <button
                     type="button"
@@ -6108,6 +6417,25 @@ export default function VirtualStore() {
                           : undefined
                     }
                   >
+                    {canManageShop && addDotMode && (
+                      <div
+                        data-testid="add-dot-mode-banner"
+                        className="px-3 py-1.5 bg-[#D81B60] text-white text-xs font-bold flex items-center justify-between gap-2"
+                      >
+                        <span>加點模式：點擊展櫃相片任意位置新增編號粉紅點</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAddDotMode(false);
+                            setPendingDot(null);
+                          }}
+                          className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[11px] font-bold shrink-0 cursor-pointer"
+                        >
+                          完成
+                        </button>
+                      </div>
+                    )}
                     <img
                       key={currentCase.id}
                       src={currentCase.wideImageUrl}
@@ -6116,11 +6444,36 @@ export default function VirtualStore() {
                       fetchPriority="high"
                       decoding="async"
                       onLoad={() => markImageLoaded(currentCase.wideImageUrl)}
-                      className="w-full h-auto block"
+                      onClick={(e) => {
+                        if (!canManageShop || !addDotMode) return;
+                        e.stopPropagation();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        if (rect.width <= 0 || rect.height <= 0) return;
+                        const xPct = Math.max(1, Math.min(99, ((e.clientX - rect.left) / rect.width) * 100));
+                        const yPct = Math.max(1, Math.min(99, ((e.clientY - rect.top) / rect.height) * 100));
+                        setPendingDot({
+                          caseId: currentCase.id,
+                          caseTitle: currentCase.title,
+                          dotX: Number(xPct.toFixed(2)),
+                          dotY: Number(yPct.toFixed(2)),
+                        });
+                      }}
+                      className={`w-full h-auto block ${canManageShop && addDotMode ? "cursor-crosshair" : ""}`}
                       draggable={false}
                     />
 
-                    {/* 相入面只有細粉紅編號圓點（已售出變灰） */}
+                    {/* 臨時加點預覽粉紅點（取消即移除） */}
+                    {canManageShop && addDotMode && pendingDot && pendingDot.caseId === currentCase.id && (
+                      <span
+                        data-testid="temp-dot-preview"
+                        style={{ left: `${pendingDot.dotX}%`, top: `${pendingDot.dotY}%` }}
+                        className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#EC3B83] text-white border-2 border-white shadow-lg flex items-center justify-center text-xs font-extrabold z-30 animate-pulse pointer-events-none"
+                      >
+                        +
+                      </span>
+                    )}
+
+                    {/* 相入面只有細粉紅編號圓點（已售出變灰；加點模式時禁止誤觸既有貨品） */}
                     {filteredAndSortedItems.map((it) => {
                       const isSold = it.status === "sold";
                       const isHighlighted = it.id === highlightedItemId;
@@ -6130,10 +6483,13 @@ export default function VirtualStore() {
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (canManageShop && addDotMode) return;
                             openDetailWithZoom(it, currentCase.title);
                           }}
                           style={{ left: `${it.dotX}%`, top: `${it.dotY}%` }}
-                          className={`absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shadow-md transition-transform cursor-pointer border-[1.5px] ${
+                          className={`absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shadow-md transition-transform border-[1.5px] ${
+                            canManageShop && addDotMode ? "pointer-events-none opacity-75" : "cursor-pointer"
+                          } ${
                             isSold
                               ? "bg-gray-400/90 text-white border-white/80"
                               : isHighlighted
@@ -6474,6 +6830,22 @@ export default function VirtualStore() {
             void trpcUtils.virtualShop.getShopData.invalidate();
           }}
           onClose={() => setCoverManagerOpen(false)}
+        />
+      )}
+
+      {/* 商戶／超級管理員：展櫃加點新增貨品底層彈窗 */}
+      {canManageShop && pendingDot && (
+        <AddDotItemSheet
+          caseId={pendingDot.caseId}
+          caseTitle={pendingDot.caseTitle}
+          dotX={pendingDot.dotX}
+          dotY={pendingDot.dotY}
+          onCreated={() => {
+            setPendingDot(null);
+            void trpcUtils.virtualShop.getShopData.invalidate();
+            void trpcUtils.virtualShop.getCaseItemDetails.invalidate();
+          }}
+          onClose={() => setPendingDot(null)}
         />
       )}
 

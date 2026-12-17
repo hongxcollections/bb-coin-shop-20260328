@@ -313,7 +313,7 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
           <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
-        {/* Header */}
+        {/* Header（統一向下拉關閉，無右上角 X） */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0 touch-none">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-pink-50 border border-pink-100 flex items-center justify-center shrink-0">
@@ -326,14 +326,6 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-            aria-label="關閉"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* 可滾動主內容（內部捲動隔離，不穿透背景） */}

@@ -1,5 +1,6 @@
-import React, { useEffect } from "react";
-import { Heart, X, UserPlus, LogIn, Trash2 } from "lucide-react";
+import React, { useRef } from "react";
+import { Heart, UserPlus, LogIn, Trash2 } from "lucide-react";
+import { useBottomSheetPullDismiss, useBottomSheetScrollLock } from "@/components/BottomSheet";
 
 export interface FavoriteItemEntry {
   itemId: number;
@@ -36,13 +37,12 @@ export function VirtualShopFavoritesSheet({
   onRemoveFavorite: (itemId: number) => void;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useBottomSheetScrollLock(true);
+  const { sheetTouchProps, sheetTransformStyle } = useBottomSheetPullDismiss({
+    onClose,
+    scrollRef,
+  });
 
   return (
     <div
@@ -53,12 +53,15 @@ export function VirtualShopFavoritesSheet({
       <div className="absolute inset-0 bg-black/50 touch-none" />
       <div
         data-testid="virtual-shop-favorites-sheet"
+        data-bottom-sheet="unified"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
-        style={{ maxHeight: "85vh" }}
+        style={{ maxHeight: "85vh", ...sheetTransformStyle }}
         onClick={(e) => e.stopPropagation()}
+        {...sheetTouchProps}
       >
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
@@ -68,17 +71,10 @@ export function VirtualShopFavoritesSheet({
               我的收藏（{items.length} 件）
             </h3>
           </div>
-          <button
-            type="button"
-            aria-label="關閉收藏清單"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         <div
+          ref={scrollRef}
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-2"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
@@ -150,13 +146,10 @@ export function FavoriteAuthPromptSheet({
   onNavigate: (path: string) => void;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  useBottomSheetScrollLock(true);
+  const { sheetTouchProps, sheetTransformStyle } = useBottomSheetPullDismiss({
+    onClose,
+  });
 
   const encodedFrom = encodeURIComponent(returnUrl);
 
@@ -169,11 +162,15 @@ export function FavoriteAuthPromptSheet({
       <div className="absolute inset-0 bg-black/50 touch-none" />
       <div
         data-testid="favorite-auth-prompt-sheet"
+        data-bottom-sheet="unified"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={sheetTransformStyle}
         onClick={(e) => e.stopPropagation()}
+        {...sheetTouchProps}
       >
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
         <div className="px-5 pt-3 pb-4 text-center space-y-3">

@@ -1179,7 +1179,7 @@ const CARD_RARITY_GRAD: Record<string, string> = {
 
 function CardListingTickerBanner() {
   const [, navigate] = useLocation();
-  const { data: raw } = trpc.cardTrading.getListings.useQuery(
+  const { data: raw, isLoading } = trpc.cardTrading.getListings.useQuery(
     { limit: 50, offset: 0 },
     { staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false }
   );
@@ -1210,6 +1210,17 @@ function CardListingTickerBanner() {
     }, 4500);
     return () => clearInterval(iv);
   }, [items.length]);
+
+  if (isLoading && !raw) {
+    return (
+      <div className="container mb-1.5" data-testid="card-ticker-skeleton" aria-hidden="true">
+        <div
+          className="w-full rounded-xl bg-gradient-to-r from-sky-100/90 via-sky-200/70 to-sky-100/90 animate-pulse"
+          style={{ height: 80 }}
+        />
+      </div>
+    );
+  }
 
   if (!items.length) return null;
 

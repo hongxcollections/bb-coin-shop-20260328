@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
-import { Check, Clock, Copy, Eye, Link2, Loader2, ShieldOff, X } from "lucide-react";
+import { Check, Clock, Copy, Eye, Link2, Loader2, ShieldOff } from "lucide-react";
 import { formatDateTimeHK } from "@/components/VirtualShopGuestLinksSheet";
+import { useBottomSheetPullDismiss, useBottomSheetScrollLock } from "@/components/BottomSheet";
 
 const EXPIRY_OPTIONS = [
   { hours: 1, label: "1 小時" },
@@ -106,23 +107,33 @@ export default function PublicItemLinksSheet({
 
   const links = linksQuery.data || [];
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useBottomSheetScrollLock(true);
+  const { sheetTouchProps, sheetTransformStyle } = useBottomSheetPullDismiss({
+    onClose,
+    scrollRef,
+  });
+
   return (
     <div
       data-testid="public-item-links-sheet"
-      className="fixed inset-0 z-[10000] flex items-end"
+      className="fixed inset-0 z-[10000] flex items-end overscroll-none"
       onClick={onClose}
     >
       {/* 背景遮罩 — 獨立 absolute 層 */}
-      <div className="absolute inset-0 bg-black/55" />
+      <div className="absolute inset-0 bg-black/55 touch-none" />
 
-      {/* Sheet 主體 — relative z-10，嚴格依循 bottom-sheet-modal-pattern.md */}
+      {/* Sheet 主體 — relative z-10，嚴格依循 bottom-sheet-modal-pattern.md，向下拉關閉、無右上角 X */}
       <div
-        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden"
-        style={{ maxHeight: "82vh" }}
+        data-bottom-sheet="unified"
+        className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
+        style={{ maxHeight: "82vh", ...sheetTransformStyle }}
         onClick={(e) => e.stopPropagation()}
+        {...sheetTouchProps}
       >
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
         <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-100 flex-shrink-0">
@@ -133,17 +144,9 @@ export default function PublicItemLinksSheet({
             </h3>
             <p className="text-[11px] text-slate-500 truncate mt-0.5">{itemName}</p>
           </div>
-          <button
-            type="button"
-            aria-label="關閉"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 space-y-4">
           {/* 說明 + 期限揀選 */}
           <div className="rounded-xl bg-rose-50/70 border border-rose-200/80 p-3 space-y-2.5">
             <p className="text-xs text-slate-700 leading-relaxed">

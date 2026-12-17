@@ -70,15 +70,27 @@ const SILVER_PERKS = [
 
 export default function EarlyBirdBanner() {
   const { isAuthenticated } = useAuth();
-  const { data } = trpc.loyalty.earlyBirdStatus.useQuery(undefined, {
+  const { data, isLoading } = trpc.loyalty.earlyBirdStatus.useQuery(undefined, {
     refetchInterval: 5 * 60 * 1000,
   });
   const [open, setOpen] = useState(false);
 
+  if (isAuthenticated) return null;
+
+  // 載入中預留與最終卡片相符高度，避免非同步載入完成推郁首頁下方內容（CLS）
+  if (isLoading && !data) {
+    return (
+      <div className="container py-3" data-testid="early-bird-skeleton" aria-hidden="true">
+        <div
+          className="w-full rounded-2xl bg-gradient-to-r from-amber-100/80 via-pink-100/70 to-amber-100/80 animate-pulse"
+          style={{ minHeight: 112 }}
+        />
+      </div>
+    );
+  }
+
   if (!data || !data.enabled) return null;
   if (data.remaining <= 0) return null;
-
-  if (isAuthenticated) return null;
 
   const levelLabel = LEVEL_LABEL[data.trialLevel] || data.trialLevel;
   const isHot = data.remaining <= Math.max(3, Math.floor(data.total * 0.3));

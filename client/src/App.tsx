@@ -1,5 +1,4 @@
 import { Toaster } from "@/components/ui/sonner";
-import { Chatbot } from "@/components/Chatbot";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConfirmProvider } from "@/components/ui/confirm-provider";
 import { Route, Switch, Link, useLocation } from "wouter";
@@ -14,8 +13,11 @@ import { lazy, Suspense, useState } from "react";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { ShoppingBag } from "lucide-react";
 import AdBanner from "./components/AdBanner";
-import AdminPendingNotice from "./components/AdminPendingNotice";
-import AdminRecentSignupsAutoPopup from "./components/AdminRecentSignupsAutoPopup";
+
+// 非首屏重型浮層／管理員通知改為 lazy chunk，減少初始首屏 JS 下載量
+const Chatbot = lazy(() => import("@/components/Chatbot").then((m) => ({ default: m.Chatbot })));
+const AdminPendingNotice = lazy(() => import("./components/AdminPendingNotice"));
+const AdminRecentSignupsAutoPopup = lazy(() => import("./components/AdminRecentSignupsAutoPopup"));
 
 // Route-level lazy imports — Vite will create separate chunks for each page
 const Home = lazy(() => import("./pages/Home"));
@@ -297,13 +299,21 @@ function AppShell() {
       {!isIsolatedPublicItem && <AnnouncementBanner />}
       {!isIsolatedPublicItem && <AdBanner />}
       {!isIsolatedPublicItem && <MerchantPendingOrdersNotice />}
-      {!isIsolatedPublicItem && <AdminPendingNotice />}
-      {!isIsolatedPublicItem && <AdminRecentSignupsAutoPopup />}
+      {!isIsolatedPublicItem && (
+        <Suspense fallback={null}>
+          <AdminPendingNotice />
+          <AdminRecentSignupsAutoPopup />
+        </Suspense>
+      )}
       {!isIsolatedPublicItem && <AutoPushSubscribe />}
       {!isIsolatedPublicItem && <PushForegroundHandler />}
       <Router />
       {!isIsolatedPublicItem && <BottomNav />}
-      {!isIsolatedPublicItem && <Chatbot />}
+      {!isIsolatedPublicItem && (
+        <Suspense fallback={null}>
+          <Chatbot />
+        </Suspense>
+      )}
     </>
   );
 }

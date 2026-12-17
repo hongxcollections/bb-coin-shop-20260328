@@ -16373,6 +16373,55 @@ EXAMPLE OUTPUT (exact format):
         }
         return { deleted: true, taskId: input.taskId };
       }),
+
+    createCabinetDotItem: protectedProcedure
+      .input(z.object({
+        caseId: z.number().int().positive(),
+        name: z.string().min(1).max(200),
+        priceType: z.enum(['fixed', 'inquire']),
+        price: z.number().positive().nullable().optional(),
+        dotX: z.number().min(0).max(100),
+        dotY: z.number().min(0).max(100),
+        category: z.string().max(64).optional(),
+        photo: z.object({
+          base64Data: z.string().min(1),
+          mimeType: z.string().min(1).max(64),
+        }).nullable().optional(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { createVirtualShopCabinetDotItem } = await import('./virtualShop');
+        const res = await createVirtualShopCabinetDotItem({
+          caseId: input.caseId,
+          name: input.name,
+          priceType: input.priceType,
+          price: input.price,
+          dotX: input.dotX,
+          dotY: input.dotY,
+          category: input.category,
+          photo: input.photo,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { item: res.item };
+      }),
+
+    deleteItem: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { deleteVirtualShopItemByOwner } = await import('./virtualShop');
+        const res = await deleteVirtualShopItemByOwner({
+          itemId: input.itemId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { deleted: true, itemId: input.itemId };
+      }),
   }),
 });
 export type AppRouter = typeof appRouter;

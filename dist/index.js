@@ -13526,10 +13526,12 @@ __export(virtualShop_exports, {
   assertCanManageVirtualShopItem: () => assertCanManageVirtualShopItem,
   canMemberAccessShop: () => canMemberAccessShop,
   createPublicItemLink: () => createPublicItemLink,
+  createVirtualShopCabinetDotItem: () => createVirtualShopCabinetDotItem,
   createVirtualShopGuestLink: () => createVirtualShopGuestLink,
   createVirtualShopPromoPostTask: () => createVirtualShopPromoPostTask,
   deleteVirtualShopCase: () => deleteVirtualShopCase,
   deleteVirtualShopCover: () => deleteVirtualShopCover,
+  deleteVirtualShopItemByOwner: () => deleteVirtualShopItemByOwner,
   deleteVirtualShopPromoPostTask: () => deleteVirtualShopPromoPostTask,
   ensureVirtualShopTables: () => ensureVirtualShopTables,
   formatHktDateTime: () => formatHktDateTime,
@@ -17345,6 +17347,160 @@ async function deleteVirtualShopPromoPostTask(params) {
   );
   await pool.execute(`DELETE FROM virtual_shop_promo_queue WHERE id = ?`, [params.taskId]);
   return { ok: true };
+}
+async function createVirtualShopCabinetDotItem(params) {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  const [caseRowsRaw] = await pool.execute(
+    `SELECT c.id AS caseId, c.shopId, vs.merchantUserId
+     FROM virtual_shop_cases c
+     INNER JOIN virtual_shops vs ON vs.id = c.shopId
+     WHERE c.id = ?
+     LIMIT 1`,
+    [params.caseId]
+  );
+  const caseRow = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw)?.[0];
+  if (!caseRow) {
+    return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u6307\u5B9A\u5C55\u6AC3" };
+  }
+  const shopId = Number(caseRow.shopId);
+  const merchantUserId = Number(caseRow.merchantUserId);
+  const isAdmin = params.user.role === "admin";
+  if (!isAdmin && params.user.id !== merchantUserId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "\u53EA\u6709\u8A72\u865B\u64EC\u5546\u5E97\u5546\u6236\u672C\u4EBA\u6216\u8D85\u7D1A\u7BA1\u7406\u54E1\u53EF\u65BC\u5C55\u6AC3\u52A0\u9EDE\u65B0\u589E\u8CA8\u54C1"
+    };
+  }
+  const cleanName = String(params.name ?? "").replace(/\r?\n/g, " ").trim();
+  if (!cleanName) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u8ACB\u8F38\u5165\u8CA8\u54C1\u540D\u7A31" };
+  }
+  if (cleanName.length > 200) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u8CA8\u54C1\u540D\u7A31\u4E0D\u53EF\u8D85\u904E 200 \u5B57" };
+  }
+  const dotX = Number(params.dotX);
+  const dotY = Number(params.dotY);
+  if (!Number.isFinite(dotX) || dotX < 0 || dotX > 100 || !Number.isFinite(dotY) || dotY < 0 || dotY > 100) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u7C89\u7D05\u9EDE\u5EA7\u6A19\u9808\u4ECB\u4E4E 0 \u81F3 100%" };
+  }
+  const priceType = params.priceType === "fixed" ? "fixed" : "inquire";
+  let price = null;
+  if (priceType === "fixed") {
+    const p = Number(params.price);
+    if (!Number.isFinite(p) || p <= 0) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u8ACB\u8F38\u5165\u6709\u6548\u7684\u8CA8\u54C1\u552E\u50F9\uFF08\u5927\u65BC 0\uFF09" };
+    }
+    price = p;
+  }
+  let photoBuf = null;
+  let photoMapped = null;
+  if (params.photo) {
+    const cleanMime = String(params.photo.mimeType || "").split(";")[0].trim().toLowerCase();
+    const mapped = ALLOWED_PHOTO_MIME_EXT[cleanMime];
+    if (!mapped) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u53EA\u652F\u63F4 JPG\u3001PNG \u6216 WebP \u539F\u5716\u683C\u5F0F" };
+    }
+    const stripped = String(params.photo.base64Data || "").replace(/^data:[^;]+;base64,/, "").trim();
+    if (!stripped) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u76F8\u7247\u5167\u5BB9\u4E0D\u53EF\u70BA\u7A7A" };
+    }
+    const buf = Buffer.from(stripped, "base64");
+    if (buf.length === 0) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u7121\u6548\u7684\u76F8\u7247\u8CC7\u6599" };
+    }
+    if (buf.length > MAX_UPLOAD_PHOTO_BYTES) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u55AE\u5F35\u539F\u5716\u4E0D\u53EF\u8D85\u904E 20MB" };
+    }
+    photoBuf = buf;
+    photoMapped = mapped;
+  }
+  const [maxRaw] = await pool.execute(
+    `SELECT COALESCE(MAX(itemNumber), 0) AS maxNum, COALESCE(MAX(sortOrder), 0) AS maxSort
+     FROM virtual_shop_items
+     WHERE caseId = ?`,
+    [params.caseId]
+  );
+  const maxRow = (Array.isArray(maxRaw[0]) ? maxRaw[0] : maxRaw)?.[0];
+  const nextNumber = Number(maxRow?.maxNum ?? 0) + 1;
+  const nextSort = Number(maxRow?.maxSort ?? 0) + 1;
+  const itemCode = `dot-${params.caseId}-${Date.now()}-${crypto4.randomBytes(4).toString("hex")}`;
+  const priceDisplay = priceType === "fixed" && price != null ? `$${price.toLocaleString()}` : null;
+  const tagLabel = buildCompactTagLabel({
+    name: cleanName,
+    priceType,
+    price,
+    salePrice: null,
+    priceDisplay
+  });
+  const category = String(params.category || "\u73FE\u4EE3\u5E63").trim().slice(0, 64) || "\u73FE\u4EE3\u5E63";
+  const [ins] = await pool.execute(
+    `INSERT INTO virtual_shop_items
+       (shopId, caseId, itemCode, itemNumber, name, tagLabel, category, priceType, price, salePrice,
+        priceDisplay, isMerged, isDualPrice, status, dotX, dotY, sortOrder)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 'available', ?, ?, ?)`,
+    [
+      shopId,
+      params.caseId,
+      itemCode,
+      nextNumber,
+      cleanName,
+      tagLabel,
+      category,
+      priceType,
+      price,
+      priceDisplay,
+      Number(dotX.toFixed(3)),
+      Number(dotY.toFixed(3)),
+      nextSort
+    ]
+  );
+  const itemId = Number(ins?.insertId ?? ins?.[0]?.insertId ?? 0);
+  let uploadedPhotoUrl = null;
+  let uploadedBytes = null;
+  if (photoBuf && photoMapped && itemId > 0) {
+    const rand = crypto4.randomBytes(6).toString("hex");
+    const key = `virtual-shop/shop-${shopId}/items/item-${itemId}-${Date.now()}-${rand}.${photoMapped.ext}`;
+    const { url } = await storagePut(key, photoBuf, photoMapped.mime, VIRTUAL_SHOP_CACHE_CONTROL);
+    uploadedPhotoUrl = toVirtualShopCdnUrl(url);
+    uploadedBytes = photoBuf.length;
+    await pool.execute(
+      `INSERT INTO virtual_shop_item_photos (itemId, photoUrl, photoType, caption, sortOrder)
+       VALUES (?, ?, 'closeup', NULL, 0)`,
+      [itemId, url]
+    );
+  }
+  invalidateVirtualShopCache(shopId);
+  return {
+    ok: true,
+    item: {
+      id: itemId,
+      shopId,
+      caseId: params.caseId,
+      itemNumber: nextNumber,
+      name: cleanName,
+      priceType,
+      price,
+      priceDisplay,
+      tagLabel,
+      dotX: Number(dotX.toFixed(3)),
+      dotY: Number(dotY.toFixed(3)),
+      photoUrl: uploadedPhotoUrl,
+      photoBytes: uploadedBytes
+    }
+  };
+}
+async function deleteVirtualShopItemByOwner(params) {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  const pool = await getRawPool();
+  await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [auth.itemId]);
+  await pool.execute(`DELETE FROM virtual_shop_item_links WHERE itemId = ?`, [auth.itemId]);
+  await pool.execute(`DELETE FROM virtual_shop_promo_queue WHERE itemId = ?`, [auth.itemId]);
+  await pool.execute(`DELETE FROM virtual_shop_items WHERE id = ?`, [auth.itemId]);
+  invalidateVirtualShopCache(auth.shopId);
+  return { ok: true, shopId: auth.shopId };
 }
 var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, NEW_CASE_AUTO_FRONT_MS, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES, GUEST_DEVICE_COOKIE_NAME, PUBLIC_ITEM_TOKEN_RE;
 var init_virtualShop = __esm({
@@ -33765,6 +33921,49 @@ EXAMPLE OUTPUT (exact format):
         throw new TRPCError3({ code: res.code, message: res.message });
       }
       return { deleted: true, taskId: input.taskId };
+    }),
+    createCabinetDotItem: protectedProcedure.input(z2.object({
+      caseId: z2.number().int().positive(),
+      name: z2.string().min(1).max(200),
+      priceType: z2.enum(["fixed", "inquire"]),
+      price: z2.number().positive().nullable().optional(),
+      dotX: z2.number().min(0).max(100),
+      dotY: z2.number().min(0).max(100),
+      category: z2.string().max(64).optional(),
+      photo: z2.object({
+        base64Data: z2.string().min(1),
+        mimeType: z2.string().min(1).max(64)
+      }).nullable().optional()
+    })).mutation(async ({ input, ctx }) => {
+      const { createVirtualShopCabinetDotItem: createVirtualShopCabinetDotItem2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await createVirtualShopCabinetDotItem2({
+        caseId: input.caseId,
+        name: input.name,
+        priceType: input.priceType,
+        price: input.price,
+        dotX: input.dotX,
+        dotY: input.dotY,
+        category: input.category,
+        photo: input.photo,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { item: res.item };
+    }),
+    deleteItem: protectedProcedure.input(z2.object({
+      itemId: z2.number().int().positive()
+    })).mutation(async ({ input, ctx }) => {
+      const { deleteVirtualShopItemByOwner: deleteVirtualShopItemByOwner2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await deleteVirtualShopItemByOwner2({
+        itemId: input.itemId,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { deleted: true, itemId: input.itemId };
     })
   })
 });

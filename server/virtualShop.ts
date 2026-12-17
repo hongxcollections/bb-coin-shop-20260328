@@ -5152,3 +5152,209 @@ export async function deleteVirtualShopPromoPostTask(params: {
   await pool.execute(`DELETE FROM virtual_shop_promo_queue WHERE id = ?`, [params.taskId]);
   return { ok: true };
 }
+
+// ── 商戶於展櫃相直接加粉紅點新增貨品（保留 HD 原圖，嚴格 owner / super-admin 權限） ──
+
+export async function createVirtualShopCabinetDotItem(params: {
+  caseId: number;
+  name: string;
+  priceType: "fixed" | "inquire";
+  price?: number | null;
+  dotX: number;
+  dotY: number;
+  category?: string;
+  photo?: { base64Data: string; mimeType: string } | null;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | {
+      ok: true;
+      item: {
+        id: number;
+        shopId: number;
+        caseId: number;
+        itemNumber: number;
+        name: string;
+        priceType: VirtualShopPriceType;
+        price: number | null;
+        priceDisplay: string | null;
+        tagLabel: string | null;
+        dotX: number;
+        dotY: number;
+        photoUrl: string | null;
+        photoBytes: number | null;
+      };
+    }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+
+  const [caseRowsRaw]: any = await pool.execute(
+    `SELECT c.id AS caseId, c.shopId, vs.merchantUserId
+     FROM virtual_shop_cases c
+     INNER JOIN virtual_shops vs ON vs.id = c.shopId
+     WHERE c.id = ?
+     LIMIT 1`,
+    [params.caseId]
+  );
+  const caseRow = (Array.isArray(caseRowsRaw[0]) ? caseRowsRaw[0] : caseRowsRaw)?.[0];
+  if (!caseRow) {
+    return { ok: false, code: "NOT_FOUND", message: "找不到指定展櫃" };
+  }
+  const shopId = Number(caseRow.shopId);
+  const merchantUserId = Number(caseRow.merchantUserId);
+  const isAdmin = params.user.role === "admin";
+  if (!isAdmin && params.user.id !== merchantUserId) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message: "只有該虛擬商店商戶本人或超級管理員可於展櫃加點新增貨品",
+    };
+  }
+
+  const cleanName = String(params.name ?? "").replace(/\r?\n/g, " ").trim();
+  if (!cleanName) {
+    return { ok: false, code: "BAD_REQUEST", message: "請輸入貨品名稱" };
+  }
+  if (cleanName.length > 200) {
+    return { ok: false, code: "BAD_REQUEST", message: "貨品名稱不可超過 200 字" };
+  }
+
+  const dotX = Number(params.dotX);
+  const dotY = Number(params.dotY);
+  if (!Number.isFinite(dotX) || dotX < 0 || dotX > 100 || !Number.isFinite(dotY) || dotY < 0 || dotY > 100) {
+    return { ok: false, code: "BAD_REQUEST", message: "粉紅點座標須介乎 0 至 100%" };
+  }
+
+  const priceType: VirtualShopPriceType = params.priceType === "fixed" ? "fixed" : "inquire";
+  let price: number | null = null;
+  if (priceType === "fixed") {
+    const p = Number(params.price);
+    if (!Number.isFinite(p) || p <= 0) {
+      return { ok: false, code: "BAD_REQUEST", message: "請輸入有效的貨品售價（大於 0）" };
+    }
+    price = p;
+  }
+
+  // 先驗證可選近鏡原圖（不縮圖、不壓縮，原檔直上 S3）
+  let photoBuf: Buffer | null = null;
+  let photoMapped: { mime: string; ext: string } | null = null;
+  if (params.photo) {
+    const cleanMime = String(params.photo.mimeType || "").split(";")[0].trim().toLowerCase();
+    const mapped = ALLOWED_PHOTO_MIME_EXT[cleanMime];
+    if (!mapped) {
+      return { ok: false, code: "BAD_REQUEST", message: "只支援 JPG、PNG 或 WebP 原圖格式" };
+    }
+    const stripped = String(params.photo.base64Data || "").replace(/^data:[^;]+;base64,/, "").trim();
+    if (!stripped) {
+      return { ok: false, code: "BAD_REQUEST", message: "相片內容不可為空" };
+    }
+    const buf = Buffer.from(stripped, "base64");
+    if (buf.length === 0) {
+      return { ok: false, code: "BAD_REQUEST", message: "無效的相片資料" };
+    }
+    if (buf.length > MAX_UPLOAD_PHOTO_BYTES) {
+      return { ok: false, code: "BAD_REQUEST", message: "單張原圖不可超過 20MB" };
+    }
+    photoBuf = buf;
+    photoMapped = mapped;
+  }
+
+  // 取得此展櫃下一個不衝突的編號與排序
+  const [maxRaw]: any = await pool.execute(
+    `SELECT COALESCE(MAX(itemNumber), 0) AS maxNum, COALESCE(MAX(sortOrder), 0) AS maxSort
+     FROM virtual_shop_items
+     WHERE caseId = ?`,
+    [params.caseId]
+  );
+  const maxRow = (Array.isArray(maxRaw[0]) ? maxRaw[0] : maxRaw)?.[0];
+  const nextNumber = Number(maxRow?.maxNum ?? 0) + 1;
+  const nextSort = Number(maxRow?.maxSort ?? 0) + 1;
+
+  const itemCode = `dot-${params.caseId}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  const priceDisplay = priceType === "fixed" && price != null ? `$${price.toLocaleString()}` : null;
+  const tagLabel = buildCompactTagLabel({
+    name: cleanName,
+    priceType,
+    price,
+    salePrice: null,
+    priceDisplay,
+  });
+  const category = String(params.category || "現代幣").trim().slice(0, 64) || "現代幣";
+
+  const [ins]: any = await pool.execute(
+    `INSERT INTO virtual_shop_items
+       (shopId, caseId, itemCode, itemNumber, name, tagLabel, category, priceType, price, salePrice,
+        priceDisplay, isMerged, isDualPrice, status, dotX, dotY, sortOrder)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, 0, 0, 'available', ?, ?, ?)`,
+    [
+      shopId,
+      params.caseId,
+      itemCode,
+      nextNumber,
+      cleanName,
+      tagLabel,
+      category,
+      priceType,
+      price,
+      priceDisplay,
+      Number(dotX.toFixed(3)),
+      Number(dotY.toFixed(3)),
+      nextSort,
+    ]
+  );
+  const itemId = Number(ins?.insertId ?? ins?.[0]?.insertId ?? 0);
+
+  let uploadedPhotoUrl: string | null = null;
+  let uploadedBytes: number | null = null;
+  if (photoBuf && photoMapped && itemId > 0) {
+    const rand = crypto.randomBytes(6).toString("hex");
+    const key = `virtual-shop/shop-${shopId}/items/item-${itemId}-${Date.now()}-${rand}.${photoMapped.ext}`;
+    const { url } = await storagePut(key, photoBuf, photoMapped.mime, VIRTUAL_SHOP_CACHE_CONTROL);
+    uploadedPhotoUrl = toVirtualShopCdnUrl(url);
+    uploadedBytes = photoBuf.length;
+    await pool.execute(
+      `INSERT INTO virtual_shop_item_photos (itemId, photoUrl, photoType, caption, sortOrder)
+       VALUES (?, ?, 'closeup', NULL, 0)`,
+      [itemId, url]
+    );
+  }
+
+  invalidateVirtualShopCache(shopId);
+  return {
+    ok: true,
+    item: {
+      id: itemId,
+      shopId,
+      caseId: params.caseId,
+      itemNumber: nextNumber,
+      name: cleanName,
+      priceType,
+      price,
+      priceDisplay,
+      tagLabel,
+      dotX: Number(dotX.toFixed(3)),
+      dotY: Number(dotY.toFixed(3)),
+      photoUrl: uploadedPhotoUrl,
+      photoBytes: uploadedBytes,
+    },
+  };
+}
+
+export async function deleteVirtualShopItemByOwner(params: {
+  itemId: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; shopId: number }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  const pool = await getRawPool();
+  await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [auth.itemId]);
+  await pool.execute(`DELETE FROM virtual_shop_item_links WHERE itemId = ?`, [auth.itemId]);
+  await pool.execute(`DELETE FROM virtual_shop_promo_queue WHERE itemId = ?`, [auth.itemId]);
+  await pool.execute(`DELETE FROM virtual_shop_items WHERE id = ?`, [auth.itemId]);
+  invalidateVirtualShopCache(auth.shopId);
+  return { ok: true, shopId: auth.shopId };
+}

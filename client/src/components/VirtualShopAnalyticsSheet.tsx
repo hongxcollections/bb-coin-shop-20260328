@@ -1,6 +1,7 @@
-import React, { useEffect } from "react";
+import React, { useRef } from "react";
 import { trpc } from "@/lib/trpc";
-import { BarChart3, X, Loader2, Users, Eye, Layers, Link2, ShoppingBag } from "lucide-react";
+import { BarChart3, Loader2, Users, Eye, Layers, Link2, ShoppingBag } from "lucide-react";
+import { useBottomSheetPullDismiss, useBottomSheetScrollLock } from "@/components/BottomSheet";
 
 interface Props {
   shopId: number;
@@ -9,14 +10,6 @@ interface Props {
 }
 
 export default function VirtualShopAnalyticsSheet({ shopId, shopName, onClose }: Props) {
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
-
   const reportQuery = trpc.virtualShop.getAnalyticsReport.useQuery(
     { shopId },
     { staleTime: 10_000, refetchOnWindowFocus: false }
@@ -45,6 +38,13 @@ export default function VirtualShopAnalyticsSheet({ shopId, shopName, onClose }:
     ? Math.max(1, ...data.inquiryStats.topItems.map((x) => x.count))
     : 1;
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  useBottomSheetScrollLock(true);
+  const { sheetTouchProps, sheetTransformStyle } = useBottomSheetPullDismiss({
+    onClose,
+    scrollRef,
+  });
+
   return (
     <div
       data-testid="virtual-shop-analytics-backdrop"
@@ -54,15 +54,18 @@ export default function VirtualShopAnalyticsSheet({ shopId, shopName, onClose }:
       <div className="absolute inset-0 bg-black/50 touch-none" />
       <div
         data-testid="virtual-shop-analytics-sheet"
+        data-bottom-sheet="unified"
         className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden overscroll-contain"
-        style={{ maxHeight: "88vh" }}
+        style={{ maxHeight: "88vh", ...sheetTransformStyle }}
         onClick={(e) => e.stopPropagation()}
+        {...sheetTouchProps}
       >
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
+        <div className="flex flex-col items-center pt-2.5 pb-1.5 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+          <span className="text-[10px] text-gray-400 mt-1">向下拉即可關閉</span>
         </div>
 
-        {/* Header */}
+        {/* Header（統一向下拉關閉，無右上角 X） */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
@@ -77,18 +80,11 @@ export default function VirtualShopAnalyticsSheet({ shopId, shopName, onClose }:
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            aria-label="關閉數據報告"
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Scrollable Body */}
         <div
+          ref={scrollRef}
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-3.5 space-y-4"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
