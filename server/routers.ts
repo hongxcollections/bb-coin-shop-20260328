@@ -4099,7 +4099,23 @@ export const appRouter = router({
 
     /** 公開：取得所有已批准商戶列表 */
     listApprovedMerchants: publicProcedure.query(async () =>
-      cached('merchants:approved', 120_000, () => listApprovedMerchants())
+      cached('merchants:approved:v2', 120_000, async () => {
+        const list = await listApprovedMerchants();
+        let vsSet = new Set<number>();
+        try {
+          const { getRawPool } = await import('./db');
+          const pool = await getRawPool();
+          const [vsRowsRaw]: any = await pool.execute(
+            `SELECT merchantUserId FROM virtual_shops WHERE enabled = 1`
+          );
+          const vsRows = (Array.isArray(vsRowsRaw[0]) ? vsRowsRaw[0] : vsRowsRaw) || [];
+          vsSet = new Set(vsRows.map((r: any) => Number(r.merchantUserId)));
+        } catch { /* ignore if table absent */ }
+        return list.map((m: any) => ({
+          ...m,
+          hasVirtualShop: vsSet.has(Number(m.userId)),
+        }));
+      })
     ),
 
     /** 公開：取得單一已批准商戶資料 */

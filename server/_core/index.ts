@@ -2382,20 +2382,35 @@ Output ONLY the JSON, nothing else.`;
   const authorizePromoQueueRest = async (req: express.Request): Promise<{ id: number; role: string } | null> => {
     const envToken = (process.env.PROMO_QUEUE_API_TOKEN || "").trim();
     const headerToken = String(req.headers["x-promo-queue-token"] || "").trim();
-    if (envToken && headerToken) {
+    const authHeader = String(req.headers.authorization || "").trim();
+    const bearerToken = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+
+    const matchesEnvToken = async (candidate: string): Promise<boolean> => {
+      if (!envToken || !candidate) return false;
       const cryptoMod = await import("node:crypto");
       const a = Buffer.from(envToken);
-      const b = Buffer.from(headerToken);
-      if (a.length === b.length && cryptoMod.timingSafeEqual(a, b)) {
-        return { id: 0, role: "admin" };
-      }
+      const b = Buffer.from(candidate);
+      return a.length === b.length && cryptoMod.timingSafeEqual(a, b);
+    };
+
+    if (await matchesEnvToken(headerToken) || await matchesEnvToken(bearerToken)) {
+      return { id: 0, role: "admin" };
     }
+
+    // 支援瀏覽器 app_session_id cookie 或以 Authorization: Bearer 傳入已簽署 session JWT
     try {
       const { sdk } = await import("./sdk");
-      const user = await sdk.authenticateRequest(req);
-      if (user && user.role === "admin") {
-        return { id: user.id, role: user.role };
+      if (bearerToken) {
+        const session = await sdk.verifySession(bearerToken);
+        if (session?.openId) {
+          const { getUserByOpenId } = await import("../db");
+          const user = await getUserByOpenId(session.openId);
+          if (user) {
+            return { id: user.id, role: user.role || "user" };
+          }
+        }
       }
+      const user = await sdk.authenticateRequest(req);
       if (user) {
         return { id: user.id, role: user.role || "user" };
       }

@@ -23247,7 +23247,24 @@ var appRouter = router({
     // ── 商戶市集 ─────────────────────────────────────────────────────────────
     /** 公開：取得所有已批准商戶列表 */
     listApprovedMerchants: publicProcedure.query(
-      async () => cached("merchants:approved", 12e4, () => listApprovedMerchants())
+      async () => cached("merchants:approved:v2", 12e4, async () => {
+        const list = await listApprovedMerchants();
+        let vsSet = /* @__PURE__ */ new Set();
+        try {
+          const { getRawPool: getRawPool2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+          const pool = await getRawPool2();
+          const [vsRowsRaw] = await pool.execute(
+            `SELECT merchantUserId FROM virtual_shops WHERE enabled = 1`
+          );
+          const vsRows = (Array.isArray(vsRowsRaw[0]) ? vsRowsRaw[0] : vsRowsRaw) || [];
+          vsSet = new Set(vsRows.map((r) => Number(r.merchantUserId)));
+        } catch {
+        }
+        return list.map((m) => ({
+          ...m,
+          hasVirtualShop: vsSet.has(Number(m.userId))
+        }));
+      })
     ),
     /** 公開：取得單一已批准商戶資料 */
     getPublicMerchant: publicProcedure.input(z2.object({ userId: z2.number().int() })).query(async ({ input }) => {
@@ -38181,20 +38198,31 @@ Output ONLY the JSON, nothing else.`;
   const authorizePromoQueueRest = async (req) => {
     const envToken = (process.env.PROMO_QUEUE_API_TOKEN || "").trim();
     const headerToken = String(req.headers["x-promo-queue-token"] || "").trim();
-    if (envToken && headerToken) {
+    const authHeader = String(req.headers.authorization || "").trim();
+    const bearerToken = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+    const matchesEnvToken = async (candidate) => {
+      if (!envToken || !candidate) return false;
       const cryptoMod = await import("node:crypto");
       const a = Buffer.from(envToken);
-      const b = Buffer.from(headerToken);
-      if (a.length === b.length && cryptoMod.timingSafeEqual(a, b)) {
-        return { id: 0, role: "admin" };
-      }
+      const b = Buffer.from(candidate);
+      return a.length === b.length && cryptoMod.timingSafeEqual(a, b);
+    };
+    if (await matchesEnvToken(headerToken) || await matchesEnvToken(bearerToken)) {
+      return { id: 0, role: "admin" };
     }
     try {
       const { sdk: sdk2 } = await Promise.resolve().then(() => (init_sdk(), sdk_exports));
-      const user = await sdk2.authenticateRequest(req);
-      if (user && user.role === "admin") {
-        return { id: user.id, role: user.role };
+      if (bearerToken) {
+        const session = await sdk2.verifySession(bearerToken);
+        if (session?.openId) {
+          const { getUserByOpenId: getUserByOpenId2 } = await Promise.resolve().then(() => (init_db(), db_exports));
+          const user2 = await getUserByOpenId2(session.openId);
+          if (user2) {
+            return { id: user2.id, role: user2.role || "user" };
+          }
+        }
       }
+      const user = await sdk2.authenticateRequest(req);
       if (user) {
         return { id: user.id, role: user.role || "user" };
       }

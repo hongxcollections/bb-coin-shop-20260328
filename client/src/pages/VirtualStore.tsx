@@ -1146,21 +1146,31 @@ function PhotoManagerSheet({
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
-          {/* 0. 貨品標題 */}
+          {/* 0. 貨品標題（2 行 textarea，上限 200 字並顯示字數計數） */}
           <div className="space-y-1.5">
-            <label htmlFor="merchant-item-title-input" className="block text-xs font-bold text-slate-700">
-              貨品標題
-            </label>
-            <input
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="merchant-item-title-input" className="block text-xs font-bold text-slate-700">
+                貨品標題
+              </label>
+              <span
+                data-testid="merchant-item-title-count"
+                className={`text-[11px] font-semibold tabular-nums ${
+                  titleDraft.length >= 190 ? "text-rose-600" : "text-slate-400"
+                }`}
+              >
+                {titleDraft.length}/200
+              </span>
+            </div>
+            <textarea
               id="merchant-item-title-input"
               data-testid="merchant-item-title-input"
-              type="text"
+              rows={2}
               maxLength={200}
               disabled={isBusy}
               value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              placeholder="請輸入貨品標題（不可空白）"
-              className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+              onChange={(e) => setTitleDraft(e.target.value.replace(/\r?\n/g, " "))}
+              placeholder="請輸入貨品標題（不可空白，最多 200 字）"
+              className="w-full px-3 py-2 text-sm text-slate-900 outline-none resize-none leading-snug"
               style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
             />
           </div>
@@ -3885,8 +3895,80 @@ function PromoQueueListSheet({
   onClose: () => void;
 }) {
   useBodyScrollLock(true);
+  const confirm = useConfirm();
   const [filter, setFilter] = useState<PromoQueueFilter>("all");
+  const [editingPostedId, setEditingPostedId] = useState<number | null>(null);
+  const [fbUrlDraft, setFbUrlDraft] = useState<string>("");
+  const [busyTaskId, setBusyTaskId] = useState<number | null>(null);
+  const updatePromoMut = trpc.virtualShop.updatePromoPostTask.useMutation();
   const nowMs = Date.now();
+
+  const handleMarkPosted = async (task: PromoQueueTaskItem) => {
+    const trimmed = fbUrlDraft.trim();
+    if (trimmed && !/^https?:\/\//i.test(trimmed)) {
+      toast.error("Facebook 帖文網址須以 http:// 或 https:// 開頭", {
+        className: "bb-toast-err",
+        duration: 3500,
+      });
+      return;
+    }
+    setBusyTaskId(task.id);
+    try {
+      await updatePromoMut.mutateAsync({
+        taskId: task.id,
+        status: "posted",
+        facebookPostUrl: trimmed || null,
+      });
+      setEditingPostedId(null);
+      setFbUrlDraft("");
+      toast.success(`排程 #${task.id} 已標記為「已出帖」`, {
+        className: "bb-toast-success",
+        duration: 3000,
+      });
+      onRetry();
+    } catch (err: any) {
+      toast.error(err?.message || "更新排程狀態失敗，請重試", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
+
+  const handleMarkClosed = async (task: PromoQueueTaskItem) => {
+    const ok = await confirm({
+      title: `標記排程 #${task.id} 為已結束？`,
+      description: `確認後會將「${task.itemName}」的限時優惠排程標記為 closed，並同步停用其公開單件連結。`,
+      confirmText: "確定結束",
+      cancelText: "取消",
+      tone: "danger",
+    });
+    if (!ok) return;
+    setBusyTaskId(task.id);
+    try {
+      await updatePromoMut.mutateAsync({
+        taskId: task.id,
+        status: "closed",
+      });
+      if (editingPostedId === task.id) {
+        setEditingPostedId(null);
+        setFbUrlDraft("");
+      }
+      toast.success(`排程 #${task.id} 已標記為「已結束」`, {
+        className: "bb-toast-success",
+        duration: 3000,
+      });
+      onRetry();
+    } catch (err: any) {
+      toast.error(err?.message || "結束排程失敗，請重試", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    } finally {
+      setBusyTaskId(null);
+    }
+  };
 
   const counts = useMemo(() => {
     let active = 0;
@@ -4122,6 +4204,82 @@ function PromoQueueListSheet({
                       )}
                     </div>
                   </div>
+
+                  {/* Owner-only 狀態操作：標記已出帖（可填 FB URL）／標記已結束 */}
+                  {task.status !== "closed" && (
+                    <div className="pt-1 space-y-2">
+                      {editingPostedId === task.id ? (
+                        <div className="rounded-lg bg-emerald-50/70 border border-emerald-200 p-2.5 space-y-2">
+                          <label className="block text-[11px] font-bold text-emerald-900">
+                            Facebook 帖文網址（選填，建議貼上完整連結）
+                          </label>
+                          <input
+                            type="url"
+                            data-testid={`promo-fb-url-input-${task.id}`}
+                            disabled={busyTaskId === task.id}
+                            value={fbUrlDraft}
+                            onChange={(e) => setFbUrlDraft(e.target.value)}
+                            placeholder="https://www.facebook.com/groups/..."
+                            className="w-full px-2.5 py-1.5 text-xs text-slate-900 outline-none"
+                            style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "10px" }}
+                          />
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busyTaskId === task.id}
+                              onClick={() => {
+                                setEditingPostedId(null);
+                                setFbUrlDraft("");
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600 cursor-pointer"
+                            >
+                              取消
+                            </button>
+                            <button
+                              type="button"
+                              data-testid={`promo-confirm-posted-btn-${task.id}`}
+                              disabled={busyTaskId === task.id}
+                              onClick={() => {
+                                void handleMarkPosted(task);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer"
+                            >
+                              {busyTaskId === task.id && <Loader2 className="w-3 h-3 animate-spin" />}
+                              確定標記已出帖
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            data-testid={`promo-mark-posted-btn-${task.id}`}
+                            disabled={busyTaskId === task.id}
+                            onClick={() => {
+                              setEditingPostedId(task.id);
+                              setFbUrlDraft(task.facebookPostUrl || "");
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold disabled:opacity-50 cursor-pointer"
+                          >
+                            <Check className="w-3 h-3" />
+                            {task.status === "posted" ? "更新 FB 連結" : "標記已出帖"}
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`promo-mark-closed-btn-${task.id}`}
+                            disabled={busyTaskId === task.id}
+                            onClick={() => {
+                              void handleMarkClosed(task);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-bold disabled:opacity-50 cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                            標記已結束
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })
