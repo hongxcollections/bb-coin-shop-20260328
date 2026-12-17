@@ -16233,6 +16233,7 @@ EXAMPLE OUTPUT (exact format):
       .input(z.object({
         itemId: z.number().int().positive(),
         name: z.string().max(200).optional(),
+        infoText: z.string().max(4000).nullable().optional(),
         status: z.enum(['available', 'reserved', 'sold']).optional(),
         priceType: z.enum(['fixed', 'sale', 'inquire', 'dual']).optional(),
         price: z.number().nonnegative().nullable().optional(),
@@ -16248,6 +16249,7 @@ EXAMPLE OUTPUT (exact format):
         const res = await merchantUpdateVirtualShopItem({
           itemId: input.itemId,
           name: input.name,
+          infoText: input.infoText,
           status: input.status,
           priceType: input.priceType,
           price: input.price,

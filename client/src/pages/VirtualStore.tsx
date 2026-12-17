@@ -587,6 +587,7 @@ function uploadItemVideoWithProgress(
 
 interface MerchantItemPatch {
   name: string;
+  infoText?: string | null;
   status: ShopItem["status"];
   priceType: ShopItem["priceType"];
   price: number | null;
@@ -712,6 +713,10 @@ function PhotoManagerSheet({
 
   // 標題編輯 state
   const [titleDraft, setTitleDraft] = useState<string>(item.name);
+
+  // 貨品資訊（公開顯示）編輯 state（純文字，上限 4000 字）
+  const [infoDraft, setInfoDraft] = useState<string>(item.infoText ?? "");
+  const [infoTouched, setInfoTouched] = useState(false);
 
   // 狀態編輯 state
   const [statusDraft, setStatusDraft] = useState<ShopItem["status"]>(item.status);
@@ -890,6 +895,8 @@ function PhotoManagerSheet({
         return;
       }
       const titleChanged = trimmedTitle !== item.name.trim();
+      const trimmedInfo = infoDraft.trim();
+      const infoChanged = infoTouched && trimmedInfo !== (item.infoText ?? "").trim();
       const statusChanged = statusDraft !== item.status;
       let parsedPrice: number | null = null;
       let parsedSalePrice: number | null = null;
@@ -951,10 +958,11 @@ function PhotoManagerSheet({
       }
 
       let updatedItemPatch: MerchantItemPatch | undefined;
-      if (titleChanged || statusChanged || priceTouched) {
+      if (titleChanged || infoChanged || statusChanged || priceTouched) {
         const res = await updateItemMutation.mutateAsync({
           itemId: item.id,
           ...(titleChanged ? { name: trimmedTitle } : {}),
+          ...(infoChanged ? { infoText: trimmedInfo.length > 0 ? trimmedInfo : null } : {}),
           status: statusDraft,
           ...(priceTouched
             ? priceMode === "dual"
@@ -971,6 +979,7 @@ function PhotoManagerSheet({
         });
         updatedItemPatch = res.item;
         trpcUtils.virtualShop.getShopData.invalidate();
+        trpcUtils.virtualShop.getCaseItemDetails.invalidate();
       }
 
       let freshPhotos: ShopPhoto[] | undefined;
@@ -1178,6 +1187,38 @@ function PhotoManagerSheet({
               onChange={(e) => setTitleDraft(e.target.value.replace(/\r?\n/g, " "))}
               placeholder="請輸入貨品標題（不可空白，最多 200 字）"
               className="w-full px-3 py-2 text-sm text-slate-900 outline-none resize-none leading-snug"
+              style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
+            />
+          </div>
+
+          {/* 0.5. 貨品資訊（公開顯示，純文字，上限 4000 字） */}
+          <div className="space-y-1.5 pt-3 border-t border-gray-100">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="merchant-item-info-input" className="block text-xs font-bold text-slate-700">
+                貨品資訊（公開顯示）
+              </label>
+              <span
+                data-testid="merchant-item-info-count"
+                className={`text-[11px] font-semibold tabular-nums ${
+                  infoDraft.length >= 3800 ? "text-rose-600" : "text-slate-400"
+                }`}
+              >
+                {infoDraft.length}/4000
+              </span>
+            </div>
+            <textarea
+              id="merchant-item-info-input"
+              data-testid="merchant-item-info-input"
+              rows={4}
+              maxLength={4000}
+              disabled={isBusy}
+              value={infoDraft}
+              onChange={(e) => {
+                setInfoDraft(e.target.value);
+                setInfoTouched(true);
+              }}
+              placeholder="填寫或修改貨品背景資訊（年份、地區、面額、材質、圖案背景等，純文字顯示予買家）"
+              className="w-full px-3 py-2 text-sm text-slate-900 outline-none resize-y leading-relaxed"
               style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
             />
           </div>

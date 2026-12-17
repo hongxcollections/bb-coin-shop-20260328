@@ -15335,7 +15335,7 @@ async function merchantUpdateVirtualShopItem(params) {
   if (!auth.ok) return auth;
   const pool = await getRawPool();
   const [rowsRaw] = await pool.execute(
-    `SELECT id, name, status, priceType, price, salePrice, priceDisplay, tagLabel, isDualPrice
+    `SELECT id, name, infoText, status, priceType, price, salePrice, priceDisplay, tagLabel, isDualPrice
      FROM virtual_shop_items
      WHERE id = ?
      LIMIT 1`,
@@ -15344,6 +15344,14 @@ async function merchantUpdateVirtualShopItem(params) {
   const cur = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
   if (!cur) {
     return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u8CA8\u54C1" };
+  }
+  let nextInfoText = cur.infoText ? String(cur.infoText) : null;
+  if (params.infoText !== void 0) {
+    const cleanedInfo = params.infoText == null ? "" : String(params.infoText).trim();
+    if (cleanedInfo.length > 4e3) {
+      return { ok: false, code: "BAD_REQUEST", message: "\u8CA8\u54C1\u8CC7\u8A0A\u4E0D\u53EF\u8D85\u904E 4000 \u500B\u5B57\u5143" };
+    }
+    nextInfoText = cleanedInfo.length > 0 ? cleanedInfo : null;
   }
   let nextName = String(cur.name ?? "").trim();
   let nameChanged = false;
@@ -15453,6 +15461,7 @@ async function merchantUpdateVirtualShopItem(params) {
   await pool.execute(
     `UPDATE virtual_shop_items
      SET name = ?,
+         infoText = ?,
          status = ?,
          priceType = ?,
          price = ?,
@@ -15463,6 +15472,7 @@ async function merchantUpdateVirtualShopItem(params) {
      WHERE id = ?`,
     [
       nextName,
+      nextInfoText,
       nextStatus,
       nextPriceType,
       nextPrice,
@@ -15479,6 +15489,7 @@ async function merchantUpdateVirtualShopItem(params) {
     item: {
       id: auth.itemId,
       name: nextName,
+      infoText: nextInfoText,
       status: nextStatus,
       priceType: nextPriceType,
       price: nextPrice,
@@ -17473,6 +17484,30 @@ async function createVirtualShopCabinetDotItem(params) {
     );
   }
   invalidateVirtualShopCache(shopId);
+  if (photoBuf && photoMapped && itemId > 0) {
+    const bgPhotoBuf = photoBuf;
+    const bgMime = photoMapped.mime;
+    void (async () => {
+      try {
+        const generated = await generateVirtualShopItemInfoWithAI({
+          itemName: cleanName,
+          photoBuf: bgPhotoBuf,
+          photoMime: bgMime
+        });
+        if (!generated) return;
+        const bgPool = await getRawPool();
+        await bgPool.execute(
+          `UPDATE virtual_shop_items
+           SET infoText = ?
+           WHERE id = ? AND (infoText IS NULL OR TRIM(infoText) = '')`,
+          [generated, itemId]
+        );
+        invalidateVirtualShopCache(shopId);
+      } catch (err) {
+        console.warn("[virtualShop] AI auto info generation failed for item", itemId, String(err?.message || err));
+      }
+    })();
+  }
   return {
     ok: true,
     item: {
@@ -17628,12 +17663,80 @@ async function createVirtualShopCaseByOwner(params) {
     }
   };
 }
+async function generateVirtualShopItemInfoWithAI(params) {
+  const GG = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+  const attempts = [];
+  if (ENV.geminiApiKey) attempts.push({ key: ENV.geminiApiKey, model: "gemini-2.5-flash" });
+  if (ENV.geminiApiKey2) attempts.push({ key: ENV.geminiApiKey2, model: "gemini-2.5-flash" });
+  if (ENV.geminiApiKey) attempts.push({ key: ENV.geminiApiKey, model: "gemini-2.0-flash" });
+  if (ENV.geminiApiKey2) attempts.push({ key: ENV.geminiApiKey2, model: "gemini-2.0-flash" });
+  if (attempts.length === 0) {
+    console.warn("[virtualShop] AI info skipped: no Gemini API key configured");
+    return null;
+  }
+  const dataUrl = `data:${params.photoMime};base64,${params.photoBuf.toString("base64")}`;
+  const systemPrompt = [
+    "\u4F60\u4FC2\u9999\u6E2F\u9322\u5E63\uFF0F\u7D19\u5E63\uFF0F\u6536\u85CF\u54C1\u8CC7\u6599\u6574\u7406\u52A9\u624B\u3002",
+    "\u8ACB\u53EA\u6839\u64DA\u5716\u7247\u8207\u8CA8\u54C1\u540D\u7A31\uFF0C\u7528\u7E41\u9AD4\u4E2D\u6587\uFF08\u9999\u6E2F\u7528\u8A9E\uFF09\u64B0\u5BEB\u7C21\u6F54\u5BE6\u7528\u7684\u57FA\u672C\u80CC\u666F\u8CC7\u8A0A\uFF0C\u7D14\u6587\u5B57\u5206\u6BB5\u8F38\u51FA\uFF08\u4E0D\u8981\u4F7F\u7528 Markdown \u661F\u865F\u6216 HTML \u6A19\u7C64\uFF09\u3002",
+    "\u5EFA\u8B70\u6DB5\u84CB\uFF1A\u767C\u884C\u5E74\u4EFD\uFF0F\u6642\u671F\u3001\u570B\u5BB6\u6216\u5730\u5340\u3001\u9762\u984D\u3001\u6750\u8CEA\u6216\u5370\u5237\u7279\u5FB5\u3001\u4E3B\u8981\u5716\u6848\uFF0F\u8A2D\u8A08\u7C21\u4ECB\u3001\u6B77\u53F2\u6216\u6536\u85CF\u80CC\u666F\u3002",
+    "\u56B4\u683C\u898F\u5247\uFF1A",
+    "1. \u7D55\u5C0D\u4E0D\u53EF\u4EE5\u63D0\u53CA\u4EFB\u4F55\u5E02\u5834\u50F9\u683C\u3001\u4F30\u50F9\u3001\u53C3\u8003\u50F9\u3001\u5347\u503C\u9810\u6E2C\u3001\u884C\u60C5\u8DA8\u52E2\u6216\u8CB7\u8CE3\u6295\u8CC7\u5EFA\u8B70\u3002",
+    "2. \u7121\u6CD5\u5F9E\u5716\u7247\u53CA\u8CA8\u54C1\u540D\u7A31\u78BA\u5B9A\u7684\u9805\u76EE\uFF0C\u5207\u52FF\u731C\u6E2C\u6216\u865B\u69CB\uFF0C\u8A72\u9805\u8ACB\u76F4\u63A5\u5BEB\u300C\u8CC7\u6599\u5F85\u88DC\u300D\u3002",
+    "3. \u5B57\u6578\u7CBE\u7C21\uFF08\u7D04 120\u2013300 \u5B57\uFF09\uFF0C\u65B9\u4FBF\u8CB7\u5BB6\u5728\u624B\u6A5F\u5FEB\u901F\u95B1\u8B80\u3002"
+  ].join("\n");
+  const userPrompt = `\u8CA8\u54C1\u540D\u7A31\uFF1A${params.itemName}
+\u8ACB\u914D\u5408\u5716\u7247\u6574\u7406\u9019\u4EF6\u8CA8\u54C1\u7684\u57FA\u672C\u80CC\u666F\u8CC7\u8A0A\u3002`;
+  for (const attempt of attempts) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 18e3);
+    try {
+      const resp = await fetch(GG, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${attempt.key}`
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: attempt.model,
+          max_tokens: 700,
+          temperature: 0.2,
+          messages: [
+            { role: "system", content: systemPrompt },
+            {
+              role: "user",
+              content: [
+                { type: "text", text: userPrompt },
+                { type: "image_url", image_url: { url: dataUrl } }
+              ]
+            }
+          ]
+        })
+      });
+      clearTimeout(timer);
+      if (!resp.ok) {
+        console.warn(`[virtualShop] AI info attempt failed (${attempt.model}, HTTP ${resp.status})`);
+        continue;
+      }
+      const json = await resp.json();
+      const rawText = String(json?.choices?.[0]?.message?.content ?? "").trim();
+      if (!rawText) continue;
+      const plain = rawText.replace(/<[^>]*>/g, "").replace(/\*\*/g, "").trim().slice(0, 4e3);
+      if (plain.length > 0) return plain;
+    } catch (err) {
+      clearTimeout(timer);
+      console.warn(`[virtualShop] AI info attempt error (${attempt.model}):`, String(err?.message || err));
+    }
+  }
+  return null;
+}
 var VIRTUAL_SHOP_CATEGORIES, DEFAULT_STOCK_NOTICE, MEMBER_LEVEL_RANK, NEW_CASE_AUTO_FRONT_MS, _tablesEnsured, VIRTUAL_SHOP_CACHE_CONTROL, SHOP_CACHE_TTL_MS, _shopCasesCache, _caseDetailsCache, _itemDetailCache, ALLOWED_PHOTO_MIME_EXT, MAX_UPLOAD_PHOTO_BYTES, GUEST_DEVICE_COOKIE_NAME, PUBLIC_ITEM_TOKEN_RE;
 var init_virtualShop = __esm({
   "server/virtualShop.ts"() {
     "use strict";
     init_db();
     init_storage();
+    init_env();
     VIRTUAL_SHOP_CATEGORIES = [
       "\u73FE\u4EE3\u5E63",
       "\u6A5F\u5236\u5E63",
@@ -33927,6 +34030,7 @@ EXAMPLE OUTPUT (exact format):
     merchantUpdateItem: protectedProcedure.input(z2.object({
       itemId: z2.number().int().positive(),
       name: z2.string().max(200).optional(),
+      infoText: z2.string().max(4e3).nullable().optional(),
       status: z2.enum(["available", "reserved", "sold"]).optional(),
       priceType: z2.enum(["fixed", "sale", "inquire", "dual"]).optional(),
       price: z2.number().nonnegative().nullable().optional(),
@@ -33941,6 +34045,7 @@ EXAMPLE OUTPUT (exact format):
       const res = await merchantUpdateVirtualShopItem2({
         itemId: input.itemId,
         name: input.name,
+        infoText: input.infoText,
         status: input.status,
         priceType: input.priceType,
         price: input.price,
