@@ -4612,7 +4612,7 @@ function AddDotItemSheet({
   caseTitle: string;
   dotX: number;
   dotY: number;
-  onCreated: () => void;
+  onCreated: (meta?: { pendingBackgroundAi?: boolean }) => void;
   onClose: () => void;
 }) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -4691,7 +4691,7 @@ function AddDotItemSheet({
         className: "bb-toast-success",
         duration: 3000,
       });
-      onCreated();
+      onCreated({ pendingBackgroundAi: Boolean(photoFile && !res.item.infoText) });
       onClose();
     } catch (err: any) {
       toast.error(err?.message || "新增貨品失敗，請重試", {
@@ -7134,10 +7134,16 @@ export default function VirtualStore() {
           caseTitle={pendingDot.caseTitle}
           dotX={pendingDot.dotX}
           dotY={pendingDot.dotY}
-          onCreated={() => {
+          onCreated={(meta) => {
             setPendingDot(null);
             void trpcUtils.virtualShop.getShopData.invalidate();
             void trpcUtils.virtualShop.getCaseItemDetails.invalidate();
+            if (meta?.pendingBackgroundAi) {
+              setTimeout(() => {
+                void trpcUtils.virtualShop.getShopData.invalidate();
+                void trpcUtils.virtualShop.getCaseItemDetails.invalidate();
+              }, 10_000);
+            }
           }}
           onClose={() => setPendingDot(null)}
         />

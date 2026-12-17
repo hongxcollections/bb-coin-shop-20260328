@@ -1,1 +1,0 @@
-import{a5 as a}from"./index-CO7ouSa9.js";const s=a("MessageSquare",[["path",{d:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",key:"1lielz"}]]);export{s as M};

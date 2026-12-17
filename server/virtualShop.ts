@@ -5197,6 +5197,7 @@ export async function createVirtualShopCabinetDotItem(params: {
         dotY: number;
         photoUrl: string | null;
         photoBytes: number | null;
+        infoText: string | null;
       };
     }
   | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
@@ -5337,18 +5338,21 @@ export async function createVirtualShopCabinetDotItem(params: {
 
   invalidateVirtualShopCache(shopId);
 
-  // 首次加點建立且附有首張相片時，非同步背景以現有 Gemini Vision 生成基本背景「資訊」（不阻斷儲存、絕不覆蓋手動修改）
+  // 首次加點建立且附有首張相片時，以現有 Gemini Vision 生成基本背景「資訊」：
+  // 先最多等 8 秒（一般 1.5–2.5 秒完成），讓回傳前已寫入 DB，避免前端即時重讀把 infoText: null 快取 5 分鐘；
+  // 若超過 8 秒或失敗／逾時，建貨仍正常成功，背景繼續嘗試寫入且嚴格只於 infoText 為空時更新（絕不覆蓋手動修改）。
+  let generatedInfoText: string | null = null;
   if (photoBuf && photoMapped && itemId > 0) {
     const bgPhotoBuf = photoBuf;
     const bgMime = photoMapped.mime;
-    void (async () => {
+    const aiTask = (async (): Promise<string | null> => {
       try {
         const generated = await generateVirtualShopItemInfoWithAI({
           itemName: cleanName,
           photoBuf: bgPhotoBuf,
           photoMime: bgMime,
         });
-        if (!generated) return;
+        if (!generated) return null;
         const bgPool = await getRawPool();
         await bgPool.execute(
           `UPDATE virtual_shop_items
@@ -5357,10 +5361,24 @@ export async function createVirtualShopCabinetDotItem(params: {
           [generated, itemId]
         );
         invalidateVirtualShopCache(shopId);
+        return generated;
       } catch (err) {
         console.warn("[virtualShop] AI auto info generation failed for item", itemId, String((err as any)?.message || err));
+        return null;
       }
     })();
+
+    let raceTimer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      generatedInfoText = await Promise.race([
+        aiTask,
+        new Promise<null>((resolve) => {
+          raceTimer = setTimeout(() => resolve(null), 8_000);
+        }),
+      ]);
+    } finally {
+      if (raceTimer) clearTimeout(raceTimer);
+    }
   }
 
   return {
@@ -5379,6 +5397,7 @@ export async function createVirtualShopCabinetDotItem(params: {
       dotY: Number(dotY.toFixed(3)),
       photoUrl: uploadedPhotoUrl,
       photoBytes: uploadedBytes,
+      infoText: generatedInfoText,
     },
   };
 }

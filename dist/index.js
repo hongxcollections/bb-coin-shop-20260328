@@ -17484,17 +17484,18 @@ async function createVirtualShopCabinetDotItem(params) {
     );
   }
   invalidateVirtualShopCache(shopId);
+  let generatedInfoText = null;
   if (photoBuf && photoMapped && itemId > 0) {
     const bgPhotoBuf = photoBuf;
     const bgMime = photoMapped.mime;
-    void (async () => {
+    const aiTask = (async () => {
       try {
         const generated = await generateVirtualShopItemInfoWithAI({
           itemName: cleanName,
           photoBuf: bgPhotoBuf,
           photoMime: bgMime
         });
-        if (!generated) return;
+        if (!generated) return null;
         const bgPool = await getRawPool();
         await bgPool.execute(
           `UPDATE virtual_shop_items
@@ -17503,10 +17504,23 @@ async function createVirtualShopCabinetDotItem(params) {
           [generated, itemId]
         );
         invalidateVirtualShopCache(shopId);
+        return generated;
       } catch (err) {
         console.warn("[virtualShop] AI auto info generation failed for item", itemId, String(err?.message || err));
+        return null;
       }
     })();
+    let raceTimer = null;
+    try {
+      generatedInfoText = await Promise.race([
+        aiTask,
+        new Promise((resolve) => {
+          raceTimer = setTimeout(() => resolve(null), 8e3);
+        })
+      ]);
+    } finally {
+      if (raceTimer) clearTimeout(raceTimer);
+    }
   }
   return {
     ok: true,
@@ -17523,7 +17537,8 @@ async function createVirtualShopCabinetDotItem(params) {
       dotX: Number(dotX.toFixed(3)),
       dotY: Number(dotY.toFixed(3)),
       photoUrl: uploadedPhotoUrl,
-      photoBytes: uploadedBytes
+      photoBytes: uploadedBytes,
+      infoText: generatedInfoText
     }
   };
 }
