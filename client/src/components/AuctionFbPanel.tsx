@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { getLoginUrl } from "@/const";
 import { Switch } from "@/components/ui/switch";
 import { useConfirm } from "@/components/ui/confirm-provider";
+import BottomSheet, { useBottomSheetScrollLock } from "@/components/BottomSheet";
 
 interface AuctionFbPanelProps {
   open: boolean;
@@ -125,30 +126,23 @@ const SORT_OPTIONS = [
 
 function SortSheet({ current, onSelect, onClose }: { current: "new" | "old"; onSelect: (v: "new" | "old") => void; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[80] flex items-end" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/40" />
-      <div className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex justify-center pt-2 pb-1">
-          <div className="w-10 h-1 bg-gray-300 rounded-full" />
-        </div>
-        {SORT_OPTIONS.map((opt) => (
-          <button
-            key={opt.value}
-            className="w-full flex items-center justify-between px-5 py-4 border-b border-gray-100 last:border-0 active:bg-gray-50"
-            onClick={() => { onSelect(opt.value); onClose(); }}
-          >
-            <div className="text-left">
-              <p className="text-[15px] font-semibold text-gray-900">{opt.label}</p>
-              <p className="text-[12px] text-gray-500 mt-0.5">{opt.desc}</p>
-            </div>
-            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-4 ${current === opt.value ? "border-[#1877f2]" : "border-gray-300"}`}>
-              {current === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-[#1877f2]" />}
-            </div>
-          </button>
-        ))}
-        <div className="h-6" />
-      </div>
-    </div>
+    <BottomSheet zIndexClass="z-[80]" maxHeight="65vh" onClose={onClose}>
+      {SORT_OPTIONS.map((opt) => (
+        <button
+          key={opt.value}
+          className="w-full flex items-center justify-between px-5 py-4 border-b border-gray-100 last:border-0 active:bg-gray-50"
+          onClick={() => { onSelect(opt.value); onClose(); }}
+        >
+          <div className="text-left">
+            <p className="text-[15px] font-semibold text-gray-900">{opt.label}</p>
+            <p className="text-[12px] text-gray-500 mt-0.5">{opt.desc}</p>
+          </div>
+          <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-4 ${current === opt.value ? "border-[#1877f2]" : "border-gray-300"}`}>
+            {current === opt.value && <div className="w-2.5 h-2.5 rounded-full bg-[#1877f2]" />}
+          </div>
+        </button>
+      ))}
+    </BottomSheet>
   );
 }
 
@@ -476,17 +470,19 @@ export function AuctionFbPanel({
     willChange: "transform",
   };
 
+  useBottomSheetScrollLock(true);
   const sortLabel = sort === "new" ? "由新至舊" : "由舊至新";
 
   return (
     <>
       <div className="fixed inset-0 z-[60] flex items-end" onClick={(e) => { if (e.target === e.currentTarget) triggerClose(); }}>
         <div className="absolute inset-0 bg-black/50" onClick={triggerClose} />
-        <div ref={panelRef} className="relative z-10 w-full max-h-[88vh] bg-white rounded-t-2xl flex flex-col shadow-2xl" style={panelStyle}>
+        <div ref={panelRef} data-bottom-sheet="unified" className="relative z-10 w-full max-h-[88vh] bg-white rounded-t-2xl flex flex-col shadow-2xl" style={panelStyle}>
 
           {/* Drag handle */}
-          <div className="flex justify-center pt-2 pb-0.5 shrink-0 touch-none select-none">
-            <div className="w-10 h-1 bg-gray-300 rounded-full" />
+          <div className="flex flex-col items-center pt-2.5 pb-1 shrink-0 touch-none select-none cursor-grab">
+            <div className="w-11 h-1.5 bg-gray-300 rounded-full" />
+            <span className="text-[10px] text-gray-400 mt-0.5">向下拉即可關閉</span>
           </div>
 
           {/* Header: sort LEFT | stats + X RIGHT */}
@@ -529,7 +525,6 @@ export function AuctionFbPanel({
                   </div>
                 )}
               </div>
-              <button onClick={triggerClose}><X className="w-5 h-5 text-gray-500" /></button>
             </div>
           </div>
 
@@ -942,14 +937,10 @@ export function AuctionFbPanel({
 
       {/* Payment info sheet */}
       {paymentInfoOpen && (
-        <div className="fixed inset-0 z-[70] flex items-end" onClick={() => setPaymentInfoOpen(false)}>
-          <div className="absolute inset-0 bg-black/40" />
-          <div className="relative z-10 w-full bg-white rounded-t-2xl shadow-2xl px-5 pt-5 pb-8" onClick={(e) => e.stopPropagation()}>
+        <BottomSheet zIndexClass="z-[70]" maxHeight="75vh" onClose={() => setPaymentInfoOpen(false)}>
+          <div className="px-5 pt-2 pb-4 overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-bold text-gray-800 text-base">得標後交收 / 付款方式</h2>
-              <button onClick={() => setPaymentInfoOpen(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors">
-                <X className="w-5 h-5 text-gray-500" />
-              </button>
             </div>
             {paymentInfo?.deliveryInfo ? (
               <div className="mb-4">
@@ -969,7 +960,7 @@ export function AuctionFbPanel({
               <p className="text-sm text-gray-400 text-center py-6">商戶未設定交收 / 付款資訊</p>
             )}
           </div>
-        </div>
+        </BottomSheet>
       )}
 
       {/* Sort picker sheet */}

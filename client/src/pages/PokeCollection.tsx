@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useCallback } from "react";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
 import Header from "@/components/Header";
+import BottomSheet from "@/components/BottomSheet";
 import { toast } from "sonner";
 import {
   ChevronLeft, Trash2, BookOpen, Search, X, Pencil, Check,
@@ -418,9 +419,8 @@ export default function PokeCollection() {
 
       {/* Card detail modal */}
       {selectedCard && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: "rgba(0,0,0,0.5)" }}
-          onClick={e => { if (e.target === e.currentTarget) setSelectedCard(null); }}>
-          <div className="w-full max-w-lg rounded-t-2xl overflow-y-auto" style={{ background: "#fff", maxHeight: "90vh", borderTop: "1px solid #e5e7eb" }}>
+        <BottomSheet zIndexClass="z-50" maxHeight="90vh" onClose={() => setSelectedCard(null)}>
+          <div className="flex-1 overflow-y-auto overscroll-contain">
             {/* Top image */}
             {selectedCard.imageThumb && (
               <div className="relative w-full" style={{ height: 220 }}>
@@ -429,16 +429,13 @@ export default function PokeCollection() {
               </div>
             )}
 
-            <div className={`px-5 pb-24 ${!selectedCard.imageThumb ? "pt-6" : ""}`}>
-              {/* Header */}
+            <div className={`px-5 pb-8 ${!selectedCard.imageThumb ? "pt-3" : ""}`}>
+              {/* Header（統一向下拉關閉，無右上角 X） */}
               <div className="flex items-start justify-between mb-3">
                 <div className="flex-1 min-w-0">
                   <h2 className="text-lg font-black leading-tight" style={{ color: "#111827" }}>{selectedCard.cardName ?? "未知卡片"}</h2>
                   {selectedCard.cardNameJa && <p className="text-sm mt-0.5" style={{ color: "#6b7280" }}>{selectedCard.cardNameJa}</p>}
                 </div>
-                <button onClick={() => setSelectedCard(null)} className="ml-3 p-1.5 rounded-full flex-shrink-0" style={{ background: "#f3f4f6", border: "1px solid #e5e7eb" }}>
-                  <X className="w-4 h-4" style={{ color: "#6b7280" }} />
-                </button>
               </div>
 
               {/* Chips: set + rarity + condition */}
@@ -536,7 +533,7 @@ export default function PokeCollection() {
               </div>
             </div>
           </div>
-        </div>
+        </BottomSheet>
       )}
     </div>
   );

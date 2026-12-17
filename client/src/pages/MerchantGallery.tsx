@@ -4,6 +4,7 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
+import BottomSheet from "@/components/BottomSheet";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-provider";
 import {
@@ -1311,15 +1312,10 @@ export default function MerchantGallery() {
 
       {/* ── CREATE VIEW — bottom sheet overlay ── */}
       {view === 'create' && (
-        <div className="fixed inset-0 z-[250] bg-black/60 flex items-end" onClick={goList}>
-          <div
-            className="bg-white w-full rounded-t-2xl px-4 pt-4"
-            style={{ paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-            onClick={e => e.stopPropagation()}
-          >
+        <BottomSheet zIndexClass="z-[250]" maxHeight="85vh" onClose={goList}>
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-gray-900">新增圖片集</h2>
-              <button onClick={goList}><X className="w-5 h-5 text-gray-400" /></button>
             </div>
             <div className="space-y-4">
               <div>
@@ -1369,7 +1365,7 @@ export default function MerchantGallery() {
               </button>
             </div>
           </div>
-        </div>
+        </BottomSheet>
       )}
 
       {/* ── EDIT VIEW ── */}
@@ -2217,20 +2213,10 @@ export default function MerchantGallery() {
 
                   {/* Assign picker modal */}
                   {assignPickerImageId !== null && (
-                    <div
-                      className="fixed inset-0 z-50 bg-black/70 flex items-end"
-                      onClick={() => setAssignPickerImageId(null)}
-                    >
-                      <div
-                        className="bg-white w-full rounded-t-2xl px-4 pt-4"
-                        style={{ maxHeight: '65vh', overflowY: 'auto', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-                        onClick={e => e.stopPropagation()}
-                      >
+                    <BottomSheet zIndexClass="z-50" maxHeight="70vh" onClose={() => setAssignPickerImageId(null)}>
+                      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
                         <div className="flex items-center justify-between mb-3">
                           <h3 className="font-semibold text-gray-900 text-sm">指定到哪個商品？</h3>
-                          <button onClick={() => setAssignPickerImageId(null)}>
-                            <X className="w-5 h-5 text-gray-400" />
-                          </button>
                         </div>
                         <p className="text-xs text-gray-400 mb-3">選擇後圖片會從相片池移至該商品</p>
                         {draftItems.filter(i => i.status !== 'sold').length === 0 ? (
@@ -2269,27 +2255,17 @@ export default function MerchantGallery() {
                           </div>
                         )}
                       </div>
-                    </div>
+                    </BottomSheet>
                   )}
 
                   {/* Pool batch assign picker modal */}
                   {poolAssignPickerOpen && (
-                    <div
-                      className="fixed inset-0 z-50 bg-black/70 flex items-end"
-                      onClick={() => setPoolAssignPickerOpen(false)}
-                    >
-                      <div
-                        className="bg-white w-full rounded-t-2xl px-4 pt-4"
-                        style={{ maxHeight: '65vh', overflowY: 'auto', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-                        onClick={e => e.stopPropagation()}
-                      >
+                    <BottomSheet zIndexClass="z-50" maxHeight="70vh" onClose={() => setPoolAssignPickerOpen(false)}>
+                      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
                         <div className="flex items-center justify-between mb-3">
                           <h3 className="font-semibold text-gray-900 text-sm">
                             批量指定到哪個商品？
                           </h3>
-                          <button onClick={() => setPoolAssignPickerOpen(false)}>
-                            <X className="w-5 h-5 text-gray-400" />
-                          </button>
                         </div>
                         <p className="text-xs text-gray-400 mb-3">
                           已選 {poolSelectedIds.size} 張圖片，選擇商品後進入編輯頁
@@ -2335,7 +2311,7 @@ export default function MerchantGallery() {
                           </div>
                         )}
                       </div>
-                    </div>
+                    </BottomSheet>
                   )}
 
                   {/* Distribute images to items picker modal */}
@@ -2345,20 +2321,10 @@ export default function MerchantGallery() {
                       .map(img => img.id);
                     const availableItems = [...draftItems].filter(i => i.status !== 'sold').sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
                     return (
-                      <div
-                        className="fixed inset-0 z-50 bg-black/70 flex items-end"
-                        onClick={() => setDistributeItemPickerOpen(false)}
-                      >
-                        <div
-                          className="bg-white w-full rounded-t-2xl px-4 pt-4"
-                          style={{ maxHeight: '75vh', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-                          onClick={e => e.stopPropagation()}
-                        >
+                      <BottomSheet zIndexClass="z-50" maxHeight="78vh" onClose={() => setDistributeItemPickerOpen(false)}>
+                        <div className="flex-1 flex flex-col overflow-hidden px-4 pt-1 pb-4">
                           <div className="flex items-center justify-between mb-1 flex-shrink-0">
                             <h3 className="font-semibold text-gray-900 text-sm">選擇商品分配圖片</h3>
-                            <button onClick={() => setDistributeItemPickerOpen(false)}>
-                              <X className="w-5 h-5 text-gray-400" />
-                            </button>
                           </div>
                           <p className="text-xs text-gray-400 mb-3 flex-shrink-0">
                             已選 {poolImgIds.length} 張圖片，全部複製到每件選定商品（每件商品都有齊 {poolImgIds.length} 張）
@@ -2452,7 +2418,7 @@ export default function MerchantGallery() {
                             </>
                           )}
                         </div>
-                      </div>
+                      </BottomSheet>
                     );
                   })()}
 
@@ -2497,24 +2463,7 @@ export default function MerchantGallery() {
                     };
 
                     return (
-                      <div
-                        className="fixed inset-0 z-[60] flex flex-col justify-end"
-                        style={{ paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-                      >
-                        {/* Backdrop */}
-                        <div className="absolute inset-0 bg-black/50" onClick={handleClose} />
-
-                        {/* Sheet */}
-                        <div
-                          className="relative z-10 bg-white rounded-t-2xl flex flex-col overflow-hidden"
-                          style={{ maxHeight: '88vh' }}
-                          onClick={e => e.stopPropagation()}
-                        >
-                          {/* Drag handle */}
-                          <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-                            <div className="w-8 h-1 rounded-full bg-gray-200" />
-                          </div>
-
+                      <BottomSheet zIndexClass="z-[60]" maxHeight="88vh" onClose={handleClose}>
                           {/* Title row */}
                           <div className="px-4 pb-2 flex-shrink-0">
                             <div className="flex items-center gap-2">
@@ -2669,27 +2618,16 @@ export default function MerchantGallery() {
                               </button>
                             )}
                           </div>
-                        </div>
-                      </div>
+                      </BottomSheet>
                     );
                   })()}
 
                   {/* Auction import picker modal */}
                   {auctionPickerOpen && (
-                    <div
-                      className="fixed inset-0 z-50 bg-black/70 flex items-end"
-                      onClick={() => setAuctionPickerOpen(false)}
-                    >
-                      <div
-                        className="bg-white w-full rounded-t-2xl px-4 pt-4"
-                        style={{ maxHeight: '75vh', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-                        onClick={e => e.stopPropagation()}
-                      >
+                    <BottomSheet zIndexClass="z-50" maxHeight="78vh" onClose={() => setAuctionPickerOpen(false)}>
+                      <div className="flex-1 flex flex-col overflow-hidden px-4 pt-1 pb-4">
                         <div className="flex items-center justify-between mb-2 flex-shrink-0">
                           <h3 className="font-semibold text-gray-900 text-sm">選取流拍商品置入圖片集</h3>
-                          <button onClick={() => setAuctionPickerOpen(false)}>
-                            <X className="w-5 h-5 text-gray-400" />
-                          </button>
                         </div>
                         <p className="text-xs text-gray-400 mb-3 flex-shrink-0">選取後自動使用拍賣圖片，起拍價設為售價</p>
                         {myUnsoldAuctionsQ.isLoading ? (
@@ -2778,25 +2716,15 @@ export default function MerchantGallery() {
                           </>
                         )}
                       </div>
-                    </div>
+                    </BottomSheet>
                   )}
 
                   {/* Product import picker modal */}
                   {productPickerOpen && (
-                    <div
-                      className="fixed inset-0 z-50 bg-black/70 flex items-end"
-                      onClick={() => setProductPickerOpen(false)}
-                    >
-                      <div
-                        className="bg-white w-full rounded-t-2xl px-4 pt-4"
-                        style={{ maxHeight: '75vh', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-                        onClick={e => e.stopPropagation()}
-                      >
+                    <BottomSheet zIndexClass="z-50" maxHeight="78vh" onClose={() => setProductPickerOpen(false)}>
+                      <div className="flex-1 flex flex-col overflow-hidden px-4 pt-1 pb-4">
                         <div className="flex items-center justify-between mb-2 flex-shrink-0">
                           <h3 className="font-semibold text-gray-900 text-sm">選取商品出售置入圖片集</h3>
-                          <button onClick={() => setProductPickerOpen(false)}>
-                            <X className="w-5 h-5 text-gray-400" />
-                          </button>
                         </div>
                         <p className="text-xs text-gray-400 mb-3 flex-shrink-0">選取後自動使用商品圖片，售價照舊</p>
                         {myActiveProductsQ.isLoading ? (
@@ -2885,27 +2813,21 @@ export default function MerchantGallery() {
                           </>
                         )}
                       </div>
-                    </div>
+                    </BottomSheet>
                   )}
 
                   {/* Group auction import picker */}
                   {groupAuctionPickerOpen && (
-                    <div
-                      className="fixed inset-0 z-50 bg-black/70 flex items-end"
-                      onClick={() => { setGroupAuctionPickerOpen(false); setSelectedGroupRoundId(null); setSelectedGroupItemIds(new Set()); }}
+                    <BottomSheet
+                      zIndexClass="z-50"
+                      maxHeight="78vh"
+                      onClose={() => { setGroupAuctionPickerOpen(false); setSelectedGroupRoundId(null); setSelectedGroupItemIds(new Set()); }}
                     >
-                      <div
-                        className="bg-white w-full rounded-t-2xl px-4 pt-4"
-                        style={{ maxHeight: '75vh', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-                        onClick={e => e.stopPropagation()}
-                      >
+                      <div className="flex-1 flex flex-col overflow-hidden px-4 pt-1 pb-4">
                         {selectedGroupRoundId === null ? (
                           <>
                             <div className="flex items-center justify-between mb-2 flex-shrink-0">
                               <h3 className="font-semibold text-gray-900 text-sm">選取團拍場次</h3>
-                              <button onClick={() => setGroupAuctionPickerOpen(false)}>
-                                <X className="w-5 h-5 text-gray-400" />
-                              </button>
                             </div>
                             <p className="text-xs text-gray-400 mb-3 flex-shrink-0">選取場次後再揀選個別商品</p>
                             {myGroupAuctionsQ.isLoading ? (
@@ -2948,9 +2870,7 @@ export default function MerchantGallery() {
                                 返回
                               </button>
                               <h3 className="font-semibold text-gray-900 text-sm">選取團拍商品</h3>
-                              <button onClick={() => { setGroupAuctionPickerOpen(false); setSelectedGroupRoundId(null); setSelectedGroupItemIds(new Set()); }}>
-                                <X className="w-5 h-5 text-gray-400" />
-                              </button>
+                              <div className="w-10" />
                             </div>
                             <p className="text-xs text-gray-400 mb-3 flex-shrink-0">名稱格式：編號。商品名稱，起拍價設為售價</p>
                             {groupAuctionItemsQ.isLoading ? (
@@ -3047,25 +2967,15 @@ export default function MerchantGallery() {
                           </>
                         )}
                       </div>
-                    </div>
+                    </BottomSheet>
                   )}
 
                   {/* Copy to gallery picker */}
                   {mergeProductOpen && (
-                    <div
-                      className="fixed inset-0 z-50 bg-black/70 flex items-end"
-                      onClick={() => setMergeProductOpen(false)}
-                    >
-                      <div
-                        className="bg-white w-full rounded-t-2xl px-4 pt-4"
-                        style={{ paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-                        onClick={e => e.stopPropagation()}
-                      >
+                    <BottomSheet zIndexClass="z-50" maxHeight="75vh" onClose={() => setMergeProductOpen(false)}>
+                      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
                         <div className="flex items-center justify-between mb-2">
                           <h3 className="font-semibold text-gray-900 text-sm">合併為一個商品</h3>
-                          <button onClick={() => setMergeProductOpen(false)}>
-                            <X className="w-5 h-5 text-gray-400" />
-                          </button>
                         </div>
                         <p className="text-xs text-gray-400 mb-4">
                           已選 {batchSelectedIds.size} 張圖片將合併成一個商品（multi-photo），建立為草稿
@@ -3112,26 +3022,16 @@ export default function MerchantGallery() {
                             : `建立商品草稿（${batchSelectedIds.size} 張圖）`}
                         </button>
                       </div>
-                    </div>
+                    </BottomSheet>
                   )}
 
                   {copyPickerOpen && (() => {
                     const otherGalleries = galleries.filter(g => g.id !== editGalleryId);
                     return (
-                      <div
-                        className="fixed inset-0 z-50 bg-black/70 flex items-end"
-                        onClick={() => setCopyPickerOpen(false)}
-                      >
-                        <div
-                          className="bg-white w-full rounded-t-2xl px-4 pt-4"
-                          style={{ maxHeight: '75vh', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-                          onClick={e => e.stopPropagation()}
-                        >
+                      <BottomSheet zIndexClass="z-50" maxHeight="78vh" onClose={() => setCopyPickerOpen(false)}>
+                        <div className="flex-1 flex flex-col overflow-hidden px-4 pt-1 pb-4">
                           <div className="flex items-center justify-between mb-2 flex-shrink-0">
                             <h3 className="font-semibold text-gray-900 text-sm">複製到哪個圖片集？</h3>
-                            <button onClick={() => setCopyPickerOpen(false)}>
-                              <X className="w-5 h-5 text-gray-400" />
-                            </button>
                           </div>
                           <p className="text-xs text-gray-400 mb-3 flex-shrink-0">可選多個目標圖片集，商品名稱、圖片、價錢一併複製</p>
                           {otherGalleries.length === 0 ? (
@@ -3218,7 +3118,7 @@ export default function MerchantGallery() {
                             </>
                           )}
                         </div>
-                      </div>
+                      </BottomSheet>
                     );
                   })()}
 

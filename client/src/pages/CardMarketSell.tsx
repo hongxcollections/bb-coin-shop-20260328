@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { trpc } from "@/lib/trpc";
 import { useLocation } from "wouter";
 import Header from "@/components/Header";
+import BottomSheet from "@/components/BottomSheet";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 import { Search, Upload, X, ChevronLeft, ChevronDown, Loader2, Check, Plus, ShoppingBag, Grid3x3, ChevronRight, Share2, Heart } from "lucide-react";
@@ -1234,28 +1235,9 @@ export default function CardMarketSell() {
     {/* ── Card Preview Bottom Sheet ── */}
 
     {previewCard && (
-      <div className="fixed inset-0 z-[9999] flex items-end" onClick={() => setPreviewCard(null)}>
-        <div className="absolute inset-0 bg-black/60" />
-        <div
-          className="relative z-10 w-full bg-white rounded-t-3xl shadow-2xl flex flex-col"
-          style={{ maxHeight: "90vh" }}
-          onClick={e => e.stopPropagation()}
-        >
-          {/* Drag handle + close */}
-          <div className="flex items-center justify-between px-4 pt-3 pb-1 flex-shrink-0">
-            <div className="w-8" />
-            <div className="w-10 h-1 rounded-full" style={{ background: "#e5e7eb" }} />
-            <button
-              onClick={() => setPreviewCard(null)}
-              className="w-8 h-8 flex items-center justify-center rounded-full"
-              style={{ background: "#f3f4f6", color: "#6b7280" }}
-            >
-              ✕
-            </button>
-          </div>
-
-          {/* Scrollable content */}
-          <div className="flex-1 overflow-y-auto px-4 pt-2 pb-2">
+      <BottomSheet zIndexClass="z-[9999]" maxHeight="90vh" onClose={() => setPreviewCard(null)}>
+        {/* Scrollable content */}
+        <div className="flex-1 overflow-y-auto px-4 pt-2 pb-2">
             {/* Large card image */}
             <div className="relative w-full mb-4 rounded-2xl overflow-hidden shadow-lg"
               style={{ paddingBottom: "140%", background: "#f3f4f6" }}>
@@ -1337,11 +1319,7 @@ export default function CardMarketSell() {
               </button>
             </div>
           </div>
-
-          {/* Bottom spacer */}
-          <div className="h-6 flex-shrink-0" />
-        </div>
-      </div>
+      </BottomSheet>
     )}
 
     {/* Photo lightbox portal */}

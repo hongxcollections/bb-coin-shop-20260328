@@ -6,6 +6,7 @@ import { useLocation } from "wouter";
 import { toast } from "sonner";
 import { getCurrencySymbol } from "@/pages/AdminAuctions";
 import ImageLightbox from "@/components/ImageLightbox";
+import { useBottomSheetPullDismiss, useBottomSheetScrollLock } from "@/components/BottomSheet";
 
 interface GalleryItem {
   id: number;
@@ -185,23 +186,32 @@ export default function GallerySheet({ galleryId, onClose }: { galleryId: number
     setLbOpen(true);
   }
 
+  useBottomSheetScrollLock(true);
+  const { sheetTouchProps, sheetTransformStyle } = useBottomSheetPullDismiss({
+    onClose,
+    scrollRef,
+  });
+
   return (
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-[9998] bg-black/50"
+        className="fixed inset-0 z-[9998] bg-black/50 touch-none"
         onClick={onClose}
       />
 
       {/* Sheet */}
       <div
-        className="fixed inset-x-0 bottom-0 z-[9999] flex flex-col rounded-t-2xl bg-white"
-        style={{ maxHeight: '88vh' }}
+        data-bottom-sheet="unified"
+        className="fixed inset-x-0 bottom-0 z-[9999] flex flex-col rounded-t-2xl bg-white overscroll-contain"
+        style={{ maxHeight: '88vh', ...sheetTransformStyle }}
         onClick={e => e.stopPropagation()}
+        {...sheetTouchProps}
       >
         {/* Handle bar */}
-        <div className="flex justify-center pt-2 pb-1 flex-shrink-0">
-          <div className="w-10 h-1 rounded-full bg-gray-200" />
+        <div className="flex flex-col items-center pt-2.5 pb-1 flex-shrink-0 cursor-grab touch-none">
+          <div className="w-11 h-1.5 rounded-full bg-gray-300" />
+          <span className="text-[10px] text-gray-400 mt-0.5">向下拉即可關閉</span>
         </div>
 
         {/* Header */}
@@ -237,12 +247,6 @@ export default function GallerySheet({ galleryId, onClose }: { galleryId: number
                 {items.filter(i => i.status === 'active' && !localSold.has(i.id)).length} 件
               </span>
             )}
-            <button
-              onClick={onClose}
-              className="w-7 h-7 flex items-center justify-center rounded-full bg-gray-100 flex-shrink-0"
-            >
-              <X className="w-3.5 h-3.5 text-gray-500" />
-            </button>
           </div>
           {/* 其他圖片集 dropdown */}
           {otherGalleries.length > 0 && otherGalOpen && (

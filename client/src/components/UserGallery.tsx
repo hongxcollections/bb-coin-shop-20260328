@@ -3,6 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-provider";
+import BottomSheet from "@/components/BottomSheet";
 import {
   ChevronLeft, ChevronDown, Plus, Loader2, Trash2, X, Upload, Save,
   Images, Check, ExternalLink, Download,
@@ -735,13 +736,10 @@ export default function UserGallery({ onClose }: Props) {
   // ─── Assign picker overlay ───
   if (assignPickerImageId !== null && draftItems.length > 0) {
     return (
-      <div className="fixed inset-0 z-50 bg-black/60 flex items-end" onClick={() => setAssignPickerImageId(null)}>
-        <div className="w-full bg-white rounded-t-2xl p-4 max-h-[60vh] overflow-y-auto" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 80px)' }} onClick={e => e.stopPropagation()}>
+      <BottomSheet zIndexClass="z-50" maxHeight="68vh" onClose={() => setAssignPickerImageId(null)}>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
           <div className="flex items-center justify-between mb-3">
             <p className="text-sm font-bold text-gray-800">選擇指定商品</p>
-            <button onClick={() => setAssignPickerImageId(null)} className="p-1 rounded-full hover:bg-gray-100">
-              <X className="w-4 h-4 text-gray-400" />
-            </button>
           </div>
           <div className="space-y-2">
             {draftItems.map(item => (
@@ -763,7 +761,7 @@ export default function UserGallery({ onClose }: Props) {
             ))}
           </div>
         </div>
-      </div>
+      </BottomSheet>
     );
   }
 
@@ -771,8 +769,8 @@ export default function UserGallery({ onClose }: Props) {
   if (copyPickerOpen && editGalleryId !== null) {
     const otherGalleries = galleries.filter(g => g.id !== editGalleryId);
     return (
-      <div className="fixed inset-0 z-50 bg-black/60 flex items-end" onClick={() => setCopyPickerOpen(false)}>
-        <div className="w-full bg-white rounded-t-2xl p-4 max-h-[70vh] overflow-y-auto" style={{ paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }} onClick={e => e.stopPropagation()}>
+      <BottomSheet zIndexClass="z-50" maxHeight="75vh" onClose={() => setCopyPickerOpen(false)}>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
           <p className="text-sm font-bold text-gray-800 mb-1">複製到圖片集</p>
           <p className="text-xs text-gray-400 mb-3">選擇目標圖片集（可多選）</p>
           {otherGalleries.length === 0 ? (
@@ -828,7 +826,7 @@ export default function UserGallery({ onClose }: Props) {
             </button>
           </div>
         </div>
-      </div>
+      </BottomSheet>
     );
   }
 
@@ -917,15 +915,10 @@ export default function UserGallery({ onClose }: Props) {
 
       {/* ── CREATE VIEW — bottom sheet overlay ── */}
       {view === 'create' && (
-        <div className="fixed inset-0 z-[250] bg-black/60 flex items-end" onClick={goList}>
-          <div
-            className="bg-white w-full rounded-t-2xl px-4 pt-4"
-            style={{ paddingBottom: 'calc(100px + env(safe-area-inset-bottom, 0px))' }}
-            onClick={e => e.stopPropagation()}
-          >
+        <BottomSheet zIndexClass="z-[250]" maxHeight="85vh" onClose={goList}>
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-gray-900">新增圖片集</h2>
-              <button onClick={goList}><X className="w-5 h-5 text-gray-400" /></button>
             </div>
             <div className="space-y-4">
               <div>
@@ -975,7 +968,7 @@ export default function UserGallery({ onClose }: Props) {
               </button>
             </div>
           </div>
-        </div>
+        </BottomSheet>
       )}
 
       {/* ── EDIT VIEW (tabbed) ── */}

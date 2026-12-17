@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Link, useLocation } from "wouter";
 import Header from "@/components/Header";
 import BottomNav from "@/components/BottomNav";
+import BottomSheet from "@/components/BottomSheet";
 import { PinchZoomImage } from "@/components/PinchZoomImage";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -1067,20 +1068,10 @@ export default function GroupAuctionList() {
 
       {/* 重拍 bottom sheet */}
       {relistTarget && createPortal(
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center"
-          style={{ background: "rgba(0,0,0,0.45)" }}
-          onClick={() => setRelistTarget(null)}
-        >
-          <div
-            className="w-full max-w-lg bg-white rounded-t-2xl p-5 space-y-3"
-            onClick={e => e.stopPropagation()}
-          >
+        <BottomSheet zIndexClass="z-50" maxHeight="85vh" onClose={() => setRelistTarget(null)}>
+          <div className="px-5 pt-2 pb-4 space-y-3 overflow-y-auto">
             <div className="flex items-center justify-between mb-1">
               <p className="text-sm font-bold text-gray-800">重拍 — {relistTarget.title}</p>
-              <button onClick={() => setRelistTarget(null)} className="text-gray-400 hover:text-gray-600">
-                <X className="w-5 h-5" />
-              </button>
             </div>
 
             {/* 選項 1：重新上拍整場 */}
@@ -1128,7 +1119,7 @@ export default function GroupAuctionList() {
               </div>
             </button>
           </div>
-        </div>,
+        </BottomSheet>,
         document.body
       )}
     </div>
