@@ -239,6 +239,7 @@ function Router() {
         <Route path={"/merchant/journal"} component={MerchantJournal} />
         <Route path={"/merchant-apply"} component={MerchantApply} />
         <Route path={"/merchant-dashboard"} component={MerchantDashboard} />
+        <Route path={"/merchant/guides"} component={AdminArticles} />
         <Route path={"/merchant-auctions"} component={MerchantAuctions} />
         <Route path={"/merchant-orders"} component={MerchantOrders} />
         <Route path={"/merchant-settings"} component={MerchantSettings} />

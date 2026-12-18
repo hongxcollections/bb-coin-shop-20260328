@@ -27,33 +27,44 @@ interface ArticleForm {
   imageUrl: string;
   category: string;
   isPublished: boolean;
+  publishedAt: string;
 }
 
-const BLANK: ArticleForm = { slug: '', title: '', excerpt: '', content: '', imageUrl: '', category: '入門', isPublished: true };
+const today = () => new Date().toISOString().slice(0, 10);
+const toDateInputValue = (value: string | Date | null | undefined) => {
+  if (!value) return "";
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value).slice(0, 10) : date.toISOString().slice(0, 10);
+};
+const BLANK: ArticleForm = { slug: '', title: '', excerpt: '', content: '', imageUrl: '', category: '入門', isPublished: false, publishedAt: today() };
 
 export default function AdminArticles() {
   const utils = trpc.useUtils();
-  const { data: articles = [], isLoading } = trpc.articles.adminList.useQuery();
+  const access = trpc.articles.canManage.useQuery(undefined, { retry: false });
+  const { data: articles = [], isLoading } = trpc.articles.adminList.useQuery(undefined, {
+    enabled: access.data === true,
+    retry: false,
+  });
   const [editing, setEditing] = useState<{ id: number | null; form: ArticleForm } | null>(null);
   const [deleteId, setDeleteId] = useState<number | null>(null);
 
   const create = trpc.articles.create.useMutation({
-    onSuccess: () => { toast.success("文章已建立"); utils.articles.adminList.invalidate(); utils.articles.list.invalidate(); setEditing(null); },
-    onError: (e) => toast.error(e.message),
+    onSuccess: () => { toast.success("文章已建立", { className: "bb-toast-success" }); utils.articles.adminList.invalidate(); utils.articles.list.invalidate(); setEditing(null); },
+    onError: (e) => toast.error(e.message, { className: "bb-toast-err" }),
   });
   const update = trpc.articles.update.useMutation({
-    onSuccess: () => { toast.success("文章已更新"); utils.articles.adminList.invalidate(); utils.articles.list.invalidate(); utils.articles.get.invalidate(); setEditing(null); },
-    onError: (e) => toast.error(e.message),
+    onSuccess: () => { toast.success("文章已更新", { className: "bb-toast-success" }); utils.articles.adminList.invalidate(); utils.articles.list.invalidate(); utils.articles.get.invalidate(); setEditing(null); },
+    onError: (e) => toast.error(e.message, { className: "bb-toast-err" }),
   });
   const del = trpc.articles.delete.useMutation({
-    onSuccess: () => { toast.success("文章已刪除"); utils.articles.adminList.invalidate(); utils.articles.list.invalidate(); setDeleteId(null); },
-    onError: (e) => toast.error(e.message),
+    onSuccess: () => { toast.success("文章已刪除", { className: "bb-toast-success" }); utils.articles.adminList.invalidate(); utils.articles.list.invalidate(); utils.articles.get.invalidate(); setDeleteId(null); },
+    onError: (e) => toast.error(e.message, { className: "bb-toast-err" }),
   });
 
   const openNew = () => setEditing({ id: null, form: { ...BLANK } });
   const openEdit = (a: any) => setEditing({
     id: a.id,
-    form: { slug: a.slug, title: a.title, excerpt: a.excerpt ?? '', content: a.content ?? '', imageUrl: a.imageUrl ?? '', category: a.category ?? '入門', isPublished: !!a.isPublished },
+    form: { slug: a.slug, title: a.title, excerpt: a.excerpt ?? '', content: a.content ?? '', imageUrl: a.imageUrl ?? '', category: a.category ?? '入門', isPublished: !!a.isPublished, publishedAt: toDateInputValue(a.publishedAt) },
   });
 
   const handleSave = () => {
@@ -62,7 +73,7 @@ export default function AdminArticles() {
     if (!f.title.trim()) { toast.error("請填寫標題"); return; }
     if (!f.slug.trim()) { toast.error("請填寫 Slug"); return; }
     if (!f.content.trim()) { toast.error("請填寫內容"); return; }
-    const payload = { slug: f.slug.trim(), title: f.title.trim(), excerpt: f.excerpt.trim() || undefined, content: f.content.trim(), imageUrl: f.imageUrl.trim() || undefined, category: f.category || undefined, isPublished: f.isPublished ? 1 : 0 };
+    const payload = { slug: f.slug.trim(), title: f.title.trim(), excerpt: f.excerpt.trim() || undefined, content: f.content.trim(), imageUrl: f.imageUrl.trim() || undefined, category: f.category || undefined, isPublished: f.isPublished ? 1 : 0, publishedAt: f.publishedAt || null };
     if (editing.id == null) create.mutate(payload);
     else update.mutate({ id: editing.id, ...payload });
   };
@@ -75,6 +86,13 @@ export default function AdminArticles() {
   };
 
   const isPending = create.isPending || update.isPending;
+
+  if (access.isLoading) {
+    return <div className="min-h-screen bg-gray-50 flex items-center justify-center text-sm text-gray-500">正在確認管理權限…</div>;
+  }
+  if (access.data !== true) {
+    return <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 text-center text-sm text-gray-500">此頁面只供大BB錢幣店商戶及管理員使用。</div>;
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -167,12 +185,16 @@ export default function AdminArticles() {
                   <Label className="text-xs">摘要（顯示於列表頁）</Label>
                   <Textarea value={editing.form.excerpt} onChange={e => setF('excerpt', e.target.value)} rows={2} maxLength={500} placeholder="一句話介紹文章內容…" />
                 </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">發佈日期</Label>
+                  <Input type="date" value={editing.form.publishedAt} onChange={e => setF('publishedAt', e.target.value)} />
+                </div>
                 <div className="col-span-2 space-y-1.5">
                   <Label className="text-xs">封面圖片 URL <span className="text-muted-foreground font-normal">（建議使用自有或已獲授權的圖片）</span></Label>
                   <Input value={editing.form.imageUrl} onChange={e => setF('imageUrl', e.target.value)} placeholder="/guides/article-cover.svg 或 https://…" maxLength={500} />
                 </div>
                 <div className="col-span-2 space-y-1.5">
-                  <Label className="text-xs">內文 * <span className="text-muted-foreground font-normal">（支援 ## 標題、**粗體**、- 列表）</span></Label>
+                  <Label className="text-xs">內文 * <span className="text-muted-foreground font-normal">（空白行分段；支援 ## 標題、**粗體**、- 列表）</span></Label>
                   <Textarea value={editing.form.content} onChange={e => setF('content', e.target.value)} rows={14} maxLength={20000} placeholder="文章內容…" className="font-mono text-xs" />
                 </div>
                 <div className="col-span-2 flex items-center gap-2">

@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { COOKIE_NAME } from "@shared/const";
+import { canManageKnowledgeBase } from "../shared/knowledgeBaseAccess";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router, protectedProcedure, adminProcedure } from "./_core/trpc";
@@ -203,14 +204,28 @@ function extractVideoDurationSeconds(buf: Buffer, mime: string): number | null {
   }
 }
 
+async function assertCanManageKnowledgeBase(user: { id: number; role?: string | null }) {
+  const application = user.role === "admin" ? null : await getMerchantApplicationByUser(user.id);
+  if (!canManageKnowledgeBase(user, application)) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "只有大BB錢幣店商戶或管理員可管理知識庫文章" });
+  }
+}
+
 export const appRouter = router({
   articles: router({
     list: publicProcedure.query(async () => getPublishedArticles()),
     get: publicProcedure
       .input(z.object({ slug: z.string().min(1) }))
       .query(async ({ input }) => getArticleBySlug(input.slug)),
-    adminList: adminProcedure.query(async () => getAllArticles()),
-    create: adminProcedure
+    canManage: protectedProcedure.query(async ({ ctx }) => {
+      await assertCanManageKnowledgeBase(ctx.user);
+      return true;
+    }),
+    adminList: protectedProcedure.query(async ({ ctx }) => {
+      await assertCanManageKnowledgeBase(ctx.user);
+      return getAllArticles();
+    }),
+    create: protectedProcedure
       .input(z.object({
         slug: z.string().min(1).max(200),
         title: z.string().min(1).max(200),
@@ -219,12 +234,14 @@ export const appRouter = router({
         imageUrl: z.string().max(500).optional(),
         category: z.string().max(50).optional(),
         isPublished: z.number().int().min(0).max(1),
+        publishedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ input, ctx }) => {
+        await assertCanManageKnowledgeBase(ctx.user);
         const id = await createArticle(input);
         return { id };
       }),
-    update: adminProcedure
+    update: protectedProcedure
       .input(z.object({
         id: z.number().int().positive(),
         slug: z.string().min(1).max(200).optional(),
@@ -234,15 +251,18 @@ export const appRouter = router({
         imageUrl: z.string().max(500).nullable().optional(),
         category: z.string().max(50).nullable().optional(),
         isPublished: z.number().int().min(0).max(1).optional(),
+        publishedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
       }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ input, ctx }) => {
+        await assertCanManageKnowledgeBase(ctx.user);
         const { id, ...data } = input;
         await updateArticle(id, data);
         return { ok: true };
       }),
-    delete: adminProcedure
+    delete: protectedProcedure
       .input(z.object({ id: z.number().int().positive() }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ input, ctx }) => {
+        await assertCanManageKnowledgeBase(ctx.user);
         await deleteArticle(input.id);
         return { ok: true };
       }),
@@ -16407,6 +16427,26 @@ EXAMPLE OUTPUT (exact format):
           throw new TRPCError({ code: res.code, message: res.message });
         }
         return { item: res.item };
+      }),
+
+    updateItemDotPosition: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        dotX: z.number().finite().min(0).max(100),
+        dotY: z.number().finite().min(0).max(100),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { updateVirtualShopItemDotPosition } = await import('./virtualShop');
+        const res = await updateVirtualShopItemDotPosition({
+          itemId: input.itemId,
+          dotX: input.dotX,
+          dotY: input.dotY,
+          user: { id: ctx.user.id, role: ctx.user.role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return { itemId: res.itemId, dotX: res.dotX, dotY: res.dotY };
       }),
 
     deleteItem: protectedProcedure

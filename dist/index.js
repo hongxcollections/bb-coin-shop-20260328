@@ -9312,7 +9312,7 @@ async function getAllArticles() {
   await ensureArticlesReady();
   const pool = await getRawPool();
   const [rows] = await pool.execute(
-    "SELECT id, slug, title, excerpt, imageUrl, category, isPublished, publishedAt, createdAt, updatedAt FROM articles ORDER BY createdAt DESC"
+    "SELECT id, slug, title, excerpt, content, imageUrl, category, isPublished, publishedAt, createdAt, updatedAt FROM articles ORDER BY createdAt DESC"
   );
   return rows ?? [];
 }
@@ -9346,7 +9346,7 @@ async function createArticle(data) {
       data.imageUrl ?? null,
       data.category ?? null,
       data.isPublished,
-      data.isPublished ? /* @__PURE__ */ new Date() : null
+      data.publishedAt ?? (data.isPublished ? /* @__PURE__ */ new Date() : null)
     ]
   );
   return result.insertId;
@@ -9380,10 +9380,14 @@ async function updateArticle(id, data) {
     sets.push("category = ?");
     params.push(data.category);
   }
+  if (data.publishedAt !== void 0) {
+    sets.push("publishedAt = ?");
+    params.push(data.publishedAt);
+  }
   if (data.isPublished !== void 0) {
     sets.push("isPublished = ?");
     params.push(data.isPublished);
-    if (data.isPublished) {
+    if (data.isPublished && data.publishedAt === void 0) {
       sets.push("publishedAt = COALESCE(publishedAt, NOW())");
     }
   }
@@ -13524,6 +13528,7 @@ __export(virtualShop_exports, {
   adminSetMerchantVirtualShopEnabled: () => adminSetMerchantVirtualShopEnabled,
   adminUpdateVirtualShopItem: () => adminUpdateVirtualShopItem,
   assertCanManageVirtualShopItem: () => assertCanManageVirtualShopItem,
+  canManageVirtualShopItemOwner: () => canManageVirtualShopItemOwner,
   canMemberAccessShop: () => canMemberAccessShop,
   createPublicItemLink: () => createPublicItemLink,
   createVirtualShopCabinetDotItem: () => createVirtualShopCabinetDotItem,
@@ -13573,6 +13578,7 @@ __export(virtualShop_exports, {
   toVirtualShopCdnUrl: () => toVirtualShopCdnUrl,
   toggleVirtualShopFavorite: () => toggleVirtualShopFavorite,
   updateVirtualShopCases: () => updateVirtualShopCases,
+  updateVirtualShopItemDotPosition: () => updateVirtualShopItemDotPosition,
   updateVirtualShopItemPrivateNote: () => updateVirtualShopItemPrivateNote,
   updateVirtualShopPromoPostTask: () => updateVirtualShopPromoPostTask,
   uploadVirtualShopCover: () => uploadVirtualShopCover,
@@ -15140,9 +15146,7 @@ async function assertCanManageVirtualShopItem(itemId, user) {
     return { ok: false, code: "NOT_FOUND", message: "\u627E\u4E0D\u5230\u8A72\u865B\u64EC\u5546\u5E97\u8CA8\u54C1" };
   }
   const merchantUserId = Number(row.merchantUserId);
-  const isAdmin = user.role === "admin";
-  const isOwner = Number(user.id) === merchantUserId;
-  if (!isAdmin && !isOwner) {
+  if (!canManageVirtualShopItemOwner(merchantUserId, user)) {
     return { ok: false, code: "FORBIDDEN", message: "\u4F60\u6C92\u6709\u6B0A\u9650\u7BA1\u7406\u6B64\u5546\u5E97\u7684\u8CA8\u54C1\u76F8\u7247" };
   }
   return {
@@ -15152,6 +15156,27 @@ async function assertCanManageVirtualShopItem(itemId, user) {
     caseId: row.caseId != null ? Number(row.caseId) : null,
     merchantUserId
   };
+}
+function canManageVirtualShopItemOwner(merchantUserId, user) {
+  return user.role === "admin" || Number(user.id) === Number(merchantUserId);
+}
+async function updateVirtualShopItemDotPosition(params) {
+  const dotX = Number(params.dotX);
+  const dotY = Number(params.dotY);
+  if (!Number.isFinite(dotX) || dotX < 0 || dotX > 100 || !Number.isFinite(dotY) || dotY < 0 || dotY > 100) {
+    return { ok: false, code: "BAD_REQUEST", message: "\u5713\u9EDE\u5EA7\u6A19\u5FC5\u9808\u4ECB\u4E4E 0 \u81F3 100%" };
+  }
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  const nextX = Number(dotX.toFixed(3));
+  const nextY = Number(dotY.toFixed(3));
+  const pool = await getRawPool();
+  await pool.execute(
+    `UPDATE virtual_shop_items SET dotX = ?, dotY = ? WHERE id = ? AND shopId = ?`,
+    [nextX, nextY, auth.itemId, auth.shopId]
+  );
+  invalidateVirtualShopCache(auth.shopId);
+  return { ok: true, itemId: auth.itemId, dotX: nextX, dotY: nextY };
 }
 async function uploadVirtualShopItemPhoto(params) {
   const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
@@ -19578,8 +19603,19 @@ function registerWebhookRoutes(app) {
 
 // server/routers.ts
 init_const();
-init_cookies();
 import bcrypt2 from "bcryptjs";
+
+// shared/knowledgeBaseAccess.ts
+function isBigBBMerchantApplication(application) {
+  const normalizedName = String(application?.merchantName ?? "").replace(/[®™\s]/g, "").trim();
+  return application?.status === "approved" && normalizedName === "\u5927BB\u9322\u5E63\u5E97";
+}
+function canManageKnowledgeBase(user, application) {
+  return user.role === "admin" || isBigBBMerchantApplication(application);
+}
+
+// server/routers.ts
+init_cookies();
 
 // server/_core/systemRouter.ts
 import { z } from "zod";
@@ -20438,24 +20474,39 @@ function extractVideoDurationSeconds(buf, mime) {
     return null;
   }
 }
+async function assertCanManageKnowledgeBase(user) {
+  const application = user.role === "admin" ? null : await getMerchantApplicationByUser(user.id);
+  if (!canManageKnowledgeBase(user, application)) {
+    throw new TRPCError3({ code: "FORBIDDEN", message: "\u53EA\u6709\u5927BB\u9322\u5E63\u5E97\u5546\u6236\u6216\u7BA1\u7406\u54E1\u53EF\u7BA1\u7406\u77E5\u8B58\u5EAB\u6587\u7AE0" });
+  }
+}
 var appRouter = router({
   articles: router({
     list: publicProcedure.query(async () => getPublishedArticles()),
     get: publicProcedure.input(z2.object({ slug: z2.string().min(1) })).query(async ({ input }) => getArticleBySlug(input.slug)),
-    adminList: adminProcedure.query(async () => getAllArticles()),
-    create: adminProcedure.input(z2.object({
+    canManage: protectedProcedure.query(async ({ ctx }) => {
+      await assertCanManageKnowledgeBase(ctx.user);
+      return true;
+    }),
+    adminList: protectedProcedure.query(async ({ ctx }) => {
+      await assertCanManageKnowledgeBase(ctx.user);
+      return getAllArticles();
+    }),
+    create: protectedProcedure.input(z2.object({
       slug: z2.string().min(1).max(200),
       title: z2.string().min(1).max(200),
       excerpt: z2.string().max(500).optional(),
       content: z2.string().min(1).max(2e4),
       imageUrl: z2.string().max(500).optional(),
       category: z2.string().max(50).optional(),
-      isPublished: z2.number().int().min(0).max(1)
-    })).mutation(async ({ input }) => {
+      isPublished: z2.number().int().min(0).max(1),
+      publishedAt: z2.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()
+    })).mutation(async ({ input, ctx }) => {
+      await assertCanManageKnowledgeBase(ctx.user);
       const id = await createArticle(input);
       return { id };
     }),
-    update: adminProcedure.input(z2.object({
+    update: protectedProcedure.input(z2.object({
       id: z2.number().int().positive(),
       slug: z2.string().min(1).max(200).optional(),
       title: z2.string().min(1).max(200).optional(),
@@ -20463,13 +20514,16 @@ var appRouter = router({
       content: z2.string().min(1).max(2e4).optional(),
       imageUrl: z2.string().max(500).nullable().optional(),
       category: z2.string().max(50).nullable().optional(),
-      isPublished: z2.number().int().min(0).max(1).optional()
-    })).mutation(async ({ input }) => {
+      isPublished: z2.number().int().min(0).max(1).optional(),
+      publishedAt: z2.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional()
+    })).mutation(async ({ input, ctx }) => {
+      await assertCanManageKnowledgeBase(ctx.user);
       const { id, ...data } = input;
       await updateArticle(id, data);
       return { ok: true };
     }),
-    delete: adminProcedure.input(z2.object({ id: z2.number().int().positive() })).mutation(async ({ input }) => {
+    delete: protectedProcedure.input(z2.object({ id: z2.number().int().positive() })).mutation(async ({ input, ctx }) => {
+      await assertCanManageKnowledgeBase(ctx.user);
       await deleteArticle(input.id);
       return { ok: true };
     })
@@ -34214,6 +34268,23 @@ EXAMPLE OUTPUT (exact format):
         throw new TRPCError3({ code: res.code, message: res.message });
       }
       return { item: res.item };
+    }),
+    updateItemDotPosition: protectedProcedure.input(z2.object({
+      itemId: z2.number().int().positive(),
+      dotX: z2.number().finite().min(0).max(100),
+      dotY: z2.number().finite().min(0).max(100)
+    })).mutation(async ({ input, ctx }) => {
+      const { updateVirtualShopItemDotPosition: updateVirtualShopItemDotPosition2 } = await Promise.resolve().then(() => (init_virtualShop(), virtualShop_exports));
+      const res = await updateVirtualShopItemDotPosition2({
+        itemId: input.itemId,
+        dotX: input.dotX,
+        dotY: input.dotY,
+        user: { id: ctx.user.id, role: ctx.user.role }
+      });
+      if (!res.ok) {
+        throw new TRPCError3({ code: res.code, message: res.message });
+      }
+      return { itemId: res.itemId, dotX: res.dotX, dotY: res.dotY };
     }),
     deleteItem: protectedProcedure.input(z2.object({
       itemId: z2.number().int().positive()

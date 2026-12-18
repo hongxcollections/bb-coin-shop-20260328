@@ -2034,9 +2034,7 @@ export async function assertCanManageVirtualShopItem(
     return { ok: false, code: "NOT_FOUND", message: "找不到該虛擬商店貨品" };
   }
   const merchantUserId = Number(row.merchantUserId);
-  const isAdmin = user.role === "admin";
-  const isOwner = Number(user.id) === merchantUserId;
-  if (!isAdmin && !isOwner) {
+  if (!canManageVirtualShopItemOwner(merchantUserId, user)) {
     return { ok: false, code: "FORBIDDEN", message: "你沒有權限管理此商店的貨品相片" };
   }
   return {
@@ -2046,6 +2044,42 @@ export async function assertCanManageVirtualShopItem(
     caseId: row.caseId != null ? Number(row.caseId) : null,
     merchantUserId,
   };
+}
+
+export function canManageVirtualShopItemOwner(
+  merchantUserId: number,
+  user: { id: number; role?: string | null }
+): boolean {
+  return user.role === "admin" || Number(user.id) === Number(merchantUserId);
+}
+
+export async function updateVirtualShopItemDotPosition(params: {
+  itemId: number;
+  dotX: number;
+  dotY: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; itemId: number; dotX: number; dotY: number }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const dotX = Number(params.dotX);
+  const dotY = Number(params.dotY);
+  if (!Number.isFinite(dotX) || dotX < 0 || dotX > 100 || !Number.isFinite(dotY) || dotY < 0 || dotY > 100) {
+    return { ok: false, code: "BAD_REQUEST", message: "圓點座標必須介乎 0 至 100%" };
+  }
+
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+
+  const nextX = Number(dotX.toFixed(3));
+  const nextY = Number(dotY.toFixed(3));
+  const pool = await getRawPool();
+  await pool.execute(
+    `UPDATE virtual_shop_items SET dotX = ?, dotY = ? WHERE id = ? AND shopId = ?`,
+    [nextX, nextY, auth.itemId, auth.shopId]
+  );
+  invalidateVirtualShopCache(auth.shopId);
+  return { ok: true, itemId: auth.itemId, dotX: nextX, dotY: nextY };
 }
 
 /**

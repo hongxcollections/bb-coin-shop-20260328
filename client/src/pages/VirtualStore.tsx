@@ -7,6 +7,7 @@ import { useConfirm } from "@/components/ui/confirm-provider";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 import { buildWhatsAppUrl } from "@/lib/utils";
+import { clientCoordinateToDotPercent } from "@shared/virtualShopDotPosition";
 import {
   ChevronLeft,
   ChevronRight,
@@ -137,6 +138,19 @@ interface ShopItem {
   createdAt?: string | null;
   thumbnailUrl?: string | null;
   photos: ShopPhoto[];
+}
+
+interface DotPointerDrag {
+  pointerId: number;
+  itemId: number;
+  startClientX: number;
+  startClientY: number;
+  rect: DOMRect;
+  moved: boolean;
+  originalDotX: number;
+  originalDotY: number;
+  dotX: number;
+  dotY: number;
 }
 
 interface ShopCase {
@@ -5106,6 +5120,10 @@ export default function VirtualStore() {
   const recordedEventsRef = useRef<Set<string>>(new Set());
   const recordEventMut = trpc.virtualShop.recordEvent.useMutation();
   const toggleFavoriteMut = trpc.virtualShop.toggleFavorite.useMutation();
+  const updateDotPositionMut = trpc.virtualShop.updateItemDotPosition.useMutation();
+  const dotPointerDragRef = useRef<DotPointerDrag | null>(null);
+  const suppressDotClickRef = useRef<number | null>(null);
+  const [draggingDot, setDraggingDot] = useState<{ itemId: number; dotX: number; dotY: number } | null>(null);
   const [guestRemainingSec, setGuestRemainingSec] = useState<number | null>(null);
   const guestExpiryTriggeredRef = useRef(false);
 
@@ -5548,6 +5566,108 @@ export default function VirtualStore() {
       setDetailItem({ item, caseTitle, openSeq: detailOpenSeqRef.current });
       setZoomTarget(null);
     }, 80);
+  };
+
+  const setCachedDotPosition = (itemId: number, dotX: number, dotY: number) => {
+    trpcUtils.virtualShop.getShopData.setData(shopQueryInput, (old) => {
+      if (!old) return old;
+      return {
+        ...old,
+        cases: old.cases.map((c) => ({
+          ...c,
+          items: c.items.map((it) => it.id === itemId ? { ...it, dotX, dotY } : it),
+        })),
+        unassignedItems: old.unassignedItems.map((it) => it.id === itemId ? { ...it, dotX, dotY } : it),
+      };
+    });
+  };
+
+  const handleDotPointerDown = (item: ShopItem, e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!canManageShop || addDotMode || updateDotPositionMut.isPending) return;
+    e.stopPropagation();
+    const rect = e.currentTarget.parentElement?.getBoundingClientRect();
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    dotPointerDragRef.current = {
+      pointerId: e.pointerId,
+      itemId: item.id,
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      rect,
+      moved: false,
+      originalDotX: item.dotX,
+      originalDotY: item.dotY,
+      dotX: item.dotX,
+      dotY: item.dotY,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      dotPointerDragRef.current = null;
+    }
+  };
+
+  const handleDotPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dotPointerDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    drag.moved = true;
+    e.preventDefault();
+    drag.dotX = clientCoordinateToDotPercent(e.clientX, drag.rect.left, drag.rect.width);
+    drag.dotY = clientCoordinateToDotPercent(e.clientY, drag.rect.top, drag.rect.height);
+    setDraggingDot({
+      itemId: drag.itemId,
+      dotX: drag.dotX,
+      dotY: drag.dotY,
+    });
+  };
+
+  const handleDotPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dotPointerDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    e.stopPropagation();
+    const moved = drag.moved;
+    const nextX = clientCoordinateToDotPercent(e.clientX, drag.rect.left, drag.rect.width);
+    const nextY = clientCoordinateToDotPercent(e.clientY, drag.rect.top, drag.rect.height);
+    dotPointerDragRef.current = null;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Pointer capture may already have been released by the browser.
+    }
+    if (!moved) {
+      setDraggingDot(null);
+      return;
+    }
+
+    suppressDotClickRef.current = drag.itemId;
+    window.setTimeout(() => {
+      if (suppressDotClickRef.current === drag.itemId) suppressDotClickRef.current = null;
+    }, 500);
+    setDraggingDot({ itemId: drag.itemId, dotX: nextX, dotY: nextY });
+    setCachedDotPosition(drag.itemId, nextX, nextY);
+    void updateDotPositionMut.mutateAsync({ itemId: drag.itemId, dotX: nextX, dotY: nextY })
+      .then((saved) => {
+        setCachedDotPosition(saved.itemId, saved.dotX, saved.dotY);
+        void trpcUtils.virtualShop.getShopData.invalidate(shopQueryInput);
+      })
+      .catch((error: unknown) => {
+        setCachedDotPosition(drag.itemId, drag.originalDotX, drag.originalDotY);
+        toast.error(
+          error instanceof Error ? `圓點位置儲存失敗，已還原：${error.message}` : "圓點位置儲存失敗，已還原原位置",
+          { className: "bb-toast-err", duration: 4000 }
+        );
+      })
+      .finally(() => setDraggingDot(null));
+  };
+
+  const handleDotPointerCancel = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dotPointerDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    dotPointerDragRef.current = null;
+    setDraggingDot(null);
   };
 
   const handlePlayIntroVideo = () => {
@@ -6763,26 +6883,53 @@ export default function VirtualStore() {
                     {filteredAndSortedItems.map((it) => {
                       const isSold = it.status === "sold";
                       const isHighlighted = it.id === highlightedItemId;
+                      const isDragging = draggingDot?.itemId === it.id;
+                      const dotX = isDragging ? draggingDot.dotX : it.dotX;
+                      const dotY = isDragging ? draggingDot.dotY : it.dotY;
                       return (
                         <button
                           key={it.id}
                           type="button"
+                          onPointerDown={(e) => handleDotPointerDown(it, e)}
+                          onPointerMove={handleDotPointerMove}
+                          onPointerUp={handleDotPointerUp}
+                          onPointerCancel={handleDotPointerCancel}
+                          onTouchStart={(e) => {
+                            if (canManageShop && !addDotMode) e.stopPropagation();
+                          }}
+                          onTouchMove={(e) => {
+                            if (!canManageShop || addDotMode) return;
+                            e.stopPropagation();
+                            e.preventDefault();
+                          }}
+                          onTouchEnd={(e) => {
+                            if (canManageShop && !addDotMode) e.stopPropagation();
+                          }}
                           onClick={(e) => {
                             e.stopPropagation();
+                            if (suppressDotClickRef.current === it.id) {
+                              suppressDotClickRef.current = null;
+                              return;
+                            }
                             if (canManageShop && addDotMode) return;
                             openDetailWithZoom(it, currentCase.title);
                           }}
-                          style={{ left: `${it.dotX}%`, top: `${it.dotY}%` }}
-                          className={`absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-[10px] font-extrabold flex items-center justify-center shadow-md transition-transform border-[1.5px] ${
-                            canManageShop && addDotMode ? "pointer-events-none opacity-75" : "cursor-pointer"
+                          style={{
+                            left: `${dotX}%`,
+                            top: `${dotY}%`,
+                            touchAction: canManageShop && !addDotMode ? "none" : undefined,
+                          }}
+                          className={`absolute -translate-x-1/2 -translate-y-1/2 ${canManageShop && !addDotMode ? "w-7 h-7 sm:w-5 sm:h-5 cursor-grab active:cursor-grabbing" : "w-5 h-5 cursor-pointer"} rounded-full text-[10px] font-extrabold flex items-center justify-center shadow-md transition-transform border-[1.5px] ${
+                            canManageShop && addDotMode ? "pointer-events-none opacity-75" : ""
                           } ${
                             isSold
                               ? "bg-gray-400/90 text-white border-white/80"
                               : isHighlighted
                                 ? "bg-[#D81B60] text-white border-white scale-125 ring-2 ring-pink-300 z-20"
                                 : "bg-[#D81B60]/95 hover:bg-[#C2185B] text-white border-white z-10"
-                          }`}
+                          } ${isDragging ? "z-50 scale-110" : ""}`}
                           aria-label={`查看 #${it.itemNumber} ${it.name}`}
+                          aria-grabbed={isDragging}
                         >
                           {it.itemNumber}
                         </button>

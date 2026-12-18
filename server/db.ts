@@ -9668,7 +9668,7 @@ export async function getAllArticles(): Promise<any[]> {
   await ensureArticlesReady();
   const pool = await getRawPool();
   const [rows]: any = await pool.execute(
-    'SELECT id, slug, title, excerpt, imageUrl, category, isPublished, publishedAt, createdAt, updatedAt FROM articles ORDER BY createdAt DESC'
+    'SELECT id, slug, title, excerpt, content, imageUrl, category, isPublished, publishedAt, createdAt, updatedAt FROM articles ORDER BY createdAt DESC'
   );
   return rows ?? [];
 }
@@ -9694,21 +9694,21 @@ export async function getArticleBySlug(slug: string): Promise<any | null> {
 
 export async function createArticle(data: {
   slug: string; title: string; excerpt?: string; content: string;
-  imageUrl?: string; category?: string; isPublished: number;
+  imageUrl?: string; category?: string; isPublished: number; publishedAt?: string | null;
 }): Promise<number> {
   await ensureArticlesReady();
   const pool = await getRawPool();
   const [result]: any = await pool.execute(
     'INSERT INTO articles (slug, title, excerpt, content, imageUrl, category, isPublished, publishedAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     [data.slug, data.title, data.excerpt ?? null, data.content, data.imageUrl ?? null, data.category ?? null,
-     data.isPublished, data.isPublished ? new Date() : null]
+     data.isPublished, data.publishedAt ?? (data.isPublished ? new Date() : null)]
   );
   return result.insertId;
 }
 
 export async function updateArticle(id: number, data: {
   slug?: string; title?: string; excerpt?: string | null; content?: string;
-  imageUrl?: string | null; category?: string | null; isPublished?: number;
+  imageUrl?: string | null; category?: string | null; isPublished?: number; publishedAt?: string | null;
 }): Promise<void> {
   await ensureArticlesReady();
   const pool = await getRawPool();
@@ -9720,9 +9720,10 @@ export async function updateArticle(id: number, data: {
   if (data.content !== undefined) { sets.push('content = ?'); params.push(data.content); }
   if (data.imageUrl !== undefined) { sets.push('imageUrl = ?'); params.push(data.imageUrl); }
   if (data.category !== undefined) { sets.push('category = ?'); params.push(data.category); }
+  if (data.publishedAt !== undefined) { sets.push('publishedAt = ?'); params.push(data.publishedAt); }
   if (data.isPublished !== undefined) {
     sets.push('isPublished = ?'); params.push(data.isPublished);
-    if (data.isPublished) { sets.push('publishedAt = COALESCE(publishedAt, NOW())'); }
+    if (data.isPublished && data.publishedAt === undefined) { sets.push('publishedAt = COALESCE(publishedAt, NOW())'); }
   }
   if (sets.length === 0) return;
   params.push(id);

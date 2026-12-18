@@ -22,6 +22,7 @@ export default function AdminHeader() {
   const menuItems = [
     { href: "/auctions", label: "所有拍賣", bg: "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100" },
     { href: "/admin/drafts", label: "📘 草稿審核", bg: "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100" },
+    { href: "/admin/articles", label: "📚 知識庫文章", bg: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100" },
     { href: "/admin/archive", label: "📦 封存區", bg: "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100" },
     { href: "/admin/notifications", label: "🔔 通知設定", bg: "bg-gray-50 text-gray-600 border-gray-200 hover:bg-gray-100" },
     { href: "/admin/merchant-center", label: "✨ 商戶中心", bg: "bg-amber-100 text-amber-800 border-amber-300 hover:bg-amber-200 font-semibold" },

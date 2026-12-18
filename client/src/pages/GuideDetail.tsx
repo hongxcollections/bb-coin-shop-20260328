@@ -88,9 +88,32 @@ function renderContent(content: string) {
     }
     // Blank line
     if (line.trim() === '') { i++; continue; }
-    // Paragraph
-    elements.push(<p key={i} className="text-sm text-gray-700 leading-relaxed my-2">{renderInline(line)}</p>);
-    i++;
+    // Plain text continues within a paragraph until a blank line or markdown block.
+    const paragraphLines: string[] = [];
+    while (i < lines.length) {
+      const current = lines[i];
+      if (
+        current.trim() === '' ||
+        current.startsWith('## ') ||
+        current.startsWith('### ') ||
+        current.startsWith('|') ||
+        current.startsWith('- ') ||
+        current.startsWith('* ') ||
+        /^\d+\. /.test(current)
+      ) break;
+      paragraphLines.push(current);
+      i++;
+    }
+    elements.push(
+      <p key={i} className="text-sm text-gray-700 leading-relaxed my-2">
+        {paragraphLines.map((paragraphLine, lineIndex) => (
+          <span key={lineIndex}>
+            {lineIndex > 0 && <br />}
+            {renderInline(paragraphLine)}
+          </span>
+        ))}
+      </p>
+    );
   }
   return elements;
 }
@@ -166,7 +189,7 @@ export default function GuideDetail() {
           {(article as any).publishedAt && (
             <span className="text-xs text-muted-foreground flex items-center gap-1">
               <Calendar className="w-3 h-3" />
-              更新於 {new Date((article as any).updatedAt ?? (article as any).publishedAt).toLocaleDateString("zh-HK")}
+              發佈於 {new Date((article as any).publishedAt).toLocaleDateString("zh-HK")}
             </span>
           )}
           <span className="text-xs text-muted-foreground flex items-center gap-1">
