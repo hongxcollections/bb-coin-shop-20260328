@@ -107,6 +107,29 @@ interface ShopPhoto {
   sortOrder: number;
 }
 
+type ItemEditConflict = {
+  conflictFields: string[];
+  currentItem: Pick<
+    ShopItem,
+    | "id"
+    | "name"
+    | "infoText"
+    | "privateNote"
+    | "status"
+    | "priceType"
+    | "price"
+    | "salePrice"
+    | "priceDisplay"
+    | "isDualPrice"
+    | "editVersion"
+  > & {
+    lastEditAt: string | null;
+    lastEditSource: string | null;
+    fieldEditMetadata: Partial<Record<string, { at: string; source: string }>>;
+  };
+  photos: ShopPhoto[];
+};
+
 interface ShopItem {
   id: number;
   shopId: number;
@@ -737,7 +760,7 @@ function PhotoManagerSheet({
   // 標題編輯 state
   const [titleDraft, setTitleDraft] = useState<string>(item.name);
   const initialItemSnapshotRef = useRef<ShopItem>({ ...item, photos: initialPhotos });
-  const [remoteItemConflict, setRemoteItemConflict] = useState(false);
+  const [pendingItemConflict, setPendingItemConflict] = useState<ItemEditConflict | null>(null);
   const [isVerifyingSave, setIsVerifyingSave] = useState(false);
 
   // 貨品資訊（公開顯示）編輯 state（純文字，上限 4000 字）
@@ -824,7 +847,7 @@ function PhotoManagerSheet({
 
   useEffect(() => {
     const baseline = initialItemSnapshotRef.current;
-    if (item.editVersion === baseline.editVersion) return;
+    if (item.id !== baseline.id || item.editVersion <= baseline.editVersion) return;
 
     const hasDraftChanges =
       titleDraft.trim() !== baseline.name.trim() ||
@@ -833,10 +856,9 @@ function PhotoManagerSheet({
       priceTouched ||
       photosChanged ||
       noteTouched;
-    if (hasDraftChanges) {
-      setRemoteItemConflict(true);
-      return;
-    }
+    // Keep all local edits intact. The server compares each edited field against
+    // this baseline at save time and only asks for a choice on overlapping edits.
+    if (hasDraftChanges) return;
 
     const nextItem = item;
     const nextIsMerged = Boolean(nextItem.isDualPrice || nextItem.priceType === "dual");
@@ -851,7 +873,7 @@ function PhotoManagerSheet({
             : "fixed";
 
     initialItemSnapshotRef.current = { ...nextItem, photos: initialPhotos };
-    setRemoteItemConflict(false);
+    setPendingItemConflict(null);
     setTitleDraft(nextItem.name);
     setInfoDraft(nextItem.infoText ?? "");
     setInfoTouched(false);
@@ -1004,11 +1026,31 @@ function PhotoManagerSheet({
     setDrafts((prev) => prev.filter((_, i) => i !== index));
   };
 
+  const editSourceLabel = (source: string | null) => {
+    const labels: Record<string, string> = {
+      merchant_edit: "商戶編輯",
+      admin_edit: "管理員編輯",
+      photo_update: "相片更新",
+      private_note: "私人備註更新",
+      package_import: "資料匯入",
+      auto_info: "自動生成資訊",
+    };
+    return source ? labels[source] ?? "其他資料更新" : "舊資料未記錄來源";
+  };
+
+  const editTimeLabel = (value: string | null) => {
+    if (!value) return "時間未記錄";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? "時間未記錄"
+      : date.toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong" });
+  };
+
   const handleSave = async () => {
-    if (remoteItemConflict) {
-      toast.error("貨品資料已更新；草稿仍保留，請取消並重新開啟表單載入最新資料。", {
-        className: "bb-toast-err",
-        duration: 4000,
+    if (pendingItemConflict) {
+      toast.info("請先選擇如何處理已變更的欄位；草稿仍保留。", {
+        className: "bb-toast-info",
+        duration: 3500,
       });
       return;
     }
@@ -1152,6 +1194,26 @@ function PhotoManagerSheet({
       const res = await updateItemMutation.mutateAsync({
         itemId: item.id,
         expectedVersion: Number(baseline.editVersion ?? 0),
+        baseValues: {
+          name: baseline.name,
+          infoText: baseline.infoText ?? null,
+          privateNote: privateNoteQuery.data?.privateNote ?? baseline.privateNote ?? null,
+          status: baseline.status,
+          price: {
+            priceType: baseline.priceType,
+            price: baseline.price,
+            salePrice: baseline.salePrice,
+            priceDisplay: baseline.priceDisplay,
+            isDualPrice: baseline.isDualPrice,
+          },
+          photos: (baseline.photos ?? []).map((photo, index) => ({
+            id: photo.id,
+            photoUrl: photo.photoUrl,
+            photoType: photo.photoType,
+            caption: photo.caption,
+            sortOrder: photo.sortOrder ?? index + 1,
+          })),
+        },
         ...(titleChanged ? { name: trimmedTitle } : {}),
         ...(infoChanged ? { infoText: trimmedInfo.length > 0 ? trimmedInfo : null } : {}),
         ...(noteChanged ? { privateNote: noteValue } : {}),
@@ -1168,6 +1230,39 @@ function PhotoManagerSheet({
             }
           : {}),
       });
+      if (!res.ok) {
+        const conflict = res;
+        setPendingItemConflict({
+          conflictFields: conflict.conflictFields,
+          currentItem: conflict.currentItem,
+          photos: conflict.photos,
+        });
+        const fieldLabels: Record<string, string> = {
+          name: "名稱",
+          infoText: "貨品資訊",
+          privateNote: "私人備註",
+          status: "狀態",
+          price: "價錢",
+          photos: "相片",
+          unknown: "貨品資料",
+        };
+        const affectedFields = conflict.conflictFields
+          .map((field) => {
+            const fieldMetadata =
+              conflict.currentItem.fieldEditMetadata[
+                field as keyof typeof conflict.currentItem.fieldEditMetadata
+              ];
+            return fieldMetadata
+              ? `${fieldLabels[field] ?? field}（${editTimeLabel(fieldMetadata.at)}，${editSourceLabel(fieldMetadata.source)}）`
+              : `${fieldLabels[field] ?? field}（來源／時間未記錄）`;
+          })
+          .join("、");
+        toast.warning(
+          `${affectedFields || "貨品資料"}有較新版本。今次草稿未儲存，內容已保留；請選擇覆蓋或合併。`,
+          { className: "bb-toast-info", duration: 6000 }
+        );
+        return;
+      }
       const updatedItemPatch = res.item;
       const savedPhotos: ShopPhoto[] = res.photos ?? baseline.photos ?? [];
       const committedSnapshot: ShopItem = {
@@ -1315,9 +1410,30 @@ function PhotoManagerSheet({
           setNoteDraft(canonicalItem.privateNote ?? "");
           setNoteTouched(false);
         }
-        setRemoteItemConflict(false);
+        setPendingItemConflict(null);
       } else if (remoteVersionAdvanced) {
-        setRemoteItemConflict(true);
+        if (freshItem) {
+          setPendingItemConflict({
+            conflictFields: ["unknown"],
+            currentItem: {
+              id: freshItem.id,
+              name: freshItem.name,
+              infoText: freshItem.infoText,
+              privateNote: freshItem.privateNote ?? null,
+              status: freshItem.status,
+              priceType: freshItem.priceType,
+              price: freshItem.price,
+              salePrice: freshItem.salePrice,
+              priceDisplay: freshItem.priceDisplay,
+              isDualPrice: freshItem.isDualPrice,
+              editVersion: freshItem.editVersion,
+              lastEditAt: null,
+              lastEditSource: null,
+              fieldEditMetadata: {},
+            },
+            photos: freshPhotos ?? savedPhotos,
+          });
+        }
       }
 
       if (verificationIssues.length === 0) {
@@ -1340,10 +1456,9 @@ function PhotoManagerSheet({
       const isConflict =
         err?.data?.code === "CONFLICT" ||
         String(err?.message ?? "").includes("已被其他操作更新");
-      if (isConflict) setRemoteItemConflict(true);
       toast.error(
         isConflict
-          ? "貨品資料已被更新，請取消並重新開啟表單，再載入最新資料後修改。"
+          ? "伺服器拒絕了過期草稿；今次未儲存，草稿仍保留。請重試，或先載入最新資料再合併。"
           : err?.message || "儲存失敗，請稍後再試",
         {
         className: "bb-toast-err",
@@ -1352,6 +1467,96 @@ function PhotoManagerSheet({
       );
     } finally {
       setIsVerifyingSave(false);
+    }
+  };
+
+  const resolvePendingItemConflict = (resolution: "overwrite" | "merge") => {
+    if (!pendingItemConflict) return;
+    const conflict = pendingItemConflict;
+    const previous = initialItemSnapshotRef.current;
+    const latest: ShopItem = {
+      ...previous,
+      ...conflict.currentItem,
+      photos: conflict.photos,
+      privateNote: conflict.currentItem.privateNote ?? null,
+    };
+    const conflictFields = new Set(conflict.conflictFields);
+    const mergeUnknown = resolution === "merge" && conflictFields.has("unknown");
+    const useRemote = (field: string, locallyDirty: boolean) =>
+      !locallyDirty || (resolution === "merge" && (conflictFields.has(field) || mergeUnknown));
+
+    const nameDirty = titleDraft.trim() !== previous.name.trim();
+    const infoDirty = infoDraft.trim() !== (previous.infoText ?? "").trim();
+    const statusDirty = statusDraft !== previous.status;
+    const priceDirty = priceTouched;
+    const photoDirty = photosChanged;
+    const noteDirty =
+      noteTouched &&
+      (privateNoteQuery.data?.privateNote ?? previous.privateNote ?? null) !==
+        (noteDraft.trim().length > 0 ? noteDraft : null);
+
+    initialItemSnapshotRef.current = latest;
+    if (useRemote("name", nameDirty)) setTitleDraft(latest.name);
+    if (useRemote("infoText", infoDirty)) {
+      setInfoDraft(latest.infoText ?? "");
+      setInfoTouched(false);
+    }
+    if (useRemote("status", statusDirty)) setStatusDraft(latest.status);
+    if (useRemote("price", priceDirty)) {
+      const nextIsMerged = Boolean(latest.isDualPrice || latest.priceType === "dual");
+      const nextParsed = parseMergedPriceDisplay(latest.priceDisplay);
+      const nextMode: "fixed" | "sale" | "inquire" | "dual" = nextIsMerged
+        ? "dual"
+        : latest.priceType === "sale"
+          ? "sale"
+          : latest.priceType === "inquire" || (latest.price == null && latest.salePrice == null)
+            ? "inquire"
+            : "fixed";
+      setPriceMode(nextMode);
+      setPriceStr(latest.price != null && latest.price > 0 ? String(latest.price) : "");
+      setSalePriceStr(latest.salePrice != null && latest.salePrice > 0 ? String(latest.salePrice) : "");
+      setSubItemRows(
+        nextParsed.parsed
+          ? nextParsed.rows
+          : [
+              { localKey: `sub-conflict-${latest.id}-0`, name: "", priceText: "" },
+              { localKey: `sub-conflict-${latest.id}-1`, name: "", priceText: "" },
+            ]
+      );
+      setUseRawDualText(nextIsMerged && !nextParsed.parsed);
+      setRawDualText(nextParsed.raw);
+      setPriceTouched(false);
+    }
+    if (useRemote("photos", photoDirty)) {
+      setDrafts(
+        conflict.photos.map((photo, index) => ({
+          localKey: `existing-${photo.id}-${index}`,
+          id: photo.id,
+          photoUrl: photo.photoUrl,
+          photoType: photo.photoType,
+          caption: photo.caption,
+        }))
+      );
+    }
+    if (useRemote("privateNote", noteDirty)) {
+      setNoteDraft(latest.privateNote ?? "");
+      setNoteTouched(false);
+      trpcUtils.virtualShop.getItemPrivateNote.setData(
+        { itemId: item.id },
+        { itemId: item.id, privateNote: latest.privateNote ?? null }
+      );
+    }
+    setPendingItemConflict(null);
+    if (resolution === "overwrite") {
+      toast.info("已載入最新版本作為比較基準；你的草稿仍保留。按「儲存設定」即可覆蓋同欄位最新值。", {
+        className: "bb-toast-info",
+        duration: 4500,
+      });
+    } else {
+      toast.info("已採用伺服器最新的衝突欄位；其他草稿仍保留。按「儲存設定」保存其餘修改。", {
+        className: "bb-toast-info",
+        duration: 4500,
+      });
     }
   };
 
@@ -1495,12 +1700,49 @@ function PhotoManagerSheet({
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
-          {remoteItemConflict && (
+          {pendingItemConflict && (
             <div
               role="alert"
-              className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-xs text-amber-950 space-y-2"
             >
-              貨品資料已在其他操作中更新。草稿已保留；請取消並重新開啟表單，再載入最新資料後修改。
+              <p className="font-semibold">
+                {pendingItemConflict.conflictFields
+                  .map((field) => {
+                    const labels: Record<string, string> = {
+                      name: "名稱",
+                      infoText: "貨品資訊",
+                      privateNote: "私人備註",
+                      status: "狀態",
+                      price: "價錢",
+                      photos: "相片",
+                      unknown: "貨品資料",
+                    };
+                    const fieldMetadata = pendingItemConflict.currentItem.fieldEditMetadata[field];
+                    const label = labels[field] ?? field;
+                    return fieldMetadata
+                      ? `${label}（${editTimeLabel(fieldMetadata.at)}，${editSourceLabel(fieldMetadata.source)}）`
+                      : `${label}（欄位來源／時間未記錄）`;
+                  })
+                  .join("、") || "貨品資料"}
+                有較新版本。今次草稿未儲存，草稿仍保留。
+              </p>
+              <p>選擇「合併」會保留最新衝突欄位；選擇「用我的草稿覆蓋」會以你的草稿取代衝突欄位。</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => resolvePendingItemConflict("merge")}
+                  className="rounded-lg border border-amber-500 bg-white px-3 py-1.5 font-bold text-amber-900"
+                >
+                  合併並保留最新值
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resolvePendingItemConflict("overwrite")}
+                  className="rounded-lg bg-amber-700 px-3 py-1.5 font-bold text-white"
+                >
+                  用我的草稿覆蓋
+                </button>
+              </div>
             </div>
           )}
           {/* 0. 貨品標題（2 行 textarea，上限 200 字並顯示字數計數） */}
@@ -2130,7 +2372,7 @@ function PhotoManagerSheet({
           </button>
           <button
             type="button"
-            disabled={isBusy || remoteItemConflict}
+            disabled={isBusy || Boolean(pendingItemConflict)}
             onClick={handleSave}
             className="py-2.5 rounded-xl bg-[#D81B60] hover:bg-[#C2185B] text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 cursor-pointer"
           >

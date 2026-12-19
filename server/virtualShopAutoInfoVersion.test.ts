@@ -19,6 +19,8 @@ describe("auto-generated virtual shop info version handling", () => {
 
     expect(wasWritten).toBe(true);
     expect(executedSql).toContain("SET infoText = ?");
+    expect(executedSql).toContain("lastEditSource = 'auto_info'");
+    expect(executedSql).toContain("'$.infoText'");
     expect(executedSql).toContain("(infoText IS NULL OR TRIM(infoText) = '')");
     expect(executedSql).not.toMatch(/editVersion\s*=/i);
     expect(executedValues).toEqual(["背景資料", 123]);

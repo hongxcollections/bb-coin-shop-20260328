@@ -16263,6 +16263,26 @@ EXAMPLE OUTPUT (exact format):
       .input(z.object({
         itemId: z.number().int().positive(),
         expectedVersion: z.number().int().nonnegative().optional(),
+        baseValues: z.object({
+          name: z.string().nullable().optional(),
+          infoText: z.string().nullable().optional(),
+          privateNote: z.string().nullable().optional(),
+          status: z.enum(['available', 'reserved', 'sold']).nullable().optional(),
+          price: z.object({
+            priceType: z.enum(['fixed', 'sale', 'inquire', 'dual']).nullable().optional(),
+            price: z.number().nullable().optional(),
+            salePrice: z.number().nullable().optional(),
+            priceDisplay: z.string().nullable().optional(),
+            isDualPrice: z.union([z.boolean(), z.number()]).nullable().optional(),
+          }).optional(),
+          photos: z.array(z.object({
+            id: z.number().int().positive().nullable().optional(),
+            photoUrl: z.string().min(1).max(500),
+            photoType: z.enum(['merged', 'closeup']).nullable().optional(),
+            caption: z.string().max(200).nullable().optional(),
+            sortOrder: z.number().int().optional(),
+          })).optional(),
+        }).optional(),
         name: z.string().max(200).optional(),
         infoText: z.string().max(4000).nullable().optional(),
         privateNote: z.string().max(4000).nullable().optional(),
@@ -16287,6 +16307,7 @@ EXAMPLE OUTPUT (exact format):
         const res = await merchantUpdateVirtualShopItem({
           itemId: input.itemId,
           expectedVersion: input.expectedVersion,
+          baseValues: input.baseValues,
           name: input.name,
           infoText: input.infoText,
           privateNote: input.privateNote,
@@ -16299,10 +16320,13 @@ EXAMPLE OUTPUT (exact format):
           photos: input.photos,
           user: { id: ctx.user.id, role: ctx.user.role },
         });
+        if (!res.ok && res.code === "CONFLICT") {
+          return res;
+        }
         if (!res.ok) {
           throw new TRPCError({ code: res.code, message: res.message });
         }
-        return { item: res.item, photos: res.photos };
+        return { ok: true as const, item: res.item, photos: res.photos };
       }),
 
     getItemPrivateNote: protectedProcedure
