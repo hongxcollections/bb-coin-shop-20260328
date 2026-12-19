@@ -7012,7 +7012,7 @@ export default function VirtualStore() {
                           }}
                           className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full ${
                             canManageShop && !addDotMode ? "w-7 h-7 sm:w-5 sm:h-5 cursor-grab active:cursor-grabbing" : "w-5 h-5 cursor-pointer"
-                          } ${canManageShop && addDotMode ? "pointer-events-none opacity-75" : ""}`}
+                          } ${canManageShop && addDotMode ? "pointer-events-none opacity-75" : ""} ${isDragging ? "z-50" : ""}`}
                           aria-label={`查看 #${it.itemNumber} ${it.name}`}
                           aria-grabbed={isDragging}
                         >
