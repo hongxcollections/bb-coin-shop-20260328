@@ -1,8 +1,8 @@
 import React, { type ReactNode } from "react";
 
 const URL_OR_MARKDOWN_RE =
-  /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>"']+|(?<![\w/])\/(?!\/)[^\s<>"']+)/gi;
-const TRAILING_PUNCTUATION_RE = /[.,!?;:，。！？；：、）》】」』]+$/;
+  /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|(https?:\/\/[^\s<>"'()（）\[\]，。！？；：、]+|(?<![\w/])\/(?!\/)[^\s<>"'()（）\[\]，。！？；：、]+)/gi;
+const TRAILING_PUNCTUATION_RE = /[.,!?;:，。！？；：、）》】」』）\)]+$/;
 
 export function resolveGuideHref(rawHref: string): { href: string; external: boolean } | null {
   const href = rawHref.trim();

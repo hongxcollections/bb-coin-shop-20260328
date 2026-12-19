@@ -25,6 +25,16 @@ describe("guide content links", () => {
     expect(link.props.target).toBeUndefined();
   });
 
+  it("stops bare URLs at adjacent Chinese parentheses and punctuation", () => {
+    const nodes = renderGuideInline(
+      "展櫃（https://hongxcollections.com/virtual-store/5907）慢慢睇；知識庫（https://hongxcollections.com/guides）。"
+    );
+    expect(getLinks(nodes).map((link) => link.props.href)).toEqual([
+      "https://hongxcollections.com/virtual-store/5907",
+      "https://hongxcollections.com/guides",
+    ]);
+  });
+
   it("rejects unsafe schemes and protocol-relative URLs", () => {
     expect(resolveGuideHref("javascript:alert(1)")).toBeNull();
     expect(resolveGuideHref("data:text/html,hello")).toBeNull();
