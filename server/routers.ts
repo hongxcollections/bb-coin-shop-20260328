@@ -16061,13 +16061,14 @@ EXAMPLE OUTPUT (exact format):
         boxW: z.number().min(0).max(100).nullable().optional(),
         boxH: z.number().min(0).max(100).nullable().optional(),
         infoText: z.string().max(4000).nullable().optional(),
+        expectedVersion: z.number().int().nonnegative().optional(),
       }))
       .mutation(async ({ input }) => {
         const { itemId, ...patch } = input;
         const { adminUpdateVirtualShopItem } = await import('./virtualShop');
         const res = await adminUpdateVirtualShopItem(itemId, patch);
         if (!res.ok) {
-          throw new TRPCError({ code: 'BAD_REQUEST', message: res.error });
+          throw new TRPCError({ code: res.code, message: res.error });
         }
         return res;
       }),
@@ -16095,6 +16096,7 @@ EXAMPLE OUTPUT (exact format):
     saveItemPhotos: protectedProcedure
       .input(z.object({
         itemId: z.number().int().positive(),
+        expectedVersion: z.number().int().nonnegative().optional(),
         photos: z.array(z.object({
           id: z.number().int().positive().nullable().optional(),
           photoUrl: z.string().min(1).max(500),
@@ -16106,13 +16108,14 @@ EXAMPLE OUTPUT (exact format):
         const { saveVirtualShopItemPhotos } = await import('./virtualShop');
         const res = await saveVirtualShopItemPhotos({
           itemId: input.itemId,
+          expectedVersion: input.expectedVersion,
           photos: input.photos,
           user: { id: ctx.user.id, role: ctx.user.role },
         });
         if (!res.ok) {
           throw new TRPCError({ code: res.code, message: res.message });
         }
-        return { photos: res.photos, caseId: res.caseId };
+        return { photos: res.photos, caseId: res.caseId, editVersion: res.editVersion };
       }),
 
     deleteItemVideo: protectedProcedure
@@ -16254,8 +16257,10 @@ EXAMPLE OUTPUT (exact format):
     merchantUpdateItem: protectedProcedure
       .input(z.object({
         itemId: z.number().int().positive(),
+        expectedVersion: z.number().int().nonnegative().optional(),
         name: z.string().max(200).optional(),
         infoText: z.string().max(4000).nullable().optional(),
+        privateNote: z.string().max(4000).nullable().optional(),
         status: z.enum(['available', 'reserved', 'sold']).optional(),
         priceType: z.enum(['fixed', 'sale', 'inquire', 'dual']).optional(),
         price: z.number().nonnegative().nullable().optional(),
@@ -16265,25 +16270,34 @@ EXAMPLE OUTPUT (exact format):
           name: z.string().max(120),
           priceText: z.string().max(80),
         })).max(30).optional(),
+        photos: z.array(z.object({
+          id: z.number().int().positive().nullable().optional(),
+          photoUrl: z.string().min(1).max(500),
+          photoType: z.enum(['merged', 'closeup']).optional(),
+          caption: z.string().max(200).nullable().optional(),
+        })).max(30).optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const { merchantUpdateVirtualShopItem } = await import('./virtualShop');
         const res = await merchantUpdateVirtualShopItem({
           itemId: input.itemId,
+          expectedVersion: input.expectedVersion,
           name: input.name,
           infoText: input.infoText,
+          privateNote: input.privateNote,
           status: input.status,
           priceType: input.priceType,
           price: input.price,
           salePrice: input.salePrice,
           priceDisplay: input.priceDisplay,
           subItems: input.subItems,
+          photos: input.photos,
           user: { id: ctx.user.id, role: ctx.user.role },
         });
         if (!res.ok) {
           throw new TRPCError({ code: res.code, message: res.message });
         }
-        return { item: res.item };
+        return { item: res.item, photos: res.photos };
       }),
 
     getItemPrivateNote: protectedProcedure
@@ -16306,18 +16320,20 @@ EXAMPLE OUTPUT (exact format):
       .input(z.object({
         itemId: z.number().int().positive(),
         privateNote: z.string().max(4000).nullable(),
+        expectedVersion: z.number().int().nonnegative().optional(),
       }))
       .mutation(async ({ input, ctx }) => {
         const { updateVirtualShopItemPrivateNote } = await import('./virtualShop');
         const res = await updateVirtualShopItemPrivateNote({
           itemId: input.itemId,
           privateNote: input.privateNote,
+          expectedVersion: input.expectedVersion,
           user: { id: ctx.user.id, role: ctx.user.role },
         });
         if (!res.ok) {
           throw new TRPCError({ code: res.code, message: res.message });
         }
-        return { itemId: res.itemId, privateNote: res.privateNote };
+        return { itemId: res.itemId, privateNote: res.privateNote, editVersion: res.editVersion };
       }),
 
     createPromoPostTask: protectedProcedure

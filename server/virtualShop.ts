@@ -81,6 +81,7 @@ export interface VirtualShopItemRecord {
   boxW: number | null;
   boxH: number | null;
   infoText: string | null;
+  editVersion: number;
   sortOrder: number;
   viewCount: number;
   videoUrl: string | null;
@@ -221,6 +222,7 @@ export async function ensureVirtualShopTables(): Promise<void> {
       boxH DECIMAL(6,3) NULL,
       infoText TEXT NULL,
       privateNote TEXT NULL,
+      editVersion BIGINT NOT NULL DEFAULT 0,
       sortOrder INT NOT NULL DEFAULT 0,
       viewCount INT NOT NULL DEFAULT 0,
       videoUrl VARCHAR(500) NULL,
@@ -247,6 +249,9 @@ export async function ensureVirtualShopTables(): Promise<void> {
   } catch { /* ignore if column already exists */ }
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN privateNote TEXT NULL AFTER infoText`);
+  } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN editVersion BIGINT NOT NULL DEFAULT 0 AFTER privateNote`);
   } catch { /* ignore if column already exists */ }
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN viewCount INT NOT NULL DEFAULT 0 AFTER sortOrder`);
@@ -924,7 +929,7 @@ export async function getVirtualShopFullData(params: {
     pool.execute(
       `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
               priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-              status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, sortOrder, viewCount,
+              status, dotX, dotY, boxX, boxY, boxW, boxH, infoText, editVersion, sortOrder, viewCount,
               videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes, createdAt
        FROM virtual_shop_items
        WHERE shopId = ?
@@ -1035,6 +1040,7 @@ export async function getVirtualShopFullData(params: {
       boxW: r.boxW != null ? Number(r.boxW) : null,
       boxH: r.boxH != null ? Number(r.boxH) : null,
       infoText: r.infoText ? String(r.infoText) : null,
+      editVersion: Number(r.editVersion ?? 0),
       sortOrder: Number(r.sortOrder ?? 0),
       viewCount: Number(r.viewCount ?? 0),
       videoUrl: r.videoUrl ? String(r.videoUrl) : null,
@@ -1386,11 +1392,15 @@ export async function adminUpdateVirtualShopItem(
     boxW?: number | null;
     boxH?: number | null;
     infoText?: string | null;
+    expectedVersion?: number;
   }
-): Promise<{ ok: true; itemId: number } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; itemId: number; editVersion: number }
+  | { ok: false; code: "NOT_FOUND" | "CONFLICT" | "BAD_REQUEST"; error: string }
+> {
   await ensureVirtualShopTables();
   const pool = await getRawPool();
-
+  const connection = await pool.getConnection();
   const sets: string[] = [];
   const vals: any[] = [];
   const push = (col: string, val: any) => {
@@ -1416,20 +1426,86 @@ export async function adminUpdateVirtualShopItem(
   if (patch.infoText !== undefined) push("infoText", patch.infoText);
 
   if (sets.length === 0) {
-    return { ok: false, error: "未提供任何更新欄位" };
+    connection.release();
+    return { ok: false, code: "BAD_REQUEST", error: "未提供任何更新欄位" };
   }
 
-  vals.push(itemId);
-  const [res]: any = await pool.execute(
-    `UPDATE virtual_shop_items SET ${sets.join(", ")} WHERE id = ?`,
-    vals
-  );
-  const affected = Number(res?.affectedRows ?? res?.[0]?.affectedRows ?? 0);
-  if (affected === 0) {
-    return { ok: false, error: `找不到貨品 #${itemId}` };
+  let nextVersion = 0;
+  try {
+    await connection.beginTransaction();
+    const [rowsRaw]: any = await connection.execute(
+      `SELECT shopId, name, price, salePrice, priceDisplay, editVersion
+       FROM virtual_shop_items
+       WHERE id = ?
+       FOR UPDATE`,
+      [itemId]
+    );
+    const current = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+    if (!current) {
+      await connection.rollback();
+      return { ok: false, code: "NOT_FOUND", error: `找不到貨品 #${itemId}` };
+    }
+    const currentVersion = Number(current.editVersion ?? 0);
+    if (patch.expectedVersion !== undefined && patch.expectedVersion !== currentVersion) {
+      await connection.rollback();
+      return {
+        ok: false,
+        code: "CONFLICT",
+        error: "貨品資料已被其他操作更新，請重新載入再編輯。",
+      };
+    }
+
+    const nextName = patch.name !== undefined ? patch.name.trim() : String(current.name ?? "");
+    const nextPrice = patch.price !== undefined ? patch.price : (current.price != null ? Number(current.price) : null);
+    const nextSalePrice =
+      patch.salePrice !== undefined ? patch.salePrice : (current.salePrice != null ? Number(current.salePrice) : null);
+    const nextPriceDisplay =
+      patch.priceDisplay !== undefined ? patch.priceDisplay : (current.priceDisplay ? String(current.priceDisplay) : null);
+    sets.push("editVersion = editVersion + 1");
+    vals.push(itemId, currentVersion);
+    const [resRaw]: any = await connection.execute(
+      `UPDATE virtual_shop_items
+       SET ${sets.join(", ")}
+       WHERE id = ? AND editVersion = ?`,
+      vals
+    );
+    const res = Array.isArray(resRaw[0]) ? resRaw[0] : resRaw;
+    if (Number(res?.affectedRows ?? 0) !== 1) {
+      await connection.rollback();
+      return {
+        ok: false,
+        code: "CONFLICT",
+        error: "貨品資料已被其他操作更新，請重新載入再編輯。",
+      };
+    }
+
+    const originalPrice =
+      nextPrice != null && nextPrice > 0
+        ? nextPrice
+        : nextSalePrice != null && nextSalePrice > 0
+          ? nextSalePrice
+          : null;
+    await connection.execute(
+      `UPDATE virtual_shop_promo_queue
+       SET itemName = ?, originalPrice = ?, originalPriceDisplay = ?
+       WHERE itemId = ? AND status = 'pending'`,
+      [nextName, originalPrice, nextPriceDisplay, itemId]
+    );
+    await connection.commit();
+    nextVersion = currentVersion + 1;
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch {
+      // Preserve the original error.
+    }
+    throw error;
+  } finally {
+    connection.release();
   }
+
   invalidateVirtualShopCache();
-  return { ok: true, itemId };
+  return { ok: true, itemId, editVersion: nextVersion };
 }
 
 // ─── Zip / Directory Package Importer (S3 + MySQL Idempotent Upsert) ──────────
@@ -1947,6 +2023,7 @@ export async function importVirtualShopPackage(params: {
            boxW = VALUES(boxW),
            boxH = VALUES(boxH),
            infoText = VALUES(infoText),
+           editVersion = editVersion + 1,
            sortOrder = VALUES(sortOrder)`,
         [
           shopId,
@@ -2194,98 +2271,178 @@ export async function uploadVirtualShopItemPhoto(params: {
  * 儲存貨品相片清單（支援新增已上載相片、刪除、排序、設為第一張）。
  * 儲存後即時清除伺服器端快取並回傳最新相片列。
  */
-export async function saveVirtualShopItemPhotos(params: {
-  itemId: number;
-  photos: Array<{
-    id?: number | null;
-    photoUrl: string;
-    photoType?: VirtualShopPhotoType;
-    caption?: string | null;
-  }>;
-  user: { id: number; role?: string | null };
-}): Promise<
-  | { ok: true; photos: VirtualShopPhotoRecord[]; caseId: number | null }
-  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
-> {
-  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
-  if (!auth.ok) return auth;
+type VirtualShopPhotoInput = {
+  id?: number | null;
+  photoUrl: string;
+  photoType?: VirtualShopPhotoType;
+  caption?: string | null;
+};
 
-  for (const p of params.photos) {
-    const u = (p.photoUrl || "").trim();
-    const isValid =
-      u.startsWith("/vs-media/virtual-shop/") ||
-      /^https:\/\/[^/]+\/.+/i.test(u);
-    if (!isValid) {
-      return { ok: false, code: "BAD_REQUEST", message: "包含無效的相片網址" };
+function validateVirtualShopPhotoInputs(
+  photos: VirtualShopPhotoInput[]
+): string | null {
+  for (const photo of photos) {
+    const url = (photo.photoUrl || "").trim();
+    if (!url.startsWith("/vs-media/virtual-shop/") && !/^https:\/\/[^/]+\/.+/i.test(url)) {
+      return "包含無效的相片網址";
     }
   }
+  return null;
+}
 
-  const pool = await getRawPool();
-  const [existingRowsRaw]: any = await pool.execute(
-    `SELECT id FROM virtual_shop_item_photos WHERE itemId = ?`,
-    [auth.itemId]
+async function persistVirtualShopItemPhotos(
+  connection: any,
+  itemId: number,
+  photos: VirtualShopPhotoInput[]
+): Promise<void> {
+  const [existingRowsRaw]: any = await connection.execute(
+    `SELECT id FROM virtual_shop_item_photos WHERE itemId = ? FOR UPDATE`,
+    [itemId]
   );
   const existingRows = (Array.isArray(existingRowsRaw[0]) ? existingRowsRaw[0] : existingRowsRaw) || [];
-  const existingIdSet = new Set<number>(existingRows.map((r: any) => Number(r.id)));
+  const existingIdSet = new Set<number>(existingRows.map((row: any) => Number(row.id)));
+  const keepIds = photos
+    .filter((photo) => photo.id != null && existingIdSet.has(Number(photo.id)))
+    .map((photo) => Number(photo.id));
 
-  const keepIds: number[] = [];
-  for (const p of params.photos) {
-    if (p.id != null && existingIdSet.has(Number(p.id))) {
-      keepIds.push(Number(p.id));
-    }
-  }
-
-  // Delete removed photos belonging to this item
   if (keepIds.length === 0) {
-    await pool.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [auth.itemId]);
+    await connection.execute(`DELETE FROM virtual_shop_item_photos WHERE itemId = ?`, [itemId]);
   } else {
     const placeholders = keepIds.map(() => "?").join(",");
-    await pool.execute(
+    await connection.execute(
       `DELETE FROM virtual_shop_item_photos WHERE itemId = ? AND id NOT IN (${placeholders})`,
-      [auth.itemId, ...keepIds]
+      [itemId, ...keepIds]
     );
   }
 
-  // Update sortOrder for kept photos and insert newly uploaded photos in exact order
-  for (let idx = 0; idx < params.photos.length; idx++) {
-    const p = params.photos[idx];
-    const sortOrder = idx + 1;
-    if (p.id != null && existingIdSet.has(Number(p.id))) {
-      await pool.execute(
+  for (let index = 0; index < photos.length; index++) {
+    const photo = photos[index];
+    const sortOrder = index + 1;
+    if (photo.id != null && existingIdSet.has(Number(photo.id))) {
+      await connection.execute(
         `UPDATE virtual_shop_item_photos SET sortOrder = ? WHERE id = ? AND itemId = ?`,
-        [sortOrder, Number(p.id), auth.itemId]
+        [sortOrder, Number(photo.id), itemId]
       );
     } else {
-      const normalizedUrl = toVirtualShopCdnUrl(p.photoUrl.trim());
-      const photoType: VirtualShopPhotoType = p.photoType === "merged" ? "merged" : "closeup";
-      await pool.execute(
+      const normalizedUrl = toVirtualShopCdnUrl(photo.photoUrl.trim());
+      const photoType: VirtualShopPhotoType = photo.photoType === "merged" ? "merged" : "closeup";
+      await connection.execute(
         `INSERT INTO virtual_shop_item_photos (itemId, photoUrl, photoType, caption, sortOrder)
          VALUES (?, ?, ?, ?, ?)`,
-        [auth.itemId, normalizedUrl, photoType, p.caption ?? null, sortOrder]
+        [itemId, normalizedUrl, photoType, photo.caption ?? null, sortOrder]
       );
     }
   }
+}
 
-  invalidateVirtualShopCache(auth.shopId);
-
-  const [freshRowsRaw]: any = await pool.execute(
+async function readVirtualShopItemPhotos(
+  pool: any,
+  itemId: number
+): Promise<VirtualShopPhotoRecord[]> {
+  const [rowsRaw]: any = await pool.execute(
     `SELECT id, itemId, photoUrl, photoType, caption, sortOrder
      FROM virtual_shop_item_photos
      WHERE itemId = ?
      ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
-    [auth.itemId]
+    [itemId]
   );
-  const freshRows = (Array.isArray(freshRowsRaw[0]) ? freshRowsRaw[0] : freshRowsRaw) || [];
-  const photos: VirtualShopPhotoRecord[] = freshRows.map((r: any) => ({
-    id: Number(r.id),
-    itemId: Number(r.itemId),
-    photoUrl: toVirtualShopCdnUrl(String(r.photoUrl)),
-    photoType: r.photoType === "merged" ? "merged" : "closeup",
-    caption: r.caption ? String(r.caption) : null,
-    sortOrder: Number(r.sortOrder ?? 0),
+  const rows = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw) || [];
+  return rows.map((row: any) => ({
+    id: Number(row.id),
+    itemId: Number(row.itemId),
+    photoUrl: toVirtualShopCdnUrl(String(row.photoUrl)),
+    photoType: row.photoType === "merged" ? "merged" : "closeup",
+    caption: row.caption ? String(row.caption) : null,
+    sortOrder: Number(row.sortOrder ?? 0),
   }));
+}
 
-  return { ok: true, photos, caseId: auth.caseId };
+export async function saveVirtualShopItemPhotos(params: {
+  itemId: number;
+  photos: VirtualShopPhotoInput[];
+  expectedVersion?: number;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; photos: VirtualShopPhotoRecord[]; caseId: number | null; editVersion: number }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST" | "CONFLICT"; message: string }
+> {
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  const validationError = validateVirtualShopPhotoInputs(params.photos);
+  if (validationError) return { ok: false, code: "BAD_REQUEST", message: validationError };
+
+  const pool = await getRawPool();
+  const connection = await pool.getConnection();
+  let nextVersion = 0;
+  try {
+    await connection.beginTransaction();
+    const [itemRowsRaw]: any = await connection.execute(
+      `SELECT editVersion FROM virtual_shop_items WHERE id = ? AND shopId = ? FOR UPDATE`,
+      [auth.itemId, auth.shopId]
+    );
+    const itemRow = (Array.isArray(itemRowsRaw[0]) ? itemRowsRaw[0] : itemRowsRaw)?.[0];
+    if (!itemRow) {
+      await connection.rollback();
+      return { ok: false, code: "NOT_FOUND", message: "找不到該貨品" };
+    }
+    const currentVersion = Number(itemRow.editVersion ?? 0);
+    if (params.expectedVersion !== undefined && params.expectedVersion !== currentVersion) {
+      await connection.rollback();
+      return {
+        ok: false,
+        code: "CONFLICT",
+        message: "貨品資料已被其他操作更新，請重新載入再編輯。",
+      };
+    }
+
+    const [versionUpdateRaw]: any = await connection.execute(
+      `UPDATE virtual_shop_items
+       SET editVersion = editVersion + 1
+       WHERE id = ? AND shopId = ? AND editVersion = ?`,
+      [auth.itemId, auth.shopId, currentVersion]
+    );
+    const versionUpdate = Array.isArray(versionUpdateRaw[0]) ? versionUpdateRaw[0] : versionUpdateRaw;
+    if (Number(versionUpdate?.affectedRows ?? 0) !== 1) {
+      await connection.rollback();
+      return {
+        ok: false,
+        code: "CONFLICT",
+        message: "貨品資料已被其他操作更新，請重新載入再編輯。",
+      };
+    }
+
+    await persistVirtualShopItemPhotos(connection, auth.itemId, params.photos);
+    await connection.execute(
+      `UPDATE virtual_shop_promo_queue
+       SET firstPhotoUrl = ?
+       WHERE itemId = ? AND status = 'pending'`,
+      [
+        params.photos[0]?.photoUrl
+          ? toVirtualShopCdnUrl(params.photos[0].photoUrl.trim())
+          : null,
+        auth.itemId,
+      ]
+    );
+    await connection.commit();
+    nextVersion = currentVersion + 1;
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch {
+      // Preserve the original error.
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  invalidateVirtualShopCache(auth.shopId);
+  return {
+    ok: true,
+    photos: await readVirtualShopItemPhotos(pool, auth.itemId),
+    caseId: auth.caseId,
+    editVersion: nextVersion,
+  };
 }
 
 function syncTagLabelWithPrice(
@@ -2399,14 +2556,17 @@ function buildCompactTagLabel(params: {
 
 export async function merchantUpdateVirtualShopItem(params: {
   itemId: number;
+  expectedVersion?: number;
   name?: string;
   infoText?: string | null;
+  privateNote?: string | null;
   status?: VirtualShopItemStatus;
   priceType?: "fixed" | "sale" | "inquire" | "dual";
   price?: number | null;
   salePrice?: number | null;
   priceDisplay?: string | null;
   subItems?: Array<{ name: string; priceText: string }>;
+  photos?: VirtualShopPhotoInput[];
   user: { id: number; role?: string | null };
 }): Promise<
   | {
@@ -2422,16 +2582,38 @@ export async function merchantUpdateVirtualShopItem(params: {
         priceDisplay: string | null;
         tagLabel: string | null;
         isDualPrice: boolean;
+        editVersion: number;
       };
+      photos?: VirtualShopPhotoRecord[];
     }
-  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST" | "CONFLICT"; message: string }
 > {
   const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
   if (!auth.ok) return auth;
 
+  if (
+    params.name === undefined &&
+    params.infoText === undefined &&
+    params.privateNote === undefined &&
+    params.status === undefined &&
+    params.priceType === undefined &&
+    params.price === undefined &&
+    params.salePrice === undefined &&
+    params.priceDisplay === undefined &&
+    params.subItems === undefined &&
+    params.photos === undefined
+  ) {
+    return { ok: false, code: "BAD_REQUEST", message: "未提供任何更新欄位" };
+  }
+  if (params.photos !== undefined) {
+    const validationError = validateVirtualShopPhotoInputs(params.photos);
+    if (validationError) return { ok: false, code: "BAD_REQUEST", message: validationError };
+  }
+
   const pool = await getRawPool();
   const [rowsRaw]: any = await pool.execute(
-    `SELECT id, name, infoText, status, priceType, price, salePrice, priceDisplay, tagLabel, isDualPrice
+    `SELECT id, name, infoText, privateNote, editVersion, status, priceType, price, salePrice,
+            priceDisplay, tagLabel, isDualPrice
      FROM virtual_shop_items
      WHERE id = ?
      LIMIT 1`,
@@ -2440,6 +2622,14 @@ export async function merchantUpdateVirtualShopItem(params: {
   const cur = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
   if (!cur) {
     return { ok: false, code: "NOT_FOUND", message: "找不到該貨品" };
+  }
+  const currentVersion = Number(cur.editVersion ?? 0);
+  if (params.expectedVersion !== undefined && params.expectedVersion !== currentVersion) {
+    return {
+      ok: false,
+      code: "CONFLICT",
+      message: "貨品資料已被其他操作更新，請重新載入再編輯。",
+    };
   }
 
   let nextInfoText: string | null = cur.infoText ? String(cur.infoText) : null;
@@ -2462,6 +2652,14 @@ export async function merchantUpdateVirtualShopItem(params: {
       nextName = trimmedName;
       nameChanged = true;
     }
+  }
+  let nextPrivateNote: string | null = cur.privateNote != null ? String(cur.privateNote) : null;
+  if (params.privateNote !== undefined) {
+    const cleanedPrivateNote = params.privateNote == null ? "" : String(params.privateNote).trim();
+    if (cleanedPrivateNote.length > 4000) {
+      return { ok: false, code: "BAD_REQUEST", message: "私人備註不可超過 4000 個字元" };
+    }
+    nextPrivateNote = cleanedPrivateNote.length > 0 ? cleanedPrivateNote : null;
   }
 
   let nextStatus: VirtualShopItemStatus =
@@ -2583,31 +2781,82 @@ export async function merchantUpdateVirtualShopItem(params: {
     });
   }
 
-  await pool.execute(
-    `UPDATE virtual_shop_items
-     SET name = ?,
-         infoText = ?,
-         status = ?,
-         priceType = ?,
-         price = ?,
-         salePrice = ?,
-         priceDisplay = ?,
-         tagLabel = ?,
-         isDualPrice = ?
-     WHERE id = ?`,
-    [
-      nextName,
-      nextInfoText,
-      nextStatus,
-      nextPriceType,
-      nextPrice,
-      nextSalePrice,
-      nextPriceDisplay,
-      nextTagLabel,
-      nextIsDualPrice ? 1 : 0,
-      auth.itemId,
-    ]
-  );
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [updateRaw]: any = await connection.execute(
+      `UPDATE virtual_shop_items
+       SET name = ?,
+           infoText = ?,
+           privateNote = ?,
+           status = ?,
+           priceType = ?,
+           price = ?,
+           salePrice = ?,
+           priceDisplay = ?,
+           tagLabel = ?,
+           isDualPrice = ?,
+           editVersion = editVersion + 1
+       WHERE id = ? AND shopId = ? AND editVersion = ?`,
+      [
+        nextName,
+        nextInfoText,
+        nextPrivateNote,
+        nextStatus,
+        nextPriceType,
+        nextPrice,
+        nextSalePrice,
+        nextPriceDisplay,
+        nextTagLabel,
+        nextIsDualPrice ? 1 : 0,
+        auth.itemId,
+        auth.shopId,
+        currentVersion,
+      ]
+    );
+    const updateResult = Array.isArray(updateRaw[0]) ? updateRaw[0] : updateRaw;
+    if (Number(updateResult?.affectedRows ?? 0) !== 1) {
+      await connection.rollback();
+      return {
+        ok: false,
+        code: "CONFLICT",
+        message: "貨品資料已被其他操作更新，請重新載入再編輯。",
+      };
+    }
+
+    if (params.photos !== undefined) {
+      await persistVirtualShopItemPhotos(connection, auth.itemId, params.photos);
+    }
+
+    const originalPrice =
+      nextPrice != null && nextPrice > 0
+        ? nextPrice
+        : nextSalePrice != null && nextSalePrice > 0
+          ? nextSalePrice
+          : null;
+    const promoSets = ["itemName = ?", "originalPrice = ?", "originalPriceDisplay = ?"];
+    const promoValues: any[] = [nextName, originalPrice, nextPriceDisplay];
+    if (params.photos !== undefined) {
+      promoSets.push("firstPhotoUrl = ?");
+      promoValues.push(params.photos[0]?.photoUrl ? toVirtualShopCdnUrl(params.photos[0].photoUrl.trim()) : null);
+    }
+    await connection.execute(
+      `UPDATE virtual_shop_promo_queue
+       SET ${promoSets.join(", ")}
+       WHERE itemId = ? AND status = 'pending'`,
+      [...promoValues, auth.itemId]
+    );
+    await connection.commit();
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch {
+      // Preserve the original error.
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
 
   invalidateVirtualShopCache(auth.shopId);
 
@@ -2624,7 +2873,11 @@ export async function merchantUpdateVirtualShopItem(params: {
       priceDisplay: nextPriceDisplay,
       tagLabel: nextTagLabel,
       isDualPrice: nextIsDualPrice,
+      editVersion: currentVersion + 1,
     },
+    ...(params.photos !== undefined
+      ? { photos: await readVirtualShopItemPhotos(pool, auth.itemId) }
+      : {}),
   };
 }
 
@@ -2676,10 +2929,11 @@ export async function getVirtualShopItemPrivateNote(params: {
 export async function updateVirtualShopItemPrivateNote(params: {
   itemId: number;
   privateNote: string | null;
+  expectedVersion?: number;
   user: { id: number; role?: string | null };
 }): Promise<
-  | { ok: true; itemId: number; privateNote: string | null }
-  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+  | { ok: true; itemId: number; privateNote: string | null; editVersion: number }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST" | "CONFLICT"; message: string }
 > {
   const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
   if (!auth.ok) {
@@ -2702,15 +2956,62 @@ export async function updateVirtualShopItemPrivateNote(params: {
   }
 
   const pool = await getRawPool();
-  await pool.execute(
-    `UPDATE virtual_shop_items SET privateNote = ? WHERE id = ?`,
-    [normalized, auth.itemId]
-  );
+  const connection = await pool.getConnection();
+  let nextVersion = 0;
+  try {
+    await connection.beginTransaction();
+    const [rowsRaw]: any = await connection.execute(
+      `SELECT editVersion FROM virtual_shop_items WHERE id = ? AND shopId = ? FOR UPDATE`,
+      [auth.itemId, auth.shopId]
+    );
+    const row = (Array.isArray(rowsRaw[0]) ? rowsRaw[0] : rowsRaw)?.[0];
+    if (!row) {
+      await connection.rollback();
+      return { ok: false, code: "NOT_FOUND", message: "找不到該虛擬商店貨品" };
+    }
+    const currentVersion = Number(row.editVersion ?? 0);
+    if (params.expectedVersion !== undefined && params.expectedVersion !== currentVersion) {
+      await connection.rollback();
+      return {
+        ok: false,
+        code: "CONFLICT",
+        message: "貨品資料已被其他操作更新，請重新載入再編輯。",
+      };
+    }
+    const [updatedRaw]: any = await connection.execute(
+      `UPDATE virtual_shop_items
+       SET privateNote = ?, editVersion = editVersion + 1
+       WHERE id = ? AND shopId = ? AND editVersion = ?`,
+      [normalized, auth.itemId, auth.shopId, currentVersion]
+    );
+    const updated = Array.isArray(updatedRaw[0]) ? updatedRaw[0] : updatedRaw;
+    if (Number(updated?.affectedRows ?? 0) !== 1) {
+      await connection.rollback();
+      return {
+        ok: false,
+        code: "CONFLICT",
+        message: "貨品資料已被其他操作更新，請重新載入再編輯。",
+      };
+    }
+    await connection.commit();
+    nextVersion = currentVersion + 1;
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch {
+      // Preserve the original error.
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+  invalidateVirtualShopCache(auth.shopId);
 
   return {
     ok: true,
     itemId: auth.itemId,
     privateNote: normalized,
+    editVersion: nextVersion,
   };
 }
 
@@ -5484,7 +5785,7 @@ export async function createVirtualShopCabinetDotItem(params: {
         const bgPool = await getRawPool();
         await bgPool.execute(
           `UPDATE virtual_shop_items
-           SET infoText = ?
+           SET infoText = ?, editVersion = editVersion + 1
            WHERE id = ? AND (infoText IS NULL OR TRIM(infoText) = '')`,
           [generated, itemId]
         );

@@ -129,6 +129,7 @@ interface ShopItem {
   boxW: number | null;
   boxH: number | null;
   infoText: string | null;
+  editVersion: number;
   sortOrder: number;
   viewCount?: number;
   videoUrl?: string | null;
@@ -611,6 +612,7 @@ interface MerchantItemPatch {
   priceDisplay: string | null;
   tagLabel: string | null;
   isDualPrice: boolean;
+  editVersion: number;
 }
 
 interface MergedSubItemRow {
@@ -700,6 +702,7 @@ function parseMergedPriceDisplay(priceDisplay: string | null): {
 }
 
 function PhotoManagerSheet({
+  merchantUserId,
   item,
   initialPhotos,
   initialVideo,
@@ -707,6 +710,7 @@ function PhotoManagerSheet({
   onVideoChanged,
   onClose,
 }: {
+  merchantUserId: number;
   item: ShopItem;
   initialPhotos: ShopPhoto[];
   initialVideo: MerchantVideoPatch;
@@ -729,6 +733,8 @@ function PhotoManagerSheet({
 
   // 標題編輯 state
   const [titleDraft, setTitleDraft] = useState<string>(item.name);
+  const initialItemSnapshotRef = useRef<ShopItem>(item);
+  const [remoteItemConflict, setRemoteItemConflict] = useState(false);
 
   // 貨品資訊（公開顯示）編輯 state（純文字，上限 4000 字）
   const [infoDraft, setInfoDraft] = useState<string>(item.infoText ?? "");
@@ -779,7 +785,22 @@ function PhotoManagerSheet({
       caption: p.caption,
     }))
   );
-  const [photosTouched, setPhotosTouched] = useState(false);
+  const photoSignature = (photos: Array<{
+    id?: number | null;
+    photoUrl: string;
+    photoType: ShopPhoto["photoType"];
+    caption?: string | null;
+  }>) =>
+    JSON.stringify(
+      photos.map((photo) => ({
+        id: photo.id ?? null,
+        photoUrl: photo.photoUrl,
+        photoType: photo.photoType,
+        caption: photo.caption ?? null,
+      }))
+    );
+  const photosChanged =
+    photoSignature(drafts) !== photoSignature(initialItemSnapshotRef.current.photos ?? initialPhotos);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
 
   // 私人備註 state（僅商戶本人／超級管理員可見）
@@ -797,10 +818,90 @@ function PhotoManagerSheet({
     }
   }, [privateNoteQuery.data, noteTouched]);
 
+  useEffect(() => {
+    const baseline = initialItemSnapshotRef.current;
+    if (item.editVersion === baseline.editVersion) return;
+
+    const hasDraftChanges =
+      titleDraft.trim() !== baseline.name.trim() ||
+      infoDraft.trim() !== (baseline.infoText ?? "").trim() ||
+      statusDraft !== baseline.status ||
+      priceTouched ||
+      photosChanged ||
+      noteTouched;
+    if (hasDraftChanges) {
+      setRemoteItemConflict(true);
+      return;
+    }
+
+    const nextItem = item;
+    const nextIsMerged = Boolean(nextItem.isDualPrice || nextItem.priceType === "dual");
+    const nextParsedMerged = parseMergedPriceDisplay(nextItem.priceDisplay);
+    const nextPriceMode: "fixed" | "sale" | "inquire" | "dual" =
+      nextIsMerged
+        ? "dual"
+        : nextItem.priceType === "sale"
+          ? "sale"
+          : nextItem.priceType === "inquire" || (nextItem.price == null && nextItem.salePrice == null)
+            ? "inquire"
+            : "fixed";
+
+    initialItemSnapshotRef.current = nextItem;
+    setRemoteItemConflict(false);
+    setTitleDraft(nextItem.name);
+    setInfoDraft(nextItem.infoText ?? "");
+    setInfoTouched(false);
+    setStatusDraft(nextItem.status);
+    setPriceMode(nextPriceMode);
+    setPriceStr(nextItem.price != null && nextItem.price > 0 ? String(nextItem.price) : "");
+    setSalePriceStr(nextItem.salePrice != null && nextItem.salePrice > 0 ? String(nextItem.salePrice) : "");
+    setSubItemRows(
+      nextParsedMerged.parsed
+        ? nextParsedMerged.rows
+        : [
+            { localKey: `sub-sync-${nextItem.id}-0`, name: "", priceText: "" },
+            { localKey: `sub-sync-${nextItem.id}-1`, name: "", priceText: "" },
+          ]
+    );
+    setUseRawDualText(nextIsMerged && !nextParsedMerged.parsed);
+    setRawDualText(nextParsedMerged.raw);
+    setPriceTouched(false);
+    setDrafts(
+      initialPhotos.map((photo, index) => ({
+        localKey: `existing-${photo.id}-${index}`,
+        id: photo.id,
+        photoUrl: photo.photoUrl,
+        photoType: photo.photoType,
+        caption: photo.caption,
+      }))
+    );
+    setVideoState(initialVideo);
+    setNoteTouched(false);
+    void privateNoteQuery.refetch();
+  }, [
+    item.editVersion,
+    item.id,
+    item.name,
+    item.infoText,
+    item.status,
+    item.isDualPrice,
+    item.priceType,
+    item.price,
+    item.salePrice,
+    item.priceDisplay,
+    initialPhotos,
+    initialVideo,
+    titleDraft,
+    infoTouched,
+    statusDraft,
+    priceTouched,
+    photosChanged,
+    noteTouched,
+    privateNoteQuery.refetch,
+  ]);
+
   const uploadMutation = trpc.virtualShop.uploadItemPhoto.useMutation();
-  const savePhotosMutation = trpc.virtualShop.saveItemPhotos.useMutation();
   const updateItemMutation = trpc.virtualShop.merchantUpdateItem.useMutation();
-  const savePrivateNoteMutation = trpc.virtualShop.saveItemPrivateNote.useMutation();
 
   const handleFilesSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = e.target.files;
@@ -848,7 +949,6 @@ function PhotoManagerSheet({
             caption: null,
           },
         ]);
-        setPhotosTouched(true);
         uploadedCount++;
       }
       if (uploadedCount > 0) {
@@ -870,7 +970,6 @@ function PhotoManagerSheet({
   const movePhoto = (index: number, delta: -1 | 1) => {
     const target = index + delta;
     if (target < 0 || target >= drafts.length) return;
-    setPhotosTouched(true);
     setDrafts((prev) => {
       const next = [...prev];
       const [moved] = next.splice(index, 1);
@@ -881,7 +980,6 @@ function PhotoManagerSheet({
 
   const setAsFirst = (index: number) => {
     if (index <= 0 || index >= drafts.length) return;
-    setPhotosTouched(true);
     setDrafts((prev) => {
       const next = [...prev];
       const [picked] = next.splice(index, 1);
@@ -899,21 +997,21 @@ function PhotoManagerSheet({
       tone: "danger",
     });
     if (!ok) return;
-    setPhotosTouched(true);
     setDrafts((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleSave = async () => {
     try {
+      const baseline = initialItemSnapshotRef.current;
       const trimmedTitle = titleDraft.trim();
       if (!trimmedTitle) {
         toast.error("貨品標題不可空白", { className: "bb-toast-err", duration: 3500 });
         return;
       }
-      const titleChanged = trimmedTitle !== item.name.trim();
+      const titleChanged = trimmedTitle !== baseline.name.trim();
       const trimmedInfo = infoDraft.trim();
-      const infoChanged = infoTouched && trimmedInfo !== (item.infoText ?? "").trim();
-      const statusChanged = statusDraft !== item.status;
+      const infoChanged = infoTouched && trimmedInfo !== (baseline.infoText ?? "").trim();
+      const statusChanged = statusDraft !== baseline.status;
       let parsedPrice: number | null = null;
       let parsedSalePrice: number | null = null;
       let validSubItems: Array<{ name: string; priceText: string }> | undefined;
@@ -973,67 +1071,166 @@ function PhotoManagerSheet({
         }
       }
 
-      let updatedItemPatch: MerchantItemPatch | undefined;
-      if (titleChanged || infoChanged || statusChanged || priceTouched) {
-        const res = await updateItemMutation.mutateAsync({
-          itemId: item.id,
-          ...(titleChanged ? { name: trimmedTitle } : {}),
-          ...(infoChanged ? { infoText: trimmedInfo.length > 0 ? trimmedInfo : null } : {}),
-          status: statusDraft,
-          ...(priceTouched
-            ? priceMode === "dual"
-              ? {
-                  priceType: "dual" as const,
-                  ...(validSubItems ? { subItems: validSubItems } : { priceDisplay: validRawDualText }),
-                }
-              : {
-                  priceType: priceMode === "fixed" && parsedPrice == null ? "inquire" : priceMode,
-                  price: priceMode === "inquire" ? null : parsedPrice,
-                  salePrice: priceMode === "sale" ? parsedSalePrice : null,
-                }
-            : {}),
-        });
-        updatedItemPatch = res.item;
-        trpcUtils.virtualShop.getShopData.invalidate();
-        trpcUtils.virtualShop.getCaseItemDetails.invalidate();
+      let pricePatch:
+        | {
+            priceType: ShopItem["priceType"];
+            price: number | null;
+            salePrice: number | null;
+            priceDisplay?: string | null;
+            subItems?: Array<{ name: string; priceText: string }>;
+          }
+        | undefined;
+      if (priceTouched) {
+        if (priceMode === "dual") {
+          const nextPriceDisplay = validSubItems
+            ? validSubItems.map((row) => `${row.name} ${row.priceText}`).join("\n")
+            : validRawDualText ?? "";
+          const priceUnchanged =
+            baseline.priceType === "dual" &&
+            baseline.isDualPrice &&
+            baseline.priceDisplay === nextPriceDisplay;
+          if (!priceUnchanged) {
+            pricePatch = {
+              priceType: "dual",
+              price: null,
+              salePrice: null,
+              ...(validSubItems ? { subItems: validSubItems } : { priceDisplay: validRawDualText }),
+            };
+          }
+        } else {
+          const nextType: ShopItem["priceType"] =
+            priceMode === "fixed" && parsedPrice == null ? "inquire" : priceMode;
+          const nextPrice = priceMode === "inquire" ? null : parsedPrice;
+          const nextSalePrice = priceMode === "sale" ? parsedSalePrice : null;
+          const priceUnchanged =
+            baseline.priceType === nextType &&
+            Number(baseline.price ?? 0) === Number(nextPrice ?? 0) &&
+            Number(baseline.salePrice ?? 0) === Number(nextSalePrice ?? 0) &&
+            !baseline.isDualPrice;
+          if (!priceUnchanged) {
+            pricePatch = {
+              priceType: nextType,
+              price: nextPrice,
+              salePrice: nextSalePrice,
+            };
+          }
+        }
       }
 
-      let freshPhotos: ShopPhoto[] | undefined;
-      if (photosTouched) {
-        const res = await savePhotosMutation.mutateAsync({
-          itemId: item.id,
-          photos: drafts.map((d) => ({
-            id: d.id,
-            photoUrl: d.photoUrl,
-            photoType: d.photoType,
-            caption: d.caption,
-          })),
+      const noteValue = noteDraft.trim().length > 0 ? noteDraft : null;
+      const noteChanged =
+        noteTouched && (privateNoteQuery.data?.privateNote ?? null) !== noteValue;
+      const itemChanged = titleChanged || infoChanged || statusChanged || Boolean(pricePatch);
+      const shouldSave = itemChanged || photosChanged || noteChanged;
+      if (!shouldSave) {
+        toast.info("沒有更改，未送出儲存", {
+          className: "bb-toast-info",
+          duration: 3000,
         });
-        freshPhotos = res.photos;
+        return;
       }
 
-      if (noteTouched) {
-        const noteRes = await savePrivateNoteMutation.mutateAsync({
-          itemId: item.id,
-          privateNote: noteDraft.trim().length > 0 ? noteDraft : null,
-        });
+      const changedLabels: string[] = [];
+      if (titleChanged) changedLabels.push("名稱");
+      if (pricePatch) changedLabels.push("價錢");
+      if (infoChanged) changedLabels.push("資訊");
+      if (statusChanged) changedLabels.push("狀態");
+      if (photosChanged) changedLabels.push("相片");
+      if (noteChanged) changedLabels.push("私人備註");
+
+      const res = await updateItemMutation.mutateAsync({
+        itemId: item.id,
+        expectedVersion: Number(baseline.editVersion ?? 0),
+        ...(titleChanged ? { name: trimmedTitle } : {}),
+        ...(infoChanged ? { infoText: trimmedInfo.length > 0 ? trimmedInfo : null } : {}),
+        ...(noteChanged ? { privateNote: noteValue } : {}),
+        ...(statusChanged ? { status: statusDraft } : {}),
+        ...(pricePatch ?? {}),
+        ...(photosChanged
+          ? {
+              photos: drafts.map((draft) => ({
+                id: draft.id,
+                photoUrl: draft.photoUrl,
+                photoType: draft.photoType,
+                caption: draft.caption,
+              })),
+            }
+          : {}),
+      });
+      const updatedItemPatch = res.item;
+      const freshPhotos: ShopPhoto[] | undefined = res.photos;
+      await trpcUtils.virtualShop.getShopData.invalidate({ merchantUserId });
+      if (item.caseId != null) {
+        await trpcUtils.virtualShop.getCaseItemDetails.invalidate({ caseId: item.caseId });
+      }
+      const freshShop = await trpcUtils.virtualShop.getShopData.fetch({ merchantUserId });
+      const freshItem = [
+        ...(freshShop.cases ?? []).flatMap((shopCase) => shopCase.items ?? []),
+        ...(freshShop.unassignedItems ?? []),
+      ].find((candidate) => candidate.id === item.id);
+      if (!freshItem) {
+        throw new Error("儲存後無法讀回貨品，請重新載入確認資料。");
+      }
+
+      const expectedItem = updatedItemPatch;
+      const sameNullableNumber = (left: number | null, right: number | null) =>
+        left == null && right == null
+          ? true
+          : left != null && right != null && Number(left) === Number(right);
+      const matchesSavedItem =
+        freshItem.name === expectedItem.name &&
+        (freshItem.infoText ?? null) === (expectedItem.infoText ?? null) &&
+        freshItem.status === expectedItem.status &&
+        freshItem.priceType === expectedItem.priceType &&
+        sameNullableNumber(freshItem.price, expectedItem.price) &&
+        sameNullableNumber(freshItem.salePrice, expectedItem.salePrice) &&
+        (freshItem.priceDisplay ?? null) === (expectedItem.priceDisplay ?? null);
+      if (!matchesSavedItem) {
+        throw new Error("儲存後讀回的名稱、價錢或資訊與送出值不一致，未確認成功。");
+      }
+      if (photosChanged) {
+        const savedPhotoUrls = (freshPhotos ?? []).map((photo) => photo.photoUrl);
+        const refetchedPhotoUrls = freshItem.photos.map((photo) => photo.photoUrl);
+        if (JSON.stringify(savedPhotoUrls) !== JSON.stringify(refetchedPhotoUrls)) {
+          throw new Error("儲存後讀回的相片清單與送出值不一致，未確認成功。");
+        }
+      }
+
+      if (noteChanged) {
+        await trpcUtils.virtualShop.getItemPrivateNote.invalidate({ itemId: item.id });
+        const freshNote = await trpcUtils.virtualShop.getItemPrivateNote.fetch({ itemId: item.id });
+        if ((freshNote.privateNote ?? null) !== noteValue) {
+          throw new Error("儲存後讀回的私人備註與送出值不一致，未確認成功。");
+        }
         trpcUtils.virtualShop.getItemPrivateNote.setData(
           { itemId: item.id },
-          { itemId: item.id, privateNote: noteRes.privateNote }
+          { itemId: item.id, privateNote: freshNote.privateNote }
         );
       }
 
-      toast.success("貨品設定已儲存並即時更新", {
+      toast.success(`已儲存並核實：${changedLabels.join("、")}`, {
         className: "bb-toast-success",
         duration: 3000,
       });
-      onSaved({ photos: freshPhotos, itemPatch: updatedItemPatch });
+      onSaved({
+        ...(photosChanged ? { photos: freshItem.photos } : {}),
+        itemPatch: updatedItemPatch,
+      });
       onClose();
     } catch (err: any) {
-      toast.error(err?.message || "儲存失敗，請稍後再試", {
+      const isConflict =
+        err?.data?.code === "CONFLICT" ||
+        String(err?.message ?? "").includes("已被其他操作更新");
+      if (isConflict) setRemoteItemConflict(true);
+      toast.error(
+        isConflict
+          ? "貨品資料已被更新，請取消並重新開啟表單，再載入最新資料後修改。"
+          : err?.message || "儲存失敗，請稍後再試",
+        {
         className: "bb-toast-err",
         duration: 4000,
-      });
+        }
+      );
     }
   };
 
@@ -1126,9 +1323,7 @@ function PhotoManagerSheet({
     Boolean(uploadProgress) ||
     Boolean(videoUploadState) ||
     deleteVideoMutation.isPending ||
-    savePhotosMutation.isPending ||
-    updateItemMutation.isPending ||
-    savePrivateNoteMutation.isPending;
+    updateItemMutation.isPending;
 
   const photoMgrScrollRef = useRef<HTMLDivElement | null>(null);
   const photoMgrPull = useBottomSheetPullDismiss({
@@ -1178,6 +1373,14 @@ function PhotoManagerSheet({
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-4"
           style={{ WebkitOverflowScrolling: "touch" }}
         >
+          {remoteItemConflict && (
+            <div
+              role="alert"
+              className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900"
+            >
+              貨品資料已在其他操作中更新。草稿已保留；請取消並重新開啟表單，再載入最新資料後修改。
+            </div>
+          )}
           {/* 0. 貨品標題（2 行 textarea，上限 200 字並顯示字數計數） */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -1809,9 +2012,7 @@ function PhotoManagerSheet({
             onClick={handleSave}
             className="py-2.5 rounded-xl bg-[#D81B60] hover:bg-[#C2185B] text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 cursor-pointer"
           >
-            {savePhotosMutation.isPending ||
-            updateItemMutation.isPending ||
-            savePrivateNoteMutation.isPending ? (
+            {updateItemMutation.isPending ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
                 儲存中...
@@ -3289,22 +3490,51 @@ function ItemDetailSheet({
       const res = await savePrivateNoteMutation.mutateAsync({
         itemId: item.id,
         privateNote: normalized,
+        expectedVersion: item.editVersion,
       });
+      await trpcUtils.virtualShop.getItemPrivateNote.invalidate({ itemId: item.id });
+      const freshNote = await trpcUtils.virtualShop.getItemPrivateNote.fetch({ itemId: item.id });
+      if ((freshNote.privateNote ?? null) !== normalized) {
+        throw new Error("儲存後讀回的私人備註與送出值不一致，未確認成功。");
+      }
       trpcUtils.virtualShop.getItemPrivateNote.setData(
         { itemId: item.id },
-        { itemId: item.id, privateNote: res.privateNote }
+        { itemId: item.id, privateNote: freshNote.privateNote }
       );
-      setNoteDraft(res.privateNote ?? "");
+      onItemManaged({
+        itemPatch: {
+          name: item.name,
+          infoText: item.infoText,
+          status: item.status,
+          priceType: item.priceType,
+          price: item.price,
+          salePrice: item.salePrice,
+          priceDisplay: item.priceDisplay,
+          tagLabel: item.tagLabel ?? null,
+          isDualPrice: item.isDualPrice,
+          editVersion: res.editVersion,
+        },
+      });
+      void trpcUtils.virtualShop.getShopData.invalidate({ merchantUserId: shop.merchantUserId });
+      setNoteDraft(freshNote.privateNote ?? "");
       setNoteDirty(false);
-      toast.success(res.privateNote ? "私人備註已儲存" : "私人備註已清空", {
+      toast.success(freshNote.privateNote ? "私人備註已儲存並核實" : "私人備註已清空並核實", {
         className: "bb-toast-success",
         duration: 2800,
       });
     } catch (err: any) {
-      toast.error(err?.message || "儲存私人備註失敗，請稍後再試", {
+      const isConflict =
+        err?.data?.code === "CONFLICT" ||
+        String(err?.message ?? "").includes("已被其他操作更新");
+      toast.error(
+        isConflict
+          ? "貨品資料已被更新，請重新載入後再修改私人備註。"
+          : err?.message || "儲存私人備註失敗，請稍後再試",
+        {
         className: "bb-toast-err",
         duration: 4000,
-      });
+        }
+      );
     }
   };
 
@@ -3962,6 +4192,7 @@ function ItemDetailSheet({
       {/* 商戶管理彈窗（狀態＋售價＋私人備註＋相片＋影片，僅超級管理員或該商店商戶開啟） */}
       {canManagePhotos && photoManagerOpen && (
         <PhotoManagerSheet
+          merchantUserId={shop.merchantUserId}
           item={item}
           initialPhotos={orderedPhotos}
           initialVideo={resolvedVideo}
