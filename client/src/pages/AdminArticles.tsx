@@ -194,7 +194,7 @@ export default function AdminArticles() {
                   <Input value={editing.form.imageUrl} onChange={e => setF('imageUrl', e.target.value)} placeholder="/guides/article-cover.svg 或 https://…" maxLength={500} />
                 </div>
                 <div className="col-span-2 space-y-1.5">
-                  <Label className="text-xs">內文 * <span className="text-muted-foreground font-normal">（空白行分段；支援 ## 標題、**粗體**、- 列表）</span></Label>
+                  <Label className="text-xs">內文 * <span className="text-muted-foreground font-normal">（空白行分段；支援 ## 標題、**粗體**、- 列表、裸網址或 [連結文字](https://網址)）</span></Label>
                   <Textarea value={editing.form.content} onChange={e => setF('content', e.target.value)} rows={14} maxLength={20000} placeholder="文章內容…" className="font-mono text-xs" />
                 </div>
                 <div className="col-span-2 flex items-center gap-2">

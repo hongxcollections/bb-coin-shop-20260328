@@ -15836,6 +15836,8 @@ EXAMPLE OUTPUT (exact format):
         cases: z.array(z.object({
           id: z.number().int().positive(),
           title: z.string().transform((s) => s.trim()).pipe(z.string().min(1, '展櫃名稱不可為空白').max(120, '展櫃名稱最多 120 個字元')),
+          isOpen: z.boolean().optional(),
+          displayLayout: z.enum(["wide", "portrait", "presenter"]).optional(),
         })).min(1).max(100),
       }))
       .mutation(async ({ input, ctx }) => {

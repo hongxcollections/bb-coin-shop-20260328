@@ -3,6 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { BookOpen, ChevronLeft, Tag, Calendar, ShieldCheck, UserRound } from "lucide-react";
 import AdSenseAd from "@/components/AdSenseAd";
 import { useSeoMeta } from "@/lib/useSeoMeta";
+import { renderGuideInline } from "@/lib/guideContent";
 
 const CATEGORY_COLORS: Record<string, string> = {
   入門: "bg-green-100 text-green-700",
@@ -67,7 +68,7 @@ function renderContent(content: string) {
       }
       elements.push(
         <ul key={i + '_ul'} className="list-disc list-inside space-y-1 my-3 text-gray-700 text-sm leading-relaxed pl-2">
-          {listItems.map((item, li) => <li key={li}>{renderInline(item)}</li>)}
+          {listItems.map((item, li) => <li key={li}>{renderGuideInline(item)}</li>)}
         </ul>
       );
       continue;
@@ -109,23 +110,13 @@ function renderContent(content: string) {
         {paragraphLines.map((paragraphLine, lineIndex) => (
           <span key={lineIndex}>
             {lineIndex > 0 && <br />}
-            {renderInline(paragraphLine)}
+            {renderGuideInline(paragraphLine)}
           </span>
         ))}
       </p>
     );
   }
   return elements;
-}
-
-function renderInline(text: string): React.ReactNode {
-  // Bold **text** and ❌/✅ markers
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, i) =>
-    part.startsWith('**') && part.endsWith('**')
-      ? <strong key={i} className="font-semibold text-gray-900">{part.slice(2, -2)}</strong>
-      : <span key={i}>{part}</span>
-  );
 }
 
 export default function GuideDetail() {

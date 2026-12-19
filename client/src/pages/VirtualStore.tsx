@@ -160,6 +160,8 @@ interface ShopCase {
   title: string;
   sortOrder: number;
   manualSortLocked?: boolean;
+  isOpen?: boolean;
+  displayLayout?: "wide" | "portrait" | "presenter";
   wideImageUrl: string;
   wideImageWidth: number | null;
   wideImageHeight: number | null;
@@ -1855,19 +1857,29 @@ function CabinetManagerSheet({
 }: {
   shopId: number;
   cases: ShopCase[];
-  onSaved: (updated: Array<{ id: number; title: string; sortOrder: number }>) => void;
+  onSaved: (updated: Array<{ id: number; title: string; sortOrder: number; isOpen: boolean; displayLayout: "wide" | "portrait" | "presenter" }>) => void;
   onCreated?: (createdCaseId: number) => void;
   onDeleted: (deletedCaseId: number, deletedItemIds: number[]) => void;
   onClose: () => void;
 }) {
   useBodyScrollLock(true);
-  const [draft, setDraft] = useState<Array<{ id: number; origTitle: string; title: string; itemCount: number; autoFronted: boolean }>>(() =>
+  const [draft, setDraft] = useState<Array<{
+    id: number;
+    origTitle: string;
+    title: string;
+    itemCount: number;
+    autoFronted: boolean;
+    isOpen: boolean;
+    displayLayout: "wide" | "portrait" | "presenter";
+  }>>(() =>
     cases.map((c) => ({
       id: c.id,
       origTitle: c.title,
       title: c.title,
       itemCount: c.items.length,
       autoFronted: isCaseAutoFronted(c),
+      isOpen: c.isOpen !== false,
+      displayLayout: c.displayLayout === "portrait" || c.displayLayout === "presenter" ? c.displayLayout : "wide",
     }))
   );
   const [addCaseOpen, setAddCaseOpen] = useState(false);
@@ -1952,6 +1964,8 @@ function CabinetManagerSheet({
           title: res.case.title,
           itemCount: 0,
           autoFronted: false,
+          isOpen: true,
+          displayLayout: "wide",
         },
       ]);
       setNewCaseTitle("");
@@ -2021,7 +2035,12 @@ function CabinetManagerSheet({
     try {
       const res = await updateCasesMutation.mutateAsync({
         shopId,
-        cases: draft.map((d) => ({ id: d.id, title: d.title.trim() })),
+        cases: draft.map((d) => ({
+          id: d.id,
+          title: d.title.trim(),
+          isOpen: d.isOpen,
+          displayLayout: d.displayLayout,
+        })),
       });
       toast.success("已儲存展櫃名稱及排序", {
         className: "bb-toast-success",
@@ -2262,6 +2281,35 @@ function CabinetManagerSheet({
                     >
                       {trimmed.length}/120
                     </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mt-2 px-1">
+                    <button
+                      type="button"
+                      data-testid={`cabinet-open-toggle-${row.id}`}
+                      aria-pressed={row.isOpen}
+                      disabled={updateCasesMutation.isPending}
+                      onClick={() => setDraft((prev) => prev.map((d) => d.id === row.id ? { ...d, isOpen: !d.isOpen } : d))}
+                      className={`px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer disabled:opacity-50 ${
+                        row.isOpen
+                          ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+                          : "bg-amber-50 border-amber-200 text-amber-800"
+                      }`}
+                    >
+                      {row.isOpen ? "開放中" : "已關閉 · 客人見更新中"}
+                    </button>
+                    <select
+                      data-testid={`cabinet-layout-select-${row.id}`}
+                      aria-label={`${row.title}展示版式`}
+                      value={row.displayLayout}
+                      disabled={updateCasesMutation.isPending}
+                      onChange={(e) => setDraft((prev) => prev.map((d) => d.id === row.id ? { ...d, displayLayout: e.target.value as typeof d.displayLayout } : d))}
+                      className="px-2 py-1.5 text-[11px] font-medium text-slate-700 outline-none"
+                      style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "10px" }}
+                    >
+                      <option value="wide">打橫櫃相</option>
+                      <option value="portrait">A 直式大圖</option>
+                      <option value="presenter">C 主持人櫃</option>
+                    </select>
                   </div>
                   {/* 危險操作區獨立分開，避免與改名／上下排序按鈕誤觸 */}
                   <div className="flex justify-end mt-2 pt-1.5 border-t border-slate-200/70">
@@ -6753,6 +6801,11 @@ export default function VirtualStore() {
                         </span>
                       )}
                       <span className="max-w-[140px] truncate">{tabLabel}</span>
+                      {!c.isOpen && (
+                        <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                          更新中
+                        </span>
+                      )}
                       <span
                         data-testid={`cabinet-tab-badge-${c.id}`}
                         className={`inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-white text-black text-[11px] font-bold leading-none tabular-nums shrink-0 ${
@@ -6780,7 +6833,13 @@ export default function VirtualStore() {
                   <h2 className="text-[15px] font-bold leading-snug text-white">
                     {currentCase.title}
                   </h2>
-                  {caseZoomScale > 1.05 && (
+                  <div className="flex items-center gap-2">
+                    {canManageShop && !currentCase.isOpen && (
+                      <span className="shrink-0 rounded-full bg-amber-400/20 px-2 py-1 text-[10px] font-bold text-amber-100">
+                        已關閉 · 客人只見更新中
+                      </span>
+                    )}
+                    {caseZoomScale > 1.05 && (
                     <button
                       type="button"
                       onClick={() => {
@@ -6791,25 +6850,49 @@ export default function VirtualStore() {
                     >
                       {caseZoomScale.toFixed(1)}x 還原
                     </button>
-                  )}
+                    )}
+                  </div>
                 </div>
 
-                {/* 展櫃闊相（支援兩隻手指放大＋細粉紅編號圓點＋點擊標籤後粉紅框與箭咀） */}
+                {/* 展櫃圖片與百分比圓點共用同一實際圖片邊界，避免不同版式令標註錯位 */}
                 <div
-                  className="relative w-full bg-slate-900 overflow-hidden select-none"
+                  className={`relative w-full overflow-hidden select-none ${
+                    currentCase.displayLayout === "presenter" ? "bg-[#F2EDE4]" : "bg-slate-900"
+                  }`}
                   style={{
                     touchAction: caseZoomScale > 1.05 ? "none" : "pan-y",
-                    aspectRatio:
-                      currentCase.wideImageWidth && currentCase.wideImageHeight
-                        ? `${currentCase.wideImageWidth} / ${currentCase.wideImageHeight}`
-                        : "4 / 3",
+                    ...(currentCase.displayLayout === "wide"
+                      ? {
+                          aspectRatio:
+                            currentCase.wideImageWidth && currentCase.wideImageHeight
+                              ? `${currentCase.wideImageWidth} / ${currentCase.wideImageHeight}`
+                              : "4 / 3",
+                        }
+                      : {
+                          minHeight: currentCase.displayLayout === "portrait" ? "55vh" : "42vh",
+                          maxHeight: currentCase.displayLayout === "portrait" ? "82vh" : "70vh",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }),
                   }}
                   onClick={() => setHighlightedItemId(null)}
                 >
+                  {!currentCase.isOpen && !canManageShop ? (
+                    <div
+                      data-testid={`closed-case-placeholder-${currentCase.id}`}
+                      className="absolute inset-0 flex min-h-[220px] items-center justify-center bg-slate-100 text-slate-600"
+                    >
+                      <div className="text-center">
+                        <p className="text-lg font-bold">更新中</p>
+                        <p className="mt-1 text-sm">店主正在整理此展櫃，請稍後再來。</p>
+                      </div>
+                    </div>
+                  ) : (
                   <div
-                    className={`relative w-full ${
-                      caseZoomScale > 1.05 ? "" : "transition-transform duration-200 ease-out"
-                    }`}
+                    className={`relative ${
+                      currentCase.displayLayout === "wide" ? "w-full" : "mx-auto w-fit max-w-full"
+                    } ${caseZoomScale > 1.05 ? "" : "transition-transform duration-200 ease-out"}`}
                     style={
                       zoomTarget
                         ? {
@@ -6864,7 +6947,15 @@ export default function VirtualStore() {
                           dotY: Number(yPct.toFixed(2)),
                         });
                       }}
-                      className={`w-full h-auto block ${canManageShop && addDotMode ? "cursor-crosshair" : ""}`}
+                      className={`${currentCase.displayLayout === "wide" ? "w-full" : "w-auto max-w-full object-contain"} h-auto block ${
+                        canManageShop && addDotMode ? "cursor-crosshair" : ""
+                      }`}
+                      style={currentCase.displayLayout === "wide"
+                        ? undefined
+                        : {
+                            maxHeight: currentCase.displayLayout === "portrait" ? "82vh" : "70vh",
+                            maxWidth: currentCase.displayLayout === "presenter" ? "min(100%, 720px)" : "100%",
+                          }}
                       draggable={false}
                     />
 
@@ -7007,6 +7098,7 @@ export default function VirtualStore() {
                       </>
                     )}
                   </div>
+                  )}
                 </div>
               </div>
 

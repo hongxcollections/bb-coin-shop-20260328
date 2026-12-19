@@ -948,6 +948,8 @@ export const virtualShopCases = mysqlTable("virtual_shop_cases", {
   wideImageUrl: varchar("wideImageUrl", { length: 500 }).notNull(),
   wideImageWidth: int("wideImageWidth"),
   wideImageHeight: int("wideImageHeight"),
+  isOpen: int("isOpen").default(1).notNull(),
+  displayLayout: varchar("displayLayout", { length: 20 }).default("wide").notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
