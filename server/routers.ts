@@ -16115,7 +16115,12 @@ EXAMPLE OUTPUT (exact format):
         if (!res.ok) {
           throw new TRPCError({ code: res.code, message: res.message });
         }
-        return { photos: res.photos, caseId: res.caseId, editVersion: res.editVersion };
+        return {
+          item: res.item,
+          photos: res.photos,
+          caseId: res.caseId,
+          editVersion: res.editVersion,
+        };
       }),
 
     deleteItemVideo: protectedProcedure

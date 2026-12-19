@@ -63,6 +63,7 @@ import { VirtualShopItemShareMenu } from "@/components/ShareMenu";
 import PublicItemLinksSheet from "@/components/PublicItemLinksSheet";
 import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
 import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
+import { photoCollectionsMatch } from "@/lib/virtualShopPhotoVerification";
 
 const MORE_INFO_LINKS = [
   {
@@ -129,6 +130,7 @@ interface ShopItem {
   boxW: number | null;
   boxH: number | null;
   infoText: string | null;
+  privateNote?: string | null;
   editVersion: number;
   sortOrder: number;
   viewCount?: number;
@@ -605,6 +607,7 @@ function uploadItemVideoWithProgress(
 interface MerchantItemPatch {
   name: string;
   infoText?: string | null;
+  privateNote?: string | null;
   status: ShopItem["status"];
   priceType: ShopItem["priceType"];
   price: number | null;
@@ -733,8 +736,9 @@ function PhotoManagerSheet({
 
   // 標題編輯 state
   const [titleDraft, setTitleDraft] = useState<string>(item.name);
-  const initialItemSnapshotRef = useRef<ShopItem>(item);
+  const initialItemSnapshotRef = useRef<ShopItem>({ ...item, photos: initialPhotos });
   const [remoteItemConflict, setRemoteItemConflict] = useState(false);
+  const [isVerifyingSave, setIsVerifyingSave] = useState(false);
 
   // 貨品資訊（公開顯示）編輯 state（純文字，上限 4000 字）
   const [infoDraft, setInfoDraft] = useState<string>(item.infoText ?? "");
@@ -800,7 +804,7 @@ function PhotoManagerSheet({
       }))
     );
   const photosChanged =
-    photoSignature(drafts) !== photoSignature(initialItemSnapshotRef.current.photos ?? initialPhotos);
+    photoSignature(drafts) !== photoSignature(initialItemSnapshotRef.current.photos);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
 
   // 私人備註 state（僅商戶本人／超級管理員可見）
@@ -846,7 +850,7 @@ function PhotoManagerSheet({
             ? "inquire"
             : "fixed";
 
-    initialItemSnapshotRef.current = nextItem;
+    initialItemSnapshotRef.current = { ...nextItem, photos: initialPhotos };
     setRemoteItemConflict(false);
     setTitleDraft(nextItem.name);
     setInfoDraft(nextItem.infoText ?? "");
@@ -1001,6 +1005,13 @@ function PhotoManagerSheet({
   };
 
   const handleSave = async () => {
+    if (remoteItemConflict) {
+      toast.error("貨品資料已更新；草稿仍保留，請取消並重新開啟表單載入最新資料。", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+      return;
+    }
     try {
       const baseline = initialItemSnapshotRef.current;
       const trimmedTitle = titleDraft.trim();
@@ -1158,65 +1169,173 @@ function PhotoManagerSheet({
           : {}),
       });
       const updatedItemPatch = res.item;
-      const freshPhotos: ShopPhoto[] | undefined = res.photos;
-      await trpcUtils.virtualShop.getShopData.invalidate({ merchantUserId });
-      if (item.caseId != null) {
-        await trpcUtils.virtualShop.getCaseItemDetails.invalidate({ caseId: item.caseId });
-      }
-      const freshShop = await trpcUtils.virtualShop.getShopData.fetch({ merchantUserId });
-      const freshItem = [
-        ...(freshShop.cases ?? []).flatMap((shopCase) => shopCase.items ?? []),
-        ...(freshShop.unassignedItems ?? []),
-      ].find((candidate) => candidate.id === item.id);
-      if (!freshItem) {
-        throw new Error("儲存後無法讀回貨品，請重新載入確認資料。");
-      }
+      const savedPhotos: ShopPhoto[] = res.photos ?? baseline.photos ?? [];
+      const committedSnapshot: ShopItem = {
+        ...baseline,
+        ...updatedItemPatch,
+        photos: savedPhotos,
+      };
+      // Mutation 回覆代表 server transaction 已提交；先更新 baseline，避免讀回失敗後
+      // 用同一張舊表單重試時誤觸發自我版本衝突。
+      initialItemSnapshotRef.current = committedSnapshot;
+      setIsVerifyingSave(true);
 
-      const expectedItem = updatedItemPatch;
+      const verificationIssues: string[] = [];
+      let hasContentMismatch = false;
+      let remoteVersionAdvanced = false;
+      let freshItem: ShopItem | undefined;
+      let freshPhotos: ShopPhoto[] | undefined;
       const sameNullableNumber = (left: number | null, right: number | null) =>
         left == null && right == null
           ? true
           : left != null && right != null && Number(left) === Number(right);
-      const matchesSavedItem =
-        freshItem.name === expectedItem.name &&
-        (freshItem.infoText ?? null) === (expectedItem.infoText ?? null) &&
-        freshItem.status === expectedItem.status &&
-        freshItem.priceType === expectedItem.priceType &&
-        sameNullableNumber(freshItem.price, expectedItem.price) &&
-        sameNullableNumber(freshItem.salePrice, expectedItem.salePrice) &&
-        (freshItem.priceDisplay ?? null) === (expectedItem.priceDisplay ?? null);
-      if (!matchesSavedItem) {
-        throw new Error("儲存後讀回的名稱、價錢或資訊與送出值不一致，未確認成功。");
-      }
-      if (photosChanged) {
-        const savedPhotoUrls = (freshPhotos ?? []).map((photo) => photo.photoUrl);
-        const refetchedPhotoUrls = freshItem.photos.map((photo) => photo.photoUrl);
-        if (JSON.stringify(savedPhotoUrls) !== JSON.stringify(refetchedPhotoUrls)) {
-          throw new Error("儲存後讀回的相片清單與送出值不一致，未確認成功。");
+
+      try {
+        await trpcUtils.virtualShop.getShopData.invalidate({ merchantUserId });
+        if (item.caseId != null) {
+          await trpcUtils.virtualShop.getCaseItemDetails.invalidate({ caseId: item.caseId });
         }
+        const freshShop = await trpcUtils.virtualShop.getShopData.fetch({ merchantUserId });
+        freshItem = [
+          ...(freshShop.cases ?? []).flatMap((shopCase) => shopCase.items ?? []),
+          ...(freshShop.unassignedItems ?? []),
+        ].find((candidate) => candidate.id === item.id);
+
+        if (!freshItem) {
+          verificationIssues.push("貨品欄位讀回");
+          hasContentMismatch = true;
+        } else {
+          const itemFieldsMatch =
+            freshItem.name === updatedItemPatch.name &&
+            (freshItem.infoText ?? null) === (updatedItemPatch.infoText ?? null) &&
+            freshItem.status === updatedItemPatch.status &&
+            freshItem.priceType === updatedItemPatch.priceType &&
+            sameNullableNumber(freshItem.price, updatedItemPatch.price) &&
+            sameNullableNumber(freshItem.salePrice, updatedItemPatch.salePrice) &&
+            (freshItem.priceDisplay ?? null) === (updatedItemPatch.priceDisplay ?? null);
+          if (!itemFieldsMatch) {
+            verificationIssues.push("名稱／價錢／資訊讀回");
+            hasContentMismatch = true;
+          }
+          if (Number(freshItem.editVersion ?? 0) > Number(updatedItemPatch.editVersion ?? 0)) {
+            verificationIssues.push("儲存後另有更新");
+            hasContentMismatch = true;
+            remoteVersionAdvanced = true;
+          } else if (Number(freshItem.editVersion ?? 0) < Number(updatedItemPatch.editVersion ?? 0)) {
+            verificationIssues.push("讀回版本未追上");
+          }
+        }
+
+        if (photosChanged) {
+          await trpcUtils.virtualShop.getItemDetail.invalidate({ itemId: item.id });
+          const freshDetail = await trpcUtils.virtualShop.getItemDetail.fetch({ itemId: item.id });
+          freshPhotos = freshDetail.photos ?? [];
+          const sentMatchesSaved = photoCollectionsMatch(drafts, savedPhotos, {
+            origin: window.location.origin,
+          });
+          const savedMatchesReadback = photoCollectionsMatch(savedPhotos, freshPhotos, {
+            origin: window.location.origin,
+            actualPrimaryUrl: freshItem?.thumbnailUrl,
+          });
+          if (!sentMatchesSaved || !savedMatchesReadback) {
+            verificationIssues.push("相片內容／順序／主圖");
+            hasContentMismatch = true;
+          }
+        }
+
+        if (noteChanged) {
+          trpcUtils.virtualShop.getItemPrivateNote.setData(
+            { itemId: item.id },
+            { itemId: item.id, privateNote: updatedItemPatch.privateNote ?? null }
+          );
+        }
+      } catch {
+        verificationIssues.push("重新讀取核對");
+      } finally {
+        setIsVerifyingSave(false);
       }
 
-      if (noteChanged) {
-        await trpcUtils.virtualShop.getItemPrivateNote.invalidate({ itemId: item.id });
-        const freshNote = await trpcUtils.virtualShop.getItemPrivateNote.fetch({ itemId: item.id });
-        if ((freshNote.privateNote ?? null) !== noteValue) {
-          throw new Error("儲存後讀回的私人備註與送出值不一致，未確認成功。");
+      onSaved({ photos: savedPhotos, itemPatch: updatedItemPatch });
+
+      if (!hasContentMismatch) {
+        const canonicalItem: ShopItem = {
+          ...committedSnapshot,
+          ...(freshItem ?? {}),
+          editVersion: Math.max(
+            Number(committedSnapshot.editVersion ?? 0),
+            Number(freshItem?.editVersion ?? 0)
+          ),
+          privateNote: updatedItemPatch.privateNote ?? null,
+          photos: savedPhotos,
+        };
+        initialItemSnapshotRef.current = canonicalItem;
+        setTitleDraft(canonicalItem.name);
+        setInfoDraft(canonicalItem.infoText ?? "");
+        setInfoTouched(false);
+        setStatusDraft(canonicalItem.status);
+        const nextIsMerged = Boolean(canonicalItem.isDualPrice || canonicalItem.priceType === "dual");
+        const nextParsedMerged = parseMergedPriceDisplay(canonicalItem.priceDisplay);
+        const nextPriceMode: "fixed" | "sale" | "inquire" | "dual" =
+          nextIsMerged
+            ? "dual"
+            : canonicalItem.priceType === "sale"
+              ? "sale"
+              : canonicalItem.priceType === "inquire" ||
+                  (canonicalItem.price == null && canonicalItem.salePrice == null)
+                ? "inquire"
+                : "fixed";
+        setPriceMode(nextPriceMode);
+        setPriceStr(canonicalItem.price != null && canonicalItem.price > 0 ? String(canonicalItem.price) : "");
+        setSalePriceStr(
+          canonicalItem.salePrice != null && canonicalItem.salePrice > 0
+            ? String(canonicalItem.salePrice)
+            : ""
+        );
+        setSubItemRows(
+          nextParsedMerged.parsed
+            ? nextParsedMerged.rows
+            : [
+                { localKey: `sub-saved-${canonicalItem.id}-0`, name: "", priceText: "" },
+                { localKey: `sub-saved-${canonicalItem.id}-1`, name: "", priceText: "" },
+              ]
+        );
+        setUseRawDualText(nextIsMerged && !nextParsedMerged.parsed);
+        setRawDualText(nextParsedMerged.raw);
+        setPriceTouched(false);
+        setDrafts(
+          canonicalItem.photos.map((photo, index) => ({
+            localKey: `existing-${photo.id}-${index}`,
+            id: photo.id,
+            photoUrl: photo.photoUrl,
+            photoType: photo.photoType,
+            caption: photo.caption,
+          }))
+        );
+        if (noteChanged) {
+          setNoteDraft(canonicalItem.privateNote ?? "");
+          setNoteTouched(false);
         }
-        trpcUtils.virtualShop.getItemPrivateNote.setData(
-          { itemId: item.id },
-          { itemId: item.id, privateNote: freshNote.privateNote }
+        setRemoteItemConflict(false);
+      } else if (remoteVersionAdvanced) {
+        setRemoteItemConflict(true);
+      }
+
+      if (verificationIssues.length === 0) {
+        toast.success(`已儲存並核實：${changedLabels.join("、")}`, {
+          className: "bb-toast-success",
+          duration: 3000,
+        });
+      } else {
+        toast.warning(
+          `已儲存：${changedLabels.join("、")}。重新讀取發現${verificationIssues.join("、")}問題；伺服器已提交並更新版本。${
+            hasContentMismatch ? "草稿已保留，請檢查後再決定是否重試。" : "表單已同步伺服器回覆，可稍後再核對。"
+          }`,
+          {
+            className: "bb-toast-info",
+            duration: 5000,
+          }
         );
       }
-
-      toast.success(`已儲存並核實：${changedLabels.join("、")}`, {
-        className: "bb-toast-success",
-        duration: 3000,
-      });
-      onSaved({
-        ...(photosChanged ? { photos: freshItem.photos } : {}),
-        itemPatch: updatedItemPatch,
-      });
-      onClose();
     } catch (err: any) {
       const isConflict =
         err?.data?.code === "CONFLICT" ||
@@ -1231,6 +1350,8 @@ function PhotoManagerSheet({
         duration: 4000,
         }
       );
+    } finally {
+      setIsVerifyingSave(false);
     }
   };
 
@@ -1322,6 +1443,7 @@ function PhotoManagerSheet({
   const isBusy =
     Boolean(uploadProgress) ||
     Boolean(videoUploadState) ||
+    isVerifyingSave ||
     deleteVideoMutation.isPending ||
     updateItemMutation.isPending;
 
@@ -2008,7 +2130,7 @@ function PhotoManagerSheet({
           </button>
           <button
             type="button"
-            disabled={isBusy}
+            disabled={isBusy || remoteItemConflict}
             onClick={handleSave}
             className="py-2.5 rounded-xl bg-[#D81B60] hover:bg-[#C2185B] text-white text-sm font-bold flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-60 cursor-pointer"
           >
