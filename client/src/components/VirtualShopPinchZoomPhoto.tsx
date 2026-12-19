@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HelpCircle, Info, Loader2 } from "lucide-react";
 
 const _sharedLoadedImageUrls = new Set<string>();
@@ -16,8 +16,9 @@ export interface VirtualShopPinchZoomPhotoProps {
   infoTitle?: string;
   infoContent?: React.ReactNode;
   onToggleInfo: () => void;
-  onSwipeNext?: () => void;
-  onSwipePrev?: () => void;
+  onSwipeNext?: () => void | undefined;
+  onSwipePrev?: () => void | undefined;
+  onZoomChange?: (zoomed: boolean) => void | undefined;
   fallbackNode?: React.ReactNode;
   onImageLoad?: (url: string) => void;
   onImageError?: (url: string) => void;
@@ -43,6 +44,7 @@ export default function VirtualShopPinchZoomPhoto({
   onToggleInfo,
   onSwipeNext,
   onSwipePrev,
+  onZoomChange,
   fallbackNode,
   onImageLoad,
   onImageError,
@@ -65,6 +67,10 @@ export default function VirtualShopPinchZoomPhoto({
 
   const isLoaded = loadedSrc === src;
   const isErrored = erroredSrc === src;
+
+  useEffect(() => {
+    onZoomChange?.(scale > 1.05);
+  }, [scale, onZoomChange]);
 
   useLayoutEffect(() => {
     setScale(1);

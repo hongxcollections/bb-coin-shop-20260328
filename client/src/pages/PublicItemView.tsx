@@ -14,6 +14,7 @@ import {
   Tag,
 } from "lucide-react";
 import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
+import { usePhotoCarousel } from "@/hooks/usePhotoCarousel";
 
 const WhatsAppIcon = ({ className = "w-4 h-4" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
@@ -121,6 +122,13 @@ export default function PublicItemView() {
     }
   }, [token, itemQuery.data?.ok]);
 
+  const { setPhotoZoomed, resetCarouselTimer } = usePhotoCarousel({
+    count: itemQuery.data?.ok ? itemQuery.data.data.item.photos.length : 0,
+    activeIndex: activePhotoIdx,
+    onAdvance: setActivePhotoIdx,
+    enabled: activeMediaKind === "photo",
+  });
+
   if (itemQuery.isLoading) {
     return (
       <div className="min-h-screen bg-[#FAF8F9] flex flex-col items-center justify-center px-6">
@@ -187,6 +195,7 @@ export default function PublicItemView() {
   const handleSwipeNext =
     photos.length > 1
       ? () => {
+          resetCarouselTimer();
           setActivePhotoIdx((i) => (i + 1) % photos.length);
           setInfoOpen(false);
         }
@@ -195,6 +204,7 @@ export default function PublicItemView() {
   const handleSwipePrev =
     photos.length > 1
       ? () => {
+          resetCarouselTimer();
           setActivePhotoIdx((i) => (i - 1 + photos.length) % photos.length);
           setInfoOpen(false);
         }
@@ -300,7 +310,8 @@ export default function PublicItemView() {
               infoTitle="貨品資訊"
               infoContent={publicInfoOverlayContent}
               onToggleInfo={() => setInfoOpen((v) => !v)}
-              onSwipeNext={handleSwipeNext}
+              onZoomChange={setPhotoZoomed}
+                onSwipeNext={handleSwipeNext}
               onSwipePrev={handleSwipePrev}
               imgTestId="public-item-main-photo"
             />
@@ -359,6 +370,7 @@ export default function PublicItemView() {
                     onClick={() => {
                       setActiveMediaKind("photo");
                       setActivePhotoIdx(idx);
+                        resetCarouselTimer();
                       setInfoOpen(false);
                     }}
                     className={`relative w-14 h-14 rounded-lg overflow-hidden shrink-0 border-2 transition-all cursor-pointer ${

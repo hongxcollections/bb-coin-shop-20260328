@@ -62,6 +62,7 @@ import {
 import { VirtualShopItemShareMenu } from "@/components/ShareMenu";
 import PublicItemLinksSheet from "@/components/PublicItemLinksSheet";
 import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
+import { usePhotoCarousel } from "@/hooks/usePhotoCarousel";
 import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
 import { photoCollectionsMatch } from "@/lib/virtualShopPhotoVerification";
 
@@ -440,13 +441,19 @@ function PinchZoomPhoto({
   infoOpen,
   infoText,
   onToggleInfo,
+  onZoomChange,
+  onSwipeNext,
+  onSwipePrev,
 }: {
   src: string;
   alt: string;
   fallbackCrop?: CabinetCropFallback | null;
   infoOpen: boolean;
   infoText: string | null;
-  onToggleInfo: () => void;
+  onToggleInfo?: () => void;
+  onZoomChange?: (zoomed: boolean) => void;
+  onSwipeNext?: () => void;
+  onSwipePrev?: () => void;
 }) {
   return (
     <VirtualShopPinchZoomPhoto
@@ -456,6 +463,9 @@ function PinchZoomPhoto({
       infoOpen={infoOpen}
       infoText={infoText}
       onToggleInfo={onToggleInfo}
+        onZoomChange={onZoomChange}
+        onSwipeNext={onSwipeNext}
+        onSwipePrev={onSwipePrev}
       onImageLoad={(url) => markImageLoaded(url)}
       onImageError={(url) => _inflightImages.delete(url)}
       fallbackNode={
@@ -3815,6 +3825,12 @@ function ItemDetailSheet({
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [infoOpen, setInfoOpen] = useState(false);
+  const { setPhotoZoomed, resetCarouselTimer } = usePhotoCarousel({
+    count: orderedPhotos.length,
+    activeIndex: activePhotoIdx,
+    onAdvance: setActivePhotoIdx,
+    enabled: activeMediaKind === "photo",
+  });
   const [dragY, setDragY] = useState(0);
   const dragStartY = useRef<number | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -4069,6 +4085,19 @@ function ItemDetailSheet({
               infoOpen={infoOpen}
               infoText={resolvedInfoText}
               onToggleInfo={() => setInfoOpen((v) => !v)}
+              onZoomChange={setPhotoZoomed}
+              onSwipeNext={() => {
+                if (orderedPhotos.length <= 1) return;
+                resetCarouselTimer();
+                setActivePhotoIdx((activePhotoIdx + 1) % orderedPhotos.length);
+              }}
+              onSwipePrev={() => {
+                if (orderedPhotos.length <= 1) return;
+                resetCarouselTimer();
+                setActivePhotoIdx(
+                  (activePhotoIdx - 1 + orderedPhotos.length) % orderedPhotos.length,
+                );
+              }}
             />
           ) : detailQuery.isLoading ? (
             <div className="relative w-full bg-slate-950 overflow-hidden" style={{ height: 280 }}>
@@ -4162,6 +4191,7 @@ function ItemDetailSheet({
                       }
                       setActiveMediaKind("photo");
                       setActivePhotoIdx(idx);
+                        resetCarouselTimer();
                       setInfoOpen(false);
                     }}
                     className={`relative shrink-0 rounded-lg overflow-hidden border-2 transition-all cursor-pointer ${
