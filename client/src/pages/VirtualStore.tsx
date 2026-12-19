@@ -7010,19 +7010,23 @@ export default function VirtualStore() {
                             top: `${dotY}%`,
                             touchAction: canManageShop && !addDotMode ? "none" : undefined,
                           }}
-                          className={`absolute -translate-x-1/2 -translate-y-1/2 ${canManageShop && !addDotMode ? "w-7 h-7 sm:w-5 sm:h-5 cursor-grab active:cursor-grabbing" : "w-5 h-5 cursor-pointer"} rounded-full text-[10px] font-extrabold flex items-center justify-center shadow-md transition-transform border-[1.5px] ${
-                            canManageShop && addDotMode ? "pointer-events-none opacity-75" : ""
-                          } ${
-                            isSold
-                              ? "bg-gray-400/90 text-white border-white/80"
-                              : isHighlighted
-                                ? "bg-[#D81B60] text-white border-white scale-125 ring-2 ring-pink-300 z-20"
-                                : "bg-[#D81B60]/95 hover:bg-[#C2185B] text-white border-white z-10"
-                          } ${isDragging ? "z-50 scale-110" : ""}`}
+                          className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full ${
+                            canManageShop && !addDotMode ? "w-7 h-7 sm:w-5 sm:h-5 cursor-grab active:cursor-grabbing" : "w-5 h-5 cursor-pointer"
+                          } ${canManageShop && addDotMode ? "pointer-events-none opacity-75" : ""}`}
                           aria-label={`查看 #${it.itemNumber} ${it.name}`}
                           aria-grabbed={isDragging}
                         >
-                          {it.itemNumber}
+                          <span
+                            className={`flex w-5 h-5 items-center justify-center rounded-full text-[10px] leading-none font-extrabold shadow-md transition-transform border-[1.5px] ${
+                              isSold
+                                ? "bg-gray-400/90 text-white border-white/80"
+                                : isHighlighted
+                                  ? "bg-[#D81B60] text-white border-white scale-125 ring-2 ring-pink-300 z-20"
+                                  : "bg-[#D81B60]/95 hover:bg-[#C2185B] text-white border-white z-10"
+                            }`}
+                          >
+                            {it.itemNumber}
+                          </span>
                         </button>
                       );
                     })}
