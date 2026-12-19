@@ -82,7 +82,7 @@ function renderContent(content: string) {
       }
       elements.push(
         <ol key={i + '_ol'} className="list-decimal list-inside space-y-1 my-3 text-gray-700 text-sm leading-relaxed pl-2">
-          {listItems.map((item, li) => <li key={li}>{renderInline(item)}</li>)}
+          {listItems.map((item, li) => <li key={li}>{renderGuideInline(item)}</li>)}
         </ol>
       );
       continue;
