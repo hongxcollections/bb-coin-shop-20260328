@@ -864,7 +864,7 @@ export default function AuctionDetail() {
                 <div className="flex items-end justify-between mb-1">
                   <div>
                     <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5 flex-wrap">
-                      {!isActive && (bids.length === 0 || reserveNotMet) ? (
+                      {isDisplayOnly ? (displayStatus === 'sold' ? '成交價' : displayStatus === 'unsold' ? '流拍' : '現價') : !isActive && (bids.length === 0 || reserveNotMet) ? (
                         <span className="text-gray-400 font-medium">
                           {reserveNotMet ? "流拍－底價未達" : "流拍－未有出價"}
                         </span>
