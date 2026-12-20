@@ -89,6 +89,12 @@ export default function PublicItemView() {
 
   const [activeMediaKind, setActiveMediaKind] = useState<"photo" | "video">("photo");
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const thumbStripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = thumbStripRef.current; if (!strip) return;
+    const el = strip.querySelector<HTMLElement>(`[data-testid="public-item-thumb-${activePhotoIdx}"]`);
+    if (el) strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: "smooth" });
+  }, [activePhotoIdx]);
   const [infoOpen, setInfoOpen] = useState(false);
   const [videoActivated, setVideoActivated] = useState(false);
   const viewRecordedForToken = useRef<string | null>(null);
@@ -349,15 +355,15 @@ export default function PublicItemView() {
             </div>
           )}
 
-          {currentPhoto?.caption && activeMediaKind === "photo" && (
-            <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-100 text-xs text-slate-600">
-              {currentPhoto.caption}
+          {photos.some((p: any) => p.caption) && (
+            <div className="px-3.5 py-2 bg-slate-50 border-t border-slate-100 text-xs text-slate-600 min-h-[33px] flex items-center">
+              {activeMediaKind === "photo" ? (currentPhoto?.caption || "\u00a0") : "\u00a0"}
             </div>
           )}
 
           {(photos.length > 1 || hasVideo) && (
             <div
-              data-testid="public-item-media-strip"
+              ref={thumbStripRef} data-testid="public-item-media-strip"
               className="px-3 py-2.5 border-t border-slate-100 flex items-center gap-2 overflow-x-auto"
             >
               {photos.map((p, idx) => {

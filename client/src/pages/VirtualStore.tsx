@@ -3824,6 +3824,12 @@ function ItemDetailSheet({
   }, [resolvedPhotos]);
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const detailThumbStripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = detailThumbStripRef.current; if (!strip) return;
+    const el = strip.children[activePhotoIdx] as HTMLElement | undefined;
+    if (el) strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: "smooth" });
+  }, [activePhotoIdx]);
   const [infoOpen, setInfoOpen] = useState(false);
   const { setPhotoZoomed, resetCarouselTimer } = usePhotoCarousel({
     count: orderedPhotos.length,
@@ -4175,7 +4181,7 @@ function ItemDetailSheet({
           {/* 相片及影片縮圖列（合併相打橫排第一張，後接單張近照，如有貨品影片則附於列尾） */}
           {(orderedPhotos.length > 1 || Boolean(resolvedVideo.videoUrl)) && (
             <div
-              data-testid="detail-media-strip"
+              ref={detailThumbStripRef} data-testid="detail-media-strip"
               className="px-4 py-2.5 bg-slate-50 border-b border-gray-100 flex items-center gap-2 overflow-x-auto"
             >
               {orderedPhotos.map((p, idx) => {

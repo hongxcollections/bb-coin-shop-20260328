@@ -9656,6 +9656,28 @@ async function ensureArticlesReady(): Promise<void> {
           [article.slug, article.title, article.excerpt, article.content, article.imageUrl, article.category]
         );
       }
+      // SEO merge: coin-storage-guide -> coin-storage-practical-guide (idempotent, keeps old row unpublished)
+      try {
+        const [guideRows]: any = await pool.execute("SELECT slug, content FROM articles WHERE slug IN ('coin-storage-guide','coin-storage-practical-guide')");
+        const oldGuide = guideRows?.find((r: any) => r.slug === "coin-storage-guide");
+        const keepGuide = guideRows?.find((r: any) => r.slug === "coin-storage-practical-guide");
+        if (oldGuide && keepGuide) {
+          const marker = "<!-- merged-from-coin-storage-guide -->";
+          if (!String(keepGuide.content || "").includes(marker)) {
+            const sections = String(oldGuide.content || "").split(/\n(?=##\s)/);
+            const unique = sections.filter((sec: string) => {
+              const h = sec.match(/^##\s+(.+)/)?.[1]?.trim();
+              return !!h && !String(keepGuide.content || "").includes(h);
+            });
+            const intro = sections[0] && !sections[0].trimStart().startsWith("##") ? sections[0].trim() : "";
+            const addition = [intro, ...unique].filter(Boolean).join("\n\n");
+            if (addition) {
+              await pool.execute("UPDATE articles SET content = CONCAT(content, ?, ?) WHERE slug = 'coin-storage-practical-guide'", ["\n\n" + marker + "\n\n## 補充：存放工具、環境要求與定期查驗\n\n", addition]);
+            }
+          }
+          await pool.execute("UPDATE articles SET isPublished = 0 WHERE slug = 'coin-storage-guide'");
+        }
+      } catch (e) { console.warn("[articles] coin-storage merge skipped", e); }
     })().catch((error) => {
       articlesReadyPromise = null;
       throw error;

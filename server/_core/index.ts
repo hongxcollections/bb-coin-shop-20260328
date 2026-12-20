@@ -1355,13 +1355,25 @@ async function startServer() {
     next();
   });
 
-  // share.hongxcollections.com 唔經 CF zone（DNS-only CNAME 直指 Railway）。
+  // SEO: merged guide 301 (keep practical guide with search clicks)
+app.use((req, res, next) => {
+  if (req.path === "/guides/coin-storage-guide" || req.path === "/guides/coin-storage-guide/") {
+    const host = (req.get("host") || "").toLowerCase();
+    const target = host.startsWith("share.")
+      ? "https://hongxcollections.com/guides/coin-storage-practical-guide"
+      : "/guides/coin-storage-practical-guide";
+    return res.redirect(301, target);
+  }
+  next();
+});
+// share.hongxcollections.com 唔經 CF zone（DNS-only CNAME 直指 Railway）。
   // 用嚟畀 FB / Twitter / WhatsApp / Threads scraper bypass CF edge block。
   // 真人 browser 訪問 → 302 redirect 返主站（保持靚 URL + 原 session cookie）。
   // Bot UA → fall through，正常出 og inject HTML（og:url 自動係 share.* host）。
   app.use((req, res, next) => {
     const host = (req.get("host") || "").toLowerCase();
     if (host === "share.hongxcollections.com") {
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
       const ua = String(req.headers["user-agent"] ?? "");
       const isBot = /facebookexternalhit|meta-externalagent|facebot|Twitterbot|LinkedInBot|WhatsApp|TelegramBot|Slackbot|Discordbot|Pinterest|Threads|googlebot|bingbot|applebot|yandex|baidu|duckduck|crawler|spider|preview/i.test(ua);
       if (!isBot) {
@@ -2475,7 +2487,7 @@ Output ONLY the JSON, nothing else.`;
       // Auctions (use correct camelCase column names as defined in schema)
       const auctionRows = await db!.execute(
         `SELECT id, updatedAt, createdAt FROM auctions
-         WHERE status IN ('active','ended')
+         WHERE status = 'active' AND endTime > NOW() AND id <> 252 AND (archived = 0 OR archived IS NULL)
          ORDER BY updatedAt DESC LIMIT 2000`
       ) as [Array<{ id: number; updatedAt: Date | null; createdAt: Date | null }>, unknown];
       const auctions = (Array.isArray(auctionRows[0]) ? auctionRows[0] : auctionRows) as Array<{ id: number; updatedAt: Date | null; createdAt: Date | null }>;
@@ -2561,7 +2573,7 @@ Output ONLY the JSON, nothing else.`;
         return toEntry(`${base}/collection-square/${c.id}`, lastmod, 'weekly', '0.6');
       });
 
-      const articleEntries = articleRows.map((article) => {
+      const articleEntries = articleRows.filter((article: any) => article.slug !== "coin-storage-guide").map((article) => {
         const lastmodSource = article.updatedAt ?? article.publishedAt ?? article.createdAt;
         const lastmod = lastmodSource ? new Date(lastmodSource).toISOString().split('T')[0] : now;
         return toEntry(`${base}/guides/${encodeURIComponent(article.slug)}`, lastmod, 'monthly', '0.8');

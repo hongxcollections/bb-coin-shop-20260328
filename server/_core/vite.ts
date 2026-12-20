@@ -74,6 +74,29 @@ function formatEndTime(endTime: Date): string {
  * - og:url is included (required by Facebook for proper link preview)
  * - og:image includes width/height hints for high-quality rendering
  */
+
+// SEO prerender: real heading/text inside #root so crawlers see content
+// before JS runs; React replaces #root children on load.
+const escSeo = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function plainTextSeo(value: unknown, max = 1400): string {
+  return String(value ?? "").replace(/<[^>]*>/g, " ")
+    .replace(/[#>*_`|~-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+}
+function injectSeoBody(html: string, heading: string, lines: Array<string | null | undefined>): string {
+  if (!heading || html.includes('id="seo-prerender"')) return html;
+  const paras = lines
+    .map((line) => plainTextSeo(line))
+    .filter((line, i, arr) => line.length > 0 && arr.indexOf(line) === i)
+    .map((line) => `<p>${escSeo(line)}</p>`)
+    .join("");
+  const block = `<main id="seo-prerender" style="max-width:860px;margin:0 auto;padding:24px;font-family:sans-serif;line-height:1.7"><h1>${escSeo(plainTextSeo(heading, 200))}</h1>${paras}</main>`;
+  if (html.includes('<div id="root">'))
+    return html.replace('<div id="root">', '<div id="root">' + block);
+  return html.replace("</body>", block + "</body>");
+}
 const CANONICAL_PROD_ORIGIN = "https://hongxcollections.com";
 
 function isNonProductionHost(host: string): boolean {
@@ -86,6 +109,36 @@ function isNonProductionHost(host: string): boolean {
  * Inject page-specific meta tags for static pages (home, auctions list, merchants, guides, plans, about, etc.).
  * Returns modified HTML or null if not a known static page.
  */
+
+async function injectMerchantPageMeta(html: string, reqPath: string, base: string): Promise<string | null> {
+  const m = reqPath.match(/^\/merchants\/(\d+)\/?$/);
+  if (!m) return null;
+  try {
+    const { getDb } = await import("../db");
+    const { eq } = await import("drizzle-orm");
+    const { virtualShops, merchantApplications, users } = await import("../../drizzle/schema");
+    const db = await getDb();
+    if (!db) return null;
+    const uid = Number(m[1]);
+    const shopRows = await db.select().from(virtualShops).where(eq(virtualShops.merchantUserId, uid)).limit(1);
+    const appRows = await db.select().from(merchantApplications).where(eq(merchantApplications.userId, uid)).limit(1);
+    const userRows = await db.select().from(users).where(eq(users.id, uid)).limit(1);
+    const shopName = plainTextSeo(shopRows[0]?.shopName || appRows[0]?.merchantName || userRows[0]?.name || "", 80);
+    if (!shopName) return null;
+    const intro = plainTextSeo(shopRows[0]?.selfIntro || "", 300);
+    const title = `${shopName}｜香港錢幣・紀念鈔・評級幣 - hongxcollections`;
+    const description = intro || `${shopName}喺 hongxcollections 嘅商戶店鋪，售賣香港錢幣、紀念鈔同評級幣，查看最新貨品同拍賣。`;
+    const url = `${CANONICAL_PROD_ORIGIN}/merchants/${uid}`;
+    const esc = escSeo;
+    let out = html;
+    out = out.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
+    out = out.replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${esc(description)}" />`);
+    out = out.replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${url}" />`);
+    const og = `<meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(description)}" /><meta property="og:url" content="${url}" /><meta property="og:type" content="website" />`;
+    out = out.replace("</head>", og + "</head>");
+    return injectSeoBody(out, shopName, [description, intro]);
+  } catch { return null; }
+}
 function injectStaticPageMeta(html: string, reqPath: string, _base: string): string | null {
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const prodBase = CANONICAL_PROD_ORIGIN;
@@ -356,7 +409,7 @@ async function injectGuideArticleMeta(html: string, reqPath: string, protocol: s
     result = viewportRe.test(result)
       ? result.replace(viewportRe, (viewport) => `${viewport}\n    ${metaTags}`)
       : result.replace("</head>", () => `    ${metaTags}\n  </head>`);
-    return result;
+    return injectSeoBody(result, article.title, [description, article.content]);
   } catch (error) {
     console.error("[SEO] Guide article meta injection failed:", error);
     return null;
@@ -373,19 +426,26 @@ function shouldNoIndexRequest(reqPath: string, host?: string): boolean {
     /^\/favorites\/?$/,
     /^\/messages(?:\/|$)/,
     /^\/merchant(?:\/|$)/,
-    /^\/merchant-(?:apply|dashboard|orders|refund-requests|settings|auctions|sessions)(?:\/|$)/,
+    /^\/merchant-(?:center|apply|dashboard|orders|refund-requests|settings|auctions|sessions)(?:\/|$)/,
     /^\/merchant-products\/?$/,
     /^\/collection-square\/new\/?$/,
     /^\/cardzx\/collection\/?$/,
     /^\/cardzx\/market\/(?:my|sell|wtb)\/?$/,
     /^\/group\/\d+\/(?:edit|flyer)\/?$/,
     /^\/virtual-store(?:\/|$)/,
-    /^\/v(?:\/|$)/,
+    /^\/v(?:\/|$)/, /^\/register\/?$/, /^\/subscriptions(?:\/|$)/, /^\/daily-challenge(?:\/|$)/, /^\/s\//,
   ];
   return noIndexPatterns.some((pattern) => pattern.test(reqPath));
 }
 
 function applyIndexingPolicy(html: string, reqPath: string, host?: string): string {
+  if (host && host.startsWith("share.")) {
+    const cleanPath = (reqPath || "/").replace(/\/$/, "") || "/";
+    const mainUrl = CANONICAL_PROD_ORIGIN + cleanPath;
+    html = html.replace(/<link rel="canonical" href="[^"]*"\s*\/>/, `<link rel="canonical" href="${mainUrl}" />`);
+    if (!html.includes('rel="canonical"'))
+      html = html.replace("</head>", `<link rel="canonical" href="${mainUrl}" /></head>`);
+  }
   if (!shouldNoIndexRequest(reqPath, host)) return html;
 
   const robotsTag = `<meta name="robots" content="noindex, nofollow, noarchive" />`;
@@ -710,7 +770,7 @@ async function injectOgMeta(html: string, reqPath: string, protocol: string, hos
       ? result.replace(viewportRe, (m) => `${m}\n    ${ogMeta}`)
       : result.replace("</head>", () => `    ${ogMeta}\n  </head>`);
     console.log(`[OG Meta] Injected for auction ${auctionId}: title="${ogTitle}" imageUrl="${ogImageUrl}"`);
-    return result;
+    return injectSeoBody(result, rawTitle, [ogDesc, auction.description]);
   } catch (err) {
     console.error("[OG Meta] Error generating OG tags:", err);
     return null;
@@ -819,7 +879,7 @@ async function injectProductOgMeta(html: string, reqPath: string, protocol: stri
       ? result.replace(viewportRe, (m) => `${m}\n    ${ogMeta}`)
       : result.replace("</head>", () => `    ${ogMeta}\n  </head>`);
     console.log(`[OG Meta] Injected for product ${productId}: title="${ogTitle}" imageUrl="${ogImageUrl}"`);
-    return result;
+    return injectSeoBody(result, rawTitle, [ogDesc, priceText ? "售價 " + priceText : null, merchantName, rawDesc]);
   } catch (err) {
     console.error("[OG Meta] Error generating product OG tags:", err);
     return null;
@@ -1762,7 +1822,8 @@ export function serveStatic(app: Express) {
       ?? await injectCardMarketListingOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? await injectCardMarketWTBOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
       ?? injectCardMarketBrowseOgMeta(html, cleanPath, req.query as Record<string, string | string[] | undefined>, protocol, host)
-      ?? injectStaticPageMeta(html, cleanPath, base);
+      ?? (await injectMerchantPageMeta(html, cleanPath, base))
+        ?? injectStaticPageMeta(html, cleanPath, base);
     const indexedHtml = applyIndexingPolicy(ogHtml ?? html, cleanPath, host);
     if (shouldNoIndexRequest(cleanPath, host)) {
       res.setHeader("X-Robots-Tag", "noindex, nofollow");

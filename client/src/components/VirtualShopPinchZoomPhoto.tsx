@@ -223,7 +223,7 @@ export default function VirtualShopPinchZoomPhoto({
           setErroredSrc(src);
           onImageError?.(src);
         }}
-        className={`relative z-10 w-full h-full object-contain transition-opacity duration-150 ${
+        className={`relative z-10 w-full h-full object-contain photo-fade-in transition-opacity duration-150 ${
           isLoaded ? "opacity-100" : "opacity-0"
         }`}
         style={{
