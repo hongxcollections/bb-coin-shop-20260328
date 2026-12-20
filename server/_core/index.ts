@@ -662,7 +662,13 @@ async function bootstrapMissingColumns() {
     await alter(`ALTER TABLE \`auctions\` ADD COLUMN \`privateNote\` TEXT NULL`,
       'Added privateNote to auctions');
   }
-  if (!(await check('auctions', 'reservePrice'))) {
+  // FB 展示型拍品欄位（只展示，唔喺網站出價）
+    for (const [col, ddl] of [['isDisplayOnly','INT NOT NULL DEFAULT 0'],['externalUrl','TEXT NULL'],['leaderName','VARCHAR(255) NULL'],['nextBid','DECIMAL(12,2) NULL'],['displayStatus','VARCHAR(20) NULL'],['finalPrice','DECIMAL(12,2) NULL']] as const) {
+      if (!(await check('auctions', col))) {
+        await alter('ALTER TABLE `auctions` ADD COLUMN `' + col + '` ' + ddl, 'Added ' + col + ' to auctions');
+      }
+    }
+    if (!(await check('auctions', 'reservePrice'))) {
     await alter(`ALTER TABLE \`auctions\` ADD COLUMN \`reservePrice\` DECIMAL(10,2) NULL`,
       'Added reservePrice to auctions');
   }

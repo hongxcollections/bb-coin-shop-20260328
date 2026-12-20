@@ -83,6 +83,10 @@ export interface AuctionCardProps {
   timeProgress?: number | null;
   hasMyBid?: boolean;
   reservePrice?: string | number | null;
+  isDisplayOnly?: number | boolean | null;
+  displayStatus?: string | null;
+  leaderName?: string | null;
+  finalPrice?: string | null;
 
   onLinkClick?: () => void;
 }
@@ -115,12 +119,17 @@ export function AuctionCard({
   timeProgress,
   hasMyBid = false,
   reservePrice,
+  isDisplayOnly,
+  displayStatus,
+  leaderName,
+  finalPrice,
   onLinkClick,
 }: AuctionCardProps) {
   const curr = getCurrencySymbol(currency);
-  const priceLabel = sessionMode && isEnded ? "成交價" : "目前出價";
+  const priceLabel = isDisplayOnly ? (displayStatus === 'sold' ? '成交價' : displayStatus === 'unsold' ? '流拍' : '現價') : (sessionMode && isEnded ? '成交價' : '目前出價');
 
   function renderBidderTag() {
+    if (isDisplayOnly) return leaderName ? <span className="text-[9px] bg-white text-blue-700 rounded px-1 font-semibold">領先：{leaderName}</span> : null;
     if (highestBidderId && currentUserId && highestBidderId === currentUserId) {
       return (
         <span className="text-[9px] bg-emerald-500 text-white rounded px-1 font-semibold">
@@ -159,7 +168,8 @@ export function AuctionCard({
         {/* Row 1: badges 一行，商品名稱獨立一行 */}
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center justify-end gap-1.5">
-            {reservePrice && Number(reservePrice) > 0 && !highestBidderId && (
+            {!!isDisplayOnly && (<Badge className="bg-blue-600 text-white text-[9px] px-1.5 py-0.5 shrink-0">FB競投</Badge>)}
+        {!isDisplayOnly && reservePrice && Number(reservePrice) > 0 && !highestBidderId && (
               <Badge className="bg-sky-500 text-white text-[9px] px-1.5 py-0.5 shrink-0">
                 設有底價{currentUserId && createdBy && currentUserId === createdBy && (
                   <span className="ml-1 font-bold">{curr}{Number(reservePrice).toLocaleString()}</span>
@@ -172,7 +182,7 @@ export function AuctionCard({
               </Badge>
             )}
             <Badge className={`text-[9px] px-1.5 py-0.5 shrink-0 ${!isEnded ? "bg-emerald-500 text-white" : "bg-gray-400 text-white"}`}>
-              {!isEnded ? "競拍中" : "已結束"}
+              {isDisplayOnly ? (displayStatus === "sold" ? "已成交" : displayStatus === "unsold" ? "流拍" : displayStatus === "ended" || isEnded ? "已結束" : "競投中") : (!isEnded ? "競拍中" : "已結束")}
             </Badge>
           </div>
           <h3 className="font-semibold text-[15px] truncate text-amber-900 min-w-0">{title}</h3>
@@ -224,6 +234,7 @@ export function AuctionCard({
                   iconOnly
                 />
               </div>
+              {!isDisplayOnly && (
               <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
                 <QuickBidPopover
                   auctionId={auctionId}
@@ -241,6 +252,7 @@ export function AuctionCard({
                   extendMinutes={extendMinutes}
                 />
               </div>
+              )}
             </div>
 
             {/* 倒計時進度條 */}

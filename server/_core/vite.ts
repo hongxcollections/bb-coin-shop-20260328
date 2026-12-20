@@ -706,8 +706,8 @@ async function injectOgMeta(html: string, reqPath: string, protocol: string, hos
     const titleForOg = rawTitle.length > 25 ? rawTitle.slice(0, 25) + "…" : rawTitle;
     const endDate = new Date(auction.endTime);
     const endMonthDay = `${endDate.getMonth() + 1}月${endDate.getDate()}日`;
-    const ogTitle = `${titleForOg} | 起拍${currSymbol}${startPrice} | 目前${currSymbol}${currPrice} | 結標${endMonthDay} | hongxcollections.com`;
-    const ogDesc = `${rawTitle} | 起拍 ${currSymbol}${startPrice} | 目前出價 ${currSymbol}${currPrice} | 結標 ${endTimeStr} | 香港錢幣拍賣 hongxcollections`;
+    const ogTitle = (auction as any).isDisplayOnly ? rawTitle : `${titleForOg} | 起拍${currSymbol}${startPrice} | 目前${currSymbol}${currPrice} | 結標${endMonthDay} | hongxcollections.com`;
+    const ogDesc = (auction as any).isDisplayOnly ? `FB競投｜現價 ${currSymbol}${currPrice}｜結標 ${endTimeStr}｜去 Facebook 原帖出價` : `${rawTitle} | 起拍 ${currSymbol}${startPrice} | 目前出價 ${currSymbol}${currPrice} | 結標 ${endTimeStr} | 香港錢幣拍賣 hongxcollections`;
     const fullUrl = `${protocol}://${host}${reqPath}`;
 
     const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

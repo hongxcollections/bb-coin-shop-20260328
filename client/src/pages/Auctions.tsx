@@ -517,7 +517,7 @@ export default function Auctions() {
 
               return (
                 <React.Fragment key={auction.id}>
-                {(viewMode === "fb" || (viewMode === null && (auction as any).displayMode === "facebook")) ? (
+                {(!(auction as any).isDisplayOnly && (viewMode === "fb" || (viewMode === null && (auction as any).displayMode === "facebook"))) ? (
                   <AuctionCardFb
                     auctionId={auction.id}
                     title={auction.title}
@@ -567,7 +567,7 @@ export default function Auctions() {
                     extendMinutes={(auction as { extendMinutes?: number }).extendMinutes}
                     createdBy={(auction as { createdBy?: number }).createdBy}
                     timeProgress={timeProgress}
-                    reservePrice={(auction as { reservePrice?: string | null }).reservePrice}
+                    reservePrice={(auction as { reservePrice?: string | null }).reservePrice} isDisplayOnly={(auction as any).isDisplayOnly} displayStatus={(auction as any).displayStatus} leaderName={(auction as any).leaderName} finalPrice={(auction as any).finalPrice}
                     onLinkClick={saveScrollPosition}
                   />
                 )}

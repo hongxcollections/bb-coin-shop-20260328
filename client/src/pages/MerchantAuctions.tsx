@@ -1,3 +1,4 @@
+import DisplayAuctionManager from "@/components/DisplayAuctionManager";
 import { useState, useRef, useCallback } from "react";
 import { Link } from "wouter";
 import Header from "@/components/Header";
@@ -1322,6 +1323,7 @@ export default function MerchantAuctions() {
         {mainTab === "orders" && <MerchantAuctionOrdersTab />}
 
         {mainTab === "auctions" && (<>
+        <DisplayAuctionManager auctions={(myAuctions ?? []) as any[]} onChanged={() => refetchActive()} />
 
         {/* 子 Tab 列：進行中/草稿/已結束/封存 */}
         <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">

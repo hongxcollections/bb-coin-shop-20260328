@@ -504,6 +504,7 @@ export const appRouter = router({
         }
         // 商戶不能競投自己刊登的拍賣
         const auctionForBid = await getAuctionById(input.auctionId);
+        if ((auctionForBid as any)?.isDisplayOnly) throw new TRPCError({ code: 'FORBIDDEN', message: '此為 Facebook 展示型拍品，請去 Facebook 原帖出價' });
         if (auctionForBid && auctionForBid.createdBy === ctx.user.id) {
           throw new TRPCError({ code: 'FORBIDDEN', message: '不能競投自己刊登的拍賣' });
         }
@@ -1232,6 +1233,7 @@ export const appRouter = router({
           throw new TRPCError({ code: 'FORBIDDEN', message: '您的帳號已被停權，無法進行代理出價' });
         }
         const auction = await getAuctionById(input.auctionId);
+        if ((auction as any)?.isDisplayOnly) throw new TRPCError({ code: 'FORBIDDEN', message: '此為 Facebook 展示型拍品，請去 Facebook 原帖出價' });
         if (!auction) throw new TRPCError({ code: 'NOT_FOUND', message: '找不到拍賣' });
         if (auction.createdBy === ctx.user.id) throw new TRPCError({ code: 'FORBIDDEN', message: '不能競投自己刊登的拍賣' });
         if (auction.status !== 'active') throw new TRPCError({ code: 'BAD_REQUEST', message: '拍賣已結束，無法設定代理出價' });
@@ -3046,7 +3048,7 @@ export const appRouter = router({
       const list = await getAuctionsByCreator(ctx.user.id);
       const now = new Date();
       const expiredIds = list
-        .filter((a: { status: string; endTime: Date | string }) => a.status === 'active' && new Date(a.endTime) <= now)
+        .filter((a: { status: string; endTime: Date | string; isDisplayOnly?: number }) => !a.isDisplayOnly && a.status === 'active' && new Date(a.endTime) <= now)
         .map((a: { id: number }) => a.id);
       if (expiredIds.length > 0) {
         // 用 checkAndUpdateAuctionStatus 而唔係 updateAuction，
@@ -3148,6 +3150,134 @@ export const appRouter = router({
       }),
 
     /** 商戶上傳圖片（只限自己的拍賣） */
+    /**
+     * FB 展示型拍品（只展示，網站唔接受出價）
+     * 同步 API：POST /api/trpc/merchants.createDisplayAuction / merchants.updateDisplayAuction
+     * 驗證：現有商戶登入 session（protectedProcedure + 已批商戶或管理員）；更新只限所屬商戶或管理員。
+     */
+    createDisplayAuction: protectedProcedure
+      .input(z.object({
+        title: z.string().min(1).max(255),
+        description: z.string().max(10000).optional().default(''),
+        imageUrls: z.array(z.string().min(1).max(2000)).min(1).max(10),
+        category: z.string().max(500).optional(),
+        startingPrice: z.number().min(0),
+        currentPrice: z.number().min(0).optional(),
+        leaderName: z.string().max(255).nullable().optional(),
+        nextBid: z.number().min(0).nullable().optional(),
+        bidIncrement: z.number().min(1).max(100000).optional().default(30),
+        endAt: z.string().min(1),
+        externalUrl: z.string().url().max(2000),
+        displayStatus: z.enum(['active', 'ended', 'sold', 'unsold']).optional().default('active'),
+        finalPrice: z.number().min(0).nullable().optional(),
+        currency: z.enum(['HKD', 'USD', 'CNY', 'GBP', 'EUR', 'JPY']).optional().default('HKD'),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const db = await getDb();
+        if (!db) throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR', message: '資料庫未就緒' });
+        const apps = await db.select().from(merchantAppsTable).where(eq(merchantAppsTable.userId, ctx.user.id)).limit(1);
+        if (apps[0]?.status !== 'approved' && ctx.user.role !== 'admin') {
+          throw new TRPCError({ code: 'FORBIDDEN', message: '只有已批商戶才可刊登展示型拍品' });
+        }
+        let host = '';
+        try { host = new URL(input.externalUrl).hostname; } catch { /* handled below */ }
+        if (!/(^|\.)facebook\.com$/.test(host) && host !== 'fb.watch' && host !== 'fb.com') {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'externalUrl 必須係 Facebook 帖連結' });
+        }
+        const endTime = new Date(input.endAt);
+        if (Number.isNaN(endTime.getTime())) throw new TRPCError({ code: 'BAD_REQUEST', message: 'endAt 格式不正確（請用 ISO 時間）' });
+        const currentPrice = input.currentPrice ?? input.startingPrice;
+        const nextBid = input.nextBid ?? (input.leaderName ? currentPrice + input.bidIncrement : input.startingPrice);
+        const created = await createAuction({
+          title: input.title,
+          description: input.description,
+          startingPrice: input.startingPrice.toString(),
+          currentPrice: currentPrice.toString(),
+          endTime,
+          status: input.displayStatus === 'active' ? 'active' : 'ended',
+          bidIncrement: input.bidIncrement,
+          currency: input.currency,
+          createdBy: ctx.user.id,
+          category: input.category,
+          fbPostUrl: input.externalUrl,
+          isDisplayOnly: 1,
+          externalUrl: input.externalUrl,
+          leaderName: input.leaderName ?? null,
+          nextBid: nextBid.toString(),
+          displayStatus: input.displayStatus,
+          finalPrice: input.finalPrice != null ? input.finalPrice.toString() : null,
+        } as any);
+        for (let i = 0; i < input.imageUrls.length; i++) {
+          await addAuctionImage({ auctionId: created.id, imageUrl: input.imageUrls[i], sortOrder: i } as any);
+        }
+        return { id: created.id, isDisplayOnly: 1, externalUrl: input.externalUrl, displayStatus: input.displayStatus };
+      }),
+
+    updateDisplayAuction: protectedProcedure
+      .input(z.object({
+        id: z.number(),
+        title: z.string().min(1).max(255).optional(),
+        description: z.string().max(10000).optional(),
+        imageUrls: z.array(z.string().min(1).max(2000)).min(1).max(10).optional(),
+        category: z.string().max(500).nullable().optional(),
+        startingPrice: z.number().min(0).optional(),
+        currentPrice: z.number().min(0).optional(),
+        leaderName: z.string().max(255).nullable().optional(),
+        nextBid: z.number().min(0).nullable().optional(),
+        bidIncrement: z.number().min(1).max(100000).optional(),
+        endAt: z.string().min(1).optional(),
+        externalUrl: z.string().url().max(2000).optional(),
+        displayStatus: z.enum(['active', 'ended', 'sold', 'unsold']).optional(),
+        finalPrice: z.number().min(0).nullable().optional(),
+        currency: z.enum(['HKD', 'USD', 'CNY', 'GBP', 'EUR', 'JPY']).optional(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const existing = await getAuctionById(input.id);
+        if (!existing || !(existing as any).isDisplayOnly) {
+          throw new TRPCError({ code: 'NOT_FOUND', message: '展示型拍品不存在' });
+        }
+        if (existing.createdBy !== ctx.user.id && ctx.user.role !== 'admin') {
+          throw new TRPCError({ code: 'FORBIDDEN', message: '只有所屬商戶或管理員可以修改' });
+        }
+        if (input.externalUrl) {
+          let host = '';
+          try { host = new URL(input.externalUrl).hostname; } catch { /* handled below */ }
+          if (!/(^|\.)facebook\.com$/.test(host) && host !== 'fb.watch' && host !== 'fb.com') {
+            throw new TRPCError({ code: 'BAD_REQUEST', message: 'externalUrl 必須係 Facebook 帖連結' });
+          }
+        }
+        const patch: Record<string, unknown> = {};
+        if (input.title !== undefined) patch.title = input.title;
+        if (input.description !== undefined) patch.description = input.description;
+        if (input.category !== undefined) patch.category = input.category;
+        if (input.startingPrice !== undefined) patch.startingPrice = input.startingPrice.toString();
+        if (input.currentPrice !== undefined) patch.currentPrice = input.currentPrice.toString();
+        if (input.leaderName !== undefined) patch.leaderName = input.leaderName;
+        if (input.nextBid !== undefined) patch.nextBid = input.nextBid != null ? input.nextBid.toString() : null;
+        if (input.bidIncrement !== undefined) patch.bidIncrement = input.bidIncrement;
+        if (input.currency !== undefined) patch.currency = input.currency;
+        if (input.externalUrl !== undefined) { patch.externalUrl = input.externalUrl; patch.fbPostUrl = input.externalUrl; }
+        if (input.finalPrice !== undefined) patch.finalPrice = input.finalPrice != null ? input.finalPrice.toString() : null;
+        if (input.endAt !== undefined) {
+          const endTime = new Date(input.endAt);
+          if (Number.isNaN(endTime.getTime())) throw new TRPCError({ code: 'BAD_REQUEST', message: 'endAt 格式不正確（請用 ISO 時間）' });
+          patch.endTime = endTime;
+        }
+        if (input.displayStatus !== undefined) {
+          patch.displayStatus = input.displayStatus;
+          patch.status = input.displayStatus === 'active' ? 'active' : 'ended';
+        }
+        await updateAuction(input.id, patch as any);
+        if (input.imageUrls) {
+          const old = await getAuctionImages(input.id);
+          for (const img of old as any[]) await deleteAuctionImage(img.id);
+          for (let i = 0; i < input.imageUrls.length; i++) {
+            await addAuctionImage({ auctionId: input.id, imageUrl: input.imageUrls[i], sortOrder: i } as any);
+          }
+        }
+        return { success: true, id: input.id };
+      }),
+
     uploadAuctionImage: protectedProcedure
       .input(z.object({
         auctionId: z.number().int().positive(),
@@ -3711,7 +3841,7 @@ export const appRouter = router({
           const list = await getAuctionsByCreator(ctx.user.id);
           const nowMs = Date.now();
           const expiredIds = list
-            .filter((a: { status: string; endTime: Date | string }) => a.status === 'active' && new Date(a.endTime).getTime() <= nowMs)
+            .filter((a: { status: string; endTime: Date | string; isDisplayOnly?: number }) => !a.isDisplayOnly && a.status === 'active' && new Date(a.endTime).getTime() <= nowMs)
             .map((a: { id: number }) => a.id);
           if (expiredIds.length > 0) {
             const origin = process.env.PUBLIC_BASE_URL || 'https://hongxcollections.com';
@@ -5816,7 +5946,7 @@ export const appRouter = router({
           const list = await getAuctionsByCreator(ctx.user.id);
           const nowMs = Date.now();
           const expiredIds = list
-            .filter((a: { status: string; endTime: Date | string }) => a.status === 'active' && new Date(a.endTime).getTime() <= nowMs)
+            .filter((a: { status: string; endTime: Date | string; isDisplayOnly?: number }) => !a.isDisplayOnly && a.status === 'active' && new Date(a.endTime).getTime() <= nowMs)
             .map((a: { id: number }) => a.id);
           if (expiredIds.length > 0) {
             const origin = process.env.PUBLIC_BASE_URL || 'https://hongxcollections.com';

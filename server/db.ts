@@ -173,6 +173,12 @@ export async function getAuctions(limit = 20, offset = 0, category?: string) {
         fbShareTemplate: sql<string | null>`(SELECT fbShareTemplate FROM merchant_settings WHERE userId = ${auctions.createdBy} LIMIT 1)`,
         displayMode: auctions.displayMode,
         reservePrice: auctions.reservePrice,
+      isDisplayOnly: auctions.isDisplayOnly,
+      externalUrl: auctions.externalUrl,
+      leaderName: auctions.leaderName,
+      nextBid: auctions.nextBid,
+      displayStatus: auctions.displayStatus,
+      finalPrice: auctions.finalPrice,
         bidCount: sql<number>`((SELECT COUNT(*) FROM bids WHERE bids.auctionId = ${auctions.id}) + (SELECT COUNT(*) FROM auctionComments WHERE auctionComments.auctionId = ${auctions.id}))`,
       })
       .from(auctions)
@@ -182,7 +188,7 @@ export async function getAuctions(limit = 20, offset = 0, category?: string) {
       sql`${auctions.status} != 'draft'`,
       sql`(${auctions.archived} = 0 OR ${auctions.archived} IS NULL)`,
     ];
-    const unsoldCondition = sql`NOT (${auctions.status} = 'ended' AND ${auctions.highestBidderId} IS NULL AND COALESCE((SELECT showUnsoldEnded FROM merchant_settings WHERE userId = ${auctions.createdBy} LIMIT 1), 0) = 0)`;
+    const unsoldCondition = sql`NOT (${auctions.status} = 'ended' AND ${auctions.highestBidderId} IS NULL AND COALESCE((SELECT showUnsoldEnded FROM merchant_settings WHERE userId = ${auctions.createdBy} LIMIT 1), 0) = 0 AND COALESCE(${auctions.isDisplayOnly}, 0) = 0)`;
     if (category && category !== 'all') {
       baseConditions.push(sql`(${auctions.category} = ${category} OR ${auctions.category} LIKE ${`${category}|%`} OR ${auctions.category} LIKE ${`%|${category}`} OR ${auctions.category} LIKE ${`%|${category}|%`})`);
     }
@@ -247,6 +253,12 @@ export async function getAuctionById(id: number) {
         sellerPhotoUrl: sql<string | null>`(SELECT COALESCE(NULLIF(TRIM(ma.merchantIcon),''), NULLIF(TRIM(u.photoUrl),'')) FROM users u LEFT JOIN merchantApplications ma ON ma.userId = u.id AND ma.status = 'approved' WHERE u.id = ${auctions.createdBy} LIMIT 1)`,
         fbShareTemplate: sql<string | null>`(SELECT fbShareTemplate FROM merchant_settings WHERE userId = ${auctions.createdBy} LIMIT 1)`,
         reservePrice: auctions.reservePrice,
+        isDisplayOnly: auctions.isDisplayOnly,
+        externalUrl: auctions.externalUrl,
+        leaderName: auctions.leaderName,
+        nextBid: auctions.nextBid,
+        displayStatus: auctions.displayStatus,
+        finalPrice: auctions.finalPrice,
       })
       .from(auctions)
       .where(eq(auctions.id, id))
@@ -574,6 +586,12 @@ export async function getAuctionsByCreator(userId: number) {
         privateNote: auctions.privateNote,
         displayMode: auctions.displayMode,
         reservePrice: auctions.reservePrice,
+        isDisplayOnly: auctions.isDisplayOnly,
+        externalUrl: auctions.externalUrl,
+        leaderName: auctions.leaderName,
+        nextBid: auctions.nextBid,
+        displayStatus: auctions.displayStatus,
+        finalPrice: auctions.finalPrice,
         bidCount: sql<number>`(SELECT COUNT(*) FROM bids WHERE bids.auctionId = ${auctions.id})`,
       })
       .from(auctions)
@@ -1184,6 +1202,7 @@ export async function closeExpiredAuctions(): Promise<number[]> {
       .where(
         and(
           eq(auctions.status, 'active'),
+          eq(auctions.isDisplayOnly, 0),
           sql`${auctions.endTime} <= ${now}`
         )
       );

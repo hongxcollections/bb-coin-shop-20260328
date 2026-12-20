@@ -582,13 +582,19 @@ export default function AuctionDetail() {
     return bid.username ?? `用戶 #${bid.userId}`;
   };
   const isActive = auction.status === "active" && new Date() < new Date(auction.endTime);
+  const isDisplayOnly = !!((auction as any).isDisplayOnly);
+  const displayStatus = (auction as any).displayStatus as string | null;
+  const externalUrl = ((auction as any).externalUrl || auction.fbPostUrl) as string | null;
+  const leaderName = (auction as any).leaderName as string | null;
+  const nextBid = (auction as any).nextBid as string | null;
+  const finalPrice = (auction as any).finalPrice as string | null;
   const reservePrice = Number((auction as { reservePrice?: string | number | null }).reservePrice ?? 0);
   const reserveNotMet = !isActive && reservePrice > 0 && Number(auction.currentPrice ?? 0) < reservePrice;
   // 商戶擁有者或管理員可睇完整真實紀錄
   const isPrivileged = user?.role === "admin" || user?.id === (auction as { createdBy?: number }).createdBy;
 
   /* ── Facebook 模式：整頁用 AuctionCardFb 渲染 ── */
-  if ((auction as any).displayMode === "facebook") {
+  if ((auction as any).displayMode === "facebook" && !(auction as any).isDisplayOnly) {
     const fbImages = images.map((img: { id: number; imageUrl: string }) => ({ imageUrl: img.imageUrl }));
     const topBid = bids.length > 0 ? bids[0] : null;
     // Only show highest bidder name when reserve price is met (highestBidderId is set)
@@ -1048,8 +1054,32 @@ export default function AuctionDetail() {
                   </div>
                 )}
 
-                {/* Bid Input — 商戶自己嘅商品都展示，按下時先 check */}
-                {isActive && (
+                            {/* FB 展示型拍品：只展示，唔喺網站出價 */}
+            {isDisplayOnly && (
+              <div className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge className="bg-blue-600 text-white">FB競投</Badge>
+                  <span className="text-sm font-semibold text-blue-900">
+                    {displayStatus === 'sold' ? '已成交' : displayStatus === 'unsold' ? '流拍' : displayStatus === 'ended' || !isActive ? '已結束' : '競投中'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div><p className="text-xs text-muted-foreground">{displayStatus === 'sold' ? '成交價' : '現價'}</p><p className="font-bold text-lg">{currencySymbol}{Number(displayStatus === 'sold' && finalPrice != null ? finalPrice : auction.currentPrice).toLocaleString()}</p></div>
+                  <div><p className="text-xs text-muted-foreground">領先者</p><p className="font-semibold truncate">{leaderName || '未有出價'}</p></div>
+                  <div><p className="text-xs text-muted-foreground">下一口</p><p className="font-semibold">{nextBid != null ? `${currencySymbol}${Number(nextBid).toLocaleString()}` : '—'}</p></div>
+                  <div><p className="text-xs text-muted-foreground">結標時間</p><p className="font-semibold">{new Date(auction.endTime).toLocaleString('zh-HK', { timeZone: 'Asia/Hong_Kong' })}</p></div>
+                </div>
+                {externalUrl && displayStatus !== 'sold' && displayStatus !== 'unsold' && (
+                  <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="block w-full rounded-lg bg-blue-600 px-4 py-3 text-center text-base font-bold text-white hover:bg-blue-700">去 Facebook 出價</a>
+                )}
+                {externalUrl && (displayStatus === 'sold' || displayStatus === 'unsold' || displayStatus === 'ended') && (
+                  <a href={externalUrl} target="_blank" rel="noopener noreferrer" className="block w-full rounded-lg border border-blue-300 bg-white px-4 py-3 text-center text-sm font-semibold text-blue-700">查看 Facebook 原帖</a>
+                )}
+                <p className="text-xs text-blue-800">此拍品喺 Facebook 群組競投，網站只作展示，唔接受出價。</p>
+              </div>
+            )}
+{/* Bid Input — 商戶自己嘅商品都展示，按下時先 check */}
+                {!isDisplayOnly && isActive && (
                   isAuthenticated ? (
                     <div className="space-y-3">
                       {/* Active proxy bid banner */}
