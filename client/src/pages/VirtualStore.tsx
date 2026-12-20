@@ -5925,6 +5925,11 @@ export default function VirtualStore() {
     const nowMs = Date.now();
     return promoQueueTasks.filter((t) => isPromoTaskActive(t, nowMs)).length;
   }, [promoQueueTasks]);
+  // Grouped display (option B): tabs are groups; ungrouped cases keep their own tab.
+  const caseGroupTabs = useMemo(() => buildVirtualShopCaseGroupTabs(cases), [cases]);
+  const activeCaseGroupTabIndex = caseGroupTabs.findIndex(tab => tab.entries.some(e => e.index === caseIdx));
+  const activeCaseGroupTab = activeCaseGroupTabIndex >= 0 ? caseGroupTabs[activeCaseGroupTabIndex] : undefined;
+  const isStackedGroupView = Boolean(activeCaseGroupTab?.groupName && activeCaseGroupTab.entries.length > 1);
 
   // Sync guest countdown to server remainingSeconds, tick every 1s, and re-verify on expiry
   useEffect(() => {
@@ -5969,11 +5974,6 @@ export default function VirtualStore() {
   }, [caseIdx, activeCaseGroupTabIndex, caseGroupTabs.length]);
 
   const cabinetItems = useMemo(() => cases.flatMap((c) => c.items), [cases]);
-  // Grouped display (option B): tabs are groups; ungrouped cases keep their own tab.
-  const caseGroupTabs = useMemo(() => buildVirtualShopCaseGroupTabs(cases), [cases]);
-  const activeCaseGroupTabIndex = caseGroupTabs.findIndex(tab => tab.entries.some(e => e.index === caseIdx));
-  const activeCaseGroupTab = activeCaseGroupTabIndex >= 0 ? caseGroupTabs[activeCaseGroupTabIndex] : undefined;
-  const isStackedGroupView = Boolean(activeCaseGroupTab?.groupName && activeCaseGroupTab.entries.length > 1);
   const allItems = useMemo(() => [...cabinetItems, ...unassignedItems], [cabinetItems, unassignedItems]);
 
   // 登入會員收藏清單（未登入／訪客模式不查詢）
