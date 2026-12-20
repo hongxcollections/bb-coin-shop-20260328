@@ -7,6 +7,7 @@ import { useConfirm } from "@/components/ui/confirm-provider";
 import { toast } from "sonner";
 import { QRCodeSVG } from "qrcode.react";
 import { buildWhatsAppUrl } from "@/lib/utils";
+import { buildVirtualShopCaseGroupTabs, listVirtualShopCaseGroupNames, normalizeVirtualShopCaseGroupName } from "@shared/virtualShopCaseGroups";
 import { clientCoordinateToDotPercent } from "@shared/virtualShopDotPosition";
 import {
   ChevronLeft,
@@ -2432,7 +2433,7 @@ function CabinetManagerSheet({
 }: {
   shopId: number;
   cases: ShopCase[];
-  onSaved: (updated: Array<{ id: number; title: string; sortOrder: number; isOpen: boolean; displayLayout: "wide" | "portrait" | "presenter" }>) => void;
+  onSaved: (updated: Array<{ id: number; title: string; sortOrder: number; isOpen: boolean; displayLayout: "wide" | "portrait" | "presenter"; groupName: string | null }>) => void;
   onCreated?: (createdCaseId: number) => void;
   onDeleted: (deletedCaseId: number, deletedItemIds: number[]) => void;
   onClose: () => void;
@@ -2446,6 +2447,8 @@ function CabinetManagerSheet({
     autoFronted: boolean;
     isOpen: boolean;
     displayLayout: "wide" | "portrait" | "presenter";
+    groupName: string;
+    origGroupName: string;
   }>>(() =>
     cases.map((c) => ({
       id: c.id,
@@ -2455,6 +2458,8 @@ function CabinetManagerSheet({
       autoFronted: isCaseAutoFronted(c),
       isOpen: c.isOpen !== false,
       displayLayout: c.displayLayout === "portrait" || c.displayLayout === "presenter" ? c.displayLayout : "wide",
+          groupName: normalizeVirtualShopCaseGroupName(c.groupName) ?? "",
+          origGroupName: normalizeVirtualShopCaseGroupName(c.groupName) ?? "",
     }))
   );
   const [addCaseOpen, setAddCaseOpen] = useState(false);
@@ -2474,6 +2479,7 @@ function CabinetManagerSheet({
     step: 1 | 2 | 3;
     typedName: string;
   } | null>(null);
+  const existingGroupNames = listVirtualShopCaseGroupNames(draft.map(d => ({ groupName: d.groupName })));
   const updateCasesMutation = trpc.virtualShop.updateCases.useMutation();
   const createCaseMutation = trpc.virtualShop.createCase.useMutation();
   const deleteCaseMutation = trpc.virtualShop.deleteCase.useMutation();
@@ -2541,6 +2547,8 @@ function CabinetManagerSheet({
           autoFronted: false,
           isOpen: true,
           displayLayout: "wide",
+          groupName: "",
+          origGroupName: "",
         },
       ]);
       setNewCaseTitle("");
@@ -2614,7 +2622,7 @@ function CabinetManagerSheet({
           id: d.id,
           title: d.title.trim(),
           isOpen: d.isOpen,
-          displayLayout: d.displayLayout,
+          displayLayout: d.displayLayout, groupName: normalizeVirtualShopCaseGroupName(d.groupName),
         })),
       });
       toast.success("已儲存展櫃名稱及排序", {
@@ -2779,7 +2787,8 @@ function CabinetManagerSheet({
               </div>
             </div>
           )}
-          {draft.map((row, idx) => {
+          <datalist id="cabinet-group-names">{existingGroupNames.map(name => <option key={name} value={name} />)}</datalist>
+              {draft.map((row, idx) => {
             const trimmed = row.title.trim();
             const isEmpty = trimmed.length === 0;
             const isTooLong = trimmed.length > 120;
@@ -2886,7 +2895,40 @@ function CabinetManagerSheet({
                       <option value="presenter">C 主持人櫃</option>
                     </select>
                   </div>
-                  {/* 危險操作區獨立分開，避免與改名／上下排序按鈕誤觸 */}
+                                      {/* 分組（方案 B）：同組櫃合併上下顯示；留空 = 唔分組 */}
+                    <div className="mt-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold text-slate-500 shrink-0">分組</span>
+                        <input
+                          type="text"
+                          value={row.groupName}
+                          maxLength={64}
+                          placeholder="留空 = 唔分組，例：龍銀區"
+                          list="cabinet-group-names"
+                          data-testid={`cabinet-group-input-${row.id}`}
+                          onChange={e => setDraft(prev => prev.map(d => d.id === row.id ? { ...d, groupName: e.target.value } : d))}
+                          className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-pink-300"
+                        />
+                        {row.groupName.trim() ? (
+                          <button type="button" data-testid={`cabinet-group-clear-${row.id}`} onClick={() => setDraft(prev => prev.map(d => d.id === row.id ? { ...d, groupName: "" } : d))} className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-500 cursor-pointer">唔分組</button>
+                        ) : null}
+                      </div>
+                      {existingGroupNames.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {existingGroupNames.map(name => (
+                            <button
+                              key={name}
+                              type="button"
+                              data-testid={`cabinet-group-chip-${row.id}-${name}`}
+                              onClick={() => setDraft(prev => prev.map(d => d.id === row.id ? { ...d, groupName: name } : d))}
+                              className={row.groupName.trim() === name ? "rounded-full bg-[#D81B60] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer" : "rounded-full border border-pink-200 bg-pink-50 px-2.5 py-1 text-[11px] font-bold text-pink-700 cursor-pointer"}
+                            >{name}</button>
+                          ))}
+                        </div>
+                      )}
+                      <p className="mt-1 text-[10px] leading-relaxed text-slate-400">同一組嘅展櫃會喺客人畫面上下排同一頁；撳上面現有組名即揀，唔使打字。打新名即開新組。</p>
+                    </div>
+{/* 危險操作區獨立分開，避免與改名／上下排序按鈕誤觸 */}
                   <div className="flex justify-end mt-2 pt-1.5 border-t border-slate-200/70">
                     <button
                       type="button"
@@ -3318,7 +3360,7 @@ function CoverManagerSheet({
             <div className="grid grid-cols-2 gap-2.5">
               {localCovers.map((c, idx) => (
                 <div
-                  key={c.id}
+                  key={tab.key}
                   data-testid={`cover-manager-card-${c.id}`}
                   className={`rounded-xl overflow-hidden border bg-slate-50 flex flex-col ${
                     c.isDefault ? "border-[#D81B60] ring-1 ring-[#D81B60]/30" : "border-slate-200"
@@ -5917,16 +5959,21 @@ export default function VirtualStore() {
     setCaseZoomScale(1);
     setCaseZoomTranslate({ x: 0, y: 0 });
     const container = caseTabsRef.current;
-    const tabEl = caseTabBtnRefs.current[caseIdx];
+    const tabEl = caseTabBtnRefs.current[activeCaseGroupTabIndex];
     if (container && tabEl) {
       const targetLeft = tabEl.offsetLeft - (container.clientWidth - tabEl.offsetWidth) / 2;
       const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
       const clampedLeft = Math.max(0, Math.min(maxScroll, targetLeft));
       container.scrollTo({ left: clampedLeft, behavior: "smooth" });
     }
-  }, [caseIdx, cases.length]);
+  }, [caseIdx, activeCaseGroupTabIndex, caseGroupTabs.length]);
 
   const cabinetItems = useMemo(() => cases.flatMap((c) => c.items), [cases]);
+  // Grouped display (option B): tabs are groups; ungrouped cases keep their own tab.
+  const caseGroupTabs = useMemo(() => buildVirtualShopCaseGroupTabs(cases), [cases]);
+  const activeCaseGroupTabIndex = caseGroupTabs.findIndex(tab => tab.entries.some(e => e.index === caseIdx));
+  const activeCaseGroupTab = activeCaseGroupTabIndex >= 0 ? caseGroupTabs[activeCaseGroupTabIndex] : undefined;
+  const isStackedGroupView = Boolean(activeCaseGroupTab?.groupName && activeCaseGroupTab.entries.length > 1);
   const allItems = useMemo(() => [...cabinetItems, ...unassignedItems], [cabinetItems, unassignedItems]);
 
   // 登入會員收藏清單（未登入／訪客模式不查詢）
@@ -6162,14 +6209,14 @@ export default function VirtualStore() {
     };
   }, [caseDetailsQuery.data, cases, caseIdx]);
 
-  const filteredAndSortedItems = useMemo(() => {
-    if (!currentCase) return [];
+  const getCaseItems = (caseObj: (typeof cases)[number] | undefined) => {
+    if (!caseObj) return [];
     const q = searchQuery.trim();
     const scoredList: Array<{ item: ShopItem; score: number }> = [];
-    for (const it of currentCase.items) {
+    for (const it of caseObj.items) {
       if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
       if (q) {
-        const score = scoreVirtualShopItemSearch({ ...it, caseTitle: currentCase.title }, q);
+        const score = scoreVirtualShopItemSearch({ ...it, caseTitle: caseObj.title }, q);
         if (score <= 0) continue;
         scoredList.push({ item: it, score });
       } else {
@@ -6196,7 +6243,8 @@ export default function VirtualStore() {
       );
     }
     return scoredList.map((s) => s.item);
-  }, [currentCase, searchQuery, selectedCategory, sortMode]);
+  };
+  const filteredAndSortedItems = useMemo(() => getCaseItems(currentCase), [currentCase, searchQuery, selectedCategory, sortMode]);
 
   const hotItems = useMemo(() => {
     const entries: Array<{
@@ -6415,8 +6463,8 @@ export default function VirtualStore() {
       if (swipeStartX.current !== null && e.changedTouches.length > 0) {
         const dx = e.changedTouches[0].clientX - swipeStartX.current;
         swipeStartX.current = null;
-        if (dx < -45 && caseIdx < cases.length - 1) setCaseIdx((i) => i + 1);
-        else if (dx > 45 && caseIdx > 0) setCaseIdx((i) => i - 1);
+        if (!isStackedGroupView && dx < -45 && activeCaseGroupTabIndex < caseGroupTabs.length - 1) setCaseIdx(caseGroupTabs[activeCaseGroupTabIndex + 1].entries[0].index);
+        else if (!isStackedGroupView && dx > 45 && activeCaseGroupTabIndex > 0) setCaseIdx(caseGroupTabs[activeCaseGroupTabIndex - 1].entries[0].index);
       }
     } else {
       swipeStartX.current = null;
@@ -6580,6 +6628,400 @@ export default function VirtualStore() {
       </div>
     );
   }
+
+  // One cabinet card: title/count above the photo, dots on the photo, label
+  // row below. Grouped cases stack these cards vertically in one screen.
+  const renderCaseCard = (caseObj: (typeof cases)[number], caseIndexForCard: number, stacked: boolean) => {
+    const cardItems = getCaseItems(caseObj);
+    const isActiveCard = caseIndexForCard === caseIdx;
+    return (
+      <>
+              {/* 展櫃主卡片：深藍底白字標題＋粉紅底線喺相上面，相入面只有細粉紅編號圓點 */}
+              <div data-testid={`cabinet-card-${caseObj.id}`} data-group-name={caseObj.groupName ?? ""}
+                className="rounded-2xl overflow-hidden shadow-md bg-[#191D38]"
+                onTouchStart={(e) => { if (caseIndexForCard !== caseIdx) { setCaseIdx(caseIndexForCard); resetCaseZoom(); } handleCaseTouchStart(e); }}
+                onTouchMove={handleCaseTouchMove}
+                onTouchEnd={handleCaseTouchEnd}
+              >
+                {/* 深藍底白字展櫃標題欄（位於展櫃闊相上方，底部粉紅分隔線） */}
+                <div className="px-4 py-3 bg-[#191D38] border-b-[3px] border-[#D81B60] flex items-center justify-between gap-2">
+                  <h2 className="text-[15px] font-bold leading-snug text-white">
+                    {caseObj.title}
+                  </h2>
+                  <div className="flex items-center gap-2">
+                    {canManageShop && !caseObj.isOpen && (
+                      <span className="shrink-0 rounded-full bg-amber-400/20 px-2 py-1 text-[10px] font-bold text-amber-100">
+                        已關閉 · 客人只見更新中
+                      </span>
+                    )}
+                    {(isActiveCard ? caseZoomScale : 1) > 1.05 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCaseZoomScale(1);
+                        setCaseZoomTranslate({ x: 0, y: 0 });
+                      }}
+                      className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-white border border-white/25 cursor-pointer"
+                    >
+                      {(isActiveCard ? caseZoomScale : 1).toFixed(1)}x 還原
+                    </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 展櫃圖片與百分比圓點共用同一實際圖片邊界，避免不同版式令標註錯位 */}
+                <div
+                  className={`relative w-full overflow-hidden select-none ${
+                    caseObj.displayLayout === "presenter" ? "bg-[#F2EDE4]" : "bg-slate-900"
+                  }`}
+                  style={{
+                    touchAction: (isActiveCard ? caseZoomScale : 1) > 1.05 ? "none" : "pan-y",
+                    ...(caseObj.displayLayout === "wide"
+                      ? {
+                          aspectRatio:
+                            caseObj.wideImageWidth && caseObj.wideImageHeight
+                              ? `${caseObj.wideImageWidth} / ${caseObj.wideImageHeight}`
+                              : "4 / 3",
+                        }
+                      : {
+                          minHeight: caseObj.displayLayout === "portrait" ? "55vh" : "42vh",
+                          maxHeight: caseObj.displayLayout === "portrait" ? "82vh" : "70vh",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }),
+                  }}
+                  onClick={() => setHighlightedItemId(null)}
+                >
+                  {!caseObj.isOpen && !canManageShop ? (
+                    <div
+                      data-testid={`closed-case-placeholder-${caseObj.id}`}
+                      className="absolute inset-0 flex min-h-[220px] items-center justify-center bg-slate-100 text-slate-600"
+                    >
+                      <div className="text-center">
+                        <p className="text-lg font-bold">更新中</p>
+                        <p className="mt-1 text-sm">店主正在整理此展櫃，請稍後再來。</p>
+                      </div>
+                    </div>
+                  ) : (
+                  <div
+                    className={`relative ${
+                      caseObj.displayLayout === "wide" ? "w-full" : "mx-auto w-fit max-w-full"
+                    } ${(isActiveCard ? caseZoomScale : 1) > 1.05 ? "" : "transition-transform duration-200 ease-out"}`}
+                    style={
+                      zoomTarget
+                        ? {
+                            transformOrigin: `${zoomTarget.x}% ${zoomTarget.y}%`,
+                            transform: "scale(1.22)",
+                          }
+                        : (isActiveCard ? caseZoomScale : 1) > 1.05
+                          ? {
+                              transform: `translate3d(${(isActiveCard ? caseZoomTranslate.x : 0)}px, ${(isActiveCard ? caseZoomTranslate.y : 0)}px, 0) scale(${(isActiveCard ? caseZoomScale : 1)})`,
+                            }
+                          : undefined
+                    }
+                  >
+                    {canManageShop && addDotMode && (
+                      <div
+                        data-testid="add-dot-mode-banner"
+                        className="px-3 py-1.5 bg-[#D81B60] text-white text-xs font-bold flex items-center justify-between gap-2"
+                      >
+                        <span>加點模式：點擊展櫃相片任意位置新增編號粉紅點</span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setAddDotMode(false);
+                            setPendingDot(null);
+                          }}
+                          className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[11px] font-bold shrink-0 cursor-pointer"
+                        >
+                          完成
+                        </button>
+                      </div>
+                    )}
+                    <img
+                      key={caseObj.id}
+                      src={caseObj.wideImageUrl}
+                      alt={caseObj.title}
+                      loading="eager"
+                      fetchPriority="high"
+                      decoding="async"
+                      onLoad={() => markImageLoaded(caseObj.wideImageUrl)}
+                      onClick={(e) => {
+                        if (!canManageShop || !addDotMode) return;
+                        e.stopPropagation();
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        if (rect.width <= 0 || rect.height <= 0) return;
+                        const xPct = Math.max(1, Math.min(99, ((e.clientX - rect.left) / rect.width) * 100));
+                        const yPct = Math.max(1, Math.min(99, ((e.clientY - rect.top) / rect.height) * 100));
+                        setPendingDot({
+                          caseId: caseObj.id,
+                          caseTitle: caseObj.title,
+                          dotX: Number(xPct.toFixed(2)),
+                          dotY: Number(yPct.toFixed(2)),
+                        });
+                      }}
+                      className={`${caseObj.displayLayout === "wide" ? "w-full" : "w-auto max-w-full object-contain"} h-auto block ${
+                        canManageShop && addDotMode ? "cursor-crosshair" : ""
+                      }`}
+                      style={caseObj.displayLayout === "wide"
+                        ? undefined
+                        : {
+                            maxHeight: caseObj.displayLayout === "portrait" ? "82vh" : "70vh",
+                            maxWidth: caseObj.displayLayout === "presenter" ? "min(100%, 720px)" : "100%",
+                          }}
+                      draggable={false}
+                    />
+
+                    {/* 臨時加點預覽粉紅點（取消即移除） */}
+                    {canManageShop && addDotMode && pendingDot && pendingDot.caseId === caseObj.id && (
+                      <span
+                        data-testid="temp-dot-preview"
+                        style={{ left: `${pendingDot.dotX}%`, top: `${pendingDot.dotY}%` }}
+                        className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#EC3B83] text-white border-2 border-white shadow-lg flex items-center justify-center text-xs font-extrabold z-30 animate-pulse pointer-events-none"
+                      >
+                        +
+                      </span>
+                    )}
+
+                    {/* 相入面只有細粉紅編號圓點（已售出變灰；加點模式時禁止誤觸既有貨品） */}
+                    {cardItems.map((it) => {
+                      const isSold = it.status === "sold";
+                      const isHighlighted = it.id === highlightedItemId;
+                      const isDragging = draggingDot?.itemId === it.id;
+                      const dotX = isDragging ? draggingDot.dotX : it.dotX;
+                      const dotY = isDragging ? draggingDot.dotY : it.dotY;
+                      return (
+                        <button
+                          key={it.id}
+                          type="button"
+                          onPointerDown={(e) => handleDotPointerDown(it, e)}
+                          onPointerMove={handleDotPointerMove}
+                          onPointerUp={handleDotPointerUp}
+                          onPointerCancel={handleDotPointerCancel}
+                          onTouchStart={(e) => {
+                            if (canManageShop && !addDotMode) e.stopPropagation();
+                          }}
+                          onTouchMove={(e) => {
+                            if (!canManageShop || addDotMode) return;
+                            e.stopPropagation();
+                            e.preventDefault();
+                          }}
+                          onTouchEnd={(e) => {
+                            if (canManageShop && !addDotMode) e.stopPropagation();
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (suppressDotClickRef.current === it.id) {
+                              suppressDotClickRef.current = null;
+                              return;
+                            }
+                            if (canManageShop && addDotMode) return;
+                            openDetailWithZoom(it, caseObj.title);
+                          }}
+                          style={{
+                            left: `${dotX}%`,
+                            top: `${dotY}%`,
+                            touchAction: canManageShop && !addDotMode ? "none" : undefined,
+                          }}
+                          className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full ${
+                            canManageShop && !addDotMode ? "w-7 h-7 sm:w-5 sm:h-5 cursor-grab active:cursor-grabbing" : "w-5 h-5 cursor-pointer"
+                          } ${canManageShop && addDotMode ? "pointer-events-none opacity-75" : ""} ${isDragging ? "z-50" : ""}`}
+                          aria-label={`查看 #${it.itemNumber} ${it.name}`}
+                          aria-grabbed={isDragging}
+                        >
+                          <span
+                            className={`flex w-5 h-5 items-center justify-center rounded-full text-[10px] leading-none font-extrabold shadow-md transition-transform border-[1.5px] ${
+                              isSold
+                                ? "bg-gray-400/90 text-white border-white/80"
+                                : isHighlighted
+                                  ? "bg-[#D81B60] text-white border-white scale-125 ring-2 ring-pink-300 z-20"
+                                  : "bg-[#D81B60]/95 hover:bg-[#C2185B] text-white border-white z-10"
+                            }`}
+                          >
+                            {it.itemNumber}
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                    {/* 點擊下方標籤後：粉紅框 + 箭咀 + 不帶編號數字的懸浮標籤 */}
+                    {highlightedItem && highlightGeometry && (
+                      <>
+                        {/* 粉紅框 */}
+                        <div
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDetailWithZoom(highlightedItem, caseObj.title);
+                          }}
+                          style={{
+                            left: `${highlightGeometry.bx}%`,
+                            top: `${highlightGeometry.by}%`,
+                            width: `${highlightGeometry.w}%`,
+                            height: `${highlightGeometry.h}%`,
+                          }}
+                          className="absolute z-20 border-2 border-[#D81B60] rounded-md bg-pink-500/10 shadow-[0_0_0_2px_rgba(255,255,255,0.7)] cursor-pointer"
+                        />
+
+                        {/* SVG 箭咀連線 */}
+                        <svg
+                          viewBox="0 0 100 100"
+                          preserveAspectRatio="none"
+                          className="absolute inset-0 w-full h-full pointer-events-none z-20"
+                        >
+                          <defs>
+                            <marker
+                              id="vs-pink-arrow"
+                              viewBox="0 0 10 10"
+                              refX="8"
+                              refY="5"
+                              markerWidth="6"
+                              markerHeight="6"
+                              orient="auto-start-reverse"
+                            >
+                              <path d="M 0 1 L 10 5 L 0 9 z" fill="#D81B60" />
+                            </marker>
+                          </defs>
+                          <line
+                            x1={highlightGeometry.arrowStartX}
+                            y1={highlightGeometry.arrowStartY}
+                            x2={highlightGeometry.arrowEndX}
+                            y2={highlightGeometry.arrowEndY}
+                            stroke="#D81B60"
+                            strokeWidth="0.7"
+                            markerEnd="url(#vs-pink-arrow)"
+                          />
+                        </svg>
+
+                        {/* 附近空位標籤（不帶編號數字；點擊推近入詳情） */}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openDetailWithZoom(highlightedItem, caseObj.title);
+                          }}
+                          style={{
+                            left: `${highlightGeometry.lx}%`,
+                            top: `${highlightGeometry.ly}%`,
+                          }}
+                          className="absolute z-30 max-w-[46%] text-left px-2.5 py-1 rounded-lg bg-white/95 border-2 border-[#D81B60] shadow-lg cursor-pointer"
+                        >
+                          <p className="text-[11px] font-bold text-slate-900 truncate">
+                            {highlightedItem.name}
+                          </p>
+                          <p className="text-[10px] font-extrabold text-[#D81B60]">
+                            {formatPriceShort(highlightedItem)} · 點擊看近鏡
+                          </p>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  )}
+                </div>
+              </div>
+
+              {/* 展櫃分頁圓點（居中，目前展櫃粉紅長膠囊） */}
+              <div className="flex items-center justify-center gap-2 pt-0.5">
+                {(stacked ? [] : cases).map((c, idx) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setCaseIdx(idx)}
+                    aria-label={`切換至展櫃 ${idx + 1}`}
+                    className={`h-2 rounded-full transition-all cursor-pointer ${
+                      idx === caseIdx
+                        ? "w-7 bg-[#D81B60]"
+                        : "w-2 bg-slate-300/80 hover:bg-slate-400"
+                    }`}
+                  />
+                ))}
+              </div>
+
+              {/* 相下面說明文字（與試點版一致） */}
+              <p className="text-xs text-slate-600 text-center leading-relaxed px-2">
+                相上面只有細圓點，唔遮貨・撳下面標籤會框住件貨加箭咀指住，再撳個牌或者圓點睇近鏡・兩隻手指放大展櫃
+              </p>
+
+              {/* 下面白色卡「展櫃X標籤（N件）」＋粉紅邊自動換行細字標籤牌 */}
+              <div className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <h3 className="text-sm font-extrabold text-slate-900 shrink-0 whitespace-nowrap">
+                    展櫃{caseIdx + 1}標籤（{cardItems.length}件）
+                  </h3>
+                  <span className="text-[11px] text-slate-500">
+                    撳標籤，展櫃相入面會框住件貨
+                  </span>
+                </div>
+
+                {cardItems.length === 0 ? (
+                  <p className="text-center text-xs text-slate-400 py-3">
+                    此展櫃沒有符合搜尋或類別篩選的貨品
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {cardItems.map((it) => {
+                      const isSold = it.status === "sold";
+                      const isHighlighted = it.id === highlightedItemId;
+                      const pillLabel =
+                        it.tagLabel && it.tagLabel.trim()
+                          ? it.tagLabel.trim()
+                          : `${it.name} ${formatPriceShort(it)}`;
+                      return (
+                        <button
+                          key={it.id}
+                          type="button"
+                          onClick={() => {
+                            if (isHighlighted) {
+                              openDetailWithZoom(it, caseObj.title);
+                            } else {
+                              setHighlightedItemId(it.id);
+                              const pref = caseDetailsQuery.data?.[it.id];
+                              pref?.photos?.forEach((p, idx) => prefetchImageUrl(p.photoUrl, idx === 0));
+                            }
+                          }}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold leading-tight transition-all cursor-pointer ${
+                            isSold
+                              ? "bg-gray-100 border-gray-200 text-gray-400 line-through"
+                              : isHighlighted
+                                ? "bg-[#FCE4EC] border-[#D81B60] text-[#AD1457] ring-1 ring-[#D81B60]/35"
+                                : "bg-[#FFF8FA] border-[#F4A7C3] text-slate-800 hover:border-[#D81B60]"
+                          }`}
+                        >
+                          <span
+                            className={`w-4 h-4 rounded-full text-[9px] font-extrabold inline-flex items-center justify-center shrink-0 ${
+                              isSold ? "bg-gray-400 text-white" : "bg-[#D81B60] text-white"
+                            }`}
+                          >
+                            {it.itemNumber}
+                          </span>
+                          {isWithinNewBadgeWindow(it.createdAt) && (
+                            <span
+                              data-testid={`list-item-new-badge-${it.id}`}
+                              className="inline-flex items-center px-1.5 py-px rounded-full bg-[#EC3B83] text-white text-[8px] font-extrabold tracking-wide leading-tight shrink-0"
+                            >
+                              NEW
+                            </span>
+                          )}
+                          {isItemOnSale(it) && (
+                            <span
+                              data-testid={`list-item-sale-badge-${it.id}`}
+                              className="inline-flex items-center px-1.5 py-px rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[8px] font-extrabold tracking-wide leading-tight shrink-0"
+                            >
+                              特價
+                            </span>
+                          )}
+                          <span className="max-w-[230px] truncate">{pillLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+      </>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-[#F5F6FA] overflow-x-clip pb-[calc(9.5rem+env(safe-area-inset-bottom,0px))]">
@@ -7403,10 +7845,13 @@ export default function VirtualStore() {
                 className="relative flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-3.5 pb-1"
                 style={{ WebkitOverflowScrolling: "touch" }}
               >
-                {cases.map((c, idx) => {
-                  const isActive = idx === caseIdx;
-                  const tabLabel = getCaseTabLabel(c.title, idx);
-                  const isNewCase = isWithinNewBadgeWindow(c.createdAt);
+                {caseGroupTabs.map((tab, idx) => {
+                const c = tab.entries[0].caseObj;
+                const tabItemCount = tab.entries.reduce((sum, e) => sum + e.caseObj.items.length, 0);
+                const tabAllClosed = tab.entries.every(e => e.caseObj.isOpen === false);
+                  const isActive = tab.entries.some(e => e.index === caseIdx);
+                  const tabLabel = tab.groupName ?? getCaseTabLabel(c.title, tab.entries[0].index);
+                  const isNewCase = tab.entries.some(e => isWithinNewBadgeWindow(e.caseObj.createdAt));
                   return (
                     <button
                       key={c.id}
@@ -7414,9 +7859,9 @@ export default function VirtualStore() {
                         caseTabBtnRefs.current[idx] = el;
                       }}
                       type="button"
-                      data-testid={`cabinet-tab-${c.id}`}
+                      data-testid={`cabinet-tab-${tab.groupName ? `group-${tab.groupName}` : c.id}`} data-group-name={tab.groupName ?? ""}
                       aria-current={isActive ? "true" : undefined}
-                      onClick={() => setCaseIdx(idx)}
+                      onClick={() => setCaseIdx(tab.entries[0].index)}
                       className={`relative inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full text-xs font-bold shrink-0 transition-colors cursor-pointer ${
                         isActive
                           ? "bg-[#D81B60] text-white shadow-sm"
@@ -7432,7 +7877,7 @@ export default function VirtualStore() {
                         </span>
                       )}
                       <span className="max-w-[140px] truncate">{tabLabel}</span>
-                      {!c.isOpen && (
+                      {tabAllClosed && (
                         <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
                           更新中
                         </span>
@@ -7445,396 +7890,20 @@ export default function VirtualStore() {
                             : "border border-slate-300 shadow-xs"
                         }`}
                       >
-                        {c.items.length}
+                        {tabItemCount}
                       </span>
                     </button>
                   );
                 })}
               </div>
 
-              {/* 展櫃主卡片：深藍底白字標題＋粉紅底線喺相上面，相入面只有細粉紅編號圓點 */}
-              <div
-                className="rounded-2xl overflow-hidden shadow-md bg-[#191D38]"
-                onTouchStart={handleCaseTouchStart}
-                onTouchMove={handleCaseTouchMove}
-                onTouchEnd={handleCaseTouchEnd}
-              >
-                {/* 深藍底白字展櫃標題欄（位於展櫃闊相上方，底部粉紅分隔線） */}
-                <div className="px-4 py-3 bg-[#191D38] border-b-[3px] border-[#D81B60] flex items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-bold leading-snug text-white">
-                    {currentCase.title}
-                  </h2>
-                  <div className="flex items-center gap-2">
-                    {canManageShop && !currentCase.isOpen && (
-                      <span className="shrink-0 rounded-full bg-amber-400/20 px-2 py-1 text-[10px] font-bold text-amber-100">
-                        已關閉 · 客人只見更新中
-                      </span>
-                    )}
-                    {caseZoomScale > 1.05 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCaseZoomScale(1);
-                        setCaseZoomTranslate({ x: 0, y: 0 });
-                      }}
-                      className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/15 text-white border border-white/25 cursor-pointer"
-                    >
-                      {caseZoomScale.toFixed(1)}x 還原
-                    </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* 展櫃圖片與百分比圓點共用同一實際圖片邊界，避免不同版式令標註錯位 */}
-                <div
-                  className={`relative w-full overflow-hidden select-none ${
-                    currentCase.displayLayout === "presenter" ? "bg-[#F2EDE4]" : "bg-slate-900"
-                  }`}
-                  style={{
-                    touchAction: caseZoomScale > 1.05 ? "none" : "pan-y",
-                    ...(currentCase.displayLayout === "wide"
-                      ? {
-                          aspectRatio:
-                            currentCase.wideImageWidth && currentCase.wideImageHeight
-                              ? `${currentCase.wideImageWidth} / ${currentCase.wideImageHeight}`
-                              : "4 / 3",
-                        }
-                      : {
-                          minHeight: currentCase.displayLayout === "portrait" ? "55vh" : "42vh",
-                          maxHeight: currentCase.displayLayout === "portrait" ? "82vh" : "70vh",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }),
-                  }}
-                  onClick={() => setHighlightedItemId(null)}
-                >
-                  {!currentCase.isOpen && !canManageShop ? (
-                    <div
-                      data-testid={`closed-case-placeholder-${currentCase.id}`}
-                      className="absolute inset-0 flex min-h-[220px] items-center justify-center bg-slate-100 text-slate-600"
-                    >
-                      <div className="text-center">
-                        <p className="text-lg font-bold">更新中</p>
-                        <p className="mt-1 text-sm">店主正在整理此展櫃，請稍後再來。</p>
-                      </div>
-                    </div>
-                  ) : (
-                  <div
-                    className={`relative ${
-                      currentCase.displayLayout === "wide" ? "w-full" : "mx-auto w-fit max-w-full"
-                    } ${caseZoomScale > 1.05 ? "" : "transition-transform duration-200 ease-out"}`}
-                    style={
-                      zoomTarget
-                        ? {
-                            transformOrigin: `${zoomTarget.x}% ${zoomTarget.y}%`,
-                            transform: "scale(1.22)",
-                          }
-                        : caseZoomScale > 1.05
-                          ? {
-                              transform: `translate3d(${caseZoomTranslate.x}px, ${caseZoomTranslate.y}px, 0) scale(${caseZoomScale})`,
-                            }
-                          : undefined
-                    }
-                  >
-                    {canManageShop && addDotMode && (
-                      <div
-                        data-testid="add-dot-mode-banner"
-                        className="px-3 py-1.5 bg-[#D81B60] text-white text-xs font-bold flex items-center justify-between gap-2"
-                      >
-                        <span>加點模式：點擊展櫃相片任意位置新增編號粉紅點</span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setAddDotMode(false);
-                            setPendingDot(null);
-                          }}
-                          className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[11px] font-bold shrink-0 cursor-pointer"
-                        >
-                          完成
-                        </button>
-                      </div>
-                    )}
-                    <img
-                      key={currentCase.id}
-                      src={currentCase.wideImageUrl}
-                      alt={currentCase.title}
-                      loading="eager"
-                      fetchPriority="high"
-                      decoding="async"
-                      onLoad={() => markImageLoaded(currentCase.wideImageUrl)}
-                      onClick={(e) => {
-                        if (!canManageShop || !addDotMode) return;
-                        e.stopPropagation();
-                        const rect = e.currentTarget.getBoundingClientRect();
-                        if (rect.width <= 0 || rect.height <= 0) return;
-                        const xPct = Math.max(1, Math.min(99, ((e.clientX - rect.left) / rect.width) * 100));
-                        const yPct = Math.max(1, Math.min(99, ((e.clientY - rect.top) / rect.height) * 100));
-                        setPendingDot({
-                          caseId: currentCase.id,
-                          caseTitle: currentCase.title,
-                          dotX: Number(xPct.toFixed(2)),
-                          dotY: Number(yPct.toFixed(2)),
-                        });
-                      }}
-                      className={`${currentCase.displayLayout === "wide" ? "w-full" : "w-auto max-w-full object-contain"} h-auto block ${
-                        canManageShop && addDotMode ? "cursor-crosshair" : ""
-                      }`}
-                      style={currentCase.displayLayout === "wide"
-                        ? undefined
-                        : {
-                            maxHeight: currentCase.displayLayout === "portrait" ? "82vh" : "70vh",
-                            maxWidth: currentCase.displayLayout === "presenter" ? "min(100%, 720px)" : "100%",
-                          }}
-                      draggable={false}
-                    />
-
-                    {/* 臨時加點預覽粉紅點（取消即移除） */}
-                    {canManageShop && addDotMode && pendingDot && pendingDot.caseId === currentCase.id && (
-                      <span
-                        data-testid="temp-dot-preview"
-                        style={{ left: `${pendingDot.dotX}%`, top: `${pendingDot.dotY}%` }}
-                        className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#EC3B83] text-white border-2 border-white shadow-lg flex items-center justify-center text-xs font-extrabold z-30 animate-pulse pointer-events-none"
-                      >
-                        +
-                      </span>
-                    )}
-
-                    {/* 相入面只有細粉紅編號圓點（已售出變灰；加點模式時禁止誤觸既有貨品） */}
-                    {filteredAndSortedItems.map((it) => {
-                      const isSold = it.status === "sold";
-                      const isHighlighted = it.id === highlightedItemId;
-                      const isDragging = draggingDot?.itemId === it.id;
-                      const dotX = isDragging ? draggingDot.dotX : it.dotX;
-                      const dotY = isDragging ? draggingDot.dotY : it.dotY;
-                      return (
-                        <button
-                          key={it.id}
-                          type="button"
-                          onPointerDown={(e) => handleDotPointerDown(it, e)}
-                          onPointerMove={handleDotPointerMove}
-                          onPointerUp={handleDotPointerUp}
-                          onPointerCancel={handleDotPointerCancel}
-                          onTouchStart={(e) => {
-                            if (canManageShop && !addDotMode) e.stopPropagation();
-                          }}
-                          onTouchMove={(e) => {
-                            if (!canManageShop || addDotMode) return;
-                            e.stopPropagation();
-                            e.preventDefault();
-                          }}
-                          onTouchEnd={(e) => {
-                            if (canManageShop && !addDotMode) e.stopPropagation();
-                          }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            if (suppressDotClickRef.current === it.id) {
-                              suppressDotClickRef.current = null;
-                              return;
-                            }
-                            if (canManageShop && addDotMode) return;
-                            openDetailWithZoom(it, currentCase.title);
-                          }}
-                          style={{
-                            left: `${dotX}%`,
-                            top: `${dotY}%`,
-                            touchAction: canManageShop && !addDotMode ? "none" : undefined,
-                          }}
-                          className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full ${
-                            canManageShop && !addDotMode ? "w-7 h-7 sm:w-5 sm:h-5 cursor-grab active:cursor-grabbing" : "w-5 h-5 cursor-pointer"
-                          } ${canManageShop && addDotMode ? "pointer-events-none opacity-75" : ""} ${isDragging ? "z-50" : ""}`}
-                          aria-label={`查看 #${it.itemNumber} ${it.name}`}
-                          aria-grabbed={isDragging}
-                        >
-                          <span
-                            className={`flex w-5 h-5 items-center justify-center rounded-full text-[10px] leading-none font-extrabold shadow-md transition-transform border-[1.5px] ${
-                              isSold
-                                ? "bg-gray-400/90 text-white border-white/80"
-                                : isHighlighted
-                                  ? "bg-[#D81B60] text-white border-white scale-125 ring-2 ring-pink-300 z-20"
-                                  : "bg-[#D81B60]/95 hover:bg-[#C2185B] text-white border-white z-10"
-                            }`}
-                          >
-                            {it.itemNumber}
-                          </span>
-                        </button>
-                      );
-                    })}
-
-                    {/* 點擊下方標籤後：粉紅框 + 箭咀 + 不帶編號數字的懸浮標籤 */}
-                    {highlightedItem && highlightGeometry && (
-                      <>
-                        {/* 粉紅框 */}
-                        <div
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openDetailWithZoom(highlightedItem, currentCase.title);
-                          }}
-                          style={{
-                            left: `${highlightGeometry.bx}%`,
-                            top: `${highlightGeometry.by}%`,
-                            width: `${highlightGeometry.w}%`,
-                            height: `${highlightGeometry.h}%`,
-                          }}
-                          className="absolute z-20 border-2 border-[#D81B60] rounded-md bg-pink-500/10 shadow-[0_0_0_2px_rgba(255,255,255,0.7)] cursor-pointer"
-                        />
-
-                        {/* SVG 箭咀連線 */}
-                        <svg
-                          viewBox="0 0 100 100"
-                          preserveAspectRatio="none"
-                          className="absolute inset-0 w-full h-full pointer-events-none z-20"
-                        >
-                          <defs>
-                            <marker
-                              id="vs-pink-arrow"
-                              viewBox="0 0 10 10"
-                              refX="8"
-                              refY="5"
-                              markerWidth="6"
-                              markerHeight="6"
-                              orient="auto-start-reverse"
-                            >
-                              <path d="M 0 1 L 10 5 L 0 9 z" fill="#D81B60" />
-                            </marker>
-                          </defs>
-                          <line
-                            x1={highlightGeometry.arrowStartX}
-                            y1={highlightGeometry.arrowStartY}
-                            x2={highlightGeometry.arrowEndX}
-                            y2={highlightGeometry.arrowEndY}
-                            stroke="#D81B60"
-                            strokeWidth="0.7"
-                            markerEnd="url(#vs-pink-arrow)"
-                          />
-                        </svg>
-
-                        {/* 附近空位標籤（不帶編號數字；點擊推近入詳情） */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openDetailWithZoom(highlightedItem, currentCase.title);
-                          }}
-                          style={{
-                            left: `${highlightGeometry.lx}%`,
-                            top: `${highlightGeometry.ly}%`,
-                          }}
-                          className="absolute z-30 max-w-[46%] text-left px-2.5 py-1 rounded-lg bg-white/95 border-2 border-[#D81B60] shadow-lg cursor-pointer"
-                        >
-                          <p className="text-[11px] font-bold text-slate-900 truncate">
-                            {highlightedItem.name}
-                          </p>
-                          <p className="text-[10px] font-extrabold text-[#D81B60]">
-                            {formatPriceShort(highlightedItem)} · 點擊看近鏡
-                          </p>
-                        </button>
-                      </>
-                    )}
-                  </div>
-                  )}
-                </div>
-              </div>
-
-              {/* 展櫃分頁圓點（居中，目前展櫃粉紅長膠囊） */}
-              <div className="flex items-center justify-center gap-2 pt-0.5">
-                {cases.map((c, idx) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => setCaseIdx(idx)}
-                    aria-label={`切換至展櫃 ${idx + 1}`}
-                    className={`h-2 rounded-full transition-all cursor-pointer ${
-                      idx === caseIdx
-                        ? "w-7 bg-[#D81B60]"
-                        : "w-2 bg-slate-300/80 hover:bg-slate-400"
-                    }`}
-                  />
+            {isStackedGroupView && activeCaseGroupTab ? (
+              <div data-testid="cabinet-group-stack" data-group-name={activeCaseGroupTab.groupName ?? ""} className="space-y-6">
+                {activeCaseGroupTab.entries.map(entry => (
+                  <div key={entry.caseObj.id}>{renderCaseCard(entry.caseObj, entry.index, true)}</div>
                 ))}
               </div>
-
-              {/* 相下面說明文字（與試點版一致） */}
-              <p className="text-xs text-slate-600 text-center leading-relaxed px-2">
-                相上面只有細圓點，唔遮貨・撳下面標籤會框住件貨加箭咀指住，再撳個牌或者圓點睇近鏡・兩隻手指放大展櫃
-              </p>
-
-              {/* 下面白色卡「展櫃X標籤（N件）」＋粉紅邊自動換行細字標籤牌 */}
-              <div className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <h3 className="text-sm font-extrabold text-slate-900 shrink-0 whitespace-nowrap">
-                    展櫃{caseIdx + 1}標籤（{filteredAndSortedItems.length}件）
-                  </h3>
-                  <span className="text-[11px] text-slate-500">
-                    撳標籤，展櫃相入面會框住件貨
-                  </span>
-                </div>
-
-                {filteredAndSortedItems.length === 0 ? (
-                  <p className="text-center text-xs text-slate-400 py-3">
-                    此展櫃沒有符合搜尋或類別篩選的貨品
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {filteredAndSortedItems.map((it) => {
-                      const isSold = it.status === "sold";
-                      const isHighlighted = it.id === highlightedItemId;
-                      const pillLabel =
-                        it.tagLabel && it.tagLabel.trim()
-                          ? it.tagLabel.trim()
-                          : `${it.name} ${formatPriceShort(it)}`;
-                      return (
-                        <button
-                          key={it.id}
-                          type="button"
-                          onClick={() => {
-                            if (isHighlighted) {
-                              openDetailWithZoom(it, currentCase.title);
-                            } else {
-                              setHighlightedItemId(it.id);
-                              const pref = caseDetailsQuery.data?.[it.id];
-                              pref?.photos?.forEach((p, idx) => prefetchImageUrl(p.photoUrl, idx === 0));
-                            }
-                          }}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold leading-tight transition-all cursor-pointer ${
-                            isSold
-                              ? "bg-gray-100 border-gray-200 text-gray-400 line-through"
-                              : isHighlighted
-                                ? "bg-[#FCE4EC] border-[#D81B60] text-[#AD1457] ring-1 ring-[#D81B60]/35"
-                                : "bg-[#FFF8FA] border-[#F4A7C3] text-slate-800 hover:border-[#D81B60]"
-                          }`}
-                        >
-                          <span
-                            className={`w-4 h-4 rounded-full text-[9px] font-extrabold inline-flex items-center justify-center shrink-0 ${
-                              isSold ? "bg-gray-400 text-white" : "bg-[#D81B60] text-white"
-                            }`}
-                          >
-                            {it.itemNumber}
-                          </span>
-                          {isWithinNewBadgeWindow(it.createdAt) && (
-                            <span
-                              data-testid={`list-item-new-badge-${it.id}`}
-                              className="inline-flex items-center px-1.5 py-px rounded-full bg-[#EC3B83] text-white text-[8px] font-extrabold tracking-wide leading-tight shrink-0"
-                            >
-                              NEW
-                            </span>
-                          )}
-                          {isItemOnSale(it) && (
-                            <span
-                              data-testid={`list-item-sale-badge-${it.id}`}
-                              className="inline-flex items-center px-1.5 py-px rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[8px] font-extrabold tracking-wide leading-tight shrink-0"
-                            >
-                              特價
-                            </span>
-                          )}
-                          <span className="max-w-[230px] truncate">{pillLabel}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
+            ) : currentCase ? renderCaseCard(currentCase, caseIdx, false) : null}
           ) : null}
 
           {/* 搜尋命中無展櫃貨品時顯示（不擅自放入任何展櫃） */}
