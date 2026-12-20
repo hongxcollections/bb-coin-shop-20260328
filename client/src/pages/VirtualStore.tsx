@@ -6675,7 +6675,7 @@ export default function VirtualStore() {
 
   // One cabinet card: title/count above the photo, dots on the photo, label
   // row below. Grouped cases stack these cards vertically in one screen.
-  const renderCaseCard = (caseObj: (typeof cases)[number], caseIndexForCard: number, stacked: boolean, part: "full" | "header" | "photo" | "labels" = "full") => {
+  const renderCaseCard = (caseObj: (typeof cases)[number], caseIndexForCard: number, stacked: boolean, part: "full" | "header" | "photo" | "labels" = "full", directDetail = false) => {
     const cardItems = getCaseItems(caseObj);
     const isActiveCard = caseIndexForCard === caseIdx;
     return (
@@ -6993,7 +6993,7 @@ export default function VirtualStore() {
         {part !== "header" && part !== "photo" && (<>
               {/* 相下面說明文字（與試點版一致） */}
               <p className="text-xs text-slate-600 text-center leading-relaxed px-2">
-                相上面只有細圓點，唔遮貨・撳下面標籤會框住件貨加箭咀指住，再撳個牌或者圓點睇近鏡・兩隻手指放大展櫃
+                {directDetail ? "相上面只有細圓點，唔遮貨・撳下面編號標籤直接睇貨品詳情・兩隻手指放大展櫃" : "相上面只有細圓點，唔遮貨・撳下面標籤會框住件貨加箭咀指住，再撳個牌或者圓點睇近鏡・兩隻手指放大展櫃"}
               </p>
 
               {/* 下面白色卡「展櫃X標籤（N件）」＋粉紅邊自動換行細字標籤牌 */}
@@ -7003,7 +7003,7 @@ export default function VirtualStore() {
                     展櫃{caseIndexForCard + 1}標籤（{cardItems.length}件）
                   </h3>
                   <span className="text-[11px] text-slate-500">
-                    撳標籤，展櫃相入面會框住件貨
+                    {directDetail ? "撳標籤直接睇詳情" : "撳標籤，展櫃相入面會框住件貨"}
                   </span>
                 </div>
 
@@ -7025,7 +7025,8 @@ export default function VirtualStore() {
                           key={it.id}
                           type="button"
                           onClick={() => {
-                            if (isHighlighted) {
+                              if (directDetail || isHighlighted) {
+                              if (directDetail) { setCaseIdx(caseIndexForCard); setHighlightedItemId(it.id); }
                               openDetailWithZoom(it, caseObj.title);
                             } else {
                               setHighlightedItemId(it.id);
@@ -7964,15 +7965,15 @@ export default function VirtualStore() {
                     </span>
                   </div>
                   {/* 櫃相框：固定高度，組內櫃相連圓點喺框入面上下拉；overscroll 隔離，唔帶住成頁碌 */}
-                  <div ref={groupFrameRef} data-testid="cabinet-group-frame" onScroll={handleGroupFrameScroll} onPointerDown={() => { groupFrameProgrammaticRef.current = null; }} onWheel={() => { groupFrameProgrammaticRef.current = null; }} className="snap-y snap-proximity space-y-3 overflow-y-auto overscroll-contain rounded-2xl [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]" style={{ height: "clamp(320px, 56dvh, 600px)" }}>
+                  <div ref={groupFrameRef} data-testid="cabinet-group-frame" onScroll={handleGroupFrameScroll} onPointerDown={() => { groupFrameProgrammaticRef.current = null; }} onWheel={() => { groupFrameProgrammaticRef.current = null; }} className="snap-y snap-proximity space-y-4 overflow-y-auto overscroll-contain rounded-2xl [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]" style={{ height: "clamp(380px, 68dvh, 760px)" }}>
                     {activeCaseGroupTab.entries.map(entry => (
-                      <div key={entry.caseObj.id} ref={el => { groupSectionRefs.current[entry.index] = el; }} data-testid={`cabinet-group-section-${entry.caseObj.id}`} className="snap-start">
+                      <div key={entry.caseObj.id} ref={el => { groupSectionRefs.current[entry.index] = el; }} data-testid={`cabinet-group-section-${entry.caseObj.id}`} className="snap-start space-y-2.5">
                         {renderCaseCard(entry.caseObj, entry.index, true, "photo")}
+                        {/* 框內：櫃相下面即刻列曬呢個櫃全部編號/名/價錢，撳標籤直接開詳情 */}
+                        {renderCaseCard(entry.caseObj, entry.index, true, "labels", true)}
                       </div>
                     ))}
                   </div>
-                  {/* 框外固定：目前櫃說明＋標籤區，拉到邊個櫃就換邊個櫃 */}
-                  {renderCaseCard(currentCase, caseIdx, true, "labels")}
                 </div>
               ) : currentCase ? renderCaseCard(currentCase, caseIdx, false) : null}
             </div>
