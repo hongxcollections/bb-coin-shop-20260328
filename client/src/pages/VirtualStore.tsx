@@ -6947,7 +6947,7 @@ export default function VirtualStore() {
               <div className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h3 className="text-sm font-extrabold text-slate-900 shrink-0 whitespace-nowrap">
-                    展櫃{caseIdx + 1}標籤（{cardItems.length}件）
+                    展櫃{caseIndexForCard + 1}標籤（{cardItems.length}件）
                   </h3>
                   <span className="text-[11px] text-slate-500">
                     撳標籤，展櫃相入面會框住件貨
