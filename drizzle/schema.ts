@@ -949,7 +949,9 @@ export const virtualShopCases = mysqlTable("virtual_shop_cases", {
   wideImageWidth: int("wideImageWidth"),
   wideImageHeight: int("wideImageHeight"),
   isOpen: int("isOpen").default(1).notNull(),
-  displayLayout: varchar("displayLayout", { length: 20 }).default("wide").notNull(),\n  // groupName null = ungrouped\n  groupName: varchar("groupName", { length: 64 }),
+  displayLayout: varchar("displayLayout", { length: 20 }).default("wide").notNull(),
+  // groupName null = ungrouped
+  groupName: varchar("groupName", { length: 64 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
