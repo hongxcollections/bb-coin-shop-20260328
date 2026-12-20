@@ -7018,7 +7018,6 @@ export default function VirtualStore() {
                   </div>
                 )}
               </div>
-            </div>
       </>
     );
   };
@@ -7904,6 +7903,7 @@ export default function VirtualStore() {
                 ))}
               </div>
             ) : currentCase ? renderCaseCard(currentCase, caseIdx, false) : null}
+            </div>
           ) : null}
 
           {/* 搜尋命中無展櫃貨品時顯示（不擅自放入任何展櫃） */}
