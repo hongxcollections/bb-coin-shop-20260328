@@ -5873,6 +5873,12 @@ export default function VirtualStore() {
   const showcaseSectionRef = useRef<HTMLDivElement>(null);
   const caseTabsRef = useRef<HTMLDivElement>(null);
   const caseTabBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const groupFrameRef = useRef<HTMLDivElement | null>(null);
+  const groupSectionRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const groupFrameUserScrollAtRef = useRef(0);
+  const groupFrameScrollRafRef = useRef<number | null>(null);
+  const groupFrameProgrammaticRef = useRef<{ index: number; until: number } | null>(null);
+  const groupFramePrevKeyRef = useRef<string | null>(null);
 
   // Horizontal swipe & two-finger pinch-to-zoom state for cabinet wide photo
   const swipeStartX = useRef<number | null>(null);
@@ -5930,6 +5936,44 @@ export default function VirtualStore() {
   const activeCaseGroupTabIndex = caseGroupTabs.findIndex(tab => tab.entries.some(e => e.index === caseIdx));
   const activeCaseGroupTab = activeCaseGroupTabIndex >= 0 ? caseGroupTabs[activeCaseGroupTabIndex] : undefined;
   const isStackedGroupView = Boolean(activeCaseGroupTab?.groupName && activeCaseGroupTab.entries.length > 1);
+  // 合併檢視：櫃相框內上下拉，框外標題/標籤跟住框內主要可見嘅櫃
+  const handleGroupFrameScroll = () => {
+    const programmatic = groupFrameProgrammaticRef.current;
+    if (programmatic && Date.now() < programmatic.until) return;
+    groupFrameProgrammaticRef.current = null;
+    groupFrameUserScrollAtRef.current = Date.now();
+    if (groupFrameScrollRafRef.current != null) return;
+    groupFrameScrollRafRef.current = requestAnimationFrame(() => {
+      groupFrameScrollRafRef.current = null;
+      const frame = groupFrameRef.current;
+      if (!frame || !activeCaseGroupTab || activeCaseGroupTab.entries.length < 2) return;
+      const frameRect = frame.getBoundingClientRect();
+      let bestIndex = caseIdx;
+      let bestVisible = -1;
+      for (const entry of activeCaseGroupTab.entries) {
+        const section = groupSectionRefs.current[entry.index];
+        if (!section) continue;
+        const rect = section.getBoundingClientRect();
+        const visible = Math.max(0, Math.min(rect.bottom, frameRect.bottom) - Math.max(rect.top, frameRect.top));
+        if (visible > bestVisible) { bestVisible = visible; bestIndex = entry.index; }
+      }
+      if (bestVisible > 0 && bestIndex !== caseIdx) setCaseIdx(bestIndex);
+    });
+  };
+  useEffect(() => {
+    const key = activeCaseGroupTab?.key ?? null;
+    const keyChanged = groupFramePrevKeyRef.current !== key;
+    groupFramePrevKeyRef.current = key;
+    if (!isStackedGroupView || !activeCaseGroupTab) return;
+    if (!keyChanged && Date.now() - groupFrameUserScrollAtRef.current < 600) return;
+    const frame = groupFrameRef.current;
+    const section = groupSectionRefs.current[caseIdx];
+    if (!frame || !section) return;
+    const target = frame.scrollTop + section.getBoundingClientRect().top - frame.getBoundingClientRect().top;
+    if (Math.abs(frame.scrollTop - target) <= 4) return;
+    groupFrameProgrammaticRef.current = { index: caseIdx, until: Date.now() + 900 };
+    frame.scrollTo({ top: target, behavior: keyChanged ? "auto" : "smooth" });
+  }, [caseIdx, activeCaseGroupTab?.key, isStackedGroupView]);
 
   // Sync guest countdown to server remainingSeconds, tick every 1s, and re-verify on expiry
   useEffect(() => {
@@ -6631,18 +6675,20 @@ export default function VirtualStore() {
 
   // One cabinet card: title/count above the photo, dots on the photo, label
   // row below. Grouped cases stack these cards vertically in one screen.
-  const renderCaseCard = (caseObj: (typeof cases)[number], caseIndexForCard: number, stacked: boolean) => {
+  const renderCaseCard = (caseObj: (typeof cases)[number], caseIndexForCard: number, stacked: boolean, part: "full" | "header" | "photo" | "labels" = "full") => {
     const cardItems = getCaseItems(caseObj);
     const isActiveCard = caseIndexForCard === caseIdx;
     return (
       <>
               {/* 展櫃主卡片：深藍底白字標題＋粉紅底線喺相上面，相入面只有細粉紅編號圓點 */}
+        {part !== "labels" && (
               <div data-testid={`cabinet-card-${caseObj.id}`} data-group-name={caseObj.groupName ?? ""}
                 className="rounded-2xl overflow-hidden shadow-md bg-[#191D38]"
                 onTouchStart={(e) => { if (caseIndexForCard !== caseIdx) { setCaseIdx(caseIndexForCard); resetCaseZoom(); } handleCaseTouchStart(e); }}
                 onTouchMove={handleCaseTouchMove}
                 onTouchEnd={handleCaseTouchEnd}
               >
+        {part !== "photo" && (<>
                 {/* 深藍底白字展櫃標題欄（位於展櫃闊相上方，底部粉紅分隔線） */}
                 <div className="px-4 py-3 bg-[#191D38] border-b-[3px] border-[#D81B60] flex items-center justify-between gap-2">
                   <h2 className="text-[15px] font-bold leading-snug text-white">
@@ -6668,7 +6714,9 @@ export default function VirtualStore() {
                     )}
                   </div>
                 </div>
+        </>)}
 
+        {part !== "header" && (<>
                 {/* 展櫃圖片與百分比圓點共用同一實際圖片邊界，避免不同版式令標註錯位 */}
                 <div
                   className={`relative w-full overflow-hidden select-none ${
@@ -6919,8 +6967,11 @@ export default function VirtualStore() {
                   </div>
                   )}
                 </div>
+        </>)}
               </div>
+        )}
 
+        {part === "full" && (<>
               {/* 展櫃分頁圓點（居中，目前展櫃粉紅長膠囊） */}
               <div className="flex items-center justify-center gap-2 pt-0.5">
                 {(stacked ? [] : cases).map((c, idx) => (
@@ -6938,6 +6989,8 @@ export default function VirtualStore() {
                 ))}
               </div>
 
+        </>)}
+        {part !== "header" && part !== "photo" && (<>
               {/* 相下面說明文字（與試點版一致） */}
               <p className="text-xs text-slate-600 text-center leading-relaxed px-2">
                 相上面只有細圓點，唔遮貨・撳下面標籤會框住件貨加箭咀指住，再撳個牌或者圓點睇近鏡・兩隻手指放大展櫃
@@ -7018,6 +7071,7 @@ export default function VirtualStore() {
                   </div>
                 )}
               </div>
+        </>)}
       </>
     );
   };
@@ -7896,13 +7950,31 @@ export default function VirtualStore() {
                 })}
               </div>
 
-            {isStackedGroupView && activeCaseGroupTab ? (
-              <div data-testid="cabinet-group-stack" data-group-name={activeCaseGroupTab.groupName ?? ""} className="space-y-6">
-                {activeCaseGroupTab.entries.map(entry => (
-                  <div key={entry.caseObj.id}>{renderCaseCard(entry.caseObj, entry.index, true)}</div>
-                ))}
-              </div>
-            ) : currentCase ? renderCaseCard(currentCase, caseIdx, false) : null}
+            {isStackedGroupView && activeCaseGroupTab && currentCase ? (
+                <div data-testid="cabinet-group-stack" data-group-name={activeCaseGroupTab.groupName ?? ""} className="space-y-2.5">
+                  {/* 框外固定：目前櫃標題列 */}
+                  {renderCaseCard(currentCase, caseIdx, true, "header")}
+                  <div className="flex items-center justify-between px-1 text-[11px] font-bold text-slate-500">
+                    <span>{activeCaseGroupTab.groupName} · 第 {activeCaseGroupTab.entries.findIndex(entry => entry.index === caseIdx) + 1}/{activeCaseGroupTab.entries.length} 櫃</span>
+                    <span className="flex items-center gap-1.5">
+                      <span>框內上下拉睇其他櫃</span>
+                      {activeCaseGroupTab.entries.map(entry => (
+                        <button key={entry.caseObj.id} type="button" aria-label={entry.caseObj.title} onClick={() => setCaseIdx(entry.index)} className={entry.index === caseIdx ? "h-2 w-5 rounded-full bg-[#D81B60] transition-all" : "h-2 w-2 rounded-full bg-slate-300 transition-all"} />
+                      ))}
+                    </span>
+                  </div>
+                  {/* 櫃相框：固定高度，組內櫃相連圓點喺框入面上下拉；overscroll 隔離，唔帶住成頁碌 */}
+                  <div ref={groupFrameRef} data-testid="cabinet-group-frame" onScroll={handleGroupFrameScroll} onPointerDown={() => { groupFrameProgrammaticRef.current = null; }} onWheel={() => { groupFrameProgrammaticRef.current = null; }} className="snap-y snap-proximity space-y-3 overflow-y-auto overscroll-contain rounded-2xl [-webkit-overflow-scrolling:touch] [scrollbar-width:thin]" style={{ height: "clamp(320px, 56dvh, 600px)" }}>
+                    {activeCaseGroupTab.entries.map(entry => (
+                      <div key={entry.caseObj.id} ref={el => { groupSectionRefs.current[entry.index] = el; }} data-testid={`cabinet-group-section-${entry.caseObj.id}`} className="snap-start">
+                        {renderCaseCard(entry.caseObj, entry.index, true, "photo")}
+                      </div>
+                    ))}
+                  </div>
+                  {/* 框外固定：目前櫃說明＋標籤區，拉到邊個櫃就換邊個櫃 */}
+                  {renderCaseCard(currentCase, caseIdx, true, "labels")}
+                </div>
+              ) : currentCase ? renderCaseCard(currentCase, caseIdx, false) : null}
             </div>
           ) : null}
 
