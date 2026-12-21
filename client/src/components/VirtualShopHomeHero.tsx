@@ -140,9 +140,9 @@ export default function VirtualShopHomeHero(p: Props) {
               {askItem ? `問緊：${normalizeDisplayText(askItem.name)}` : "撳下面推介貨睇近鏡，或者直接問我。"}
             </p>
           </div>
-            <button type="button" data-testid="joa-current-pick-photo" onClick={() => (askItem ? p.onOpenItem(askItem.id) : p.onOpenPresenterCase())} className={askItem?.photoUrl ? "block h-24 w-24 shrink-0" : "flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/20 ring-2 ring-white/60"} aria-label={askItem ? `打開推介貨品：${askItem.name}` : "打開小編 Joa 展櫃"}>
+            <button type="button" data-testid="joa-current-pick-photo" onClick={() => (askItem ? p.onOpenItem(askItem.id) : p.onOpenPresenterCase())} className={askItem?.photoUrl ? "block shrink-0" : "flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/20 ring-2 ring-white/60"} aria-label={askItem ? `打開推介貨品：${askItem.name}` : "打開小編 Joa 展櫃"}>
               {askItem?.photoUrl ? (
-                <img src={askItem.photoUrl} alt={askItem.name} loading="eager" className="h-24 w-24 object-contain" />
+                <img src={askItem.photoUrl} alt={askItem.name} loading="eager" className="h-auto max-h-32 w-32 rounded-2xl object-contain" />
               ) : p.joaPhotoUrl ? (
                 <img src={p.joaPhotoUrl} alt="小編 Joa 主持人相" loading="eager" className="max-h-full max-w-full object-contain" />
               ) : (
