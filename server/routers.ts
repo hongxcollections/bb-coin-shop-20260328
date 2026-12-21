@@ -16491,6 +16491,7 @@ EXAMPLE OUTPUT (exact format):
           infoText: input.infoText,
           privateNote: input.privateNote,
           status: input.status,
+        soldVisibility: input.soldVisibility,
           priceType: input.priceType,
           price: input.price,
           salePrice: input.salePrice,

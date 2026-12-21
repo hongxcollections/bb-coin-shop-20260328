@@ -140,12 +140,15 @@ export default function VirtualShopHomeHero(p: Props) {
               {askItem ? `問緊：${normalizeDisplayText(askItem.name)}` : "撳下面推介貨睇近鏡，或者直接問我。"}
             </p>
           </div>
-          {p.joaPhotoUrl ? (
-            <img src={p.joaPhotoUrl} alt="小編 Joa 主持人相" loading="eager"
-              className="h-28 w-24 shrink-0 rounded-2xl object-cover object-top ring-2 ring-white/60" />
-          ) : (
-            <div className="flex h-28 w-24 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-4xl" aria-hidden>小編 Joa</div>
-          )}
+            <button type="button" data-testid="joa-current-pick-photo" onClick={() => (askItem ? p.onOpenItem(askItem.id) : p.onOpenPresenterCase())} className="flex h-28 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/20 ring-2 ring-white/60" aria-label={askItem ? `打開推介貨品：${askItem.name}` : "打開小編 Joa 展櫃"}>
+              {askItem?.photoUrl ? (
+                <img src={askItem.photoUrl} alt={askItem.name} loading="eager" className="max-h-full max-w-full object-contain" />
+              ) : p.joaPhotoUrl ? (
+                <img src={p.joaPhotoUrl} alt="小編 Joa 主持人相" loading="eager" className="max-h-full max-w-full object-contain" />
+              ) : (
+                <span className="px-2 text-center text-sm font-bold text-white">小編 Joa</span>
+              )}
+            </button>
         </div>
         <div className="flex flex-wrap gap-2 px-4 pb-4">
           {QUESTIONS.map((q) => (
