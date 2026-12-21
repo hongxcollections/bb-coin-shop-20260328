@@ -7997,7 +7997,7 @@ export default function VirtualStore() {
                 const tabItemCount = tab.entries.reduce((sum, e) => sum + e.caseObj.items.length, 0);
                 const tabAllClosed = tab.entries.every(e => e.caseObj.isOpen === false);
                   const isActive = tab.entries.some(e => e.index === caseIdx);
-                  const tabLabel = tab.groupName ? groupTabLabel(tab.groupName, tab.entries.map((e) => ({ title: e.c.title, index: e.index }))) : caseDisplayName(c.title, tab.entries[0].index);
+                  const tabLabel = tab.groupName ? groupTabLabel(tab.groupName, tab.entries.map((e) => ({ title: e.caseObj.title, index: e.index }))) : caseDisplayName(c.title, tab.entries[0].index);
                   const isNewCase = tab.entries.some(e => isWithinNewBadgeWindow(e.caseObj.createdAt));
                   return (
                     <button
