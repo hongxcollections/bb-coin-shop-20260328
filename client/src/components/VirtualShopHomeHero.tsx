@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, X, Sparkles, MessageCircle, ZoomIn } from "lucide-react";
 import {
   formatItemPrice,
@@ -6,8 +6,7 @@ import {
   presetAnswer,
   type HomeItemLike,
   type PresetQuestion,
-  type QuickFilter,
-} from "@/lib/virtualShopHome";
+  type QuickFilter, type TodayPickMode, type TodayPickSettings } from "@/lib/virtualShopHome";
 
 export interface HeroPick extends HomeItemLike {
   photoUrl?: string | null;
@@ -24,6 +23,11 @@ interface Props {
   picks: HeroPick[];
   onPickClick: (id: number) => void;
   whatsappUrl?: string | null;
+  canManageTodayPicks?: boolean;
+  todayPickSettings?: TodayPickSettings;
+  pickableItems?: HomeItemLike[];
+  onSaveTodayPicks?: (settings: TodayPickSettings) => Promise<void> | void;
+  savingTodayPicks?: boolean;
 }
 
 const FILTERS: { key: QuickFilter; label: string }[] = [
@@ -41,9 +45,29 @@ const QUESTIONS: { key: PresetQuestion | "owner"; label: string }[] = [
 ];
 
 /** 手機第一屏：搜尋框＋篩選掣＋AI 小編 Joa 大圖卡＋今日推介三件。 */
+function formatPickPrice(item: HomeItemLike): string {
+  const raw = item.priceType === "sale" && item.salePrice ? item.salePrice : item.price;
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  if (!n || Number.isNaN(n)) return "查詢價錢";
+  return `HK$${n.toLocaleString("en-HK")}`;
+}
+
 export default function VirtualShopHomeHero(p: Props) {
   const [askId, setAskId] = useState<number | null>(null);
   const [answer, setAnswer] = useState<string>("");
+  const [activeQuestion, setActiveQuestion] = useState<PresetQuestion | null>(null);
+  const [draftMode, setDraftMode] = useState<TodayPickMode>(p.todayPickSettings?.mode ?? "auto");
+  const [draftIds, setDraftIds] = useState<number[]>(p.todayPickSettings?.itemIds ?? []);
+  const [pickSearch, setPickSearch] = useState("");
+  useEffect(() => {
+    setDraftMode(p.todayPickSettings?.mode ?? "auto");
+    setDraftIds(p.todayPickSettings?.itemIds ?? []);
+  }, [p.todayPickSettings?.mode, p.todayPickSettings?.itemIds?.join(",")]);
+  const pickable = useMemo(() => {
+    const q = pickSearch.trim().toLowerCase();
+    return (p.pickableItems ?? []).filter((i) => !q || i.name.toLowerCase().includes(q));
+  }, [p.pickableItems, pickSearch]);
+  const toggleDraftId = (id: number) => setDraftIds((prev) => prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 3 ? prev : [...prev, id]);
   const askItem = useMemo(
     () => p.picks.find((i) => i.id === askId) ?? p.picks[0] ?? null,
     [p.picks, askId],
@@ -54,6 +78,8 @@ export default function VirtualShopHomeHero(p: Props) {
       else setAnswer("店主 WhatsApp 未設定，請用查詢清單或者 Messenger 聯絡店主。");
       return;
     }
+    if (activeQuestion === key) { setActiveQuestion(null); setAnswer(""); return; }
+    setActiveQuestion(key);
     setAnswer(presetAnswer(key, askItem, askItem?.locationText));
   };
   return (
@@ -96,7 +122,7 @@ export default function VirtualShopHomeHero(p: Props) {
             <p className="flex items-center gap-1.5 text-[13px] font-semibold text-pink-100">
               <Sparkles className="h-4 w-4" /> AI 小編 Joa
             </p>
-            <h2 className="mt-1 text-[22px] font-black leading-snug">今日推介呢三件</h2>
+            <h2 className="mt-1 text-[22px] font-black leading-snug">今日推介貨品</h2>
             <p className="mt-1 text-[13px] leading-relaxed text-pink-50">
               {askItem ? `問緊：${normalizeDisplayText(askItem.name)}` : "撳下面推介貨睇近鏡，或者直接問我。"}
             </p>
@@ -110,7 +136,7 @@ export default function VirtualShopHomeHero(p: Props) {
         </div>
         <div className="flex flex-wrap gap-2 px-4 pb-4">
           {QUESTIONS.map((q) => (
-            <button key={q.key} type="button" onClick={() => ask(q.key)}
+            <button key={q.key} type="button" onClick={() => ask(q.key)} aria-pressed={activeQuestion === q.key} data-testid={`joa-preset-${q.key}`}
               className={`min-h-10 rounded-full px-3.5 py-2 text-[13px] font-bold shadow-sm ${
                 q.key === "owner" ? "bg-emerald-500 text-white" : "bg-white text-pink-700"}`}>
               {q.key === "owner" && <MessageCircle className="mr-1 inline h-4 w-4" />}{q.label}
@@ -124,7 +150,7 @@ export default function VirtualShopHomeHero(p: Props) {
         )}
       </div>
       <div className="space-y-2.5">
-        <h3 className="px-1 text-[15px] font-black text-slate-800">Joa 今日推介</h3>
+        <h3 className="px-1 text-[15px] font-black text-slate-800">今日推介貨品</h3>
         {p.picks.map((item) => {
           const price = formatItemPrice(item);
           return (
@@ -144,7 +170,57 @@ export default function VirtualShopHomeHero(p: Props) {
                 </button>
                 <p className="mt-0.5 text-[12px] text-slate-500">{item.locationText}</p>
                 <p className="mt-1 text-[16px] font-black text-pink-600">{price ?? "查詢價"}</p>
-                <div className="mt-1.5 flex flex-wrap gap-2">
+                {p.canManageTodayPicks && (
+          <div className="rounded-2xl bg-white/95 p-3 text-slate-800" data-testid="today-pick-settings">
+            <p className="text-[13px] font-black">商戶設定：今日推介貨品</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">只有店主／super-admin 見到，客人唔會見到呢個設定。</p>
+            <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="今日推介模式">
+              <button type="button" role="radio" aria-checked={draftMode === "auto"} data-testid="today-pick-mode-auto"
+                onClick={() => { setDraftMode("auto"); void p.onSaveTodayPicks?.({ mode: "auto", itemIds: draftIds }); }}
+                className={`min-h-11 rounded-xl px-2 py-2 text-[13px] font-bold ${draftMode === "auto" ? "bg-pink-600 text-white" : "bg-pink-50 text-pink-700 ring-1 ring-pink-200"}`}>
+                自動輪換
+              </button>
+              <button type="button" role="radio" aria-checked={draftMode === "manual"} data-testid="today-pick-mode-manual"
+                onClick={() => setDraftMode("manual")}
+                className={`min-h-11 rounded-xl px-2 py-2 text-[13px] font-bold ${draftMode === "manual" ? "bg-pink-600 text-white" : "bg-pink-50 text-pink-700 ring-1 ring-pink-200"}`}>
+                自己揀三件
+              </button>
+            </div>
+            {draftMode === "auto" ? (
+              <p className="mt-2 text-[12px] leading-relaxed text-slate-600">每日自動換三件：熱門一件、新貨一件、特價一件；冇嗰類用熱門補，已售唔展示。</p>
+            ) : (
+              <div className="mt-2">
+                <p className="text-[12px] font-bold text-slate-700">已揀 {draftIds.length}/3 件{draftIds.length < 3 ? "，揀滿三件先可以儲存" : "，可以儲存"}</p>
+                <input value={pickSearch} onChange={(e) => setPickSearch(e.target.value)} placeholder="搜尋貨名…" aria-label="搜尋要推介嘅貨品"
+                  className="mt-2 h-11 w-full rounded-xl border border-pink-200 px-3 text-[14px] outline-none focus:border-pink-500" />
+                <div className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-0.5" data-testid="today-pick-list">
+                  {pickable.map((item) => {
+                    const idx = draftIds.indexOf(item.id);
+                    const selected = idx >= 0;
+                    const sold = item.status === "sold";
+                    return (
+                      <button key={item.id} type="button" disabled={sold} aria-pressed={selected} data-testid={`today-pick-item-${item.id}`}
+                        onClick={() => toggleDraftId(item.id)}
+                        className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[13px] ${selected ? "bg-pink-600 font-bold text-white" : "bg-slate-50 text-slate-800 ring-1 ring-slate-200"} ${sold ? "opacity-40" : ""}`}>
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/25 text-[12px] font-black ring-1 ring-current">{selected ? idx + 1 : ""}</span>
+                        <span className="min-w-0 flex-1 truncate">{normalizeDisplayText(item.name)}{sold ? "（已售）" : ""}</span>
+                        <span className="shrink-0 font-bold">{formatPickPrice(item)}</span>
+                      </button>
+                    );
+                  })}
+                  {pickable.length === 0 && <p className="py-3 text-center text-[12px] text-slate-500">搵唔到貨品</p>}
+                </div>
+                <button type="button" disabled={draftIds.length !== 3 || p.savingTodayPicks} data-testid="today-pick-save"
+                  onClick={() => void p.onSaveTodayPicks?.({ mode: "manual", itemIds: draftIds })}
+                  className="mt-2 min-h-11 w-full rounded-xl bg-pink-600 px-3 py-2 text-[14px] font-black text-white disabled:opacity-40">
+                  {p.savingTodayPicks ? "儲存中…" : "儲存自己揀嘅三件"}
+                </button>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500">儲存後即時生效；揀咗嘅貨品之後賣出或唔存在，會自動用熱門貨品補位。</p>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="mt-1.5 flex flex-wrap gap-2">
                   <button type="button" onClick={() => p.onPickClick(item.id)}
                     className="inline-flex min-h-9 items-center gap-1 rounded-full bg-pink-50 px-3 py-1.5 text-[13px] font-bold text-pink-700">
                     <ZoomIn className="h-4 w-4" />睇近鏡
@@ -158,7 +234,7 @@ export default function VirtualShopHomeHero(p: Props) {
             </article>
           );
         })}
-        {!p.picks.length && <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-500">今日推介準備中，請問店主。</p>}
+        {!p.picks.length && <p className="rounded-2xl bg-white px-4 py-3 text-sm text-slate-500">今日推介貨品準備中，請問店主。</p>}
       </div>
     </section>
   );

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { getRawPool } from "./db";
+import { getRawPool, getSiteSetting, setSiteSetting } from "./db";
 import { normalizeVirtualShopCaseGroupName } from "../shared/virtualShopCaseGroups";
 import { isHiddenTestItemName, normalizeVirtualShopCaseLayout, projectVirtualShopCasesForViewer, type VirtualShopCaseLayout } from "./virtualShopCaseVisibility";
 import { storagePut, storageDelete, extractS3KeyFromUrl } from "./storage";
@@ -6433,4 +6433,48 @@ async function generateVirtualShopItemInfoWithAI(params: {
     }
   }
   return null;
+}
+
+
+export type TodayPickMode = "auto" | "manual";
+export interface TodayPickSettings { mode: TodayPickMode; itemIds: number[]; }
+const todayPickKey = (merchantUserId: number) => `virtualShopTodayPicks:${merchantUserId}`;
+function normalizeTodayPickSettings(raw: unknown): TodayPickSettings {
+  if (!raw || typeof raw !== "object") return { mode: "auto", itemIds: [] };
+  const r = raw as { mode?: unknown; itemIds?: unknown };
+  const ids = Array.isArray(r.itemIds) ? r.itemIds.filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x > 0) : [];
+  return { mode: r.mode === "manual" ? "manual" : "auto", itemIds: [...new Set(ids)].slice(0, 3) };
+}
+/** 今日推介貨品設定：預設自動輪換；跟商戶儲存（site_settings key-value，唔使新表）。 */
+export async function getTodayPickSettings(merchantUserId: number): Promise<TodayPickSettings> {
+  try {
+    const raw = await getSiteSetting(todayPickKey(merchantUserId));
+    if (!raw) return { mode: "auto", itemIds: [] };
+    return normalizeTodayPickSettings(JSON.parse(raw));
+  } catch { return { mode: "auto", itemIds: [] }; }
+}
+export async function updateTodayPickSettings(args: {
+  merchantUserId: number;
+  user: { id: number; role?: string | null };
+  mode: TodayPickMode;
+  itemIds: number[];
+}): Promise<TodayPickSettings> {
+  if (!canManageVirtualShopItemOwner(args.merchantUserId, args.user)) throw new Error("只有店主或 super-admin 可以設定今日推介貨品");
+  const itemIds = [...new Set(args.itemIds)].slice(0, 3);
+  if (args.mode === "manual" && itemIds.length !== 3) throw new Error("自己揀要揀滿三件先可以儲存");
+  if (itemIds.length) {
+    const pool = await getRawPool();
+    if (!pool) throw new Error("資料庫未連接");
+    const placeholders = itemIds.map(() => "?").join(",");
+    const [rows] = await pool.query(
+      `SELECT i.id, i.status FROM virtual_shop_items i JOIN virtual_shops s ON s.id = i.shopId WHERE s.merchantUserId = ? AND i.id IN (${placeholders})`,
+      [args.merchantUserId, ...itemIds],
+    );
+    const found = rows as Array<{ id: number; status: string }>;
+    if (found.length !== itemIds.length) throw new Error("揀咗嘅貨品唔屬於呢間商店，請重新揀");
+    if (args.mode === "manual" && found.some((r) => r.status === "sold")) throw new Error("已售貨品唔可以揀做今日推介，請揀其他貨品");
+  }
+  const settings: TodayPickSettings = { mode: args.mode, itemIds };
+  await setSiteSetting(todayPickKey(args.merchantUserId), JSON.stringify(settings));
+  return settings;
 }

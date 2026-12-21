@@ -23,7 +23,6 @@ import {
   Trash2,
   Check,
   MessageCircle,
-  Bot,
   ArrowUp,
   ArrowDown,
   ArrowUpRight,
@@ -66,7 +65,7 @@ import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
 import { usePhotoCarousel } from "@/hooks/usePhotoCarousel";
 import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
 import VirtualShopHomeHero from "@/components/VirtualShopHomeHero";
-import { caseDisplayName, caseShortName, groupTabLabel, isHiddenTestItemName, matchesQuickFilter, normalizeDisplayText, pickEditorPicks, presetAnswer, quickFilterForKeyword, type QuickFilter } from "@/lib/virtualShopHome";
+import { caseDisplayName, caseShortName, groupTabLabel, isHiddenTestItemName, matchesQuickFilter, normalizeDisplayText, pickTodayPicks, normalizeTodayPickSettings, type TodayPickSettings, presetAnswer, quickFilterForKeyword, type QuickFilter } from "@/lib/virtualShopHome";
 import { photoCollectionsMatch } from "@/lib/virtualShopPhotoVerification";
 
 const MORE_INFO_LINKS = [
@@ -3744,6 +3743,7 @@ function ItemDetailSheet({
   };
   const [localPhotos, setLocalPhotos] = useState<ShopPhoto[] | null>(null);
   const [joaAnswer, setJoaAnswer] = useState("");
+  const [joaActiveQuestion, setJoaActiveQuestion] = useState<string | null>(null);
   const [localVideo, setLocalVideo] = useState<MerchantVideoPatch | null>(null);
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
   const [publicLinksOpen, setPublicLinksOpen] = useState(false);
@@ -4571,7 +4571,7 @@ function ItemDetailSheet({
             <p className="text-[13px] font-bold text-pink-700">問小編 Joa</p>
             <div className="flex flex-wrap gap-2">
               {(["price", "stock", "delivery"] as const).map((q) => (
-                <button key={q} type="button" onClick={() => setJoaAnswer(presetAnswer(q, item, normalizeDisplayText(caseTitle)))}
+                <button key={q} type="button" onClick={() => { if (joaActiveQuestion === q) { setJoaActiveQuestion(null); setJoaAnswer(""); } else { setJoaActiveQuestion(q); setJoaAnswer(presetAnswer(q, item, normalizeDisplayText(caseTitle))); } }} aria-pressed={joaActiveQuestion === q} data-testid={`joa-detail-preset-${q}`}
                   className="min-h-9 rounded-full bg-white px-3 py-1.5 text-[13px] font-bold text-pink-700 shadow-sm">
                   {q === "price" ? "呢件幾錢？" : q === "stock" ? "仲有冇貨？" : "點交收？"}
                 </button>
@@ -4581,61 +4581,8 @@ function ItemDetailSheet({
             </div>
             {joaAnswer && <p className="rounded-xl bg-white px-3 py-2 text-[13px] leading-relaxed text-slate-800" role="status"><span className="font-bold text-pink-600">Joa：</span>{joaAnswer}</p>}
           </div>
-{/* 操作按鈕：加入查詢清單 + 聯繫落單（WhatsApp / Messenger） */}
-            <div className="space-y-2 pt-1">
-              <button
-                type="button"
-                disabled={isSold}
-                onClick={onToggleInquiry}
-                className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
-                  isSold
-                    ? "bg-gray-100 text-gray-400 cursor-not-allowed"
-                    : inInquiry
-                      ? "bg-pink-50 text-pink-700 border border-pink-300"
-                      : "bg-pink-600 hover:bg-pink-700 text-white shadow-sm"
-                }`}
-              >
-                {inInquiry ? <Check className="w-4 h-4" /> : <ShoppingBag className="w-4 h-4" />}
-                {isSold ? "此貨品已售出" : inInquiry ? "已加入查詢清單（點此移除）" : "加入查詢清單"}
-              </button>
-
-              <div className="grid grid-cols-2 gap-2">
-                {waUrl ? (
-                  <a
-                    href={waUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-[#25D366] hover:bg-[#1ebe5d] text-white transition-colors"
-                  >
-                    <WhatsAppIcon className="w-4 h-4 shrink-0" />
-                    WhatsApp 聯繫落單
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      toast.info("此商戶尚未設定 WhatsApp 號碼", { className: "bb-toast-info", duration: 3500 })
-                    }
-                    className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-gray-100 text-gray-500"
-                  >
-                    <WhatsAppIcon className="w-4 h-4 shrink-0" />
-                    WhatsApp 聯繫落單
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleMessengerOrder}
-                  className="flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap bg-[#0084FF] hover:bg-[#0073e6] text-white transition-colors cursor-pointer"
-                >
-                  <MessengerIcon className="w-4 h-4 shrink-0" />
-                  Messenger 聯繫落單
-                </button>
-              </div>
-            </div>
-          </div>
+</div>
         </div>
-
         {/* 落單掣固定置底，唔使碌到底 */}
         <div className="shrink-0 border-t border-pink-100 bg-white/95 backdrop-blur px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] grid grid-cols-3 gap-2 z-10">
           <button type="button" disabled={isSold} onClick={() => onToggleInquiry(item)}
@@ -5880,6 +5827,8 @@ export default function VirtualStore() {
   const recordedEventsRef = useRef<Set<string>>(new Set());
   const recordEventMut = trpc.virtualShop.recordEvent.useMutation();
   const toggleFavoriteMut = trpc.virtualShop.toggleFavorite.useMutation();
+  const updateTodayPickSettingsMut = trpc.virtualShop.updateTodayPickSettings.useMutation();
+  const [todayPickSettingsOverride, setTodayPickSettingsOverride] = useState<TodayPickSettings | null>(null);
   const updateDotPositionMut = trpc.virtualShop.updateItemDotPosition.useMutation();
   const dotPointerDragRef = useRef<DotPointerDrag | null>(null);
   const suppressDotClickRef = useRef<number | null>(null);
@@ -6184,10 +6133,6 @@ export default function VirtualStore() {
     () => cases.find((c) => c.layoutMode === "presenter") ?? cases.find((c) => normalizeDisplayText(c.title).includes("小編")),
     [cases],
   );
-  const editorPickIds = useMemo(
-    () => new Set((presenterCase?.items ?? []).map((i) => i.id)),
-    [presenterCase],
-  );
   const joaPhotoUrl = presenterCase?.imageUrl ?? null;
   const itemLocationText = (itemId: number): string => {
     for (let idx = 0; idx < cases.length; idx++) {
@@ -6196,21 +6141,38 @@ export default function VirtualStore() {
     }
     return "暫未分配展櫃";
   };
+  const todayPickSettings = todayPickSettingsOverride ?? normalizeTodayPickSettings(shopQuery.data?.todayPickSettings);
+  const pickableItems = useMemo(
+    () => allItems.filter((i) => canManageShop || !isHiddenTestItemName(i.name)),
+    [allItems, canManageShop],
+  );
   const heroPicks = useMemo(
-    () => pickEditorPicks(allItems.filter((i) => canManageShop || !isHiddenTestItemName(i.name)), editorPickIds)
+    () => pickTodayPicks(pickableItems, todayPickSettings)
       .map((item) => ({ ...item, photoUrl: item.thumbnailUrl ?? item.photos?.[0]?.imageUrl ?? null, locationText: itemLocationText(item.id) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allItems, editorPickIds, cases, canManageShop],
+    [pickableItems, todayPickSettings.mode, todayPickSettings.itemIds.join(","), cases],
   );
+  const displayedPickIds = useMemo(() => new Set(heroPicks.map((i) => i.id)), [heroPicks]);
+  const handleSaveTodayPicks = async (settings: TodayPickSettings) => {
+    if (!shop?.merchantUserId) return;
+    try {
+      const res = await updateTodayPickSettingsMut.mutateAsync({ merchantUserId: shop.merchantUserId, mode: settings.mode, itemIds: settings.itemIds });
+      setTodayPickSettingsOverride(res.todayPickSettings);
+      toast.success(settings.mode === "auto" ? "已切換自動輪換，今日推介貨品即時更新" : "已儲存自己揀嘅三件，今日推介貨品即時更新");
+      void shopQuery.refetch();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "儲存今日推介設定失敗");
+    }
+  };
   const quickCounts = useMemo(() => {
     const visible = allItems.filter((i) => canManageShop || !isHiddenTestItemName(i.name));
     return {
       all: visible.length,
-      new: visible.filter((i) => matchesQuickFilter(i, "new", editorPickIds)).length,
-      sale: visible.filter((i) => matchesQuickFilter(i, "sale", editorPickIds)).length,
-      editor: visible.filter((i) => matchesQuickFilter(i, "editor", editorPickIds)).length,
+      new: visible.filter((i) => matchesQuickFilter(i, "new", displayedPickIds)).length,
+      sale: visible.filter((i) => matchesQuickFilter(i, "sale", displayedPickIds)).length,
+      editor: visible.filter((i) => matchesQuickFilter(i, "editor", displayedPickIds)).length,
     };
-  }, [allItems, editorPickIds, canManageShop]);
+  }, [allItems, displayedPickIds, canManageShop]);
   const filterActive = quickFilter !== "all" || selectedCategory !== "全部類別" || searchQuery.trim().length > 0;
   const scrollToResults = () => {
     requestAnimationFrame(() => document.getElementById("shop-results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -6238,7 +6200,7 @@ export default function VirtualStore() {
       for (const it of c.items) {
         if (!canManageShop && isHiddenTestItemName(it.name)) continue;
         if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
-        if (!matchesQuickFilter(it, effectiveFilter, editorPickIds)) continue;
+        if (!matchesQuickFilter(it, effectiveFilter, displayedPickIds)) continue;
         const score = keywordFilter || !q ? 1 : scoreVirtualShopItemSearch({ ...it, caseTitle: caseDisplayName(c.title, idx) }, q);
         if (score > 0) {
           entries.push({ item: it, caseIndex: idx, caseTitle: `${caseDisplayName(c.title, idx)} · #${c.items.indexOf(it) + 1}`, score });
@@ -6248,7 +6210,7 @@ export default function VirtualStore() {
     for (const it of unassignedItems) {
       if (!canManageShop && isHiddenTestItemName(it.name)) continue;
       if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
-      if (!matchesQuickFilter(it, effectiveFilter, editorPickIds)) continue;
+      if (!matchesQuickFilter(it, effectiveFilter, displayedPickIds)) continue;
       const score = keywordFilter || !q ? 1 : scoreVirtualShopItemSearch({ ...it, caseTitle: "暫未分配展櫃" }, q);
       if (score > 0) {
         entries.push({ item: it, caseIndex: null, caseTitle: "暫未分配展櫃", score });
@@ -6262,7 +6224,7 @@ export default function VirtualStore() {
       return a.item.itemNumber - b.item.itemNumber || a.item.id - b.item.id;
     });
     return entries;
-  }, [cases, unassignedItems, searchQuery, selectedCategory, quickFilter, editorPickIds, canManageShop]);
+  }, [cases, unassignedItems, searchQuery, selectedCategory, quickFilter, displayedPickIds, canManageShop]);
   const caseTitleById = useMemo(() => {
     const m = new Map<number, string>();
     for (const c of cases) m.set(c.id, c.title);
@@ -7356,18 +7318,6 @@ export default function VirtualStore() {
               <span>分享</span>
             </button>
 
-            {/* 詢問AI客服（依規格：只彈出「功能有待開發中。。。」） */}
-            <button
-              type="button"
-              data-testid="virtual-shop-ai-btn"
-              onClick={() => document.getElementById("joa-editor-card")?.scrollIntoView({ behavior: "smooth", block: "center" })}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-            >
-              <Bot className="w-3.5 h-3.5 shrink-0 text-slate-600" />
-              <span className="hidden sm:inline">問小編 Joa</span>
-              <span className="sm:hidden">小編 Joa</span>
-            </button>
-
             {/* 查詢清單按鈕 */}
             <button
               type="button"
@@ -7439,6 +7389,11 @@ export default function VirtualStore() {
             counts={quickCounts}
             joaPhotoUrl={joaPhotoUrl}
             picks={heroPicks}
+            canManageTodayPicks={canManageShop}
+            todayPickSettings={todayPickSettings}
+            pickableItems={pickableItems}
+            onSaveTodayPicks={handleSaveTodayPicks}
+            savingTodayPicks={updateTodayPickSettingsMut.isPending}
             onPickClick={openPickDetail}
             whatsappUrl={shop?.whatsapp ? `https://wa.me/${String(shop.whatsapp).replace(/[^0-9]/g, "")}?text=${encodeURIComponent("你好，我想查詢虛擬商店貨品")}` : null}
           />

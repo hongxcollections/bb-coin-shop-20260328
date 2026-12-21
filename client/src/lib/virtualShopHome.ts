@@ -75,22 +75,20 @@ export function isNewItem(item: HomeItemLike, now: Date = new Date()): boolean {
  * 小編推介判定：喺主持人（presenter）櫃入面、或者名／標籤寫明小編推介。
  * editorPickIds 由呼叫方按 presenter 櫃貨品 id 傳入。
  */
-export function isEditorPick(item: HomeItemLike, editorPickIds?: ReadonlySet<number>): boolean {
-  if (editorPickIds?.has(item.id)) return true;
-  const hay = normalizeDisplayText(`${item.name} ${item.labelText ?? ""}`);
-  return hay.includes("小編推介") || hay.includes("小編推薦");
+export function isEditorPick(item: HomeItemLike, displayedPickIds?: ReadonlySet<number>): boolean {
+  return !!displayedPickIds?.has(item.id);
 }
 
 export function matchesQuickFilter(
   item: HomeItemLike,
   filter: QuickFilter,
-  editorPickIds?: ReadonlySet<number>,
+  displayedPickIds?: ReadonlySet<number>,
   now: Date = new Date(),
 ): boolean {
   switch (filter) {
     case "new": return isNewItem(item, now);
     case "sale": return isSaleItem(item);
-    case "editor": return isEditorPick(item, editorPickIds);
+    case "editor": return isEditorPick(item, displayedPickIds);
     default: return true;
   }
 }
@@ -104,34 +102,69 @@ export function quickFilterForKeyword(query: string): QuickFilter | null {
   return null;
 }
 
-/** 今日推介三件嘅指定貨（樣板）：按名匹配，搵到先出，唔作假。 */
-export const EDITOR_PICK_PATTERNS: { label: string; test: (name: string) => boolean }[] = [
-  { label: "柬埔寨銀幣 PCGS MS62", test: (n) => n.includes("柬埔寨") && /ms\s?62/i.test(n) },
-  { label: "1927 孫中山壹圓 PCGS XF40 錯體", test: (n) => n.includes("1927") && n.includes("孫中山") && /xf\s?40/i.test(n) },
-  { label: "2026 熊貓銀幣 NGC MS70 香港卡版", test: (n) => n.includes("熊貓") && /ms\s?70/i.test(n) },
-];
+export type TodayPickMode = "auto" | "manual";
+export interface TodayPickSettings { mode: TodayPickMode; itemIds: number[]; }
+export const DEFAULT_TODAY_PICK_SETTINGS: TodayPickSettings = { mode: "auto", itemIds: [] };
 
-/**
- * 挑今日推介三件：先按樣板三件匹配；資料入面冇嗰件就用小編櫃／
- * 小編推介貨補上（UAT 資料未必有齊三件），再唔夠用熱門貨補，
- * 全部係真實貨品、真實相，唔會顯示唔存在嘅貨。
- */
-export function pickEditorPicks<T extends HomeItemLike>(
-  items: T[],
-  editorPickIds?: ReadonlySet<number>,
-  limit = 3,
-): T[] {
-  const visible = items.filter((i) => !isHiddenTestItemName(i.name) && i.status !== "sold");
-  const picked: T[] = [];
-  const used = new Set<number>();
-  const take = (item: T | undefined) => {
-    if (item && !used.has(item.id) && picked.length < limit) { picked.push(item); used.add(item.id); }
-  };
-  for (const p of EDITOR_PICK_PATTERNS) take(visible.find((i) => p.test(i.name)));
-  for (const i of visible) if (isEditorPick(i, editorPickIds)) take(i);
-  const byViews = [...visible].sort((a, b) => (b.viewCount ?? 0) - (a.viewCount ?? 0));
-  for (const i of byViews) take(i);
-  return picked;
+export function normalizeTodayPickSettings(raw: unknown): TodayPickSettings {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_TODAY_PICK_SETTINGS };
+  const r = raw as { mode?: unknown; itemIds?: unknown };
+  const ids = Array.isArray(r.itemIds) ? r.itemIds.filter((x): x is number => typeof x === "number" && Number.isInteger(x) && x > 0) : [];
+  return { mode: r.mode === "manual" ? "manual" : "auto", itemIds: Array.from(new Set(ids)).slice(0, 3) };
+}
+function availableItems<T extends HomeItemLike>(items: readonly T[]): T[] {
+  return items.filter((item) => item.status !== "sold" && !isHiddenTestItemName(item.name));
+}
+function hotSorted<T extends HomeItemLike>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => (b.viewCount ?? 0) - (a.viewCount ?? 0) || b.id - a.id);
+}
+function hkDayNumber(now: Date): number {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const [y, m, d] = parts.split("-").map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+}
+/** 自動輪換：每日（香港日期）換三件 — 熱門一件、新貨一件、特價一件；冇嗰類用熱門補；已售唔展示、唔重複。 */
+export function pickAutoTodayPicks<T extends HomeItemLike>(items: readonly T[], now: Date = new Date(), limit = 3): T[] {
+  const available = availableItems(items);
+  if (!available.length || limit <= 0) return [];
+  const hotPool = hotSorted(available).slice(0, 12);
+  const newPool = available.filter((i) => isNewItem(i, now)).sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime() || b.id - a.id).slice(0, 12);
+  const salePool = hotSorted(available.filter((i) => isSaleItem(i))).slice(0, 12);
+  const day = hkDayNumber(now);
+  const chosen: T[] = [];
+  const pools = [hotPool, newPool, salePool];
+  for (let slot = 0; slot < Math.min(limit, 3); slot++) {
+    let candidates = pools[slot].filter((i) => !chosen.some((c) => c.id === i.id));
+    if (!candidates.length) candidates = hotPool.filter((i) => !chosen.some((c) => c.id === i.id));
+    if (!candidates.length) candidates = available.filter((i) => !chosen.some((c) => c.id === i.id));
+    if (!candidates.length) break;
+    chosen.push(candidates[(day + slot) % candidates.length]);
+  }
+  for (const item of hotSorted(available)) {
+    if (chosen.length >= limit) break;
+    if (!chosen.some((c) => c.id === item.id)) chosen.push(item);
+  }
+  return chosen.slice(0, limit);
+}
+/** 自己揀：跟商戶揀定次序；揀咗嘅賣出/唔存在用熱門補位，唔吉位、唔重複。 */
+export function pickManualTodayPicks<T extends HomeItemLike>(items: readonly T[], itemIds: readonly number[], limit = 3): T[] {
+  const available = availableItems(items);
+  const byId = new Map(available.map((i) => [i.id, i]));
+  const chosen: T[] = [];
+  for (const id of itemIds) {
+    const item = byId.get(id);
+    if (item && !chosen.some((c) => c.id === id)) chosen.push(item);
+    if (chosen.length >= limit) break;
+  }
+  for (const item of hotSorted(available)) {
+    if (chosen.length >= limit) break;
+    if (!chosen.some((c) => c.id === item.id)) chosen.push(item);
+  }
+  return chosen.slice(0, limit);
+}
+export function pickTodayPicks<T extends HomeItemLike>(items: readonly T[], settings?: TodayPickSettings | null, now: Date = new Date(), limit = 3): T[] {
+  const normalized = normalizeTodayPickSettings(settings);
+  return normalized.mode === "manual" ? pickManualTodayPicks(items, normalized.itemIds, limit) : pickAutoTodayPicks(items, now, limit);
 }
 
 export type PresetQuestion = "price" | "stock" | "delivery";

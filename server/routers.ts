@@ -15780,7 +15780,7 @@ EXAMPLE OUTPUT (exact format):
       }).optional())
       .query(async ({ input, ctx }) => {
         if (input?.guestToken) {
-          const { getVirtualShopFullDataForGuest } = await import('./virtualShop');
+          const { getVirtualShopFullDataForGuest, getTodayPickSettings } = await import('./virtualShop');
           const res = await getVirtualShopFullDataForGuest({
             token: input.guestToken,
             req: ctx.req,
@@ -15799,12 +15799,13 @@ EXAMPLE OUTPUT (exact format):
             unassignedItems: res.unassignedItems,
             guestPass: res.guestPass,
             isGuestMode: true as const,
+          todayPickSettings: await getTodayPickSettings(res.shop.merchantUserId),
           };
         }
         if (!ctx.user) {
           throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Please login (10001)' });
         }
-        const { getVirtualShopFullData } = await import('./virtualShop');
+        const { getVirtualShopFullData, getTodayPickSettings } = await import('./virtualShop');
         const res = await getVirtualShopFullData({
           merchantUserId: input?.merchantUserId,
           user: {
@@ -15827,6 +15828,7 @@ EXAMPLE OUTPUT (exact format):
           unassignedItems: res.unassignedItems,
           guestPass: null,
           isGuestMode: false as const,
+        todayPickSettings: await getTodayPickSettings(res.shop.merchantUserId),
         };
       }),
 
@@ -15873,6 +15875,26 @@ EXAMPLE OUTPUT (exact format):
         return res.details;
       }),
 
+    updateTodayPickSettings: protectedProcedure
+      .input(z.object({
+        merchantUserId: z.number().int().positive(),
+        mode: z.enum(['auto', 'manual']),
+        itemIds: z.array(z.number().int().positive()).max(3),
+      }))
+      .mutation(async ({ input, ctx }) => {
+        const { updateTodayPickSettings } = await import('./virtualShop');
+        try {
+          const todayPickSettings = await updateTodayPickSettings({
+            merchantUserId: input.merchantUserId,
+            user: { id: ctx.user.id, role: ctx.user.role },
+            mode: input.mode,
+            itemIds: input.itemIds,
+          });
+          return { ok: true as const, todayPickSettings };
+        } catch (e) {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: e instanceof Error ? e.message : '儲存今日推介設定失敗' });
+        }
+      }),
     getItemDetail: publicProcedure
       .input(z.object({
         itemId: z.number().int().positive(),
