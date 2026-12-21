@@ -2403,17 +2403,6 @@ function PhotoManagerSheet({
           </button>
         </div>
 
-        {/* 落單掣固定置底，唔使碌到底 */}
-        <div className="shrink-0 border-t border-pink-100 bg-white/95 backdrop-blur px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] grid grid-cols-3 gap-2 z-10">
-          <button type="button" disabled={isSold} onClick={() => onToggleInquiry(item)}
-            className="min-h-11 rounded-full bg-pink-600 px-2 text-[13px] font-bold text-white disabled:opacity-40">
-            {inInquiry ? "已在清單 ✓" : "加入查詢清單"}
-          </button>
-          <button type="button" disabled={isSold || !waUrl} onClick={() => { if (waUrl) window.open(waUrl, "_blank", "noopener"); }}
-            className="min-h-11 rounded-full bg-emerald-500 px-2 text-[13px] font-bold text-white disabled:opacity-40">WhatsApp</button>
-          <button type="button" disabled={isSold} onClick={handleMessengerOrder}
-            className="min-h-11 rounded-full bg-sky-500 px-2 text-[13px] font-bold text-white disabled:opacity-40">Messenger</button>
-        </div>
         {/* 底部固定空位 — 嚴格依循 bottom-sheet-modal-pattern.md */}
         <div className="h-6 flex-shrink-0" />
       </div>
@@ -4337,7 +4326,7 @@ function ItemDetailSheet({
                   isSold ? "bg-gray-200 text-gray-600" : "bg-pink-100 text-pink-700"
                 }`}
               >
-                {caseTitle} · #{item.itemNumber}
+                {caseTitle.includes("#") ? caseTitle : `${caseTitle} · #${item.itemNumber}`}
               </span>
               <span
                 data-testid="detail-item-category-pill"
@@ -4647,6 +4636,17 @@ function ItemDetailSheet({
           </div>
         </div>
 
+        {/* 落單掣固定置底，唔使碌到底 */}
+        <div className="shrink-0 border-t border-pink-100 bg-white/95 backdrop-blur px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] grid grid-cols-3 gap-2 z-10">
+          <button type="button" disabled={isSold} onClick={() => onToggleInquiry(item)}
+            className="min-h-11 rounded-full bg-pink-600 px-2 text-[13px] font-bold text-white disabled:opacity-40">
+            {inInquiry ? "已在清單 ✓" : "加入查詢清單"}
+          </button>
+          <button type="button" disabled={isSold || !waUrl} onClick={() => { if (waUrl) window.open(waUrl, "_blank", "noopener"); }}
+            className="min-h-11 rounded-full bg-emerald-500 px-2 text-[13px] font-bold text-white disabled:opacity-40">WhatsApp</button>
+          <button type="button" disabled={isSold} onClick={handleMessengerOrder}
+            className="min-h-11 rounded-full bg-sky-500 px-2 text-[13px] font-bold text-white disabled:opacity-40">Messenger</button>
+        </div>
         {/* 底部固定空位 — 嚴格依循 bottom-sheet-modal-pattern.md */}
         <div className="h-6 flex-shrink-0" />
       </div>
