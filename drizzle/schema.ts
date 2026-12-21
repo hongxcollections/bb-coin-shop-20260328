@@ -977,6 +977,7 @@ export const virtualShopItems = mysqlTable("virtual_shop_items", {
   isMerged: int("isMerged").default(0).notNull(),
   isDualPrice: int("isDualPrice").default(0).notNull(),
   status: mysqlEnum("status", ["available", "reserved", "sold"]).default("available").notNull(),
+  soldVisibility: mysqlEnum("soldVisibility", ["public", "hidden"]).default("public").notNull(),
   dotX: decimal("dotX", { precision: 6, scale: 3 }).default("50.000").notNull(),
   dotY: decimal("dotY", { precision: 6, scale: 3 }).default("50.000").notNull(),
   boxX: decimal("boxX", { precision: 6, scale: 3 }),

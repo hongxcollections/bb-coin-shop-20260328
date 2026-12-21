@@ -3,7 +3,7 @@ export type VirtualShopItemEditField =
   | "name"
   | "infoText"
   | "privateNote"
-  | "status"
+  | "status" | "soldVisibility"
   | "price"
   | "photos";
 
@@ -32,6 +32,7 @@ export type VirtualShopItemEditSnapshot = {
   infoText?: string | null;
   privateNote?: string | null;
   status?: string | null;
+  soldVisibility?: string | null;
   price?: VirtualShopItemPriceSnapshot;
   photos?: VirtualShopItemPhotoSnapshot[];
 };
@@ -77,6 +78,8 @@ function normalizedField(field: VirtualShopItemEditField, snapshot: VirtualShopI
       return normalizedText(snapshot.infoText);
     case "privateNote":
       return normalizedText(snapshot.privateNote);
+    case "soldVisibility":
+      return normalizedText(snapshot?.soldVisibility) === "hidden" ? "hidden" : "public";
     case "status":
       return normalizedText(snapshot.status);
     case "price":

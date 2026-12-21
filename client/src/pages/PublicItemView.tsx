@@ -169,6 +169,7 @@ export default function PublicItemView() {
   }
 
   const { item, shop } = itemQuery.data.data;
+  if ((item as { soldVisibility?: string }).soldVisibility === "hidden" && item.status === "sold") return (<div data-testid="public-item-sold-hidden" className="min-h-screen bg-[#FAF8F9] flex items-center justify-center px-5 py-10"><div className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-sm p-8 text-center space-y-3"><h1 className="text-xl font-extrabold text-slate-900">已售出</h1><p className="text-sm text-slate-500">此貨品已售出。</p></div></div>);
   const photos = item.photos || [];
   const safePhotoIdx = Math.min(activePhotoIdx, Math.max(0, photos.length - 1));
   const currentPhoto = photos[safePhotoIdx] || null;

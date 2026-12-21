@@ -9,6 +9,19 @@ export function isHiddenTestItemName(name: unknown): boolean {
   return typeof name === "string" && /testung/i.test(name);
 }
 
+export type SoldVisibility = "public" | "hidden";
+export function normalizeSoldVisibility(v: unknown): SoldVisibility { return v === "hidden" ? "hidden" : "public"; }
+export function isSoldHiddenItem(it: { status?: unknown; soldVisibility?: unknown } | null | undefined): boolean { return !!it && it.status === "sold" && it.soldVisibility === "hidden"; }
+export function projectVirtualShopItemForViewer<T extends Record<string, unknown>>(item: T, canManage: boolean): T {
+  if (canManage || !isSoldHiddenItem(item as {status?:unknown;soldVisibility?:unknown})) return item;
+  const out: Record<string, unknown> = { ...item };
+  const blank: Record<string, unknown> = { itemCode: "", itemNumber: 0, name: "已售出", tagLabel: null, category: "", priceType: "fixed", price: null, salePrice: null, priceDisplay: null, isDualPrice: false, infoText: null, privateNote: null, viewCount: 0, editVersion: 0, photos: [], subItems: [], videoUrl: null, videoDurationSec: null, videoSizeBytes: null, videoPosterUrl: null, thumbnailUrl: null, firstPhotoUrl: null, imageUrl: null, photoUrl: null };
+  for (const k of Object.keys(blank)) if (k in out) out[k] = blank[k];
+  out.name = "已售出"; out.status = "sold"; out.soldVisibility = "hidden";
+  return out as T;
+}
+export function projectVirtualShopItemsForViewer<T extends Record<string, unknown>>(items: T[], canManage: boolean): T[] { return canManage ? items : items.map((it) => projectVirtualShopItemForViewer(it, false)); }
+
 export function projectVirtualShopCasesForViewer<T extends {
   isOpen?: boolean;
   wideImageUrl: string;
@@ -16,7 +29,7 @@ export function projectVirtualShopCasesForViewer<T extends {
 }>(cases: T[], canManage: boolean): T[] {
   if (canManage) return cases;
   return cases.map((cabinet) => {
-    const visibleItems = cabinet.items.filter(
+    const visibleItems = (cabinet.items as Record<string, unknown>[]).map((it) => projectVirtualShopItemForViewer(it, false)).filter(
       (it) => !isHiddenTestItemName((it as { name?: unknown })?.name),
     );
     return cabinet.isOpen === false

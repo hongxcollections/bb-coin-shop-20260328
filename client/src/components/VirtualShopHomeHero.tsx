@@ -144,7 +144,7 @@ export default function VirtualShopHomeHero(p: Props) {
             <img src={p.joaPhotoUrl} alt="小編 Joa 主持人相" loading="eager"
               className="h-28 w-24 shrink-0 rounded-2xl object-cover object-top ring-2 ring-white/60" />
           ) : (
-            <div className="flex h-28 w-24 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-4xl" aria-hidden>💁‍♀️</div>
+            <div className="flex h-28 w-24 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-4xl" aria-hidden>小編 Joa</div>
           )}
         </div>
         <div className="flex flex-wrap gap-2 px-4 pb-4">

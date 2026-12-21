@@ -32,3 +32,10 @@ describe("hidden test items", () => {
     expect(projectVirtualShopCasesForViewer(cases, true)[0].items).toHaveLength(2);
   });
 });
+
+
+describe("sold-hidden projection", () => {
+  const item = { id: 1, itemCode: "A1", itemNumber: 3, name: "Secret Coin", tagLabel: "rare", category: "coin", price: 123, salePrice: 100, priceDisplay: "$123", infoText: "info", privateNote: "note", status: "sold", soldVisibility: "hidden", viewCount: 99, photos: [{ imageUrl: "https://example.com/a.jpg" }], videoUrl: "https://example.com/v.mp4", thumbnailUrl: "https://example.com/t.jpg" };
+  it("blanks all item data for guests", () => { const out = projectVirtualShopItemForViewer(item, false); expect(out.name).toBe("已售出"); expect(out.price).toBeNull(); expect(out.infoText).toBeNull(); expect(out.privateNote).toBeNull(); expect(out.photos).toEqual([]); expect(out.videoUrl).toBeNull(); expect(JSON.stringify(out)).not.toContain("Secret"); expect(JSON.stringify(out)).not.toContain("example.com"); });
+  it("keeps full data for managers and public sold items", () => { expect(projectVirtualShopItemForViewer(item, true)).toBe(item); expect(isSoldHiddenItem({ status: "sold", soldVisibility: "public" })).toBe(false); expect(isSoldHiddenItem({ status: "available", soldVisibility: "hidden" })).toBe(false); });
+});

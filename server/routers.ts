@@ -16230,6 +16230,7 @@ EXAMPLE OUTPUT (exact format):
         isMerged: z.boolean().optional(),
         isDualPrice: z.boolean().optional(),
         status: z.enum(['available', 'reserved', 'sold']).optional(),
+        soldVisibility: z.enum(['public', 'hidden']).optional(),
         dotX: z.number().min(0).max(100).optional(),
         dotY: z.number().min(0).max(100).optional(),
         boxX: z.number().min(0).max(100).nullable().optional(),
@@ -16444,6 +16445,7 @@ EXAMPLE OUTPUT (exact format):
           infoText: z.string().nullable().optional(),
           privateNote: z.string().nullable().optional(),
           status: z.enum(['available', 'reserved', 'sold']).nullable().optional(),
+          soldVisibility: z.enum(['public', 'hidden']).nullable().optional(),
           price: z.object({
             priceType: z.enum(['fixed', 'sale', 'inquire', 'dual']).nullable().optional(),
             price: z.number().nullable().optional(),
@@ -16463,6 +16465,7 @@ EXAMPLE OUTPUT (exact format):
         infoText: z.string().max(4000).nullable().optional(),
         privateNote: z.string().max(4000).nullable().optional(),
         status: z.enum(['available', 'reserved', 'sold']).optional(),
+        soldVisibility: z.enum(['public', 'hidden']).optional(),
         priceType: z.enum(['fixed', 'sale', 'inquire', 'dual']).optional(),
         price: z.number().nonnegative().nullable().optional(),
         salePrice: z.number().nonnegative().nullable().optional(),

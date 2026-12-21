@@ -150,6 +150,7 @@ interface ShopItem {
   isMerged: boolean;
   isDualPrice: boolean;
   status: "available" | "reserved" | "sold";
+  soldVisibility?: "public" | "hidden";
   dotX: number;
   dotY: number;
   boxX: number | null;
@@ -740,6 +741,7 @@ function parseMergedPriceDisplay(priceDisplay: string | null): {
   return { parsed: false, rows: [], raw };
 }
 
+const isSoldHiddenShopItem = (it: { status?: string; soldVisibility?: string | null }) => it.status === "sold" && it.soldVisibility === "hidden";
 function PhotoManagerSheet({
   merchantUserId,
   item,
@@ -782,6 +784,7 @@ function PhotoManagerSheet({
 
   // 狀態編輯 state
   const [statusDraft, setStatusDraft] = useState<ShopItem["status"]>(item.status);
+  const [soldVisibilityDraft, setSoldVisibilityDraft] = useState<"public" | "hidden">(item.soldVisibility ?? "public");
 
   // 售價編輯 state（string-backed，跟從 replit.md 規則）
   const initialIsMerged = Boolean(item.isDualPrice || item.priceType === "dual");
@@ -865,7 +868,7 @@ function PhotoManagerSheet({
     const hasDraftChanges =
       titleDraft.trim() !== baseline.name.trim() ||
       infoDraft.trim() !== (baseline.infoText ?? "").trim() ||
-      statusDraft !== baseline.status ||
+      statusDraft !== baseline.status || (statusDraft === "sold" ? soldVisibilityDraft : "public") !== (baseline.status === "sold" ? (baseline.soldVisibility ?? "public") : "public") ||
       priceTouched ||
       photosChanged ||
       noteTouched;
@@ -1078,6 +1081,8 @@ function PhotoManagerSheet({
       const trimmedInfo = infoDraft.trim();
       const infoChanged = infoTouched && trimmedInfo !== (baseline.infoText ?? "").trim();
       const statusChanged = statusDraft !== baseline.status;
+    const effectiveSoldVisibility = statusDraft === "sold" ? soldVisibilityDraft : "public";
+    const soldVisibilityChanged = effectiveSoldVisibility !== (baseline.status === "sold" ? (baseline.soldVisibility ?? "public") : "public");
       let parsedPrice: number | null = null;
       let parsedSalePrice: number | null = null;
       let validSubItems: Array<{ name: string; priceText: string }> | undefined;
@@ -1186,7 +1191,7 @@ function PhotoManagerSheet({
       const noteValue = noteDraft.trim().length > 0 ? noteDraft : null;
       const noteChanged =
         noteTouched && (privateNoteQuery.data?.privateNote ?? null) !== noteValue;
-      const itemChanged = titleChanged || infoChanged || statusChanged || Boolean(pricePatch);
+      const itemChanged = titleChanged || infoChanged || statusChanged || soldVisibilityChanged || Boolean(pricePatch);
       const shouldSave = itemChanged || photosChanged || noteChanged;
       if (!shouldSave) {
         toast.info("沒有更改，未送出儲存", {
@@ -1201,6 +1206,7 @@ function PhotoManagerSheet({
       if (pricePatch) changedLabels.push("價錢");
       if (infoChanged) changedLabels.push("資訊");
       if (statusChanged) changedLabels.push("狀態");
+      if (soldVisibilityChanged) changedLabels.push("已售出顯示");
       if (photosChanged) changedLabels.push("相片");
       if (noteChanged) changedLabels.push("私人備註");
 
@@ -1212,6 +1218,7 @@ function PhotoManagerSheet({
           infoText: baseline.infoText ?? null,
           privateNote: privateNoteQuery.data?.privateNote ?? baseline.privateNote ?? null,
           status: baseline.status,
+          soldVisibility: baseline.soldVisibility ?? "public",
           price: {
             priceType: baseline.priceType,
             price: baseline.price,
@@ -1231,6 +1238,7 @@ function PhotoManagerSheet({
         ...(infoChanged ? { infoText: trimmedInfo.length > 0 ? trimmedInfo : null } : {}),
         ...(noteChanged ? { privateNote: noteValue } : {}),
         ...(statusChanged ? { status: statusDraft } : {}),
+        ...(statusChanged || soldVisibilityChanged ? { soldVisibility: effectiveSoldVisibility } : {}),
         ...(pricePatch ?? {}),
         ...(photosChanged
           ? {
@@ -1254,7 +1262,7 @@ function PhotoManagerSheet({
           name: "名稱",
           infoText: "貨品資訊",
           privateNote: "私人備註",
-          status: "狀態",
+          status: "狀態", soldVisibility: "已售出顯示",
           price: "價錢",
           photos: "相片",
           unknown: "貨品資料",
@@ -1277,6 +1285,7 @@ function PhotoManagerSheet({
         return;
       }
       const updatedItemPatch = res.item;
+      if ((statusChanged || soldVisibilityChanged) && updatedItemPatch.soldVisibility !== effectiveSoldVisibility) throw new Error("儲存後讀回核實失敗：已售出顯示設定未有正確儲存，請重新開啟表單再試。");
       const savedPhotos: ShopPhoto[] = res.photos ?? baseline.photos ?? [];
       const committedSnapshot: ShopItem = {
         ...baseline,
@@ -1316,7 +1325,7 @@ function PhotoManagerSheet({
           const itemFieldsMatch =
             freshItem.name === updatedItemPatch.name &&
             (freshItem.infoText ?? null) === (updatedItemPatch.infoText ?? null) &&
-            freshItem.status === updatedItemPatch.status &&
+            freshItem.status === updatedItemPatch.status && (freshItem.soldVisibility ?? "public") === (updatedItemPatch.soldVisibility ?? "public") &&
             freshItem.priceType === updatedItemPatch.priceType &&
             sameNullableNumber(freshItem.price, updatedItemPatch.price) &&
             sameNullableNumber(freshItem.salePrice, updatedItemPatch.salePrice) &&
@@ -1850,7 +1859,16 @@ function PhotoManagerSheet({
             </div>
           </div>
 
-          {/* 2. 貨品售價 */}
+          {statusDraft === "sold" && (
+          <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3" data-testid="sold-visibility-choice">
+            <p className="text-xs font-bold text-slate-700">已售出後，客人可以睇到啲乜？</p>
+            <div className="grid grid-cols-1 gap-2">
+              <button type="button" disabled={isBusy} onClick={() => setSoldVisibilityDraft("public")} className={`rounded-xl border px-3 py-2 text-left text-xs ${soldVisibilityDraft === "public" ? "border-emerald-600 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-white text-slate-700"}`}><span className="font-bold">正常公開一切資料</span><span className="block mt-0.5 text-slate-500">客人照睇到相、名、價錢同資訊，只顯示已售出。</span></button>
+              <button type="button" disabled={isBusy} onClick={() => setSoldVisibilityDraft("hidden")} className={`rounded-xl border px-3 py-2 text-left text-xs ${soldVisibilityDraft === "hidden" ? "border-slate-800 bg-slate-800 text-white" : "border-slate-200 bg-white text-slate-700"}`}><span className="font-bold">屏蔽一切貨品資料</span><span className={`block mt-0.5 ${soldVisibilityDraft === "hidden" ? "text-slate-200" : "text-slate-500"}`}>客人只見已售出提示，睇唔到相、名、價錢同資訊；店主照睇到全部。</span></button>
+            </div>
+          </div>
+        )}
+        {/* 2. 貨品售價 */}
           <div className="space-y-2 pt-3 border-t border-gray-100">
             <p className="text-xs font-bold text-slate-700">貨品售價（HKD）</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -4048,6 +4066,7 @@ function ItemDetailSheet({
   };
 
   const isSold = item.status === "sold";
+  if (isSoldHiddenShopItem(item) && !canManagePhotos) return (<div data-testid="item-sold-hidden" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 py-6" onClick={onClose}><div className="w-full max-w-sm rounded-2xl bg-white p-8 text-center space-y-3" onClick={(e) => e.stopPropagation()}><h2 className="text-xl font-extrabold text-slate-900">已售出</h2><p className="text-sm text-slate-500">此貨品已售出。</p><button type="button" onClick={onClose} className="rounded-full bg-slate-900 px-5 py-2 text-sm font-bold text-white">關閉</button></div></div>);
   const activeItemPromos = useMemo(() => {
     if (!canManagePhotos || promoTasks.length === 0) return [];
     const nowMs = Date.now();
@@ -6143,7 +6162,7 @@ export default function VirtualStore() {
     () => cases.find((c) => c.layoutMode === "presenter") ?? cases.find((c) => normalizeDisplayText(c.title).includes("小編")),
     [cases],
   );
-  const joaPhotoUrl = presenterCase?.imageUrl ?? null;
+  const joaPhotoUrl = (presenterCase as { imageUrl?: string | null } | undefined)?.imageUrl ?? presenterCase?.items.find((it) => it.thumbnailUrl)?.thumbnailUrl ?? (presenterCase?.items.flatMap((it) => it.photos ?? [])[0] as { imageUrl?: string } | undefined)?.imageUrl ?? null;
   const itemLocationText = (itemId: number): string => {
     for (let idx = 0; idx < cases.length; idx++) {
       const pos = cases[idx].items.findIndex((i) => i.id === itemId);
@@ -6153,7 +6172,7 @@ export default function VirtualStore() {
   };
   const todayPickSettings = todayPickSettingsOverride ?? normalizeTodayPickSettings(shopQuery.data?.todayPickSettings);
   const pickableItems = useMemo(
-    () => allItems.filter((i) => canManageShop || !isHiddenTestItemName(i.name)),
+    () => allItems.filter((i) => canManageShop || (!isHiddenTestItemName(i.name) && !isSoldHiddenShopItem(i))),
     [allItems, canManageShop],
   );
   const joaSettings = joaSettingsOverride ?? normalizeJoaPresetSettings((shopQuery.data as { joaPresetSettings?: unknown } | undefined)?.joaPresetSettings);
@@ -6215,7 +6234,7 @@ export default function VirtualStore() {
     }> = [];
     cases.forEach((c, idx) => {
       for (const it of c.items) {
-        if (!canManageShop && isHiddenTestItemName(it.name)) continue;
+        if (!canManageShop && (isHiddenTestItemName(it.name) || isSoldHiddenShopItem(it))) continue;
         if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
         if (!matchesQuickFilter(it, effectiveFilter, displayedPickIds)) continue;
         const score = keywordFilter || !q ? 1 : scoreVirtualShopItemSearch({ ...it, caseTitle: caseDisplayName(c.title, idx) }, q);
@@ -6225,7 +6244,7 @@ export default function VirtualStore() {
       }
     });
     for (const it of unassignedItems) {
-      if (!canManageShop && isHiddenTestItemName(it.name)) continue;
+      if (!canManageShop && (isHiddenTestItemName(it.name) || isSoldHiddenShopItem(it))) continue;
       if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
       if (!matchesQuickFilter(it, effectiveFilter, displayedPickIds)) continue;
       const score = keywordFilter || !q ? 1 : scoreVirtualShopItemSearch({ ...it, caseTitle: "暫未分配展櫃" }, q);
@@ -6367,7 +6386,7 @@ export default function VirtualStore() {
     }> = [];
     cases.forEach((c, idx) => {
       for (const it of c.items) {
-        if (Number(it.viewCount ?? 0) > 0) {
+        if (Number(it.viewCount ?? 0) > 0 && (canManageShop || !isSoldHiddenShopItem(it))) {
           entries.push({
             item: it,
             caseIndex: idx,
@@ -6383,7 +6402,7 @@ export default function VirtualStore() {
       return a.item.id - b.item.id;
     });
     return entries.slice(0, 10);
-  }, [cases]);
+  }, [cases, canManageShop]);
 
   const highlightedItem = useMemo(
     () => (highlightedItemId ? currentCase?.items.find((it) => it.id === highlightedItemId) ?? null : null),
@@ -8024,7 +8043,7 @@ export default function VirtualStore() {
                   {/* 框外固定：目前櫃標題列 */}
                   {renderCaseCard(currentCase, caseIdx, true, "header")}
                   <div className="flex items-center justify-between px-1 text-[11px] font-bold text-slate-500">
-                    <span>{activeCaseGroupTab.groupName} · 第 {activeCaseGroupTab.entries.findIndex(entry => entry.index === caseIdx) + 1}/{activeCaseGroupTab.entries.length} 櫃</span>
+                    <span>{normalizeDisplayText(activeCaseGroupTab.groupName)} · 第 {activeCaseGroupTab.entries.findIndex(entry => entry.index === caseIdx) + 1}/{activeCaseGroupTab.entries.length} 櫃</span>
                     <span className="flex items-center gap-1.5">
                       <span>框內上下拉睇其他櫃</span>
                       {activeCaseGroupTab.entries.map(entry => (
