@@ -24,3 +24,11 @@ describe("virtual shop case visibility", () => {
     expect(normalizeVirtualShopCaseLayout("presenter")).toBe("presenter");
   });
 });
+
+describe("hidden test items", () => {
+  const cases = [{ isOpen: true, wideImageUrl: "a", items: [{ name: "12 Testung" }, { name: "龍銀" }] }];
+  it("hides test item from guests, owner still sees", () => {
+    expect(projectVirtualShopCasesForViewer(cases, false)[0].items).toEqual([{ name: "龍銀" }]);
+    expect(projectVirtualShopCasesForViewer(cases, true)[0].items).toHaveLength(2);
+  });
+});

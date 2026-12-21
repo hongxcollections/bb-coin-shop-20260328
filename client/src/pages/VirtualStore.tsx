@@ -65,6 +65,8 @@ import PublicItemLinksSheet from "@/components/PublicItemLinksSheet";
 import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
 import { usePhotoCarousel } from "@/hooks/usePhotoCarousel";
 import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
+import VirtualShopHomeHero from "@/components/VirtualShopHomeHero";
+import { caseDisplayName, caseShortName, groupTabLabel, isHiddenTestItemName, matchesQuickFilter, normalizeDisplayText, pickEditorPicks, presetAnswer, quickFilterForKeyword, type QuickFilter } from "@/lib/virtualShopHome";
 import { photoCollectionsMatch } from "@/lib/virtualShopPhotoVerification";
 
 const MORE_INFO_LINKS = [
@@ -2401,6 +2403,17 @@ function PhotoManagerSheet({
           </button>
         </div>
 
+        {/* 落單掣固定置底，唔使碌到底 */}
+        <div className="shrink-0 border-t border-pink-100 bg-white/95 backdrop-blur px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] grid grid-cols-3 gap-2 z-10">
+          <button type="button" disabled={isSold} onClick={() => onToggleInquiry(item)}
+            className="min-h-11 rounded-full bg-pink-600 px-2 text-[13px] font-bold text-white disabled:opacity-40">
+            {inInquiry ? "已在清單 ✓" : "加入查詢清單"}
+          </button>
+          <button type="button" disabled={isSold || !waUrl} onClick={() => { if (waUrl) window.open(waUrl, "_blank", "noopener"); }}
+            className="min-h-11 rounded-full bg-emerald-500 px-2 text-[13px] font-bold text-white disabled:opacity-40">WhatsApp</button>
+          <button type="button" disabled={isSold} onClick={handleMessengerOrder}
+            className="min-h-11 rounded-full bg-sky-500 px-2 text-[13px] font-bold text-white disabled:opacity-40">Messenger</button>
+        </div>
         {/* 底部固定空位 — 嚴格依循 bottom-sheet-modal-pattern.md */}
         <div className="h-6 flex-shrink-0" />
       </div>
@@ -3661,6 +3674,7 @@ function ItemDetailSheet({
   item,
   caseTitle,
   caseWideImageUrl,
+  joaPhotoUrl,
   shop,
   prefetchedDetail,
   guestToken,
@@ -3680,6 +3694,7 @@ function ItemDetailSheet({
   item: ShopItem;
   caseTitle: string;
   caseWideImageUrl?: string | null;
+  joaPhotoUrl?: string | null;
   shop: ShopMeta;
   prefetchedDetail?: {
     itemId: number;
@@ -3739,6 +3754,7 @@ function ItemDetailSheet({
     }
   };
   const [localPhotos, setLocalPhotos] = useState<ShopPhoto[] | null>(null);
+  const [joaAnswer, setJoaAnswer] = useState("");
   const [localVideo, setLocalVideo] = useState<MerchantVideoPatch | null>(null);
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
   const [publicLinksOpen, setPublicLinksOpen] = useState(false);
@@ -3862,8 +3878,16 @@ function ItemDetailSheet({
 
   // 嚴格依商戶設定之 sortOrder 排序（預設舊資料合併相已為 sortOrder=1）
   const orderedPhotos = useMemo(() => {
-    return [...resolvedPhotos].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
-  }, [resolvedPhotos]);
+    const sorted = [...resolvedPhotos].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    const closeups = sorted.filter((ph) => ph.photoType === "closeup");
+    const rest = sorted.filter((ph) => ph.photoType !== "closeup");
+    const first = closeups[0] ?? rest[0];
+    const tail = sorted.filter((ph) => ph !== first);
+    const joa = joaPhotoUrl && !sorted.some((ph) => ph.imageUrl === joaPhotoUrl)
+      ? [{ id: -1, imageUrl: joaPhotoUrl, photoType: "presenter" as const, sortOrder: 0 }]
+      : [];
+    return first ? [first, ...joa, ...tail] : [...joa, ...tail];
+  }, [resolvedPhotos, joaPhotoUrl]);
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const detailThumbStripRef = useRef<HTMLDivElement>(null);
@@ -4553,7 +4577,22 @@ function ItemDetailSheet({
               </div>
             )}
 
-            {/* 操作按鈕：加入查詢清單 + 聯繫落單（WhatsApp / Messenger） */}
+                      {/* 小編預設問答（取代死咗嘅 AI客服掣） */}
+          <div className="rounded-2xl bg-pink-50 border border-pink-100 p-3 space-y-2">
+            <p className="text-[13px] font-bold text-pink-700">問小編 Joa</p>
+            <div className="flex flex-wrap gap-2">
+              {(["price", "stock", "delivery"] as const).map((q) => (
+                <button key={q} type="button" onClick={() => setJoaAnswer(presetAnswer(q, item, normalizeDisplayText(caseTitle)))}
+                  className="min-h-9 rounded-full bg-white px-3 py-1.5 text-[13px] font-bold text-pink-700 shadow-sm">
+                  {q === "price" ? "呢件幾錢？" : q === "stock" ? "仲有冇貨？" : "點交收？"}
+                </button>
+              ))}
+              <button type="button" onClick={() => { if (waUrl) window.open(waUrl, "_blank", "noopener"); }}
+                className="min-h-9 rounded-full bg-emerald-500 px-3 py-1.5 text-[13px] font-bold text-white shadow-sm">問店主</button>
+            </div>
+            {joaAnswer && <p className="rounded-xl bg-white px-3 py-2 text-[13px] leading-relaxed text-slate-800" role="status"><span className="font-bold text-pink-600">Joa：</span>{joaAnswer}</p>}
+          </div>
+{/* 操作按鈕：加入查詢清單 + 聯繫落單（WhatsApp / Messenger） */}
             <div className="space-y-2 pt-1">
               <button
                 type="button"
@@ -5850,6 +5889,7 @@ export default function VirtualStore() {
 
   const [caseIdx, setCaseIdx] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
   const [sortMode, setSortMode] = useState<SortMode>("default");
   const [selectedCategory, setSelectedCategory] = useState<string>("全部類別");
   const [catMenuOpen, setCatMenuOpen] = useState(false);
@@ -6139,10 +6179,55 @@ export default function VirtualStore() {
     return scored.map((s) => s.item);
   }, [unassignedItems, searchQuery, selectedCategory]);
 
+  // --- 首頁優化 1-6：小編櫃／今日推介／快速篩選 ---
+  const presenterCase = useMemo(
+    () => cases.find((c) => c.layoutMode === "presenter") ?? cases.find((c) => normalizeDisplayText(c.title).includes("小編")),
+    [cases],
+  );
+  const editorPickIds = useMemo(
+    () => new Set((presenterCase?.items ?? []).map((i) => i.id)),
+    [presenterCase],
+  );
+  const joaPhotoUrl = presenterCase?.imageUrl ?? null;
+  const itemLocationText = (itemId: number): string => {
+    for (let idx = 0; idx < cases.length; idx++) {
+      const pos = cases[idx].items.findIndex((i) => i.id === itemId);
+      if (pos >= 0) return `${caseDisplayName(cases[idx].title, idx)} · #${cases[idx].items[pos].itemNumber ?? pos + 1}`;
+    }
+    return "暫未分配展櫃";
+  };
+  const heroPicks = useMemo(
+    () => pickEditorPicks(allItems.filter((i) => canManageShop || !isHiddenTestItemName(i.name)), editorPickIds)
+      .map((item) => ({ ...item, photoUrl: item.thumbnailUrl ?? item.photos?.[0]?.imageUrl ?? null, locationText: itemLocationText(item.id) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allItems, editorPickIds, cases, canManageShop],
+  );
+  const quickCounts = useMemo(() => {
+    const visible = allItems.filter((i) => canManageShop || !isHiddenTestItemName(i.name));
+    return {
+      all: visible.length,
+      new: visible.filter((i) => matchesQuickFilter(i, "new", editorPickIds)).length,
+      sale: visible.filter((i) => matchesQuickFilter(i, "sale", editorPickIds)).length,
+      editor: visible.filter((i) => matchesQuickFilter(i, "editor", editorPickIds)).length,
+    };
+  }, [allItems, editorPickIds, canManageShop]);
+  const filterActive = quickFilter !== "all" || selectedCategory !== "全部類別" || searchQuery.trim().length > 0;
+  const scrollToResults = () => {
+    requestAnimationFrame(() => document.getElementById("shop-results")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const applyQuickFilter = (f: QuickFilter) => { setQuickFilter(f); if (f !== "all") scrollToResults(); };
+  const applyCategory = (cat: string) => { setSelectedCategory(cat); if (cat !== "全部類別") scrollToResults(); };
+  const clearAllFilters = () => { setQuickFilter("all"); setSelectedCategory("全部類別"); setSearchQuery(""); };
+  const openPickDetail = (id: number) => {
+    const item = allItems.find((i) => i.id === id);
+    if (item) setDetailItem({ item, caseTitle: itemLocationText(id), openSeq: Date.now() });
+  };
   // 跨全部展櫃（及未分配貨品）之中文複合搜尋與排名結果
   const crossCabinetSearchResults = useMemo(() => {
     const q = searchQuery.trim();
-    if (!q) return [];
+    const keywordFilter = q ? quickFilterForKeyword(q) : null;
+    const effectiveFilter = keywordFilter ?? quickFilter;
+    if (!q && effectiveFilter === "all" && selectedCategory === "全部類別") return [];
     const entries: Array<{
       item: ShopItem;
       caseIndex: number | null;
@@ -6151,16 +6236,20 @@ export default function VirtualStore() {
     }> = [];
     cases.forEach((c, idx) => {
       for (const it of c.items) {
+        if (!canManageShop && isHiddenTestItemName(it.name)) continue;
         if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
-        const score = scoreVirtualShopItemSearch({ ...it, caseTitle: c.title }, q);
+        if (!matchesQuickFilter(it, effectiveFilter, editorPickIds)) continue;
+        const score = keywordFilter || !q ? 1 : scoreVirtualShopItemSearch({ ...it, caseTitle: caseDisplayName(c.title, idx) }, q);
         if (score > 0) {
-          entries.push({ item: it, caseIndex: idx, caseTitle: c.title, score });
+          entries.push({ item: it, caseIndex: idx, caseTitle: `${caseDisplayName(c.title, idx)} · #${c.items.indexOf(it) + 1}`, score });
         }
       }
     });
     for (const it of unassignedItems) {
+      if (!canManageShop && isHiddenTestItemName(it.name)) continue;
       if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
-      const score = scoreVirtualShopItemSearch({ ...it, caseTitle: "暫未分配展櫃" }, q);
+      if (!matchesQuickFilter(it, effectiveFilter, editorPickIds)) continue;
+      const score = keywordFilter || !q ? 1 : scoreVirtualShopItemSearch({ ...it, caseTitle: "暫未分配展櫃" }, q);
       if (score > 0) {
         entries.push({ item: it, caseIndex: null, caseTitle: "暫未分配展櫃", score });
       }
@@ -6173,7 +6262,7 @@ export default function VirtualStore() {
       return a.item.itemNumber - b.item.itemNumber || a.item.id - b.item.id;
     });
     return entries;
-  }, [cases, unassignedItems, searchQuery, selectedCategory]);
+  }, [cases, unassignedItems, searchQuery, selectedCategory, quickFilter, editorPickIds, canManageShop]);
   const caseTitleById = useMemo(() => {
     const m = new Map<number, string>();
     for (const c of cases) m.set(c.id, c.title);
@@ -7000,7 +7089,7 @@ export default function VirtualStore() {
               <div className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <h3 className="text-sm font-extrabold text-slate-900 shrink-0 whitespace-nowrap">
-                    展櫃{caseIndexForCard + 1}標籤（{cardItems.length}件）
+                    {caseShortName(caseObj.title, caseIndexForCard)}標籤（{cardItems.length}件）
                   </h3>
                   <span className="text-[11px] text-slate-500">
                     {directDetail ? "撳標籤直接睇詳情" : "撳標籤，展櫃相入面會框住件貨"}
@@ -7271,17 +7360,12 @@ export default function VirtualStore() {
             <button
               type="button"
               data-testid="virtual-shop-ai-btn"
-              onClick={() =>
-                toast.info("功能有待開發中。。。", {
-                  className: "bb-toast-info",
-                  duration: 3500,
-                })
-              }
+              onClick={() => document.getElementById("joa-editor-card")?.scrollIntoView({ behavior: "smooth", block: "center" })}
               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
             >
               <Bot className="w-3.5 h-3.5 shrink-0 text-slate-600" />
-              <span className="hidden sm:inline">詢問AI客服</span>
-              <span className="sm:hidden">AI客服</span>
+              <span className="hidden sm:inline">問小編 Joa</span>
+              <span className="sm:hidden">小編 Joa</span>
             </button>
 
             {/* 查詢清單按鈕 */}
@@ -7325,7 +7409,7 @@ export default function VirtualStore() {
                         key={cat}
                         type="button"
                         onClick={() => {
-                          setSelectedCategory(cat);
+                          applyCategory(cat);
                           setCatMenuOpen(false);
                         }}
                         className={`w-full text-left px-3 py-1.5 text-xs flex items-center justify-between cursor-pointer ${
@@ -7346,7 +7430,18 @@ export default function VirtualStore() {
         </div>
       </div>
 
-      <div className="container max-w-3xl mx-auto px-3 pt-3 space-y-4">
+      <div className="container max-w-3xl mx-auto px-3 pt-3 space-y-4 pb-28">
+          <VirtualShopHomeHero
+            searchQuery={searchQuery}
+            onSearchChange={(q) => { setSearchQuery(q); if (q.trim()) scrollToResults(); }}
+            quickFilter={quickFilter}
+            onQuickFilter={applyQuickFilter}
+            counts={quickCounts}
+            joaPhotoUrl={joaPhotoUrl}
+            picks={heroPicks}
+            onPickClick={openPickDetail}
+            whatsappUrl={shop?.whatsapp ? `https://wa.me/${String(shop.whatsapp).replace(/[^0-9]/g, "")}?text=${encodeURIComponent("你好，我想查詢虛擬商店貨品")}` : null}
+          />
         {/* 首頁頂部入店影片（poster 先行，未點播放不下載 5MB 影片檔；點擊才載入並靜音播放）＋ 進入展櫃按鈕 */}
         <section className="rounded-2xl overflow-hidden bg-white border border-slate-200/90 shadow-sm">
           {shop.introVideoUrl ? (
@@ -7482,7 +7577,7 @@ export default function VirtualStore() {
         )}
 
         {/* 熱門貨品 Top 10（跨全部展櫃按瀏覽次數排名，只於虛擬商店頁內顯示；無瀏覽時隱藏） */}
-        {hotItems.length > 0 && (
+        {!filterActive && hotItems.length > 0 && (
           <section
             data-testid="virtual-shop-hot-items-section"
             className="rounded-2xl bg-white border border-slate-200/90 shadow-sm p-3.5 space-y-2.5 min-w-0 overflow-hidden"
@@ -7696,7 +7791,7 @@ export default function VirtualStore() {
                 data-testid="virtual-shop-search-input"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜尋貨品名稱、關鍵字、編號或展櫃..."
+                placeholder="搜尋：馬鈔 / 龍銀 / 熊貓…"
                 className="w-full pl-9 pr-8 py-2 text-sm outline-none"
                 style={{
                   background: "#fff",
@@ -7735,28 +7830,26 @@ export default function VirtualStore() {
           </div>
 
           {/* 跨展櫃中文複合搜尋結果（當輸入搜尋詞時即時顯示全部展櫃及未分配貨品之排名結果） */}
-          {searchQuery.trim().length > 0 && (
+          {filterActive && (
             <div
-              data-testid="virtual-shop-search-results"
+              id="shop-results" data-testid="virtual-shop-search-results"
               className="rounded-2xl bg-white border border-pink-200/90 shadow-sm p-3 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-extrabold text-slate-800">
-                  全店搜尋結果（{crossCabinetSearchResults.length} 件）
+                  {selectedCategory !== "全部類別" ? `${selectedCategory} · 全店結果` : quickFilter === "sale" ? "特價 · 全店結果" : quickFilter === "new" ? "NEW 新貨 · 全店結果" : quickFilter === "editor" ? "小編推介 · 全店結果" : "全店搜尋結果"}（{crossCabinetSearchResults.length} 件）
                 </p>
-                <span className="text-[11px] text-slate-400 truncate">
-                  點按貨品直接查看詳情
-                </span>
+                <button type="button" onClick={clearAllFilters} className="shrink-0 rounded-full bg-pink-600 px-3 py-1.5 text-[12px] font-bold text-white">清除篩選 ✕</button>
               </div>
               {crossCabinetSearchResults.length === 0 ? (
                 <p
                   data-testid="virtual-shop-search-empty"
                   className="text-center text-xs text-slate-400 py-3"
                 >
-                  找不到符合「{searchQuery.trim()}」的貨品
+                  找不到符合條件的貨品，請清除篩選或者問店主
                 </p>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {crossCabinetSearchResults.map(({ item: it, caseIndex: cIdx, caseTitle: cTitle }) => {
                     const isSold = it.status === "sold";
                     const isNewItem = isWithinNewBadgeWindow(it.createdAt);
@@ -7829,7 +7922,7 @@ export default function VirtualStore() {
                               </span>
                             )}
                             <span className="inline-flex items-center px-1.5 py-px rounded bg-pink-100 text-pink-700 text-[10px] font-bold shrink-0">
-                              {cIdx !== null ? `展櫃${cIdx + 1} · #${it.itemNumber}` : "未分配展櫃"}
+                              {cIdx !== null ? `${caseShortName(cases[cIdx]?.title, cIdx)} · #${it.itemNumber}` : "未分配展櫃"}
                             </span>
                             {isSold && (
                               <span className="text-[10px] font-bold text-gray-400">已售</span>
@@ -7896,7 +7989,7 @@ export default function VirtualStore() {
               <div
                 ref={caseTabsRef}
                 data-testid="cabinet-tabs-strip"
-                className="relative flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-3.5 pb-1"
+                className="relative flex flex-wrap items-center gap-1.5 pt-3.5 pb-1"
                 style={{ WebkitOverflowScrolling: "touch" }}
               >
                 {caseGroupTabs.map((tab, idx) => {
@@ -7904,7 +7997,7 @@ export default function VirtualStore() {
                 const tabItemCount = tab.entries.reduce((sum, e) => sum + e.caseObj.items.length, 0);
                 const tabAllClosed = tab.entries.every(e => e.caseObj.isOpen === false);
                   const isActive = tab.entries.some(e => e.index === caseIdx);
-                  const tabLabel = tab.groupName ?? getCaseTabLabel(c.title, tab.entries[0].index);
+                  const tabLabel = tab.groupName ? groupTabLabel(tab.groupName, tab.entries.map((e) => ({ title: e.c.title, index: e.index }))) : caseDisplayName(c.title, tab.entries[0].index);
                   const isNewCase = tab.entries.some(e => isWithinNewBadgeWindow(e.caseObj.createdAt));
                   return (
                     <button
@@ -8016,7 +8109,7 @@ export default function VirtualStore() {
         type="button"
         data-testid="virtual-shop-floating-inquiry-btn"
         onClick={() => setInquiryOpen(true)}
-        className="fixed right-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] z-40 inline-flex items-center gap-2 pl-3.5 pr-2.5 py-2 rounded-full bg-[#D81B60] hover:bg-[#C2185B] text-white text-xs sm:text-sm font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(216,27,96,0.42)] transition-transform active:scale-95 cursor-pointer"
+        className="fixed right-3 bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] z-40 inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 rounded-full opacity-95 bg-[#D81B60] hover:bg-[#C2185B] text-white text-xs sm:text-sm font-extrabold whitespace-nowrap shadow-[0_6px_20px_rgba(216,27,96,0.42)] transition-transform active:scale-95 cursor-pointer"
         aria-label={`開啟查詢清單（目前 ${inquiryIds.length} 件）`}
       >
         <span>查詢清單</span>
@@ -8037,6 +8130,7 @@ export default function VirtualStore() {
                 ? cases.find((c) => c.id === liveItem.caseId)?.wideImageUrl ?? null
                 : null
             }
+            joaPhotoUrl={joaPhotoUrl}
             shop={shop}
             prefetchedDetail={caseDetailsQuery.data?.[liveItem.id] ?? null}
             guestToken={guestToken}
