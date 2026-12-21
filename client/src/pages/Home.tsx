@@ -2304,7 +2304,7 @@ export default function Home() {
                     extendMinutes={ah.extendMinutes}
                     createdBy={ah.createdBy}
                     timeProgress={timeProgress}
-                    reservePrice={(ah as { reservePrice?: string | null }).reservePrice} isDisplayOnly={(ah as any).isDisplayOnly} displayStatus={(ah as any).displayStatus} leaderName={(ah as any).leaderName} finalPrice={(ah as any).finalPrice}
+                    reservePrice={(ah as { reservePrice?: string | null }).reservePrice} isDisplayOnly={(ah as any).isDisplayOnly} displayStatus={(ah as any).displayStatus} leaderName={(ah as any).leaderName} finalPrice={(ah as any).finalPrice} externalUrl={(ah as any).externalUrl}
                   />
                 );
               })}

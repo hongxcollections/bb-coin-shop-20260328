@@ -567,7 +567,7 @@ export default function Auctions() {
                     extendMinutes={(auction as { extendMinutes?: number }).extendMinutes}
                     createdBy={(auction as { createdBy?: number }).createdBy}
                     timeProgress={timeProgress}
-                    reservePrice={(auction as { reservePrice?: string | null }).reservePrice} isDisplayOnly={(auction as any).isDisplayOnly} displayStatus={(auction as any).displayStatus} leaderName={(auction as any).leaderName} finalPrice={(auction as any).finalPrice}
+                    reservePrice={(auction as { reservePrice?: string | null }).reservePrice} isDisplayOnly={(auction as any).isDisplayOnly} displayStatus={(auction as any).displayStatus} leaderName={(auction as any).leaderName} finalPrice={(auction as any).finalPrice} externalUrl={(auction as any).externalUrl}
                     onLinkClick={saveScrollPosition}
                   />
                 )}

@@ -87,6 +87,7 @@ export interface AuctionCardProps {
   displayStatus?: string | null;
   leaderName?: string | null;
   finalPrice?: string | null;
+  externalUrl?: string | null;
 
   onLinkClick?: () => void;
 }
@@ -123,10 +124,15 @@ export function AuctionCard({
   displayStatus,
   leaderName,
   finalPrice,
+  externalUrl,
   onLinkClick,
 }: AuctionCardProps) {
   const curr = getCurrencySymbol(currency);
   const priceLabel = isDisplayOnly ? (displayStatus === 'sold' ? '成交價' : displayStatus === 'unsold' ? '流拍' : '現價') : (sessionMode && isEnded ? '成交價' : '目前出價');
+  const isFbDisplay = !!isDisplayOnly && !!externalUrl;
+  const displayAmount = isDisplayOnly && displayStatus === "sold" && finalPrice != null ? Number(finalPrice) : currentPrice;
+  const displayNextBid = leaderName || (bidCount ?? 0) > 0 ? currentPrice + (bidIncrement ?? 10) : (startingPrice ?? currentPrice);
+  const endDateText = new Date(endTime).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 
   function renderBidderTag() {
     if (isDisplayOnly) return leaderName ? <span className="text-[9px] bg-white text-blue-700 rounded px-1 font-semibold">領先：{leaderName}</span> : null;
@@ -161,8 +167,7 @@ export function AuctionCard({
     ? (hasBids ? "border-orange-300 bg-orange-200/60 hover:border-orange-400" : "border-orange-200 bg-orange-50/40 hover:border-orange-300")
     : (hasBids ? "border-amber-300 bg-amber-100 hover:border-amber-400 hover:bg-amber-100" : "border-amber-100 hover:border-amber-300 hover:bg-amber-50/50");
 
-  return (
-    <Link href={`/auctions/${auctionId}`} onClick={onLinkClick}>
+  const card = (
       <div className={`auction-list-item flex flex-col gap-2 p-3 rounded-xl cursor-pointer transition-all border relative overflow-hidden ${cardBg}`}>
         {hasBids && <div className="scanner-shimmer" />}
         {/* Row 1: badges 一行，商品名稱獨立一行 */}
@@ -222,7 +227,7 @@ export function AuctionCard({
 
             {/* 價錢 + 分享 + 閃出價 */}
             <div className="flex items-center gap-2">
-              <span className="text-xl font-bold text-amber-600 flex-1">{curr}{currentPrice.toLocaleString()}</span>
+              <span className="text-xl font-bold text-amber-600 flex-1">{curr}{displayAmount.toLocaleString()}</span>
               <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
                 <ShareMenu
                   auctionId={auctionId}
@@ -234,6 +239,21 @@ export function AuctionCard({
                   iconOnly
                 />
               </div>
+        {isDisplayOnly && (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] leading-snug text-gray-600">
+            {!isEnded && <span className="min-w-0 max-w-full truncate">領先：{leaderName || "未有出價"}</span>}
+            {isEnded && displayStatus === "sold" && leaderName && <span className="min-w-0 max-w-full truncate">得標：{leaderName}</span>}
+            {!isEnded && <span className="shrink-0">下一口 {curr}{displayNextBid.toLocaleString()}</span>}
+            {startingPrice != null && <span className="shrink-0">起拍價 {curr}{startingPrice.toLocaleString()}</span>}
+            <span className="shrink-0">結標 {endDateText}</span>
+          </div>
+        )}
+        {isFbDisplay && (
+          <div className="flex items-center gap-1 text-[11px] font-bold leading-snug text-[#1877F2]">
+            <span>{isEnded ? "撳入去睇 Facebook 原帖" : "撳入去 Facebook 出價"}</span>
+            <span aria-hidden="true">↗</span>
+          </div>
+        )}
               {!isDisplayOnly && (
               <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
                 <QuickBidPopover
@@ -269,6 +289,17 @@ export function AuctionCard({
           </div>
         </div>
       </div>
+  );
+  if (isFbDisplay) {
+    return (
+      <a href={externalUrl ?? undefined} target="_blank" rel="noopener noreferrer" onClick={onLinkClick} className="block" aria-label={`${title}（喺 Facebook 開啟）`}>
+        {card}
+      </a>
+    );
+  }
+  return (
+    <Link href={`/auctions/${auctionId}`} onClick={onLinkClick}>
+      {card}
     </Link>
   );
 }
