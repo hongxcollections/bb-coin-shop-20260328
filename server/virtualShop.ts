@@ -825,6 +825,8 @@ export const VIRTUAL_SHOP_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 export interface VirtualShopItemDetailPayload {
   itemId: number;
+  status: string;
+  soldVisibility: SoldVisibility;
   infoText: string | null;
   viewCount: number;
   videoUrl: string | null;
@@ -1200,6 +1202,8 @@ export async function getVirtualShopCaseDetails(params: {
     const iid = Number(r.id);
     details[iid] = {
       itemId: iid,
+      status: String(r.status || "available"),
+      soldVisibility: normalizeSoldVisibility(r.soldVisibility),
       infoText: r.infoText ? String(r.infoText) : null,
       viewCount: Number(r.viewCount ?? 0),
       videoUrl: r.videoUrl ? String(r.videoUrl) : null,
@@ -1307,6 +1311,8 @@ export async function getVirtualShopItemDetail(params: {
 
   const detail: VirtualShopItemDetailPayload = {
     itemId: Number(itemRow.id),
+    status: String(itemRow.status || "available"),
+    soldVisibility: normalizeSoldVisibility(itemRow.soldVisibility),
     infoText: itemRow.infoText ? String(itemRow.infoText) : null,
     viewCount: Number(itemRow.viewCount ?? 0),
     videoUrl: itemRow.videoUrl ? String(itemRow.videoUrl) : null,
