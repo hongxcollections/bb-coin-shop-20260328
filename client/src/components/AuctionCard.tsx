@@ -271,8 +271,9 @@ export function AuctionCard({
               </div>
             )}
           </div>
-        {isDisplayOnly && (
-          <div className="mt-1 text-sm text-gray-600">{endDateText} 結標</div>
+        </div>
+          {isDisplayOnly && (
+          <div className="mt-1 text-sm text-gray-600">{endDateText}{" 結標"}</div>
         )}
         {isFbDisplay && (
           <div className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg bg-[#1877F2] px-3 py-2.5 text-sm font-bold leading-none text-white">
@@ -280,8 +281,7 @@ export function AuctionCard({
             <span aria-hidden="true">↗</span>
           </div>
         )}
-        </div>
-      </div>
+    </div>
   );
   if (isFbDisplay) {
     return (
