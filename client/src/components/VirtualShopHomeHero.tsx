@@ -151,27 +151,8 @@ export default function VirtualShopHomeHero(p: Props) {
       </div>
       <div className="space-y-2.5">
         <h3 className="px-1 text-[15px] font-black text-slate-800">今日推介貨品</h3>
-        {p.picks.map((item) => {
-          const price = formatItemPrice(item);
-          return (
-            <article key={item.id} className="flex gap-3 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-pink-100">
-              <button type="button" onClick={() => p.onPickClick(item.id)} className="shrink-0" aria-label={`睇近鏡 ${item.name}`}>
-                {item.photoUrl ? (
-                  <img src={item.photoUrl} alt={`${item.name} 真實近鏡`} loading="lazy"
-                    className="h-24 w-24 rounded-2xl object-cover" />
-                ) : (
-                  <span className="flex h-24 w-24 items-center justify-center rounded-2xl bg-pink-50 text-3xl">🪙</span>
-                )}
-              </button>
-              <div className="min-w-0 flex-1">
-                <span className="inline-block rounded-full bg-pink-600 px-2 py-0.5 text-[11px] font-bold text-white">小編推介</span>
-                <button type="button" onClick={() => p.onPickClick(item.id)} className="mt-1 block text-left">
-                  <span className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900">{normalizeDisplayText(item.name)}</span>
-                </button>
-                <p className="mt-0.5 text-[12px] text-slate-500">{item.locationText}</p>
-                <p className="mt-1 text-[16px] font-black text-pink-600">{price ?? "查詢價"}</p>
                 {p.canManageTodayPicks && (
-          <div className="rounded-2xl bg-white/95 p-3 text-slate-800" data-testid="today-pick-settings">
+          <div className="mt-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-pink-100 text-slate-800" data-testid="today-pick-settings">
             <p className="text-[13px] font-black">商戶設定：今日推介貨品</p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">只有店主／super-admin 見到，客人唔會見到呢個設定。</p>
             <div className="mt-2 grid grid-cols-2 gap-2" role="radiogroup" aria-label="今日推介模式">
@@ -220,6 +201,25 @@ export default function VirtualShopHomeHero(p: Props) {
             )}
           </div>
         )}
+        {p.picks.map((item) => {
+          const price = formatItemPrice(item);
+          return (
+            <article key={item.id} className="flex gap-3 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-pink-100">
+              <button type="button" onClick={() => p.onPickClick(item.id)} className="shrink-0" aria-label={`睇近鏡 ${item.name}`}>
+                {item.photoUrl ? (
+                  <img src={item.photoUrl} alt={`${item.name} 真實近鏡`} loading="lazy"
+                    className="h-24 w-24 rounded-2xl object-cover" />
+                ) : (
+                  <span className="flex h-24 w-24 items-center justify-center rounded-2xl bg-pink-50 text-3xl">🪙</span>
+                )}
+              </button>
+              <div className="min-w-0 flex-1">
+                <span className="inline-block rounded-full bg-pink-600 px-2 py-0.5 text-[11px] font-bold text-white">小編推介</span>
+                <button type="button" onClick={() => p.onPickClick(item.id)} className="mt-1 block text-left">
+                  <span className="line-clamp-2 text-[15px] font-bold leading-snug text-slate-900">{normalizeDisplayText(item.name)}</span>
+                </button>
+                <p className="mt-0.5 text-[12px] text-slate-500">{item.locationText}</p>
+                <p className="mt-1 text-[16px] font-black text-pink-600">{price ?? "查詢價"}</p>
         <div className="mt-1.5 flex flex-wrap gap-2">
                   <button type="button" onClick={() => p.onPickClick(item.id)}
                     className="inline-flex min-h-9 items-center gap-1 rounded-full bg-pink-50 px-3 py-1.5 text-[13px] font-bold text-pink-700">
