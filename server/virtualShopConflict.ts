@@ -106,6 +106,8 @@ export function findVirtualShopItemEditConflicts(params: {
     const baselineValue = normalizedField(field, params.baseline);
     const desiredValue = normalizedField(field, desiredSnapshot);
     if (equal(desiredValue, baselineValue)) return false;
-    return !equal(normalizedField(field, params.latest), baselineValue);
+    const latestValue = normalizedField(field, params.latest);
+    if (equal(desiredValue, latestValue)) return false;
+    return !equal(latestValue, baselineValue);
   });
 }

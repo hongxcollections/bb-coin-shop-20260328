@@ -87,4 +87,14 @@ describe("virtual shop item field-level conflicts", () => {
       })
     ).toEqual([]);
   });
+
+  it("does not conflict when desired already matches latest", () => {
+    expect(
+      findVirtualShopItemEditConflicts({
+        baseline: { ...baseline, soldVisibility: "hidden" },
+        latest: { ...baseline, soldVisibility: "public" },
+        desired: { soldVisibility: "public" },
+      })
+    ).toEqual([]);
+  });
 });
