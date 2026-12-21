@@ -211,6 +211,26 @@ async function assertCanManageKnowledgeBase(user: { id: number; role?: string | 
   }
 }
 
+const virtualShopPhotoInputSchema = z.object({
+  id: z.number().int().positive().nullable().optional(),
+  photoUrl: z.string({ required_error: "相片未上載完成，請等上載完或者刪除嗰張相再儲存。" }).min(1, "相片未上載完成，請等上載完或者刪除嗰張相再儲存。").max(500),
+  photoType: z.enum(["merged", "closeup"]).nullable().optional(),
+  caption: z.string().max(200).nullable().optional(),
+  sortOrder: z.number().int().optional(),
+});
+// Joa presenter 圖係展示用合成相（id -1 / presenter / imageUrl），唔係貨品相，儲存時剔走。
+const virtualShopPhotosInputSchema = (max: number) => z.preprocess((value) => {
+  if (!Array.isArray(value)) return value;
+  return value
+    .filter((photo: any) => photo && photo.photoType !== "presenter" && !(typeof photo.id === "number" && photo.id < 0))
+    .map((photo: any) => ({
+      ...photo,
+      id: typeof photo.id === "number" && photo.id > 0 ? photo.id : null,
+      photoUrl: photo.photoUrl ?? photo.imageUrl,
+      photoType: photo.photoType === "merged" || photo.photoType === "closeup" ? photo.photoType : null,
+    }));
+}, z.array(virtualShopPhotoInputSchema).max(max));
+
 export const appRouter = router({
   articles: router({
     list: publicProcedure.query(async () => getPublishedArticles()),
@@ -16274,12 +16294,7 @@ EXAMPLE OUTPUT (exact format):
       .input(z.object({
         itemId: z.number().int().positive(),
         expectedVersion: z.number().int().nonnegative().optional(),
-        photos: z.array(z.object({
-          id: z.number().int().positive().nullable().optional(),
-          photoUrl: z.string().min(1).max(500),
-          photoType: z.enum(['merged', 'closeup']).optional(),
-          caption: z.string().max(200).nullable().optional(),
-        })).max(30),
+        photos: virtualShopPhotosInputSchema(30),
       }))
       .mutation(async ({ input, ctx }) => {
         const { saveVirtualShopItemPhotos } = await import('./virtualShop');
@@ -16453,34 +16468,10 @@ EXAMPLE OUTPUT (exact format):
             priceDisplay: z.string().nullable().optional(),
             isDualPrice: z.union([z.boolean(), z.number()]).nullable().optional(),
           }).optional(),
-          photos: z.array(z.object({
-            id: z.number().int().positive().nullable().optional(),
-            photoUrl: z.string().min(1).max(500),
-            photoType: z.enum(['merged', 'closeup']).nullable().optional(),
-            caption: z.string().max(200).nullable().optional(),
-            sortOrder: z.number().int().optional(),
-          })).optional(),
-        }).optional(),
-        name: z.string().max(200).optional(),
-        infoText: z.string().max(4000).nullable().optional(),
-        privateNote: z.string().max(4000).nullable().optional(),
-        status: z.enum(['available', 'reserved', 'sold']).optional(),
-        soldVisibility: z.enum(['public', 'hidden']).optional(),
-        priceType: z.enum(['fixed', 'sale', 'inquire', 'dual']).optional(),
-        price: z.number().nonnegative().nullable().optional(),
-        salePrice: z.number().nonnegative().nullable().optional(),
-        priceDisplay: z.string().max(1000).nullable().optional(),
-        subItems: z.array(z.object({
-          name: z.string().max(120),
-          priceText: z.string().max(80),
-        })).max(30).optional(),
-        photos: z.array(z.object({
-          id: z.number().int().positive().nullable().optional(),
-          photoUrl: z.string().min(1).max(500),
-          photoType: z.enum(['merged', 'closeup']).optional(),
-          caption: z.string().max(200).nullable().optional(),
-        })).max(30).optional(),
-      }))
+          photos: virtualShopPhotosInputSchema(30),
+      }).optional(),
+      photos: virtualShopPhotosInputSchema(30).optional(),
+    }))
       .mutation(async ({ input, ctx }) => {
         const { merchantUpdateVirtualShopItem } = await import('./virtualShop');
         const res = await merchantUpdateVirtualShopItem({

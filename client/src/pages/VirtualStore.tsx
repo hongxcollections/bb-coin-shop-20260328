@@ -1242,7 +1242,7 @@ function PhotoManagerSheet({
         ...(pricePatch ?? {}),
         ...(photosChanged
           ? {
-              photos: drafts.map((draft) => ({
+              photos: drafts.filter((draft) => draft.photoType !== "presenter" && (draft.id == null || draft.id > 0)).map((draft) => ({
                 id: draft.id,
                 photoUrl: draft.photoUrl,
                 photoType: draft.photoType,
@@ -1481,7 +1481,7 @@ function PhotoManagerSheet({
       toast.error(
         isConflict
           ? "伺服器拒絕了過期草稿；今次未儲存，草稿仍保留。請重試，或先載入最新資料再合併。"
-          : err?.message || "儲存失敗，請稍後再試",
+          : (String(err?.message ?? "").includes("baseValues") || String(err?.message ?? "").includes("too_small") || String(err?.message ?? "").includes("invalid_") ? "儲存唔到：有相片資料唔完整。請取消並重新開啟表單再試；如果再出現，請截圖俾管理員跟進。" : err?.message) || "儲存失敗，請稍後再試",
         {
         className: "bb-toast-err",
         duration: 4000,
@@ -4649,7 +4649,7 @@ function ItemDetailSheet({
         <PhotoManagerSheet
           merchantUserId={shop.merchantUserId}
           item={item}
-          initialPhotos={orderedPhotos}
+          initialPhotos={orderedPhotos.filter((photo) => photo.photoType !== "presenter" && photo.id > 0)}
           initialVideo={resolvedVideo}
           onSaved={(result) => {
             if (result.photos) {
