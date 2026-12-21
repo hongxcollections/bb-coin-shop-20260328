@@ -5848,6 +5848,8 @@ export default function VirtualStore() {
   const [analyticsOpen, setAnalyticsOpen] = useState(false);
   const [promoQueueOpen, setPromoQueueOpen] = useState(false);
   const [addDotMode, setAddDotMode] = useState(false);
+  // 移動紅點開關：正常預設關閉，避免上下拉展示櫃時誤觸拖移紅點；撳開先可以拖，拖完可關返。
+  const [moveDotMode, setMoveDotMode] = useState(false);
   const [pendingDot, setPendingDot] = useState<{ caseId: number; caseTitle: string; dotX: number; dotY: number } | null>(null);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [favPromptReturnUrl, setFavPromptReturnUrl] = useState<string | null>(null);
@@ -5934,6 +5936,13 @@ export default function VirtualStore() {
       shop &&
       (user.role === "admin" || user.id === shop.merchantUserId)
   );
+  // 只有店主／super-admin（canManageShop）開咗「移動紅點」而且唔係加點模式，先可以拖紅點。
+  const canMoveDots = canManageShop && moveDotMode && !addDotMode;
+  // 轉舖或離開商戶模式時自動關返開關，回復預設關閉。
+  useEffect(() => {
+    setMoveDotMode(false);
+    setDraggingDot(null);
+  }, [shop?.id, canManageShop]);
 
   // 僅限商戶本人或超級管理員讀取限時優惠排程（訪客／一般用戶絕不 fetch 亦不渲染）
   const promoQueueQuery = trpc.virtualShop.listPromoPostTasks.useQuery(
@@ -6441,7 +6450,7 @@ export default function VirtualStore() {
   };
 
   const handleDotPointerDown = (item: ShopItem, e: React.PointerEvent<HTMLButtonElement>) => {
-    if (!canManageShop || addDotMode || updateDotPositionMut.isPending) return;
+    if (!canMoveDots || updateDotPositionMut.isPending) return;
     e.stopPropagation();
     const rect = e.currentTarget.parentElement?.getBoundingClientRect();
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
@@ -6936,15 +6945,15 @@ export default function VirtualStore() {
                           onPointerUp={handleDotPointerUp}
                           onPointerCancel={handleDotPointerCancel}
                           onTouchStart={(e) => {
-                            if (canManageShop && !addDotMode) e.stopPropagation();
+                            if (canMoveDots) e.stopPropagation();
                           }}
                           onTouchMove={(e) => {
-                            if (!canManageShop || addDotMode) return;
+                            if (!canMoveDots) return;
                             e.stopPropagation();
                             e.preventDefault();
                           }}
                           onTouchEnd={(e) => {
-                            if (canManageShop && !addDotMode) e.stopPropagation();
+                            if (canMoveDots) e.stopPropagation();
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -6958,13 +6967,14 @@ export default function VirtualStore() {
                           style={{
                             left: `${dotX}%`,
                             top: `${dotY}%`,
-                            touchAction: canManageShop && !addDotMode ? "none" : undefined,
+                            touchAction: canMoveDots ? "none" : undefined,
                           }}
                           className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full ${
-                            canManageShop && !addDotMode ? "w-7 h-7 sm:w-5 sm:h-5 cursor-grab active:cursor-grabbing" : "w-5 h-5 cursor-pointer"
+                            canMoveDots ? "w-7 h-7 sm:w-5 sm:h-5 cursor-grab active:cursor-grabbing" : "w-5 h-5 cursor-pointer"
                           } ${canManageShop && addDotMode ? "pointer-events-none opacity-75" : ""} ${isDragging ? "z-50" : ""}`}
                           aria-label={`查看 #${it.itemNumber} ${it.name}`}
                           aria-grabbed={isDragging}
+                            data-testid={`virtual-shop-dot-${it.id}`} data-can-move-dot={canMoveDots ? "true" : "false"}
                         >
                           <span
                             className={`flex w-5 h-5 items-center justify-center rounded-full text-[10px] leading-none font-extrabold shadow-md transition-transform border-[1.5px] ${
@@ -7217,12 +7227,33 @@ export default function VirtualStore() {
                 店主／管理員模式
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
-                {cases.length > 0 && (
-                  <button
+                <button
+                type="button"
+                role="switch"
+                aria-checked={moveDotMode}
+                aria-label="移動紅點"
+                data-testid="virtual-shop-move-dot-toggle"
+                onClick={() => {
+                  if (moveDotMode) setDraggingDot(null);
+                  else setAddDotMode(false);
+                  setMoveDotMode(!moveDotMode);
+                }}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shadow-xs shrink-0 cursor-pointer transition-colors border ${moveDotMode ? "bg-red-600 hover:bg-red-500 text-white border-red-300 ring-2 ring-red-300" : "bg-slate-700 hover:bg-slate-600 text-white border-slate-600"}`}
+                title={moveDotMode ? "移動紅點已開啟：可以拖紅點移位，拖完自動儲存；撳返關閉" : "移動紅點已關閉：上下拉展示櫃唔會移位，輕撳紅點開詳情；撳開先可以拖紅點"}
+              >
+                <span>移動紅點</span>
+                <span aria-hidden="true" className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${moveDotMode ? "bg-white/35" : "bg-white/20"}`}>
+                  <span className={`inline-block h-3 w-3 rounded-full bg-white shadow transition-transform ${moveDotMode ? "translate-x-3.5" : "translate-x-0.5"}`} />
+                </span>
+                <span>{moveDotMode ? "開" : "關"}</span>
+              </button>
+              {cases.length > 0 && (
+                  
+              <button
                     type="button"
                     data-testid="virtual-shop-add-dot-toggle"
                     onClick={() => {
-                      setAddDotMode((v) => !v);
+                      setAddDotMode((v) => !v); setMoveDotMode(false); setDraggingDot(null);
                       setPendingDot(null);
                       setHighlightedItemId(null);
                     }}
