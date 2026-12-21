@@ -131,11 +131,10 @@ export function AuctionCard({
   const priceLabel = isDisplayOnly ? (displayStatus === 'sold' ? '成交價' : displayStatus === 'unsold' ? '流拍' : '現價') : (sessionMode && isEnded ? '成交價' : '目前出價');
   const isFbDisplay = !!isDisplayOnly && !!externalUrl;
   const displayAmount = isDisplayOnly && displayStatus === "sold" && finalPrice != null ? Number(finalPrice) : currentPrice;
-  const displayNextBid = leaderName || (bidCount ?? 0) > 0 ? currentPrice + (bidIncrement ?? 10) : (startingPrice ?? currentPrice);
-  const endDateText = new Date(endTime).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+  const endDateText = new Date(endTime).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "long", day: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit", hour12: false });
 
   function renderBidderTag() {
-    if (isDisplayOnly) return leaderName ? <span className="text-[9px] bg-white text-blue-700 rounded px-1 font-semibold">領先：{leaderName}</span> : null;
+    if (isDisplayOnly) return leaderName ? <span className="min-w-0 max-w-full truncate text-xs bg-white text-blue-700 rounded px-1.5 py-0.5 font-semibold">{displayStatus === "sold" ? "得標" : "領先"}：{leaderName}</span> : (!isEnded ? <span className="text-xs text-gray-500">未有出價</span> : null);
     if (highestBidderId && currentUserId && highestBidderId === currentUserId) {
       return (
         <span className="text-[9px] bg-emerald-500 text-white rounded px-1 font-semibold">
@@ -205,7 +204,7 @@ export function AuctionCard({
           </div>
 
           <div className="flex-1 flex flex-col justify-between gap-1 min-w-0">
-            {sellerName && (
+            {sellerName && !isDisplayOnly && (
               <div className="flex items-center gap-1">
                 <Store className="w-2.5 h-2.5 text-amber-400 shrink-0" />
                 <span className="text-[10px] text-amber-600 truncate">{sellerName}</span>
@@ -215,9 +214,9 @@ export function AuctionCard({
             {/* 出價資訊行 */}
             <div className="flex items-center gap-1.5">
               <span className="text-[10px] text-muted-foreground shrink-0">{priceLabel}</span>
-              {belowReserve && <span className="text-[9px] bg-sky-500 text-white rounded px-1 font-semibold shrink-0">底價未達</span>}
+              {belowReserve && !isDisplayOnly && <span className="text-[9px] bg-sky-500 text-white rounded px-1 font-semibold shrink-0">底價未達</span>}
               {renderBidderTag()}
-              {(bidCount ?? 0) > 0 && (
+              {!isDisplayOnly && (bidCount ?? 0) > 0 && (
                 <div className="flex items-center gap-0.5 text-[10px] text-amber-700 bg-amber-50 border border-amber-100 px-1.5 py-0.5 rounded-full">
                   <Users className="w-2.5 h-2.5" />
                   <span className="font-semibold">{bidCount}</span>
@@ -239,21 +238,6 @@ export function AuctionCard({
                   iconOnly
                 />
               </div>
-        {isDisplayOnly && (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] leading-snug text-gray-600">
-            {!isEnded && <span className="min-w-0 max-w-full truncate">領先：{leaderName || "未有出價"}</span>}
-            {isEnded && displayStatus === "sold" && leaderName && <span className="min-w-0 max-w-full truncate">得標：{leaderName}</span>}
-            {!isEnded && <span className="shrink-0">下一口 {curr}{displayNextBid.toLocaleString()}</span>}
-            {startingPrice != null && <span className="shrink-0">起拍價 {curr}{startingPrice.toLocaleString()}</span>}
-            <span className="shrink-0">結標 {endDateText}</span>
-          </div>
-        )}
-        {isFbDisplay && (
-          <div className="flex items-center gap-1 text-[11px] font-bold leading-snug text-[#1877F2]">
-            <span>{isEnded ? "撳入去睇 Facebook 原帖" : "撳入去 Facebook 出價"}</span>
-            <span aria-hidden="true">↗</span>
-          </div>
-        )}
               {!isDisplayOnly && (
               <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
                 <QuickBidPopover
@@ -276,7 +260,7 @@ export function AuctionCard({
             </div>
 
             {/* 倒計時進度條 */}
-            {timeProgress != null && !isEnded && (
+            {timeProgress != null && !isEnded && !isDisplayOnly && (
               <div>
                 <div className="h-1 rounded-full bg-amber-100 overflow-hidden">
                   <div
@@ -287,6 +271,15 @@ export function AuctionCard({
               </div>
             )}
           </div>
+        {isDisplayOnly && (
+          <div className="mt-1 text-sm text-gray-600">{endDateText} 結標</div>
+        )}
+        {isFbDisplay && (
+          <div className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg bg-[#1877F2] px-3 py-2.5 text-sm font-bold leading-none text-white">
+            <span>{isEnded ? "查看 Facebook 原帖" : "去 Facebook 出價"}</span>
+            <span aria-hidden="true">↗</span>
+          </div>
+        )}
         </div>
       </div>
   );
