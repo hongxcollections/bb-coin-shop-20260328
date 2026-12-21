@@ -15780,7 +15780,7 @@ EXAMPLE OUTPUT (exact format):
       }).optional())
       .query(async ({ input, ctx }) => {
         if (input?.guestToken) {
-          const { getVirtualShopFullDataForGuest, getTodayPickSettings } = await import('./virtualShop');
+          const { getVirtualShopFullDataForGuest, getTodayPickSettings, getJoaPresetSettings } = await import('./virtualShop');
           const res = await getVirtualShopFullDataForGuest({
             token: input.guestToken,
             req: ctx.req,
@@ -15800,12 +15800,13 @@ EXAMPLE OUTPUT (exact format):
             guestPass: res.guestPass,
             isGuestMode: true as const,
           todayPickSettings: await getTodayPickSettings(res.shop.merchantUserId),
+        joaPresetSettings: await getJoaPresetSettings(res.shop.merchantUserId),
           };
         }
         if (!ctx.user) {
           throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Please login (10001)' });
         }
-        const { getVirtualShopFullData, getTodayPickSettings } = await import('./virtualShop');
+        const { getVirtualShopFullData, getTodayPickSettings, getJoaPresetSettings } = await import('./virtualShop');
         const res = await getVirtualShopFullData({
           merchantUserId: input?.merchantUserId,
           user: {
@@ -15829,6 +15830,7 @@ EXAMPLE OUTPUT (exact format):
           guestPass: null,
           isGuestMode: false as const,
         todayPickSettings: await getTodayPickSettings(res.shop.merchantUserId),
+        joaPresetSettings: await getJoaPresetSettings(res.shop.merchantUserId),
         };
       }),
 
@@ -15938,7 +15940,28 @@ EXAMPLE OUTPUT (exact format):
         return res.detail;
       }),
 
-    recordItemView: publicProcedure
+    updateJoaPresetSettings: protectedProcedure
+    .input(z.object({
+      merchantUserId: z.number().int().positive(),
+      settings: z.object({
+        price: z.object({ question: z.string().max(40).nullable(), answer: z.string().max(500).nullable() }),
+        stock: z.object({ question: z.string().max(40).nullable(), answer: z.string().max(500).nullable() }),
+        delivery: z.object({ question: z.string().max(40).nullable(), answer: z.string().max(500).nullable() }),
+      }),
+    }))
+    .mutation(async ({ input, ctx }) => {
+      const { updateJoaPresetSettings } = await import('./virtualShop');
+      try {
+        return await updateJoaPresetSettings({
+          merchantUserId: input.merchantUserId,
+          user: { id: ctx.user.id, role: ctx.user.role },
+          settings: input.settings,
+        });
+      } catch (e: any) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: e?.message ?? '只有店主或 super-admin 可以設定小編按鈕文字' });
+      }
+    }),
+  recordItemView: publicProcedure
       .input(z.object({
         itemId: z.number().int().positive(),
         guestToken: z.string().min(1).max(128).optional(),

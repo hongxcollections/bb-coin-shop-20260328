@@ -64,8 +64,9 @@ import PublicItemLinksSheet from "@/components/PublicItemLinksSheet";
 import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
 import { usePhotoCarousel } from "@/hooks/usePhotoCarousel";
 import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
+import JoaPresetSettingsEditor from "@/components/JoaPresetSettingsEditor";
 import VirtualShopHomeHero from "@/components/VirtualShopHomeHero";
-import { caseDisplayName, caseShortName, groupTabLabel, isHiddenTestItemName, matchesQuickFilter, normalizeDisplayText, pickTodayPicks, normalizeTodayPickSettings, type TodayPickSettings, presetAnswer, quickFilterForKeyword, type QuickFilter } from "@/lib/virtualShopHome";
+import { caseDisplayName, caseShortName, groupTabLabel, isHiddenTestItemName, matchesQuickFilter, normalizeDisplayText, pickTodayPicks, normalizeTodayPickSettings, type TodayPickSettings, joaPresetAnswer, joaQuestionLabel, normalizeJoaPresetSettings, scrollAnswerIntoView, type JoaPresetSettings, quickFilterForKeyword, type QuickFilter } from "@/lib/virtualShopHome";
 import { photoCollectionsMatch } from "@/lib/virtualShopPhotoVerification";
 
 const MORE_INFO_LINKS = [
@@ -3666,7 +3667,7 @@ function ItemDetailSheet({
   shop,
   prefetchedDetail,
   guestToken,
-  canManagePhotos,
+  canManagePhotos, joaSettings, onSaveJoaSettings, savingJoaSettings,
   promoTasks,
   onPromoCreated,
   openSessionKey,
@@ -3696,6 +3697,9 @@ function ItemDetailSheet({
   } | null;
   guestToken?: string;
   canManagePhotos: boolean;
+  joaSettings?: JoaPresetSettings;
+  onSaveJoaSettings?: (settings: JoaPresetSettings) => Promise<void> | void;
+  savingJoaSettings?: boolean;
   promoTasks: PromoQueueTaskItem[];
   onPromoCreated: () => void;
   openSessionKey: number;
@@ -3743,6 +3747,8 @@ function ItemDetailSheet({
   };
   const [localPhotos, setLocalPhotos] = useState<ShopPhoto[] | null>(null);
   const [joaAnswer, setJoaAnswer] = useState("");
+  const joaAnswerRef = useRef<HTMLParagraphElement | null>(null);
+  useEffect(() => { if (joaAnswer) scrollAnswerIntoView(joaAnswerRef.current); }, [joaAnswer]);
   const [joaActiveQuestion, setJoaActiveQuestion] = useState<string | null>(null);
   const [localVideo, setLocalVideo] = useState<MerchantVideoPatch | null>(null);
   const [photoManagerOpen, setPhotoManagerOpen] = useState(false);
@@ -4571,15 +4577,17 @@ function ItemDetailSheet({
             <p className="text-[13px] font-bold text-pink-700">問小編 Joa</p>
             <div className="flex flex-wrap gap-2">
               {(["price", "stock", "delivery"] as const).map((q) => (
-                <button key={q} type="button" onClick={() => { if (joaActiveQuestion === q) { setJoaActiveQuestion(null); setJoaAnswer(""); } else { setJoaActiveQuestion(q); setJoaAnswer(presetAnswer(q, item, normalizeDisplayText(caseTitle))); } }} aria-pressed={joaActiveQuestion === q} data-testid={`joa-detail-preset-${q}`}
+                <button key={q} type="button" onClick={() => { if (joaActiveQuestion === q) { setJoaActiveQuestion(null); setJoaAnswer(""); } else { setJoaActiveQuestion(q); setJoaAnswer(joaPresetAnswer(q, item, normalizeDisplayText(caseTitle), joaSettings)); } }} aria-pressed={joaActiveQuestion === q} data-testid={`joa-detail-preset-${q}`}
                   className="min-h-9 rounded-full bg-white px-3 py-1.5 text-[13px] font-bold text-pink-700 shadow-sm">
-                  {q === "price" ? "呢件幾錢？" : q === "stock" ? "仲有冇貨？" : "點交收？"}
+                  {joaQuestionLabel(joaSettings, q)}
                 </button>
               ))}
               <button type="button" onClick={() => { if (waUrl) window.open(waUrl, "_blank", "noopener"); }}
                 className="min-h-9 rounded-full bg-emerald-500 px-3 py-1.5 text-[13px] font-bold text-white shadow-sm">問店主</button>
             </div>
-            {joaAnswer && <p className="rounded-xl bg-white px-3 py-2 text-[13px] leading-relaxed text-slate-800" role="status"><span className="font-bold text-pink-600">Joa：</span>{joaAnswer}</p>}
+            {joaAnswer && <p ref={joaAnswerRef} data-testid="joa-detail-answer" style={{ scrollMarginBottom: "7rem" }} className="whitespace-pre-line rounded-xl bg-white px-3 py-2 text-[13px] leading-relaxed text-slate-800" role="status"><span className="font-bold text-pink-600">Joa：</span>{joaAnswer}</p>}
+            {canManagePhotos && onSaveJoaSettings && joaSettings && (<div className="mt-3"><JoaPresetSettingsEditor key={JSON.stringify(joaSettings)} settings={joaSettings} onSave={onSaveJoaSettings} saving={savingJoaSettings} idPrefix="detail" /></div>)}
+            {joaAnswer && <div aria-hidden="true" className="h-20" />}
           </div>
 </div>
         </div>
@@ -5828,6 +5836,8 @@ export default function VirtualStore() {
   const recordEventMut = trpc.virtualShop.recordEvent.useMutation();
   const toggleFavoriteMut = trpc.virtualShop.toggleFavorite.useMutation();
   const updateTodayPickSettingsMut = trpc.virtualShop.updateTodayPickSettings.useMutation();
+  const updateJoaPresetSettingsMut = trpc.virtualShop.updateJoaPresetSettings.useMutation();
+  const [joaSettingsOverride, setJoaSettingsOverride] = useState<JoaPresetSettings | null>(null);
   const [todayPickSettingsOverride, setTodayPickSettingsOverride] = useState<TodayPickSettings | null>(null);
   const updateDotPositionMut = trpc.virtualShop.updateItemDotPosition.useMutation();
   const dotPointerDragRef = useRef<DotPointerDrag | null>(null);
@@ -6146,9 +6156,16 @@ export default function VirtualStore() {
     () => allItems.filter((i) => canManageShop || !isHiddenTestItemName(i.name)),
     [allItems, canManageShop],
   );
+  const joaSettings = joaSettingsOverride ?? normalizeJoaPresetSettings((shopQuery.data as { joaPresetSettings?: unknown } | undefined)?.joaPresetSettings);
+  const handleSaveJoaSettings = async (settings: JoaPresetSettings) => {
+    if (!shop?.merchantUserId) return;
+    const saved = await updateJoaPresetSettingsMut.mutateAsync({ merchantUserId: shop.merchantUserId, settings });
+    setJoaSettingsOverride(normalizeJoaPresetSettings(saved));
+    toast.success("小編按鈕文字已儲存");
+  };
   const heroPicks = useMemo(
     () => pickTodayPicks(pickableItems, todayPickSettings)
-      .map((item) => ({ ...item, photoUrl: item.thumbnailUrl ?? item.photos?.[0]?.imageUrl ?? null, locationText: itemLocationText(item.id) })),
+      .map((item) => ({ ...item, photoUrl: item.firstPhotoUrl ?? item.photos?.[0]?.photoUrl ?? null, locationText: itemLocationText(item.id) })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [pickableItems, todayPickSettings.mode, todayPickSettings.itemIds.join(","), cases],
   );
@@ -7394,6 +7411,9 @@ export default function VirtualStore() {
             pickableItems={pickableItems}
             onSaveTodayPicks={handleSaveTodayPicks}
             savingTodayPicks={updateTodayPickSettingsMut.isPending}
+            joaSettings={joaSettings}
+            onSaveJoaSettings={handleSaveJoaSettings}
+            savingJoaSettings={updateJoaPresetSettingsMut.isPending}
             onPickClick={openPickDetail}
             whatsappUrl={shop?.whatsapp ? `https://wa.me/${String(shop.whatsapp).replace(/[^0-9]/g, "")}?text=${encodeURIComponent("你好，我想查詢虛擬商店貨品")}` : null}
           />
@@ -8090,6 +8110,9 @@ export default function VirtualStore() {
             prefetchedDetail={caseDetailsQuery.data?.[liveItem.id] ?? null}
             guestToken={guestToken}
             canManagePhotos={canManageShop}
+        joaSettings={joaSettings}
+        onSaveJoaSettings={handleSaveJoaSettings}
+        savingJoaSettings={updateJoaPresetSettingsMut.isPending}
             promoTasks={promoQueueTasks}
             onPromoCreated={() => {
               void promoQueueQuery.refetch();

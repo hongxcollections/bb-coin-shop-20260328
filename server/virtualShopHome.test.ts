@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { caseDisplayName, caseShortName, groupTabLabel, isHiddenTestItemName, matchesQuickFilter, normalizeDisplayText, pickAutoTodayPicks, pickManualTodayPicks, pickTodayPicks, presetAnswer, quickFilterForKeyword } from "../client/src/lib/virtualShopHome";
+import { caseDisplayName, caseShortName, groupTabLabel, isHiddenTestItemName, matchesQuickFilter, normalizeDisplayText, pickAutoTodayPicks, pickManualTodayPicks, pickTodayPicks, presetAnswer, joaPresetAnswer, joaQuestionLabel, normalizeJoaPresetSettings, DEFAULT_JOA_PRESET_SETTINGS, quickFilterForKeyword } from "../client/src/lib/virtualShopHome";
 
 describe("virtualShopHome", () => {
   it("unifies case naming and traditional text", () => {
@@ -61,5 +61,51 @@ describe("virtualShopHome", () => {
     expect(presetAnswer("price", { id: 1, name: "柬埔寨", priceType: "inquire" })).toContain("查詢價");
     expect(presetAnswer("stock", { id: 1, name: "x", status: "sold" })).toContain("售出");
     expect(presetAnswer("delivery", { id: 1, name: "x" })).toContain("問店主");
+  });
+});
+
+describe("joa preset settings", () => {
+  const item = { id: 1, name: "熊貓", price: 5000, status: "available" };
+  it("defaults keep current questions and answers exactly", () => {
+    expect(joaQuestionLabel(DEFAULT_JOA_PRESET_SETTINGS, "price")).toBe("呢件幾錢？");
+    expect(joaQuestionLabel(null, "stock")).toBe("仲有冇貨？");
+    expect(joaQuestionLabel(undefined, "delivery")).toBe("點交收？");
+    for (const q of ["price", "stock", "delivery"] as const) {
+      expect(joaPresetAnswer(q, item, "展櫃2", DEFAULT_JOA_PRESET_SETTINGS)).toBe(presetAnswer(q, item, "展櫃2"));
+    }
+    const inquire = { id: 2, name: "東埔寨", priceType: "inquire", status: "sold" };
+    expect(joaPresetAnswer("price", inquire, "", null)).toBe(presetAnswer("price", inquire, ""));
+    expect(joaPresetAnswer("stock", inquire, "", null)).toBe(presetAnswer("stock", inquire, ""));
+  });
+  it("merchant can rename questions and answers per button", () => {
+    const settings = normalizeJoaPresetSettings({
+      price: { question: "幾多錢呀？", answer: "{貨品名}喺{位置}，價錢係{價錢}。" },
+      delivery: { question: null, answer: "交收請 WhatsApp 店主約時間。" },
+    });
+    expect(joaQuestionLabel(settings, "price")).toBe("幾多錢呀？");
+    expect(joaQuestionLabel(settings, "stock")).toBe("仲有冇貨？");
+    expect(joaPresetAnswer("price", item, "展櫃2", settings)).toContain("$5,000");
+    expect(joaPresetAnswer("price", item, "展櫃2", settings)).toContain("熊貓喺（展櫃2）");
+    expect(joaPresetAnswer("delivery", item, "", settings)).toBe("交收請 WhatsApp 店主約時間。");
+  });
+  it("auto price/stock is kept even if merchant deletes the token", () => {
+    const settings = normalizeJoaPresetSettings({
+      price: { question: null, answer: "好抵買，快啲問啦！" },
+      stock: { question: null, answer: "應該仲有嘅。" },
+    });
+    expect(joaPresetAnswer("price", item, "", settings)).toContain("$5,000");
+    const sold = { id: 3, name: "x", status: "sold" };
+    expect(joaPresetAnswer("stock", sold, "", settings)).toContain("已經售出");
+  });
+  it("normalize trims, caps length and treats defaults as unset", () => {
+    const settings = normalizeJoaPresetSettings({
+      price: { question: "  呢件幾錢？  ", answer: "「{貨品名}」{位置}係{價錢}。" },
+      stock: { question: "x".repeat(100), answer: "  " },
+      bogus: { question: "no" },
+    });
+    expect(settings.price).toEqual({ question: null, answer: null });
+    expect(settings.stock.question).toHaveLength(40);
+    expect(settings.stock.answer).toBeNull();
+    expect(normalizeJoaPresetSettings("junk")).toEqual(DEFAULT_JOA_PRESET_SETTINGS);
   });
 });

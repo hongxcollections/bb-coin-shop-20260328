@@ -98,6 +98,7 @@ export interface VirtualShopItemRecord {
   videoSizeBytes: number | null;
   createdAt: string | null;
   thumbnailUrl: string | null;
+  firstPhotoUrl?: string | null;
   photos: VirtualShopPhotoRecord[];
 }
 
@@ -987,6 +988,15 @@ export async function getVirtualShopFullData(params: {
   const itemIds = itemRows.map((it: any) => Number(it.id));
   const photoMap = new Map<number, VirtualShopPhotoRecord[]>();
   const thumbnailMap = new Map<number, string>();
+  const firstPhotoMap = new Map<number, string>();
+  const firstPhotoOrder = new Map<number, [number, number]>();
+  const noteFirstPhoto = (itemId: number, photoId: number, sortOrder: number, photoUrl: string) => {
+    const current = firstPhotoOrder.get(itemId);
+    if (!current || sortOrder < current[0] || (sortOrder === current[0] && photoId < current[1])) {
+      firstPhotoOrder.set(itemId, [sortOrder, photoId]);
+      firstPhotoMap.set(itemId, photoUrl);
+    }
+  };
 
   if (itemIds.length > 0) {
     const placeholders = itemIds.map(() => "?").join(",");
@@ -1003,6 +1013,7 @@ export async function getVirtualShopFullData(params: {
         const iid = Number(p.itemId);
         const cdnUrl = toVirtualShopCdnUrl(String(p.photoUrl));
         if (!thumbnailMap.has(iid)) thumbnailMap.set(iid, cdnUrl);
+        noteFirstPhoto(iid, Number(p.id), Number(p.sortOrder ?? 0), cdnUrl);
         if (!photoMap.has(iid)) photoMap.set(iid, []);
         photoMap.get(iid)!.push({
           id: Number(p.id),
@@ -1016,7 +1027,7 @@ export async function getVirtualShopFullData(params: {
     } else {
       // Lightweight mode: only fetch primary thumbnail URL per item (no private fields)
       const [thumbRowsRaw]: any = await pool.execute(
-        `SELECT itemId, photoUrl
+        `SELECT id, itemId, photoUrl, sortOrder
          FROM virtual_shop_item_photos
          WHERE itemId IN (${placeholders})
          ORDER BY sortOrder ASC, FIELD(photoType, 'merged', 'closeup') ASC, id ASC`,
@@ -1025,6 +1036,7 @@ export async function getVirtualShopFullData(params: {
       const thumbRows = (Array.isArray(thumbRowsRaw[0]) ? thumbRowsRaw[0] : thumbRowsRaw) || [];
       for (const p of thumbRows) {
         const iid = Number(p.itemId);
+        if (p.photoUrl) noteFirstPhoto(iid, Number(p.id), Number(p.sortOrder ?? 0), toVirtualShopCdnUrl(String(p.photoUrl)));
         if (!thumbnailMap.has(iid) && p.photoUrl) {
           thumbnailMap.set(iid, toVirtualShopCdnUrl(String(p.photoUrl)));
         }
@@ -1073,6 +1085,7 @@ export async function getVirtualShopFullData(params: {
       videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
       createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : null,
       thumbnailUrl: thumbnailMap.get(iid) ?? null,
+      firstPhotoUrl: firstPhotoMap.get(iid) ?? null,
       photos: photoMap.get(iid) ?? [],
     };
     if (cid === null) {
@@ -6476,5 +6489,57 @@ export async function updateTodayPickSettings(args: {
   }
   const settings: TodayPickSettings = { mode: args.mode, itemIds };
   await setSiteSetting(todayPickKey(args.merchantUserId), JSON.stringify(settings));
+  return settings;
+}
+
+export type JoaPresetKey = "price" | "stock" | "delivery";
+export interface JoaPresetText { question: string | null; answer: string | null; }
+export type JoaPresetSettings = Record<JoaPresetKey, JoaPresetText>;
+const joaPresetKey = (merchantUserId: number) => `virtualShopJoaPreset:${merchantUserId}`;
+const JOA_PRESET_KEYS: JoaPresetKey[] = ["price", "stock", "delivery"];
+const DEFAULT_JOA_QUESTIONS: Record<JoaPresetKey, string> = {
+  price: "呢件幾錢？",
+  stock: "仲有冇貨？",
+  delivery: "點交收？",
+};
+const DEFAULT_JOA_ANSWER_TEMPLATES: Record<JoaPresetKey, string> = {
+  price: "「{貨品名}」{位置}係{價錢}。",
+  stock: "「{貨品名}」{位置}{存貨}。",
+  delivery: "交收方式要問店主夾（門市交收／郵寄安排以店主回覆為準），撳「問店主」用 WhatsApp 問啦。",
+};
+function normalizeJoaPresetSettings(raw: unknown): JoaPresetSettings {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const clean = (value: unknown, max: number): string | null => {
+    if (typeof value !== "string") return null;
+    const trimmed = value.trim().slice(0, max);
+    return trimmed ? trimmed : null;
+  };
+  const result = {} as JoaPresetSettings;
+  for (const key of JOA_PRESET_KEYS) {
+    const entry = (source[key] && typeof source[key] === "object" ? source[key] : {}) as Record<string, unknown>;
+    let question = clean(entry.question, 40);
+    let answer = clean(entry.answer, 500);
+    if (question === DEFAULT_JOA_QUESTIONS[key]) question = null;
+    if (answer === DEFAULT_JOA_ANSWER_TEMPLATES[key]) answer = null;
+    result[key] = { question, answer };
+  }
+  return result;
+}
+/** 小編按鈕文字設定：預設用現有文字；跟商戶儲存（site_settings key-value，唔使新表）。 */
+export async function getJoaPresetSettings(merchantUserId: number): Promise<JoaPresetSettings> {
+  try {
+    const raw = await getSiteSetting(joaPresetKey(merchantUserId));
+    if (!raw) return normalizeJoaPresetSettings(null);
+    return normalizeJoaPresetSettings(JSON.parse(raw));
+  } catch { return normalizeJoaPresetSettings(null); }
+}
+export async function updateJoaPresetSettings(args: {
+  merchantUserId: number;
+  user: { id: number; role?: string | null };
+  settings: unknown;
+}): Promise<JoaPresetSettings> {
+  if (!canManageVirtualShopItemOwner(args.merchantUserId, args.user)) throw new Error("只有店主或 super-admin 可以設定小編按鈕文字");
+  const settings = normalizeJoaPresetSettings(args.settings);
+  await setSiteSetting(joaPresetKey(args.merchantUserId), JSON.stringify(settings));
   return settings;
 }

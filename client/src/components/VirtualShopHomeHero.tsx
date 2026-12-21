@@ -1,12 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X, Sparkles, MessageCircle, ZoomIn } from "lucide-react";
 import {
   formatItemPrice,
   normalizeDisplayText,
-  presetAnswer,
+  joaPresetAnswer,
+  joaQuestionLabel,
+  scrollAnswerIntoView,
   type HomeItemLike,
+  type JoaPresetSettings,
   type PresetQuestion,
   type QuickFilter, type TodayPickMode, type TodayPickSettings } from "@/lib/virtualShopHome";
+import JoaPresetSettingsEditor from "./JoaPresetSettingsEditor";
 
 export interface HeroPick extends HomeItemLike {
   photoUrl?: string | null;
@@ -28,6 +32,9 @@ interface Props {
   pickableItems?: HomeItemLike[];
   onSaveTodayPicks?: (settings: TodayPickSettings) => Promise<void> | void;
   savingTodayPicks?: boolean;
+  joaSettings?: JoaPresetSettings;
+  onSaveJoaSettings?: (settings: JoaPresetSettings) => Promise<void> | void;
+  savingJoaSettings?: boolean;
 }
 
 const FILTERS: { key: QuickFilter; label: string }[] = [
@@ -59,6 +66,8 @@ export default function VirtualShopHomeHero(p: Props) {
   const [draftMode, setDraftMode] = useState<TodayPickMode>(p.todayPickSettings?.mode ?? "auto");
   const [draftIds, setDraftIds] = useState<number[]>(p.todayPickSettings?.itemIds ?? []);
   const [pickSearch, setPickSearch] = useState("");
+  const [manualPickerOpen, setManualPickerOpen] = useState(false);
+  const answerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     setDraftMode(p.todayPickSettings?.mode ?? "auto");
     setDraftIds(p.todayPickSettings?.itemIds ?? []);
@@ -72,6 +81,10 @@ export default function VirtualShopHomeHero(p: Props) {
     () => p.picks.find((i) => i.id === askId) ?? p.picks[0] ?? null,
     [p.picks, askId],
   );
+  useEffect(() => {
+    if (answer) scrollAnswerIntoView(answerRef.current);
+  }, [answer]);
+
   const ask = (key: PresetQuestion | "owner") => {
     if (key === "owner") {
       if (p.whatsappUrl) window.open(p.whatsappUrl, "_blank", "noopener");
@@ -80,7 +93,7 @@ export default function VirtualShopHomeHero(p: Props) {
     }
     if (activeQuestion === key) { setActiveQuestion(null); setAnswer(""); return; }
     setActiveQuestion(key);
-    setAnswer(presetAnswer(key, askItem, askItem?.locationText));
+    setAnswer(joaPresetAnswer(key, askItem, askItem?.locationText ?? "", p.joaSettings));
   };
   return (
     <section className="space-y-3" data-testid="shop-home-hero">
@@ -139,19 +152,20 @@ export default function VirtualShopHomeHero(p: Props) {
             <button key={q.key} type="button" onClick={() => ask(q.key)} aria-pressed={activeQuestion === q.key} data-testid={`joa-preset-${q.key}`}
               className={`min-h-10 rounded-full px-3.5 py-2 text-[13px] font-bold shadow-sm ${
                 q.key === "owner" ? "bg-emerald-500 text-white" : "bg-white text-pink-700"}`}>
-              {q.key === "owner" && <MessageCircle className="mr-1 inline h-4 w-4" />}{q.label}
+              {q.key === "owner" && <MessageCircle className="mr-1 inline h-4 w-4" />}{q.key === "owner" ? q.label : joaQuestionLabel(p.joaSettings, q.key)}
             </button>
           ))}
         </div>
         {answer && (
-          <div className="mx-4 mb-4 rounded-2xl bg-white px-3.5 py-3 text-[14px] leading-relaxed text-slate-800" role="status">
+          <div ref={answerRef} data-testid="joa-home-answer" style={{ scrollMarginBottom: "11rem" }} className="mx-4 mb-4 whitespace-pre-line rounded-2xl bg-white px-3.5 py-3 text-[14px] leading-relaxed text-slate-800" role="status">
             <span className="font-bold text-pink-600">Joa：</span>{answer}
           </div>
         )}
       </div>
       <div className="space-y-2.5">
         <h3 className="px-1 text-[15px] font-black text-slate-800">今日推介貨品</h3>
-                {p.canManageTodayPicks && (
+                {p.canManageTodayPicks && p.onSaveJoaSettings && p.joaSettings && (<div className="mt-2"><JoaPresetSettingsEditor key={JSON.stringify(p.joaSettings)} settings={p.joaSettings} onSave={p.onSaveJoaSettings} saving={p.savingJoaSettings} idPrefix="home" /></div>)}
+      {p.canManageTodayPicks && (
           <div className="mt-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-pink-100 text-slate-800" data-testid="today-pick-settings">
             <p className="text-[13px] font-black">商戶設定：今日推介貨品</p>
             <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">只有店主／super-admin 見到，客人唔會見到呢個設定。</p>
@@ -162,12 +176,14 @@ export default function VirtualShopHomeHero(p: Props) {
                 自動輪換
               </button>
               <button type="button" role="radio" aria-checked={draftMode === "manual"} data-testid="today-pick-mode-manual"
-                onClick={() => setDraftMode("manual")}
+                aria-expanded={draftMode === "manual" && manualPickerOpen} onClick={() => { if (draftMode === "manual") setManualPickerOpen((open) => !open); else { setDraftMode("manual"); setManualPickerOpen(true); } }}
                 className={`min-h-11 rounded-xl px-2 py-2 text-[13px] font-bold ${draftMode === "manual" ? "bg-pink-600 text-white" : "bg-pink-50 text-pink-700 ring-1 ring-pink-200"}`}>
-                自己揀三件
+                自己揀三件 {draftMode === "manual" ? (manualPickerOpen ? "收埋 ▴" : "展開 ▾") : ""}
               </button>
             </div>
-            {draftMode === "auto" ? (
+            {draftMode === "manual" && !manualPickerOpen ? (
+            <p className="mt-2 text-[12px] leading-relaxed text-slate-600">已揀 {draftIds.length}/3 件。撳「自己揀三件」展開更改，收埋唔會影響已儲存嘅選擇。</p>
+          ) : draftMode === "auto" ? (
               <p className="mt-2 text-[12px] leading-relaxed text-slate-600">每日自動換三件：熱門一件、新貨一件、特價一件；冇嗰類用熱門補，已售唔展示。</p>
             ) : (
               <div className="mt-2">
@@ -227,7 +243,7 @@ export default function VirtualShopHomeHero(p: Props) {
                   </button>
                   <button type="button" onClick={() => { setAskId(item.id); setAnswer(""); document.getElementById("joa-editor-card")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}
                     className="min-h-9 rounded-full bg-slate-100 px-3 py-1.5 text-[13px] font-bold text-slate-700">
-                    問 Joa 呢件
+                    問 小編Joa
                   </button>
                 </div>
               </div>

@@ -200,3 +200,134 @@ export function presetAnswer(
   }
   return "交收方式要同店主夾（門市交收／郵寄安排以店主回覆為準），撳「問店主」用 WhatsApp 問啦。";
 }
+
+/** 商戶可自訂嘅小編按鈕文字（全店貨品頁共用）。null = 用預設。 */
+export interface JoaPresetText {
+  question: string | null;
+  answer: string | null;
+}
+export type JoaPresetSettings = Record<PresetQuestion, JoaPresetText>;
+
+export const JOA_PRESET_KEYS: PresetQuestion[] = ["price", "stock", "delivery"];
+
+export const DEFAULT_JOA_QUESTIONS: Record<PresetQuestion, string> = {
+  price: "呢件幾錢？",
+  stock: "仲有冇貨？",
+  delivery: "點交收？",
+};
+
+/**
+ * 預設答案範本。{價錢}／{存貨} 係自動資料，永遠由貨品即時資料生成，
+ * 商戶改文字都改唔到答錯價錢／存貨；刪走範本入面嘅自動標記，
+ * 系統會自動喺答案尾補返成句自動資料。
+ */
+export const DEFAULT_JOA_ANSWER_TEMPLATES: Record<PresetQuestion, string> = {
+  price: "「{貨品名}」{位置}係{價錢}。",
+  stock: "「{貨品名}」{位置}{存貨}。",
+  delivery: "交收方式要問店主夾（門市交收／郵寄安排以店主回覆為準），撳「問店主」用 WhatsApp 問啦。",
+};
+
+export const DEFAULT_JOA_PRESET_SETTINGS: JoaPresetSettings = {
+  price: { question: null, answer: null },
+  stock: { question: null, answer: null },
+  delivery: { question: null, answer: null },
+};
+
+function cleanJoaText(value: unknown, maxLength: number): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().slice(0, maxLength);
+  return trimmed ? trimmed : null;
+}
+
+export function normalizeJoaPresetSettings(raw: unknown): JoaPresetSettings {
+  const source = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const result = {} as JoaPresetSettings;
+  for (const key of JOA_PRESET_KEYS) {
+    const entry = (source[key] && typeof source[key] === "object" ? source[key] : {}) as Record<string, unknown>;
+    let question = cleanJoaText(entry.question, 40);
+    let answer = cleanJoaText(entry.answer, 500);
+    if (question === DEFAULT_JOA_QUESTIONS[key]) question = null;
+    if (answer === DEFAULT_JOA_ANSWER_TEMPLATES[key]) answer = null;
+    result[key] = { question, answer };
+  }
+  return result;
+}
+
+export function joaQuestionLabel(settings: JoaPresetSettings | null | undefined, key: PresetQuestion): string {
+  return normalizeJoaPresetSettings(settings)[key].question ?? DEFAULT_JOA_QUESTIONS[key];
+}
+
+function joaAutoPriceText(item: HomeItemLike): string {
+  const price = formatItemPrice(item);
+  return price
+    ? ` ${price}。想留貨就撳「問店主」或者加入查詢清單啦`
+    : "查詢價，價錢要問店主先知，撳「問店主」啦";
+}
+
+function joaAutoStockText(item: HomeItemLike): string {
+  if (item.status === "sold") return "已經售出喇。想搵類似嘅，問店主啦";
+  if (item.status === "reserved") return "而家有人預留緊，仲有冇貨要問店主確認";
+  if (item.status === "available") return "仲有貨，存貨以店內為準，嚟之前最好問店主留貨";
+  return "仲有冇貨，我手頭冇資料，請問店主確認";
+}
+
+/**
+ * 小編答案：商戶未改就用現有預設（presetAnswer 原文）；改咗就用商戶範本，
+ * 自動標記即時填入貨品資料。價錢／存貨嘅自動標記俾人刪走咗，
+ * 會自動補返成句自動資料，確保唔會答錯價錢／存貨。
+ */
+export function joaPresetAnswer(
+  question: PresetQuestion,
+  item: HomeItemLike | null,
+  locationText: string,
+  settings?: JoaPresetSettings | null,
+): string {
+  if (!item) return presetAnswer(question, item, locationText);
+  const custom = normalizeJoaPresetSettings(settings)[question].answer;
+  if (!custom) return presetAnswer(question, item, locationText);
+  const where = locationText ? `（${locationText}）` : "";
+  const values: Record<string, string> = {
+    "{貨品名}": item.name,
+    "{位置}": where,
+    "{價錢}": joaAutoPriceText(item),
+    "{存貨}": joaAutoStockText(item),
+  };
+  let text = custom;
+  for (const [token, value] of Object.entries(values)) {
+    text = text.split(token).join(value);
+  }
+  const requiredToken = question === "price" ? "{價錢}" : question === "stock" ? "{存貨}" : null;
+  if (requiredToken && !custom.includes(requiredToken)) {
+    text = `${text}\n${presetAnswer(question, item, locationText)}`;
+  }
+  return text;
+}
+
+/**
+ * 將小編答案成段捲入畫面，唔俾底部固定掣遮住。
+ * 詳情 bottom-sheet 入面就捲佢自己嘅捲動容器；首頁就捲成頁，
+ * 預留底部固定欄高度（bottomInsetPx）。
+ */
+export function scrollAnswerIntoView(element: HTMLElement | null, bottomInsetPx = 176): void {
+  if (!element || typeof window === "undefined") return;
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      const rect = element.getBoundingClientRect();
+      let ancestor: HTMLElement | null = element.parentElement;
+      while (ancestor) {
+        const style = window.getComputedStyle(ancestor);
+        if ((style.overflowY === "auto" || style.overflowY === "scroll") && ancestor.scrollHeight > ancestor.clientHeight + 4) {
+          const containerRect = ancestor.getBoundingClientRect();
+          const delta = rect.bottom - (containerRect.bottom - 16);
+          if (delta > 0) ancestor.scrollBy({ top: delta, behavior: "smooth" });
+          else if (rect.top < containerRect.top + 8) ancestor.scrollBy({ top: rect.top - containerRect.top - 8, behavior: "smooth" });
+          return;
+        }
+        ancestor = ancestor.parentElement;
+      }
+      const limit = window.innerHeight - bottomInsetPx;
+      if (rect.bottom > limit) window.scrollBy({ top: rect.bottom - limit + 16, behavior: "smooth" });
+      else if (rect.top < 72) window.scrollBy({ top: rect.top - 72, behavior: "smooth" });
+    });
+  });
+}
