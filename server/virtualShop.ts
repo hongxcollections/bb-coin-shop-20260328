@@ -5532,6 +5532,16 @@ export async function getPublicItemLinkOgData(token: string): Promise<{
   );
   const firstPhoto = (Array.isArray(photoRowsRaw[0]) ? photoRowsRaw[0] : photoRowsRaw)?.[0];
 
+  if (isSoldHiddenItem(row)) {
+    return {
+      name: "已售出",
+      priceLabel: "",
+      statusLabel: "已售出",
+      shopName: String(row.shopName || "").trim(),
+      imageUrl: null,
+    };
+  }
+
   const statusLabel =
     row.status === "sold"
       ? "已售出"
