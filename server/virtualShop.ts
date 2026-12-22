@@ -3052,6 +3052,7 @@ export async function merchantUpdateVirtualShopItem(params: {
     infoText: cur.infoText == null ? null : String(cur.infoText),
     privateNote: cur.privateNote == null ? null : String(cur.privateNote),
     status: String(cur.status ?? "available"),
+      soldVisibility: normalizeSoldVisibility(cur.soldVisibility),
     price: {
       priceType: String(cur.priceType ?? "inquire"),
       price: cur.price == null ? null : Number(cur.price),

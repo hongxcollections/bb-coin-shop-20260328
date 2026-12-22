@@ -1192,7 +1192,7 @@ function PhotoManagerSheet({
       const noteChanged =
         noteTouched && (privateNoteQuery.data?.privateNote ?? null) !== noteValue;
       const itemChanged = titleChanged || infoChanged || statusChanged || soldVisibilityChanged || Boolean(pricePatch);
-      const shouldSave = itemChanged || photosChanged || noteChanged;
+      const shouldSave = itemChanged || photosChanged || noteChanged || statusDraft === 'sold';
       if (!shouldSave) {
         toast.info("沒有更改，未送出儲存", {
           className: "bb-toast-info",
@@ -1237,8 +1237,8 @@ function PhotoManagerSheet({
         ...(titleChanged ? { name: trimmedTitle } : {}),
         ...(infoChanged ? { infoText: trimmedInfo.length > 0 ? trimmedInfo : null } : {}),
         ...(noteChanged ? { privateNote: noteValue } : {}),
-        ...(statusChanged ? { status: statusDraft } : {}),
-        ...(statusChanged || soldVisibilityChanged ? { soldVisibility: effectiveSoldVisibility } : {}),
+        status: statusDraft,
+        soldVisibility: effectiveSoldVisibility,
         ...(pricePatch ?? {}),
         ...(photosChanged
           ? {
@@ -4063,7 +4063,7 @@ function ItemDetailSheet({
   };
 
   const isSold = item.status === "sold";
-  if (isSoldHiddenShopItem(item) && !canManagePhotos) return (<div data-testid="item-sold-hidden" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-4 py-6" onClick={onClose}><div className="w-full max-w-sm rounded-2xl bg-white p-8 text-center space-y-3" onClick={(e) => e.stopPropagation()}><h2 className="text-xl font-extrabold text-slate-900">已售出</h2><p className="text-sm text-slate-500">此貨品已售出。</p><button type="button" onClick={onClose} className="rounded-full bg-slate-900 px-5 py-2 text-sm font-bold text-white">關閉</button></div></div>);
+  if (isSoldHiddenShopItem(item) && !canManagePhotos) return (<div data-testid="item-sold-hidden" className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 px-0 pt-6 pb-0 sm:px-4 sm:py-6" onClick={onClose}><div className="w-full max-w-none sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white px-8 pt-8 pb-[calc(30px+env(safe-area-inset-bottom,0px))] sm:pb-8 text-center space-y-3" onClick={(e) => e.stopPropagation()}><h2 className="text-xl font-extrabold text-slate-900">已售出</h2><p className="text-sm text-slate-500">此貨品已售出。</p><button type="button" onClick={onClose} className="rounded-full bg-slate-900 px-5 py-2 text-sm font-bold text-white">關閉</button></div></div>);
   const activeItemPromos = useMemo(() => {
     if (!canManagePhotos || promoTasks.length === 0) return [];
     const nowMs = Date.now();
