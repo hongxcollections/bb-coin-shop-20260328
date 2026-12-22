@@ -243,7 +243,7 @@ export default function PublicItemView() {
   return (
     <div
       data-testid="public-item-page"
-      className="min-h-screen bg-[#FAF8F9] text-slate-900 pb-10"
+      className="min-h-screen bg-[#FAF8F9] text-slate-900 pb-32"
     >
       {/* 簡潔頂部店名列（純文字，不設跳轉全店／其他貨品導覽） */}
       <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200/80">
@@ -525,7 +525,7 @@ export default function PublicItemView() {
           )}
 
           {/* 聯繫落單按鈕（WhatsApp + Messenger；公開單件頁絕不設分享按鈕） */}
-          <div className="grid grid-cols-2 gap-2.5 pt-1">
+          <div className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-md grid-cols-2 gap-2.5 border-t bg-white/95 px-4 pt-3 pb-4 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur">
             {waUrl ? (
               <a
                 data-testid="public-item-whatsapp-btn"
