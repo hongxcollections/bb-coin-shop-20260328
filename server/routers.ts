@@ -16455,6 +16455,17 @@ EXAMPLE OUTPUT (exact format):
       .input(z.object({
         itemId: z.number().int().positive(),
         expectedVersion: z.number().int().nonnegative().optional(),
+        name: z.string().min(1).max(255).optional(),
+        infoText: z.string().max(5000).nullable().optional(),
+        privateNote: z.string().max(5000).nullable().optional(),
+        status: z.enum(["available", "reserved", "sold", "hidden"]).optional(),
+        soldVisibility: z.enum(["public", "hidden"]).optional(),
+        priceType: z.string().max(50).optional(),
+        price: z.number().nullable().optional(),
+        salePrice: z.number().nullable().optional(),
+        priceDisplay: z.string().max(100).nullable().optional(),
+        isDualPrice: z.boolean().optional(),
+        subItems: z.array(z.any()).optional(),
         baseValues: z.object({
           name: z.string().nullable().optional(),
           infoText: z.string().nullable().optional(),
