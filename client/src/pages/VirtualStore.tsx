@@ -3891,15 +3891,12 @@ function ItemDetailSheet({
 
   // 嚴格依商戶設定之 sortOrder 排序（預設舊資料合併相已為 sortOrder=1）
   const orderedPhotos = useMemo(() => {
-    const sorted = [...resolvedPhotos].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    const sorted = resolvedPhotos.filter(ph => ph.id > 0 && ph.photoType !== "presenter" && !!ph.imageUrl).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
     const closeups = sorted.filter((ph) => ph.photoType === "closeup");
     const rest = sorted.filter((ph) => ph.photoType !== "closeup");
     const first = closeups[0] ?? rest[0];
     const tail = sorted.filter((ph) => ph !== first);
-    const joa = joaPhotoUrl && !sorted.some((ph) => ph.imageUrl === joaPhotoUrl)
-      ? [{ id: -1, imageUrl: joaPhotoUrl, photoType: "presenter" as const, sortOrder: 0 }]
-      : [];
-    return first ? [first, ...joa, ...tail] : [...joa, ...tail];
+    return first ? [first, ...tail] : tail;
   }, [resolvedPhotos, joaPhotoUrl]);
 
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
@@ -6423,7 +6420,7 @@ export default function VirtualStore() {
     const pref = caseDetailsQuery.data?.[item.id];
     if (pref?.photos?.length) {
       const merged = pref.photos.filter((p) => p.photoType === "merged");
-      const closeups = pref.photos.filter((p) => p.photoType !== "merged");
+          const closeups = pref.photos.filter(p => p.id > 0 && p.photoType !== "merged" && p.photoType !== "presenter");
       const ordered = [...merged, ...closeups];
       ordered.forEach((p, idx) => prefetchImageUrl(p.photoUrl, idx === 0));
     }
