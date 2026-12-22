@@ -7,7 +7,7 @@ import ImageLightbox from "@/components/ImageLightbox";
 import ChatRoomDialog from "@/components/ChatRoomDialog";
 import VirtualShopIntroSheet from "@/components/VirtualShopIntroSheet";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { Store, ChevronRight, Gavel, Package, Search, X, CalendarClock, MessageCircle } from "lucide-react";
+import { Store, ChevronRight, Gavel, Package, Search, X, CalendarClock, MessageCircle, Sparkles } from "lucide-react";
 import { useLocation } from "wouter";
 import { FeaturedProductSideCard, FeaturedBuyDialog } from "@/components/FeaturedProductSideCard";
 
@@ -357,9 +357,10 @@ export default function Merchants() {
                               e.stopPropagation();
                               navigate(`/virtual-store/${m.userId}`);
                             }}
-                            className="flex items-center gap-1 text-[11px] font-bold text-[#AD1457] bg-[#FCE4EC] hover:bg-[#F8BBD0] px-2 py-0.5 rounded-md transition-colors shrink-0 border border-[#F4A7C3] cursor-pointer"
+                            className="relative flex items-center gap-1.5 text-sm font-black text-white bg-gradient-to-r from-[#D81B60] via-[#EC407A] to-[#FF7043] hover:from-[#C2185B] hover:to-[#F4511E] px-4 py-2 rounded-full transition-all shrink-0 border-2 border-[#FFD54F] shadow-[0_0_18px_rgba(236,64,122,0.8)] ring-2 ring-[#F8BBD0] hover:scale-105 active:scale-95 cursor-pointer"
                           >
-                            <Store className="w-3 h-3" />
+                            <Sparkles className="w-4 h-4 animate-pulse" />
+                            <Store className="w-5 h-5" />
                             虛擬商店
                           </button>
                         )}
