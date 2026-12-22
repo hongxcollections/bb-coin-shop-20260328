@@ -525,7 +525,7 @@ export default function PublicItemView() {
           )}
 
           {/* 聯繫落單按鈕（WhatsApp + Messenger；公開單件頁絕不設分享按鈕） */}
-          <div className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-md grid-cols-2 gap-2.5 border-t bg-white/95 px-4 pt-3 pb-4 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] backdrop-blur">
+          <div className="fixed inset-x-0 bottom-0 z-40 mx-auto grid w-full max-w-md grid-cols-2 gap-2.5 border-t bg-white px-4 pt-3 pb-4 shadow-[0_-8px_24px_rgba(0,0,0,0.08)]">
             {waUrl ? (
               <a
                 data-testid="public-item-whatsapp-btn"
