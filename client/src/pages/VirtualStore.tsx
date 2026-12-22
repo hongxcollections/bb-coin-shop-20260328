@@ -3891,7 +3891,7 @@ function ItemDetailSheet({
 
   // 嚴格依商戶設定之 sortOrder 排序（預設舊資料合併相已為 sortOrder=1）
   const orderedPhotos = useMemo(() => {
-    const sorted = resolvedPhotos.filter(ph => ph.id > 0 && ph.photoType !== "presenter" && !!ph.imageUrl).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    const sorted = resolvedPhotos.filter(ph => ph.id > 0 && ph.photoType !== "presenter" && !!ph.photoUrl).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
     const closeups = sorted.filter((ph) => ph.photoType === "closeup");
     const rest = sorted.filter((ph) => ph.photoType !== "closeup");
     const first = closeups[0] ?? rest[0];
