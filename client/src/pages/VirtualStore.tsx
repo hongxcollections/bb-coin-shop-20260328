@@ -4063,7 +4063,7 @@ function ItemDetailSheet({
   };
 
   const isSold = item.status === "sold";
-  if (isSoldHiddenShopItem(item) && !canManagePhotos) return (<div data-testid="item-sold-hidden" className="fixed inset-x-0 top-0 bottom-[calc(50px+env(safe-area-inset-bottom,0px))] z-40 flex items-end sm:inset-0 sm:z-50 sm:items-center justify-center bg-black/50 px-0 pt-6 pb-0 sm:px-4 sm:py-6" onClick={onClose}><div className="w-full max-w-none sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white px-8 pt-8 pb-[30px] sm:pb-8 text-center space-y-3" onClick={(e) => e.stopPropagation()}><h2 className="text-xl font-extrabold text-slate-900">已售出</h2><p className="text-sm text-slate-500">此貨品已售出。</p><button type="button" onClick={onClose} className="rounded-full bg-slate-900 px-5 py-2 text-sm font-bold text-white">關閉</button></div></div>);
+  if (isSoldHiddenShopItem(item) && !canManagePhotos) return (<div data-testid="item-sold-hidden" className="fixed inset-x-0 top-0 bottom-[calc(51px+env(safe-area-inset-bottom,0px))] z-40 flex items-end sm:inset-0 sm:z-50 sm:items-center justify-center bg-black/50 px-0 pt-6 pb-0 sm:px-4 sm:py-6" onClick={onClose}><div className="w-full max-w-none sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white px-8 pt-8 pb-[30px] sm:pb-8 text-center space-y-3" onClick={(e) => e.stopPropagation()}><h2 className="text-xl font-extrabold text-slate-900">已售出</h2><p className="text-sm text-slate-500">此貨品已售出。</p><button type="button" onClick={onClose} className="rounded-full bg-slate-900 px-5 py-2 text-sm font-bold text-white">關閉</button></div></div>);
   const activeItemPromos = useMemo(() => {
     if (!canManagePhotos || promoTasks.length === 0) return [];
     const nowMs = Date.now();
