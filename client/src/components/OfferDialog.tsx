@@ -109,7 +109,7 @@ export default function OfferDialog({ product, open, onOpenChange }: OfferDialog
             <div className="w-16 h-16 rounded-lg bg-amber-100 shrink-0" />
           )}
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-sm text-gray-800 line-clamp-2">{product.title}</p>
+            <p className="whitespace-pre-line font-semibold text-sm text-gray-800 line-clamp-2">{product.title}</p>
             <p className="text-amber-600 font-bold text-base mt-0.5">標價 {product.currency} ${listPrice.toLocaleString()}</p>
             <p className="text-[11px] text-gray-500 mt-0.5">最低排價 ${minAllowed.toFixed(2)}（標價嘅 50%）</p>
           </div>
@@ -186,7 +186,7 @@ export default function OfferDialog({ product, open, onOpenChange }: OfferDialog
                 <p className="font-semibold text-orange-700 flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" /> 請再次確認排價
                 </p>
-                <p>商品：<span className="font-medium">{product.title}</span></p>
+                <p>商品：<span className="whitespace-pre-line font-medium">{product.title}</span></p>
                 <p>排價金額：<span className="font-bold text-orange-700">{product.currency} ${Number(amount || 0).toLocaleString()}</span>（標價 ${listPrice.toLocaleString()}）</p>
                 {note.trim() && <p className="text-xs text-gray-600">留言：{note.trim()}</p>}
                 <p className="text-[11px] text-gray-500 pt-0.5">送出後唔可以修改，48 小時內未獲回覆會自動取消。</p>

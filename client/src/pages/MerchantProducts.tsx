@@ -204,7 +204,7 @@ function OrderActionDialog({ order, type, onClose, onConfirm, isPending }: {
             ? <img src={imgs[0]} alt={order.title} className="w-14 h-14 rounded-lg object-cover shrink-0 border border-gray-100" />
             : <div className="w-14 h-14 rounded-lg bg-amber-50 flex items-center justify-center shrink-0"><ShoppingBag className="w-6 h-6 text-amber-200" /></div>}
           <div className="flex-1 min-w-0 space-y-0.5">
-            <p className="font-semibold text-sm text-gray-800 line-clamp-2">{order.title}</p>
+            <p className="whitespace-pre-line font-semibold text-sm text-gray-800 line-clamp-2">{order.title}</p>
             <p className="text-amber-600 font-bold text-sm">{order.currency} ${listedPrice.toLocaleString()} × {qty}</p>
             <p className="text-xs text-gray-500">買家：{order.buyerDisplayName ?? "—"}　{order.buyerPhoneFromUser ?? order.buyerPhone ?? ""}</p>
           </div>
@@ -438,7 +438,7 @@ export function MerchantOrdersTab() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <Link href={`/merchant-products/${o.productId}`}>
-                        <a className="font-semibold text-sm text-amber-700 hover:underline line-clamp-2">{o.title}</a>
+                        <a className="whitespace-pre-line font-semibold text-sm text-amber-700 hover:underline line-clamp-2">{o.title}</a>
                       </Link>
                       <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${ORDER_STATUS_COLORS[o.status] ?? ""}`}>
                         {ORDER_STATUS_LABELS[o.status] ?? o.status}
@@ -751,7 +751,7 @@ function FeaturedApplyDialog({
           </div>
           <div className="p-5 space-y-3">
             <div className="bg-gray-50 rounded-xl p-3 space-y-1">
-              <p className="text-sm font-semibold text-gray-800 line-clamp-2">{product.title}</p>
+              <p className="whitespace-pre-line text-sm font-semibold text-gray-800 line-clamp-2">{product.title}</p>
               <p className="text-xs text-gray-500">售價：<span className="font-semibold text-gray-700">{productPriceStr}</span></p>
             </div>
             <div className="bg-orange-50 rounded-xl px-3 py-2 text-xs text-orange-700 font-medium">
@@ -778,7 +778,7 @@ function FeaturedApplyDialog({
           </div>
           <div className="p-5 space-y-3">
             <div className="bg-gray-50 rounded-xl p-3 space-y-1">
-              <p className="text-sm font-semibold text-gray-800 line-clamp-2">{product.title}</p>
+              <p className="whitespace-pre-line text-sm font-semibold text-gray-800 line-clamp-2">{product.title}</p>
               <p className="text-xs text-gray-500">售價：<span className="font-semibold text-gray-700">{productPriceStr}</span></p>
             </div>
             <div className="bg-amber-50 rounded-xl p-3 space-y-1">
@@ -804,7 +804,7 @@ function FeaturedApplyDialog({
             <Flame className="w-5 h-5" />
             <h2 className="font-bold text-base">申請主打刊登</h2>
           </div>
-          <p className="text-yellow-100 text-xs mt-0.5 line-clamp-1">{product.title}</p>
+          <p className="whitespace-pre-line text-yellow-100 text-xs mt-0.5 line-clamp-2">{product.title}</p>
           <p className="text-yellow-200 text-xs font-semibold">{productPriceStr}</p>
         </div>
         <div className="p-4 space-y-3">
@@ -1468,7 +1468,7 @@ export default function MerchantProducts() {
             {/* ── 商品資料 ── */}
             <div className="space-y-2">
               <label className="text-xs text-gray-500 font-medium">商品名稱 *</label>
-              <Input placeholder="例：1981年香港一元硬幣" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
+              <Textarea placeholder={"例：1981年香港一元硬幣\n（Enter 換行）"} rows={2} className="resize-none" value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} />
             </div>
 
             <div className="space-y-2">
@@ -1676,7 +1676,7 @@ export default function MerchantProducts() {
                   <div className="flex-1 p-3 space-y-2 min-w-0">
 
                     {/* ① 商品名稱 — 18px 獨立一行，圖片上方 */}
-                    <h3 className="text-[18px] font-bold text-gray-800 leading-snug line-clamp-1">{p.title}</h3>
+                    <h3 className="whitespace-pre-line text-[18px] font-bold text-gray-800 leading-snug line-clamp-2">{p.title}</h3>
 
                     {/* ② 圖片 + 右側資訊 */}
                     <div className="flex gap-3">
@@ -1855,7 +1855,7 @@ export default function MerchantProducts() {
                   )}
                   <div className="p-3 space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-semibold text-gray-800 line-clamp-2 text-sm">{p.title}</h3>
+                      <h3 className="whitespace-pre-line font-semibold text-gray-800 line-clamp-2 text-sm">{p.title}</h3>
                       <span className={`text-xs px-1.5 py-0.5 rounded-full shrink-0 ${STATUS_COLORS[p.status] ?? ""}`}>
                         {STATUS_LABELS[p.status] ?? p.status}
                       </span>
@@ -1944,7 +1944,7 @@ export default function MerchantProducts() {
                   )}
                   <div className="p-2 flex flex-col gap-1 flex-1">
                     <div className="flex items-start justify-between gap-1">
-                      <h3 className="text-xs font-semibold text-gray-800 line-clamp-2 flex-1">{p.title}</h3>
+                      <h3 className="whitespace-pre-line text-xs font-semibold text-gray-800 line-clamp-2 flex-1">{p.title}</h3>
                       <span className={`text-[10px] px-1 py-0.5 rounded-full shrink-0 leading-tight ${STATUS_COLORS[p.status] ?? ""}`}>
                         {STATUS_LABELS[p.status] ?? p.status}
                       </span>
@@ -2027,7 +2027,7 @@ export default function MerchantProducts() {
                     </span>
                   </div>
                   <div className="p-1.5 flex flex-col gap-0.5 flex-1">
-                    <h3 className="text-[10px] font-semibold text-gray-800 line-clamp-2 leading-tight">{p.title}</h3>
+                    <h3 className="whitespace-pre-line text-[10px] font-semibold text-gray-800 line-clamp-2 leading-tight">{p.title}</h3>
                     <span className="text-[10px] font-bold text-amber-600">{price === 0 ? "查詢格價" : `$${price.toLocaleString()}`}</span>
                     <div className="rounded-lg p-1 mt-1" style={{ background: '#F5F5F5' }}>
                     <div className="flex gap-1 flex-wrap">
@@ -2107,7 +2107,7 @@ export default function MerchantProducts() {
                 </div>
               )}
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-700 line-clamp-2">{deleteTarget.title}</p>
+                <p className="whitespace-pre-line text-sm font-medium text-gray-700 line-clamp-2">{deleteTarget.title}</p>
                 {deleteTarget.price !== undefined && (
                   <p className="text-sm font-bold text-amber-600 mt-1">{deleteTarget.currency} ${deleteTarget.price.toLocaleString()}</p>
                 )}
@@ -2145,7 +2145,7 @@ export default function MerchantProducts() {
                 <div className="bg-gray-50 rounded-xl p-3 space-y-1.5">
                   <div className="flex justify-between">
                     <span className="text-gray-500">商品名稱</span>
-                    <span className="font-medium text-right max-w-[60%]">{form.title}</span>
+                    <span className="whitespace-pre-line font-medium text-right max-w-[60%]">{form.title}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-500">售價</span>
@@ -2363,7 +2363,7 @@ export default function MerchantProducts() {
                   const currency = p.currency ?? "HKD";
                   const productUrl = `${window.location.origin}/merchant-products/${p.id}`;
                   const sym2 = currency === "USD" ? "US$" : currency === "CNY" ? "¥" : "HK$";
-                  return `${p.title}\n售價 ${sym2}${price.toLocaleString()}\n@每個人 歡迎登入網站齊來選購！\nhttps://share.hongxcollections.com/merchant-products/${p.id}`;
+                  return `${p.title.replace(/\s+/g, " ")}\n售價 ${sym2}${price.toLocaleString()}\n@每個人 歡迎登入網站齊來選購！\nhttps://share.hongxcollections.com/merchant-products/${p.id}`;
                 }).join("\n\n---\n\n");
                 await navigator.clipboard.writeText(allText);
                 setProductCopiedAll(true);
@@ -2422,7 +2422,7 @@ export default function MerchantProducts() {
                         : <div className="w-full h-full flex items-center justify-center"><ImageIcon className="w-5 h-5 text-amber-300" /></div>}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold truncate text-amber-900">{p.title}</p>
+                      <p className="whitespace-pre-line text-sm font-semibold text-amber-900">{p.title}</p>
                       <p className="text-xs text-orange-600 font-medium mt-0.5">{sym}{price.toLocaleString()}</p>
                     </div>
                   </div>
@@ -2542,7 +2542,7 @@ export default function MerchantProducts() {
           </DialogHeader>
           {aiScriptDialog && (
             <>
-              <p className="text-xs text-muted-foreground -mt-1">{aiScriptDialog.title}</p>
+              <p className="whitespace-pre-line text-xs text-muted-foreground -mt-1">{aiScriptDialog.title}</p>
               <Textarea
                 value={aiScriptDialog.text}
                 onChange={(e) => setAiScriptDialog(prev => prev ? { ...prev, text: e.target.value } : null)}

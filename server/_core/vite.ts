@@ -827,7 +827,7 @@ async function injectProductOgMeta(html: string, reqPath: string, protocol: stri
     const jsonLd = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "Product",
-      "name": product.title,
+      "name": rawTitle,
       "description": ogDesc,
       "url": fullUrl,
       ...(ogImageUrl ? { "image": ogImageUrl } : {}),

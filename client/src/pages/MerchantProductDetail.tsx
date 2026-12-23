@@ -80,7 +80,7 @@ function BuyDialog({ product, onClose }: { product: any; onClose: () => void }) 
           <h2 className="font-bold text-gray-800 text-lg mb-1">落單成功！</h2>
           <p className="text-sm text-gray-500 mb-2">已成功落單 <span className="font-semibold text-gray-700">{orderedQty} 件</span></p>
           <div className="bg-amber-50 rounded-xl px-4 py-2.5 mb-4 text-left">
-            <p className="text-sm font-medium text-gray-800 line-clamp-2">{product?.title}</p>
+            <p className="whitespace-pre-line text-sm font-medium text-gray-800 line-clamp-2">{product?.title}</p>
             <p className="text-amber-600 font-bold text-sm mt-0.5">{currSymbol}{(price * orderedQty).toLocaleString()}</p>
           </div>
           <p className="text-sm text-gray-500 mb-6">請等候商戶確認成交，確認後我們會通知你。</p>
@@ -101,7 +101,7 @@ function BuyDialog({ product, onClose }: { product: any; onClose: () => void }) 
           </button>
         </div>
         <div className="bg-amber-50 rounded-xl p-3 space-y-1">
-          <p className="font-semibold text-gray-800 text-sm line-clamp-2">{product?.title}</p>
+          <p className="whitespace-pre-line font-semibold text-gray-800 text-sm line-clamp-2">{product?.title}</p>
           <p className="text-amber-600 font-bold">{currSymbol}{price.toLocaleString()}</p>
           <p className="text-xs text-gray-500">庫存：{product?.stock} 件</p>
         </div>
@@ -611,7 +611,7 @@ export default function MerchantProductDetail() {
                 <div className="h-px bg-gray-100" />
 
                 {/* 標題 */}
-                <h1 className="font-bold text-gray-900 text-base leading-snug">{product.title}</h1>
+                <h1 className="whitespace-pre-line font-bold text-gray-900 text-base leading-snug">{product.title}</h1>
 
                 {/* 分類 tag（獨立一行，多個逗號分隔各自一個） */}
                 {product.category && (
@@ -803,7 +803,7 @@ export default function MerchantProductDetail() {
                           <div className="bg-white rounded-xl border border-amber-100 shadow-sm overflow-hidden cursor-pointer hover:border-amber-300 transition-colors">
                             {/* 標題移到照片上方 */}
                             <div className="px-3 pt-2.5 pb-1">
-                              <h3 className="text-[1.05rem] font-semibold text-gray-800 line-clamp-2 leading-snug">{p.title}</h3>
+                              <h3 className="whitespace-pre-line text-[1.05rem] font-semibold text-gray-800 line-clamp-2 leading-snug">{p.title}</h3>
                             </div>
                             <div className="p-3 pt-0 flex gap-3 items-start">
                               <div className="relative shrink-0">
@@ -845,7 +845,7 @@ export default function MerchantProductDetail() {
                             </div>
                             <div className="p-3 space-y-1">
                               <div className="flex items-start justify-between gap-2">
-                                <h3 className="font-semibold text-[1.05rem] text-gray-800 line-clamp-2 flex-1">{p.title}</h3>
+                                <h3 className="whitespace-pre-line font-semibold text-[1.05rem] text-gray-800 line-clamp-2 flex-1">{p.title}</h3>
                                 {p.category && <span className="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full shrink-0">{p.category}</span>}
                               </div>
                               {p.description && <p className="text-xs text-gray-500 line-clamp-2">{p.description}</p>}
@@ -871,7 +871,7 @@ export default function MerchantProductDetail() {
                           <div className="bg-white rounded-xl border border-amber-100 shadow-sm overflow-hidden flex flex-col cursor-pointer hover:border-amber-300 transition-colors">
                             {/* 標題移到照片上方 */}
                             <div className="px-1.5 pt-1.5 pb-0.5">
-                              <h3 className="text-[12px] font-semibold text-gray-800 line-clamp-2 leading-tight">{p.title}</h3>
+                              <h3 className="whitespace-pre-line text-[12px] font-semibold text-gray-800 line-clamp-2 leading-tight">{p.title}</h3>
                             </div>
                             <div className="relative">
                               {d.pImgs[0] ? (
@@ -902,7 +902,7 @@ export default function MerchantProductDetail() {
                           <div className="bg-white rounded-xl border border-amber-100 shadow-sm overflow-hidden flex flex-col cursor-pointer hover:border-amber-300 transition-colors">
                             {/* 標題移到照片上方 */}
                             <div className="px-2 pt-2 pb-1 flex items-start justify-between gap-1">
-                              <h3 className="text-[0.9rem] font-semibold text-gray-800 line-clamp-2 leading-snug flex-1">{p.title}</h3>
+                              <h3 className="whitespace-pre-line text-[0.9rem] font-semibold text-gray-800 line-clamp-2 leading-snug flex-1">{p.title}</h3>
                               {p.category && <span className="text-[8px] bg-amber-100 text-amber-700 px-1 py-0.5 rounded-full shrink-0">{p.category}</span>}
                             </div>
                             <div className="relative">

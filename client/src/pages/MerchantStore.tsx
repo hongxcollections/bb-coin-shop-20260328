@@ -78,7 +78,7 @@ function GalleryHorizontalCarousel({ galleries, onOpen }: { galleries: any[]; on
                   )}
                   <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.18) 45%, transparent 70%)" }} />
                   <div className="absolute bottom-0 left-0 right-0 p-3.5">
-                    <p className="text-white font-bold text-sm leading-snug line-clamp-2 drop-shadow mb-1">{item.title}</p>
+                    <p className="whitespace-pre-line text-white font-bold text-sm leading-snug line-clamp-2 drop-shadow mb-1">{item.title}</p>
                     <div className="flex items-center justify-between">
                       <span className="text-indigo-200 text-xs font-medium">{itemCount} 件商品</span>
                       <button
@@ -201,7 +201,7 @@ function BuyDialog({ product, onClose }: { product: any; onClose: () => void }) 
         <h2 className="font-bold text-gray-800 text-lg mb-1">落單成功！</h2>
         <p className="text-sm text-gray-500 mb-2">已成功落單 <span className="font-semibold text-gray-700">{orderedQty} 件</span></p>
         <div className="bg-amber-50 rounded-xl px-4 py-2.5 mb-4 text-left">
-          <p className="text-sm font-medium text-gray-800 line-clamp-2">{product?.title}</p>
+          <p className="whitespace-pre-line text-sm font-medium text-gray-800 line-clamp-2">{product?.title}</p>
           <p className="text-amber-600 font-bold text-sm mt-0.5">{currSymbol}{(price * orderedQty).toLocaleString()}</p>
         </div>
         <p className="text-sm text-gray-500 mb-6">請等候商戶確認成交，確認後我們會通知你。</p>
@@ -219,7 +219,7 @@ function BuyDialog({ product, onClose }: { product: any; onClose: () => void }) 
           <button onClick={onClose} className="ml-auto p-1 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"><X className="w-4 h-4" /></button>
         </div>
         <div className="bg-amber-50 rounded-xl p-3 space-y-1">
-          <p className="font-semibold text-gray-800 text-sm line-clamp-2">{product?.title}</p>
+          <p className="whitespace-pre-line font-semibold text-gray-800 text-sm line-clamp-2">{product?.title}</p>
           <p className="text-amber-600 font-bold">{currSymbol}{price.toLocaleString()}</p>
           <p className="text-xs text-gray-500">庫存：{product?.stock} 件</p>
         </div>
@@ -392,7 +392,7 @@ function ProductsList({ products, layout, whatsapp, messengerLink, merchantName,
                 {nameOverlay}
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className={`text-sm font-semibold line-clamp-1 ${isSold ? "text-gray-500" : "text-gray-800"}`}>{p.title}</h3>
+                <h3 className={`whitespace-pre-line text-sm font-semibold line-clamp-2 ${isSold ? "text-gray-500" : "text-gray-800"}`}>{p.title}</h3>
                 {p.category && <span className="text-xs bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full">{p.category}</span>}
                 <p className={`text-sm font-bold mt-0.5 ${isSold ? "text-gray-400" : "text-amber-600"}`}>{price === 0 ? "查詢格價" : `${sym}${price.toLocaleString()}`}</p>
                 <div className="flex items-center justify-end gap-1 mt-1">
@@ -441,7 +441,7 @@ function ProductsList({ products, layout, whatsapp, messengerLink, merchantName,
               )}
               <div className="p-3 space-y-1.5">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className={`font-semibold line-clamp-2 text-[1.05rem] flex-1 ${isSold ? "text-gray-500" : "text-gray-800"}`}>{p.title}</h3>
+                  <h3 className={`whitespace-pre-line font-semibold line-clamp-2 text-[1.05rem] flex-1 ${isSold ? "text-gray-500" : "text-gray-800"}`}>{p.title}</h3>
                   {p.category && <span className="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded-full shrink-0">{p.category}</span>}
                 </div>
                 {p.description && <p className="text-xs text-gray-500 line-clamp-3">{p.description}</p>}
@@ -486,7 +486,7 @@ function ProductsList({ products, layout, whatsapp, messengerLink, merchantName,
                 {nameOverlay}
               </div>
               <div className="p-1.5 flex flex-col gap-0.5 flex-1">
-                <h3 className={`text-[10px] font-semibold line-clamp-2 leading-tight ${isSold ? "text-gray-500" : "text-gray-800"}`}>{p.title}</h3>
+                <h3 className={`whitespace-pre-line text-[10px] font-semibold line-clamp-2 leading-tight ${isSold ? "text-gray-500" : "text-gray-800"}`}>{p.title}</h3>
                 <span className={`text-[10px] font-bold ${isSold ? "text-gray-400" : "text-amber-600"}`}>{price === 0 ? "查詢格價" : `${sym}${price.toLocaleString()}`}</span>
                 <div className="flex items-center justify-between gap-0.5">
                   {!isSold ? (
@@ -520,7 +520,7 @@ function ProductsList({ products, layout, whatsapp, messengerLink, merchantName,
           <div className={`bg-white rounded-xl border shadow-sm overflow-hidden flex flex-col cursor-pointer transition-colors ${isSold ? "border-gray-100 opacity-75 hover:border-gray-200" : "border-amber-100 hover:border-amber-300"}`}>
             {/* 商品名稱移到照片上方 */}
             <div className="px-2.5 pt-2 pb-1 flex items-start justify-between gap-1">
-              <h3 className={`text-[0.9rem] font-semibold leading-snug line-clamp-2 flex-1 ${isSold ? "text-gray-500" : "text-gray-800"}`}>{p.title}</h3>
+              <h3 className={`whitespace-pre-line text-[0.9rem] font-semibold leading-snug line-clamp-2 flex-1 ${isSold ? "text-gray-500" : "text-gray-800"}`}>{p.title}</h3>
               {p.category && <span className="text-[8px] bg-amber-100 text-amber-700 px-1 py-0.5 rounded-full shrink-0">{p.category}</span>}
             </div>
             <div className="relative">
@@ -583,7 +583,7 @@ function SoldProductsList({ products }: { products: any[] }) {
                 </div>
                 {/* 名稱 + 價格 */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-gray-500 line-clamp-1 leading-tight">{p.title}</p>
+                  <p className="whitespace-pre-line text-xs text-gray-500 line-clamp-2 leading-tight">{p.title}</p>
                   <p className="text-xs text-gray-400 line-through">{sym}{price.toLocaleString()}</p>
                 </div>
                 {/* 已售標籤 */}
@@ -1267,7 +1267,7 @@ export default function MerchantStore() {
                             }
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-[13px] font-semibold text-gray-800 truncate">{a.title}</p>
+                            <p className="whitespace-pre-line text-[13px] font-semibold text-gray-800">{a.title}</p>
                             {hasWinner ? (
                               <>
                                 <p className="text-[14px] font-bold text-amber-600 mt-0.5">{sym}{finalPrice.toLocaleString()} <span className="text-[11px] font-semibold text-gray-400">成交價</span></p>
@@ -1491,7 +1491,7 @@ export default function MerchantStore() {
                   const count = Number(g.activeItemCount ?? 0);
                   return (
                     <div key={g.id} className="bg-white rounded-2xl border border-gray-100 p-4 flex flex-col gap-2.5">
-                      <p className="font-semibold text-sm text-gray-900 break-words leading-snug">{g.title}</p>
+                      <p className="whitespace-pre-line font-semibold text-sm text-gray-900 break-words leading-snug">{g.title}</p>
                       <div className="flex items-stretch gap-3">
                         {thumb ? (
                           <img src={thumb} className="w-14 h-14 rounded-xl object-cover flex-shrink-0" alt="" />

@@ -75,7 +75,7 @@ export function FeaturedBuyDialog({ product, onClose }: { product: any; onClose:
           <h2 className="font-bold text-gray-800 text-lg mb-1">落單成功！</h2>
           <p className="text-sm text-gray-500 mb-2">已成功落單 <span className="font-semibold text-gray-700">{orderedQty} 件</span></p>
           <div className="bg-amber-50 rounded-xl px-4 py-2.5 mb-4 text-left">
-            <p className="text-sm font-medium text-gray-800 line-clamp-2">{product.title}</p>
+            <p className="whitespace-pre-line text-sm font-medium text-gray-800 line-clamp-2">{product.title}</p>
             <p className="text-amber-600 font-bold text-sm mt-0.5">{currSymbol}{(price * orderedQty).toLocaleString()}</p>
           </div>
           <p className="text-sm text-gray-500 mb-6">請等候商戶確認成交，確認後我們會通知你。</p>
@@ -96,7 +96,7 @@ export function FeaturedBuyDialog({ product, onClose }: { product: any; onClose:
           </button>
         </div>
         <div className="bg-amber-50 rounded-xl p-3 space-y-1">
-          <p className="font-semibold text-gray-800 text-sm line-clamp-2">{product.title}</p>
+          <p className="whitespace-pre-line font-semibold text-gray-800 text-sm line-clamp-2">{product.title}</p>
           <p className="text-amber-600 font-bold">{currSymbol}{price.toLocaleString()}</p>
           <p className="text-xs text-gray-500">庫存：{product.stock} 件</p>
         </div>
