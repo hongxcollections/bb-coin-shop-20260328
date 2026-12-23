@@ -5,6 +5,7 @@ export function normalizeVirtualShopCaseLayout(value: unknown): VirtualShopCaseL
 }
 
 /** 測試貨（例如「12 Testung $999」）唔公開俾客人，店主仍見到可管理。 */
+export function isHiddenTestItem(item: {name?:unknown;isTestItem?:unknown}): boolean { return item?.isTestItem===undefined||item?.isTestItem===null ? isHiddenTestItem(item) : Boolean(item.isTestItem); }
 export function isHiddenTestItemName(name: unknown): boolean {
   return typeof name === "string" && /testung/i.test(name);
 }
@@ -30,7 +31,7 @@ export function projectVirtualShopCasesForViewer<T extends {
   if (canManage) return cases;
   return cases.map((cabinet) => {
     const visibleItems = (cabinet.items as Record<string, unknown>[]).map((it) => projectVirtualShopItemForViewer(it, false)).filter(
-      (it) => !isHiddenTestItemName((it as { name?: unknown })?.name),
+      (it) => !isHiddenTestItem(it),
     );
     return cabinet.isOpen === false
       ? { ...cabinet, wideImageUrl: "", items: [] }

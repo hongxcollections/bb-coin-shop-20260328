@@ -45,7 +45,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
-import { PRICE_UNITS, priceUnitLabel, safeArray, matchesMultiFilters, detailRows, extractGrade, extractYear, priceRangeOf } from "@shared/virtualShop11";
+import { PRICE_UNITS, priceUnitLabel, safeArray, matchesMultiFilters, detailRows, isTestItem, extractGrade, extractYear, priceRangeOf } from "@shared/virtualShop11";
 import VirtualShopGuestLinksSheet, {
   formatCountdown,
   formatDateTimeHK,
@@ -4388,7 +4388,8 @@ function ItemDetailSheet({
             </h3>
 
             {detailRows(item as any).length>0 && <div data-detail11 className="mt-3 space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-50/60 p-3 text-sm">{detailRows(item as any).map(r=><div key={r.label} className="flex gap-2"><span className="shrink-0 font-bold">{r.label}</span><span className="whitespace-pre-wrap">{r.value}</span></div>)}<div className="text-xs opacity-70">價錢單位：{priceUnitLabel((item as any).priceUnit)}</div></div>}
-      {canManagePhotos && <button type="button" className="mt-2 rounded-full border border-amber-600 px-3 py-1.5 text-xs font-bold" onClick={async()=>{const unit=window.prompt('價錢單位：all=全部 / single_coin=單枚 / single_note=單張 / set=套盒',(item as any).priceUnit??'all');if(unit===null)return;const conditionText=window.prompt('品相（留空隱藏）',(item as any).conditionText??'');if(conditionText===null)return;const certificateText=window.prompt('證書（留空隱藏）',(item as any).certificateText??'');if(certificateText===null)return;const flawText=window.prompt('瑕疵（留空隱藏）',(item as any).flawText??'');if(flawText===null)return;const handoverText=window.prompt('交收（留空隱藏）',(item as any).handoverText??'');if(handoverText===null)return;try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,priceUnit:(['all','single_coin','single_note','set'].includes(unit)?unit:'all') as any,conditionText:conditionText||null,certificateText:certificateText||null,flawText:flawText||null,handoverText:handoverText||null});toast.success('品相／證書／瑕疵／交收已儲存，請重新整理查看');}catch(e:any){toast.error(e?.message??'儲存失敗');}}}>編輯品相／證書／瑕疵／交收／價錢單位</button>}
+      {canManagePhotos && <button type="button" data-test-toggle className="mt-2 mr-2 rounded-full border border-red-500 px-3 py-1.5 text-xs font-bold" onClick={async()=>{const next=!isTestItem(item as any);try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,isTestItem:next,priceUnit:((item as any).priceUnit??'all') as any,conditionText:(item as any).conditionText??null,certificateText:(item as any).certificateText??null,flawText:(item as any).flawText??null,handoverText:(item as any).handoverText??null});toast.success(next?'已設為測試貨品，客人隱藏，請重新整理查看':'已設為正常貨品，客人可見，請重新整理查看');}catch(e:any){toast.error(e?.message??'儲存失敗');}}}>貨品狀態：{isTestItem(item as any)?'🧪測試（客人隱藏）':'正常'}｜撳切換</button>}
+      {canManagePhotos && <button type="button" className="mt-2 rounded-full border border-amber-600 px-3 py-1.5 text-xs font-bold" onClick={async()=>{const unit=(item as any).priceUnit??'all';const conditionText=window.prompt('品相（留空隱藏）',(item as any).conditionText??'');if(conditionText===null)return;const certificateText=window.prompt('證書（留空隱藏）',(item as any).certificateText??'');if(certificateText===null)return;const flawText=window.prompt('瑕疵（留空隱藏）',(item as any).flawText??'');if(flawText===null)return;const handoverText=window.prompt('交收（留空隱藏）',(item as any).handoverText??'');if(handoverText===null)return;try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,priceUnit:(['all','single_coin','single_note','set'].includes(unit)?unit:'all') as any,conditionText:conditionText||null,certificateText:certificateText||null,flawText:flawText||null,handoverText:handoverText||null});toast.success('品相／證書／瑕疵／交收已儲存，請重新整理查看');}catch(e:any){toast.error(e?.message??'儲存失敗');}}}>編輯品相／證書／瑕疵／交收／價錢單位</button>}
       {/* 詳情操作按鈕列（收藏 / 公開連結 / 商戶管理：單行文字、橫排 wrap、零重疊） */}
             <div data-testid="detail-item-actions" className="flex items-center gap-2 flex-wrap w-full">
               <button
@@ -4484,16 +4485,16 @@ function ItemDetailSheet({
                 </div>
               ) : item.isDualPrice || item.priceType === "dual" ? (
                 <div className="space-y-1">
-                  <div className="text-base font-extrabold text-slate-900 whitespace-pre-line leading-relaxed">{priceText}</div>
+                  <div className="flex flex-wrap items-center gap-2"><div className="text-base font-extrabold text-slate-900 whitespace-pre-line leading-relaxed">{priceText}</div>{canManagePhotos ? <select aria-label="價錢單位" data-price-unit-select className="rounded-full border border-amber-600 bg-white px-2 py-1 text-xs font-bold" value={(item as any).priceUnit??'all'} onChange={async e=>{const unit=e.target.value;try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,isTestItem:isTestItem(item as any),priceUnit:unit as any,conditionText:(item as any).conditionText??null,certificateText:(item as any).certificateText??null,flawText:(item as any).flawText??null,handoverText:(item as any).handoverText??null});toast.success('價錢單位已儲存：'+priceUnitLabel(unit)+'，請重新整理查看');}catch(err:any){toast.error(err?.message??'儲存失敗');}}}>{PRICE_UNITS.map(u=><option key={u.value} value={u.value}>{u.label}</option>)}</select> : <span className="text-xs font-bold text-amber-700">/ {priceUnitLabel((item as any).priceUnit)}</span>}</div>
                   <p className="text-[11px] text-amber-700">
                     多價錢合併貨：加入查詢清單時不計入總額，請向店主確認所選件數與價錢。
                   </p>
                 </div>
-              ) : (
+              ) : (<>
                 <span className="text-xl font-extrabold text-slate-900">
                   {item.price != null ? `HKD $${item.price.toLocaleString()}` : priceText}
-                </span>
-              )}
+                </span>{canManagePhotos ? <select aria-label="價錢單位" data-price-unit-select className="ml-2 rounded-full border border-amber-600 bg-white px-2 py-1 text-xs font-bold align-middle" value={(item as any).priceUnit??'all'} onChange={async e=>{const unit=e.target.value;try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,isTestItem:isTestItem(item as any),priceUnit:unit as any,conditionText:(item as any).conditionText??null,certificateText:(item as any).certificateText??null,flawText:(item as any).flawText??null,handoverText:(item as any).handoverText??null});toast.success('價錢單位已儲存：'+priceUnitLabel(unit)+'，請重新整理查看');}catch(err:any){toast.error(err?.message??'儲存失敗');}}}>{PRICE_UNITS.map(u=><option key={u.value} value={u.value}>{u.label}</option>)}</select> : <span className="ml-2 text-xs font-bold text-amber-700">/ {priceUnitLabel((item as any).priceUnit)}</span>}
+              </>)}
             </div>
 
             {/* 私人備註區（僅貨品所屬商戶本人與超級管理員可見及編輯，絕不公開） */}
@@ -6217,7 +6218,7 @@ export default function VirtualStore() {
     }
   };
   const quickCounts = useMemo(() => {
-    const visible = allItems.filter((i) => canManageShop || !isHiddenTestItemName(i.name));
+    const visible = allItems.filter((i) => canManageShop || !isTestItem(i as any));
     return {
       all: visible.length,
       new: visible.filter((i) => matchesQuickFilter(i, "new", displayedPickIds)).length,
@@ -6250,7 +6251,7 @@ export default function VirtualStore() {
     }> = [];
     cases.forEach((c, idx) => {
       for (const it of c.items) {
-        if (!canManageShop && (isHiddenTestItemName(it.name) || isSoldHiddenShopItem(it))) continue;
+        if (!canManageShop && (isTestItem(it as any) || isSoldHiddenShopItem(it))) continue;
         if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
         if (!matchesQuickFilter(it, effectiveFilter, displayedPickIds)) continue;
         const score = keywordFilter || !q ? 1 : scoreVirtualShopItemSearch({ ...it, caseTitle: caseDisplayName(c.title, idx) }, q);
@@ -6260,7 +6261,7 @@ export default function VirtualStore() {
       }
     });
     for (const it of unassignedItems) {
-      if (!canManageShop && (isHiddenTestItemName(it.name) || isSoldHiddenShopItem(it))) continue;
+      if (!canManageShop && (isTestItem(it as any) || isSoldHiddenShopItem(it))) continue;
       if (selectedCategory !== "全部類別" && it.category !== selectedCategory) continue;
       if (!matchesQuickFilter(it, effectiveFilter, displayedPickIds)) continue;
       const score = keywordFilter || !q ? 1 : scoreVirtualShopItemSearch({ ...it, caseTitle: "暫未分配展櫃" }, q);
@@ -6402,7 +6403,7 @@ export default function VirtualStore() {
     }> = [];
     cases.forEach((c, idx) => {
       for (const it of c.items) {
-        if (Number(it.viewCount ?? 0) > 0 && it.status !== 'sold' && !isHiddenTestItemName(it.name)) {
+        if (Number(it.viewCount ?? 0) > 0 && it.status !== 'sold' && !isTestItem(it as any)) {
           entries.push({
             item: it,
             caseIndex: idx,
@@ -7474,23 +7475,6 @@ export default function VirtualStore() {
             onPickClick={openPickDetail}
             whatsappUrl={shop?.whatsapp ? `https://wa.me/${String(shop.whatsapp).replace(/[^0-9]/g, "")}?text=${encodeURIComponent("你好，我想查詢虛擬商店貨品")}` : null}
           />
-
-      <section data-virtual11 className="mx-auto w-full max-w-6xl px-3 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={()=>setBrowseView11('showcase')} className={browseView11==='showcase'?'rounded-full bg-amber-500 px-4 py-2 text-sm font-bold text-black':'rounded-full border border-amber-500/50 px-4 py-2 text-sm'}>展櫃</button>
-          <button type="button" onClick={()=>setBrowseView11('grid')} className={browseView11==='grid'?'rounded-full bg-amber-500 px-4 py-2 text-sm font-bold text-black':'rounded-full border border-amber-500/50 px-4 py-2 text-sm'}>全部格仔</button>
-          <span className="text-sm opacity-80">{filteredItems11.length} / {allItems.length} 件</span>
-          {(multi11.statuses.length+multi11.priceRanges.length+multi11.grades.length+multi11.years.length+multi11.priceUnits.length)>0 && <button type="button" className="text-sm underline" onClick={()=>setMulti11({statuses:[],priceRanges:[],grades:[],years:[],priceUnits:[]})}>清除多選篩選</button>}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
-          {[['available','有貨'],['reserved','已留'],['sold','已售']].map(([v,l])=><button key={v} type="button" onClick={()=>toggleMulti11('statuses',v)} className={multi11.statuses.includes(v)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>{l}</button>)}
-          {['500以下','500–1999','2000–9999','10000以上','待詢'].map(v=><button key={v} type="button" onClick={()=>toggleMulti11('priceRanges',v)} className={multi11.priceRanges.includes(v)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>{v}</button>)}
-          {PRICE_UNITS.map(u=><button key={u.value} type="button" onClick={()=>toggleMulti11('priceUnits',u.value)} className={multi11.priceUnits.includes(u.value)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>價錢單位：{u.label}</button>)}
-          {gradeOptions11.slice(0,12).map(v=><button key={v} type="button" onClick={()=>toggleMulti11('grades',v)} className={multi11.grades.includes(v)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>評級 {v}</button>)}
-          {yearOptions11.slice(0,20).map(v=><button key={v} type="button" onClick={()=>toggleMulti11('years',v)} className={multi11.years.includes(v)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>{v}</button>)}
-        </div>
-        {browseView11==='grid' && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{filteredItems11.map((item:any)=><button key={item.id} type="button" onClick={()=>openPickDetail(item)} className="rounded-xl border border-amber-500/30 bg-black/20 p-3 text-left"><div className="line-clamp-2 min-h-10 text-sm font-semibold">{item.name}</div><div className="mt-1 text-sm text-amber-400">{item.salePrice??item.price?`HK$${item.salePrice??item.price}`:'待詢'} / {priceUnitLabel(item.priceUnit)}</div><div className="text-xs opacity-70">{item.status==='sold'?'已售':item.status==='reserved'?'已留':'有貨'}</div></button>)}</div>}
-      </section>
       {/* 首頁頂部入店影片（poster 先行，未點播放不下載 5MB 影片檔；點擊才載入並靜音播放）＋ 進入展櫃按鈕 */}
         <section className="rounded-2xl overflow-hidden bg-white border border-slate-200/90 shadow-sm">
           {shop.introVideoUrl ? (

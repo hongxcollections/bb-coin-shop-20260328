@@ -985,6 +985,7 @@ export const virtualShopItems = mysqlTable("virtual_shop_items", {
   boxW: decimal("boxW", { precision: 6, scale: 3 }),
   boxH: decimal("boxH", { precision: 6, scale: 3 }),
   infoText: text("infoText"),
+  isTestItem: boolean('isTestItem').default(false),
   priceUnit: varchar('priceUnit',{length:20}).default('all'),
   conditionText: text('conditionText'),
   certificateText: text('certificateText'),

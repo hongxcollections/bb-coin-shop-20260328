@@ -4,9 +4,10 @@ export const priceUnitLabel=(v?:string|null)=>PRICE_UNITS.find(u=>u.value===v)?.
 export const normalizePriceUnit=(v?:string|null):PriceUnit=>PRICE_UNITS.some(u=>u.value===v)?v as PriceUnit:'all';
 export const safeArray=<T,>(v:T[]|undefined|null):T[]=>Array.isArray(v)?v:[];
 export const isTestItemName=(name?:string|null)=>/(^|[^a-z])(testung|test|testing)([^a-z]|$)|測試|测試/i.test(String(name??''));
-export type ShopItemLike={name?:string|null;status?:string|null;price?:number|string|null;salePrice?:number|string|null;priceUnit?:string|null;infoText?:string|null;conditionText?:string|null;certificateText?:string|null;flawText?:string|null;handoverText?:string|null};
+export type ShopItemLike={name?:string|null;isTestItem?:boolean|number|null;status?:string|null;price?:number|string|null;salePrice?:number|string|null;priceUnit?:string|null;infoText?:string|null;conditionText?:string|null;certificateText?:string|null;flawText?:string|null;handoverText?:string|null};
 export const isSoldItem=(i:ShopItemLike)=>i.status==='sold';
-export const isGuestVisibleItem=(i:ShopItemLike)=>!isTestItemName(i.name);
+export const isTestItem=(i:ShopItemLike)=>i.isTestItem===undefined||i.isTestItem===null?isTestItemName(i.name):Boolean(i.isTestItem);
+export const isGuestVisibleItem=(i:ShopItemLike)=>!isTestItem(i);
 export const isRecommendationEligible=(i:ShopItemLike)=>isGuestVisibleItem(i)&&!isSoldItem(i);
 export const guestVisibleItems=<T extends ShopItemLike>(items:T[]|undefined|null)=>safeArray(items).filter(isGuestVisibleItem);
 export const countFromCases=(cases:{items?:ShopItemLike[]|null}[]|undefined|null,guest=true)=>safeArray(cases).reduce((n,c)=>n+safeArray(c.items).filter(i=>!guest||isGuestVisibleItem(i)).length,0);

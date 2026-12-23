@@ -296,7 +296,8 @@ export async function ensureVirtualShopTables(): Promise<void> {
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoSizeBytes INT NULL AFTER videoDurationSec`);
   } catch { /* ignore if column already exists */ }
-  try { await pool.execute('ALTER TABLE virtual_shop_items ADD COLUMN priceUnit varchar(20) DEFAULT "all"'); } catch {}
+    try { const [cols]: any = await pool.execute("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='virtual_shop_items' AND COLUMN_NAME='isTestItem'"); const rows = Array.isArray(cols?.[0]) ? cols[0] : cols; if (!rows?.length) { await pool.execute('ALTER TABLE virtual_shop_items ADD COLUMN isTestItem tinyint(1) DEFAULT 0'); await pool.execute("UPDATE virtual_shop_items SET isTestItem=1 WHERE LOWER(name) LIKE '%testung%' OR LOWER(name) LIKE '%testing%' OR name LIKE '%測試%'"); } } catch {}
+try { await pool.execute('ALTER TABLE virtual_shop_items ADD COLUMN priceUnit varchar(20) DEFAULT "all"'); } catch {}
   try { await pool.execute('ALTER TABLE virtual_shop_items ADD COLUMN conditionText text NULL'); } catch {}
   try { await pool.execute('ALTER TABLE virtual_shop_items ADD COLUMN certificateText text NULL'); } catch {}
   try { await pool.execute('ALTER TABLE virtual_shop_items ADD COLUMN flawText text NULL'); } catch {}
@@ -949,7 +950,7 @@ export async function getVirtualShopFullData(params: {
         shop: shopWithCover,
         covers: cached.covers,
         cases: projectVirtualShopCasesForViewer(freshCases, canManageCases),
-        unassignedItems: canManageCases ? cached.unassignedItems : cached.unassignedItems.filter((it: any) => !isHiddenTestItemName(it?.name)),
+        unassignedItems: canManageCases ? cached.unassignedItems : cached.unassignedItems.filter((it: any) => !(it?.isTestItem===undefined||it?.isTestItem===null ? isHiddenTestItemName(it?.name) : Boolean(it.isTestItem))),
       };
     }
   }
@@ -966,7 +967,7 @@ export async function getVirtualShopFullData(params: {
     pool.execute(
       `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
               priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
-              status, soldVisibility, dotX, dotY, boxX, boxY, boxW, boxH, infoText, editVersion, sortOrder, viewCount,
+              status, soldVisibility, dotX, dotY, boxX, boxY, boxW, boxH, infoText, priceUnit, isTestItem, conditionText, certificateText, flawText, handoverText, editVersion, sortOrder, viewCount,
               videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes, createdAt
        FROM virtual_shop_items
        WHERE shopId = ?
@@ -1089,7 +1090,7 @@ export async function getVirtualShopFullData(params: {
       boxW: r.boxW != null ? Number(r.boxW) : null,
       boxH: r.boxH != null ? Number(r.boxH) : null,
       infoText: r.infoText ? String(r.infoText) : null,
-    priceUnit: normalizePriceUnit(r.priceUnit), conditionText: r.conditionText ?? null, certificateText: r.certificateText ?? null, flawText: r.flawText ?? null, handoverText: r.handoverText ?? null,
+    isTestItem: r.isTestItem===undefined||r.isTestItem===null ? isTestItemName(r.name) : Boolean(r.isTestItem), priceUnit: normalizePriceUnit(r.priceUnit), conditionText: r.conditionText ?? null, certificateText: r.certificateText ?? null, flawText: r.flawText ?? null, handoverText: r.handoverText ?? null,
       editVersion: Number(r.editVersion ?? 0),
       sortOrder: Number(r.sortOrder ?? 0),
       viewCount: Number(r.viewCount ?? 0),
@@ -1212,7 +1213,7 @@ export async function getVirtualShopCaseDetails(params: {
       status: String(r.status || "available"),
       soldVisibility: normalizeSoldVisibility(r.soldVisibility),
       infoText: r.infoText ? String(r.infoText) : null,
-    priceUnit: normalizePriceUnit(r.priceUnit), conditionText: r.conditionText ?? null, certificateText: r.certificateText ?? null, flawText: r.flawText ?? null, handoverText: r.handoverText ?? null,
+    isTestItem: r.isTestItem===undefined||r.isTestItem===null ? isTestItemName(r.name) : Boolean(r.isTestItem), priceUnit: normalizePriceUnit(r.priceUnit), conditionText: r.conditionText ?? null, certificateText: r.certificateText ?? null, flawText: r.flawText ?? null, handoverText: r.handoverText ?? null,
       viewCount: Number(r.viewCount ?? 0),
       videoUrl: r.videoUrl ? String(r.videoUrl) : null,
       videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
@@ -2568,7 +2569,7 @@ async function readVirtualShopItemEditRecord(
   shopId: number
 ): Promise<VirtualShopItemEditRecord | null> {
   const [rowsRaw]: any = await executor.execute(
-    `SELECT id, name, infoText, priceUnit, conditionText, certificateText, flawText, handoverText, privateNote, status, soldVisibility, priceType, price, salePrice,
+    `SELECT id, name, infoText, isTestItem, priceUnit, conditionText, certificateText, flawText, handoverText, privateNote, status, soldVisibility, priceType, price, salePrice,
             priceDisplay, tagLabel, isDualPrice, editVersion, lastEditAt, lastEditSource,
             fieldEditMetadataJson
      FROM virtual_shop_items
@@ -2883,7 +2884,7 @@ export async function merchantUpdateVirtualShopItem(params: {
   try {
     await connection.beginTransaction();
     const [rowsRaw]: any = await connection.execute(
-      `SELECT id, name, infoText, priceUnit, conditionText, certificateText, flawText, handoverText, privateNote, editVersion, status, soldVisibility, priceType, price, salePrice,
+      `SELECT id, name, infoText, isTestItem, priceUnit, conditionText, certificateText, flawText, handoverText, privateNote, editVersion, status, soldVisibility, priceType, price, salePrice,
               priceDisplay, tagLabel, isDualPrice, lastEditAt, lastEditSource
        FROM virtual_shop_items
        WHERE id = ? AND shopId = ?
@@ -6587,6 +6588,14 @@ export async function updateJoaPresetSettings(args: {
 }
 
 // 11項: 詳情欄/價錢單位獨立更新 (唔觸發內容版本衝突)
-export async function updateVirtualShopItemDetails11(shopId:number,itemId:number,data:{priceUnit?:string;conditionText?:string|null;certificateText?:string|null;flawText?:string|null;handoverText?:string|null}){await ensureVirtualShopSchema();const pool=await getPool();const [rows]:any=await pool.execute('SELECT id FROM virtual_shop_items WHERE id=? AND shopId=?',[itemId,shopId]);if(!rows?.length)throw new Error('貨品不存在');await pool.execute('UPDATE virtual_shop_items SET priceUnit=?,conditionText=?,certificateText=?,flawText=?,handoverText=? WHERE id=? AND shopId=?',[normalizePriceUnit(data.priceUnit),data.conditionText??null,data.certificateText??null,data.flawText??null,data.handoverText??null,itemId,shopId]);_shopCasesCache.delete(shopId);return{ok:true};}
-export async function revokeVirtualShopGuestLinksBatch(shopId:number,ids:number[]){await ensureVirtualShopSchema();const pool=await getPool();let revoked=0;for(const id of ids){const [r]:any=await pool.execute('UPDATE virtual_shop_guest_links SET revokedAt=NOW() WHERE id=? AND shopId=? AND revokedAt IS NULL',[id,shopId]);revoked+=Number(r?.affectedRows??0);}return{ok:true,revoked};}
+export async function updateVirtualShopItemDetails11(shopId:number,itemId:number,data:{isTestItem?:boolean;priceUnit?:string;conditionText?:string|null;certificateText?:string|null;flawText?:string|null;handoverText?:string|null}){await ensureVirtualShopTables();const pool=await getRawPool();const [rows]:any=await pool.execute('SELECT id FROM virtual_shop_items WHERE id=? AND shopId=?',[itemId,shopId]);if(!rows?.length)throw new Error('貨品不存在');await pool.execute('UPDATE virtual_shop_items SET isTestItem=COALESCE(?,isTestItem),priceUnit=?,conditionText=?,certificateText=?,flawText=?,handoverText=? WHERE id=? AND shopId=?',[data.isTestItem===undefined?null:(data.isTestItem?1:0),normalizePriceUnit(data.priceUnit),data.conditionText??null,data.certificateText??null,data.flawText??null,data.handoverText??null,itemId,shopId]);_shopCasesCache.delete(shopId);return{ok:true};}
+export async function revokeVirtualShopGuestLinksBatch(shopId:number,ids:number[]){await ensureVirtualShopTables();const pool=await getRawPool();let revoked=0;for(const id of ids){const [r]:any=await pool.execute('UPDATE virtual_shop_guest_links SET revokedAt=NOW() WHERE id=? AND shopId=? AND revokedAt IS NULL',[id,shopId]);revoked+=Number(r?.affectedRows??0);}return{ok:true,revoked};}
 export { guestLinkStatus, maskSecret, aggregateFunnel, isTestItemName };
+
+export async function getVirtualShopById(shopId: number) {
+  const pool = await getRawPool();
+  const [rows]: any = await pool.execute('SELECT id, merchantUserId FROM virtual_shops WHERE id = ? LIMIT 1', [shopId]);
+  const r = (Array.isArray(rows[0]) ? rows[0] : rows)?.[0];
+  if (!r) return null;
+  return { id: Number(r.id), merchantUserId: Number(r.merchantUserId), ownerId: Number(r.merchantUserId) };
+}
