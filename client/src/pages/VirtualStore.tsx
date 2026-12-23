@@ -46,6 +46,8 @@ import {
   X,
 } from "lucide-react";
 import { PRICE_UNITS, priceUnitLabel, safeArray, matchesMultiFilters, detailRows, isTestItem, extractGrade, extractYear, priceRangeOf } from "@shared/virtualShop11";
+
+function PriceUnitMenu({ value, onChange }: { value: string; onChange: (v: any) => void }) { const [open, setOpen] = useState(false); const cur = PRICE_UNITS.find((u) => u.value === value) ?? PRICE_UNITS[0]; return (<span className="relative inline-block align-middle"><button type="button" data-price-unit-menu aria-label="價錢單位" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(open === false)} className="ml-1 h-9 min-w-[76px] rounded-lg border-2 border-amber-500 bg-amber-50 px-2 text-sm font-extrabold text-slate-900 shadow-sm">{cur.label} ▾</button>{open ? (<span role="listbox" className="absolute left-1 top-full z-[90] mt-1 block w-28 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">{PRICE_UNITS.map((u) => (<button key={u.value} type="button" role="option" aria-selected={u.value === cur.value} onClick={() => { onChange(u.value); setOpen(false); }} className={"flex h-10 w-full items-center justify-between px-3 text-sm font-bold " + (u.value === cur.value ? 'bg-amber-100 text-slate-900' : 'bg-white text-slate-700')}>{u.label}{u.value === cur.value ? ' ✓' : ''}</button>))}</span>) : null}</span>); }
 import VirtualShopGuestLinksSheet, {
   formatCountdown,
   formatDateTimeHK,
@@ -818,6 +820,8 @@ function PhotoManagerSheet({
   );
   const [rawDualText, setRawDualText] = useState<string>(initialParsedMerged.raw);
   const [priceTouched, setPriceTouched] = useState(false);
+  const [priceUnitEdit, setPriceUnitEdit] = useState<string>((item as any).priceUnit ?? 'all'); const updateDetails11EditMut = trpc.virtualShop.updateItemDetails11.useMutation();
+  const [isTestEdit, setIsTestEdit] = useState<boolean>(Boolean((item as any).isTestItem)); const [detailTextEdit, setDetailTextEdit] = useState<string>((item as any).conditionText ?? '');
 
   // 相片草稿 state
   const [drafts, setDrafts] = useState<DraftPhoto[]>(() =>
@@ -1797,7 +1801,8 @@ function PhotoManagerSheet({
             />
           </div>
 
-          {/* 0.5. 貨品資訊（公開顯示，純文字，上限 4000 字） */}
+          <div className="space-y-2"><div className="flex items-center gap-2"><span className="text-xs font-bold text-slate-700">貨品狀態</span><button type="button" data-item-normal onClick={async () => { setIsTestEdit(false); try { await updateDetails11EditMut.mutateAsync({ shopId: (item as any).shopId, itemId: item.id, isTestItem: false, priceUnit: priceUnitEdit as any, conditionText: detailTextEdit || null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null }); toast.success('已設為正常貨品'); } catch (err: any) { toast.error(err?.message ?? '儲存失敗'); } }} className={"h-9 rounded-lg border-2 px-4 text-sm font-extrabold " + (isTestEdit === false ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-700')}>正常</button><button type="button" data-item-hidden onClick={async () => { setIsTestEdit(true); try { await updateDetails11EditMut.mutateAsync({ shopId: (item as any).shopId, itemId: item.id, isTestItem: true, priceUnit: priceUnitEdit as any, conditionText: detailTextEdit || null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null }); toast.success('已設為隱藏（客人唔見）'); } catch (err: any) { toast.error(err?.message ?? '儲存失敗'); } }} className={"h-9 rounded-lg border-2 px-4 text-sm font-extrabold " + (isTestEdit ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white text-slate-700')}>隱藏</button></div><label className="block text-xs font-bold text-slate-700">詳情（品相／證書／瑕疵／交收）</label><textarea data-item-detail rows={3} value={detailTextEdit} onChange={(e) => setDetailTextEdit(e.target.value)} onBlur={async () => { try { await updateDetails11EditMut.mutateAsync({ shopId: (item as any).shopId, itemId: item.id, isTestItem: isTestEdit, priceUnit: priceUnitEdit as any, conditionText: detailTextEdit || null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null }); toast.success('詳情已儲存'); } catch (err: any) { toast.error(err?.message ?? '儲存失敗'); } }} placeholder="輸入品相、證書、瑕疵、交收詳情（無資料可留空，客人唔會見到）" className="w-full rounded-xl border px-3 py-2 text-sm text-slate-900 outline-none resize-none" /></div>
+        {/* 0.5. 貨品資訊（公開顯示，純文字，上限 4000 字） */}
           <div className="space-y-1.5 pt-3 border-t border-gray-100">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="merchant-item-info-input" className="block text-xs font-bold text-slate-700">
@@ -1871,7 +1876,7 @@ function PhotoManagerSheet({
         )}
         {/* 2. 貨品售價 */}
           <div className="space-y-2 pt-3 border-t border-gray-100">
-            <p className="text-xs font-bold text-slate-700">貨品售價（HKD）</p>
+            <p className="inline-block text-xs font-bold text-slate-700">貨品售價（HKD）</p><span className="ml-1 text-xs font-bold text-slate-500">價錢單位</span><PriceUnitMenu value={priceUnitEdit} onChange={async (unit) => { setPriceUnitEdit(unit); try { await updateDetails11EditMut.mutateAsync({ shopId: (item as any).shopId, itemId: item.id, isTestItem: (item as any).isTestItem ?? undefined, priceUnit: unit, conditionText: (item as any).conditionText ?? null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null }); toast.success('價錢單位已儲存：' + priceUnitLabel(unit)); } catch (err: any) { toast.error(err?.message ?? '儲存失敗'); } }} />
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(
                 [
@@ -4388,8 +4393,6 @@ function ItemDetailSheet({
             </h3>
 
             {detailRows(item as any).length>0 && <div data-detail11 className="mt-3 space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-50/60 p-3 text-sm">{detailRows(item as any).map(r=><div key={r.label} className="flex gap-2"><span className="shrink-0 font-bold">{r.label}</span><span className="whitespace-pre-wrap">{r.value}</span></div>)}<div className="text-xs opacity-70">價錢單位：{priceUnitLabel((item as any).priceUnit)}</div></div>}
-      {canManagePhotos && <button type="button" data-test-toggle className="mt-2 mr-2 rounded-full border border-red-500 px-3 py-1.5 text-xs font-bold" onClick={async()=>{const next=!isTestItem(item as any);try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,isTestItem:next,priceUnit:((item as any).priceUnit??'all') as any,conditionText:(item as any).conditionText??null,certificateText:(item as any).certificateText??null,flawText:(item as any).flawText??null,handoverText:(item as any).handoverText??null});toast.success(next?'已設為測試貨品，客人隱藏，請重新整理查看':'已設為正常貨品，客人可見，請重新整理查看');}catch(e:any){toast.error(e?.message??'儲存失敗');}}}>貨品狀態：{isTestItem(item as any)?'🧪測試（客人隱藏）':'正常'}｜撳切換</button>}
-      {canManagePhotos && <button type="button" className="mt-2 rounded-full border border-amber-600 px-3 py-1.5 text-xs font-bold" onClick={async()=>{const unit=(item as any).priceUnit??'all';const conditionText=window.prompt('品相（留空隱藏）',(item as any).conditionText??'');if(conditionText===null)return;const certificateText=window.prompt('證書（留空隱藏）',(item as any).certificateText??'');if(certificateText===null)return;const flawText=window.prompt('瑕疵（留空隱藏）',(item as any).flawText??'');if(flawText===null)return;const handoverText=window.prompt('交收（留空隱藏）',(item as any).handoverText??'');if(handoverText===null)return;try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,priceUnit:(['all','single_coin','single_note','set'].includes(unit)?unit:'all') as any,conditionText:conditionText||null,certificateText:certificateText||null,flawText:flawText||null,handoverText:handoverText||null});toast.success('品相／證書／瑕疵／交收已儲存，請重新整理查看');}catch(e:any){toast.error(e?.message??'儲存失敗');}}}>編輯品相／證書／瑕疵／交收／價錢單位</button>}
       {/* 詳情操作按鈕列（收藏 / 公開連結 / 商戶管理：單行文字、橫排 wrap、零重疊） */}
             <div data-testid="detail-item-actions" className="flex items-center gap-2 flex-wrap w-full">
               <button
@@ -4485,7 +4488,7 @@ function ItemDetailSheet({
                 </div>
               ) : item.isDualPrice || item.priceType === "dual" ? (
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2"><div className="text-base font-extrabold text-slate-900 whitespace-pre-line leading-relaxed">{priceText}</div>{canManagePhotos ? <><span className="ml-2 text-sm font-bold text-slate-600 align-middle">價錢單位</span><select aria-label="價錢單位" data-price-unit-select className="ml-1 h-11 min-w-[104px] rounded-xl border-2 border-amber-500 bg-amber-50 px-3 text-base font-extrabold text-slate-900 align-middle shadow-sm" value={(item as any).priceUnit??'all'} onChange={async e=>{const unit=e.target.value;try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,isTestItem:isTestItem(item as any),priceUnit:unit as any,conditionText:(item as any).conditionText??null,certificateText:(item as any).certificateText??null,flawText:(item as any).flawText??null,handoverText:(item as any).handoverText??null});toast.success('價錢單位已儲存：'+priceUnitLabel(unit)+'，請重新整理查看');}catch(err:any){toast.error(err?.message??'儲存失敗');}}}>{PRICE_UNITS.map(u=><option key={u.value} value={u.value}>{u.label}</option>)}</select></> : <span className="text-xs font-bold text-amber-700">/ {priceUnitLabel((item as any).priceUnit)}</span>}</div>
+                  <div className="flex flex-wrap items-center gap-2"><div className="text-base font-extrabold text-slate-900 whitespace-pre-line leading-relaxed">{priceText}</div>{canManagePhotos ? <><span className="ml-2 text-sm font-bold text-slate-600 align-middle">價錢單位</span><PriceUnitMenu value={(item as any).priceUnit ?? 'all'} onChange={async (unit) => { try { await updateDetails11Mut.mutateAsync({ shopId: shop.id, itemId: item.id, isTestItem: (item as any).isTestItem ?? undefined, priceUnit: unit, conditionText: (item as any).conditionText ?? null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null }); toast.success('價錢單位已儲存：' + priceUnitLabel(unit) + '，請重新整理查看'); } catch (err: any) { toast.error(err?.message ?? '儲存失敗'); } }} /></> : <span className="text-xs font-bold text-amber-700">/ {priceUnitLabel((item as any).priceUnit)}</span>}</div>
                   <p className="text-[11px] text-amber-700">
                     多價錢合併貨：加入查詢清單時不計入總額，請向店主確認所選件數與價錢。
                   </p>
@@ -4493,7 +4496,7 @@ function ItemDetailSheet({
               ) : (<>
                 <span className="text-xl font-extrabold text-slate-900">
                   {item.price != null ? `HKD $${item.price.toLocaleString()}` : priceText}
-                </span>{canManagePhotos ? <><span className="ml-2 text-sm font-bold text-slate-600 align-middle">價錢單位</span><select aria-label="價錢單位" data-price-unit-select className="ml-1 h-11 min-w-[104px] rounded-xl border-2 border-amber-500 bg-amber-50 px-3 text-base font-extrabold text-slate-900 align-middle shadow-sm" value={(item as any).priceUnit??'all'} onChange={async e=>{const unit=e.target.value;try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,isTestItem:isTestItem(item as any),priceUnit:unit as any,conditionText:(item as any).conditionText??null,certificateText:(item as any).certificateText??null,flawText:(item as any).flawText??null,handoverText:(item as any).handoverText??null});toast.success('價錢單位已儲存：'+priceUnitLabel(unit)+'，請重新整理查看');}catch(err:any){toast.error(err?.message??'儲存失敗');}}}>{PRICE_UNITS.map(u=><option key={u.value} value={u.value}>{u.label}</option>)}</select></> : <span className="ml-2 text-xs font-bold text-amber-700">/ {priceUnitLabel((item as any).priceUnit)}</span>}
+                </span>{canManagePhotos ? <><span className="ml-2 text-sm font-bold text-slate-600 align-middle">價錢單位</span><PriceUnitMenu value={(item as any).priceUnit ?? 'all'} onChange={async (unit) => { try { await updateDetails11Mut.mutateAsync({ shopId: shop.id, itemId: item.id, isTestItem: (item as any).isTestItem ?? undefined, priceUnit: unit, conditionText: (item as any).conditionText ?? null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null }); toast.success('價錢單位已儲存：' + priceUnitLabel(unit) + '，請重新整理查看'); } catch (err: any) { toast.error(err?.message ?? '儲存失敗'); } }} /></> : <span className="ml-2 text-xs font-bold text-amber-700">/ {priceUnitLabel((item as any).priceUnit)}</span>}
               </>)}
             </div>
 
@@ -5379,6 +5382,7 @@ function AddDotItemSheet({
   } | null>(null);
 
   const createDotMut = trpc.virtualShop.createCabinetDotItem.useMutation();
+  const [addPriceUnit, setAddPriceUnit] = useState<string>('all'); const updateDetails11AddMut = trpc.virtualShop.updateItemDetails11.useMutation();
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -5437,7 +5441,7 @@ function AddDotItemSheet({
           ? { base64Data: photoFile.base64Data, mimeType: photoFile.mimeType }
           : null,
       });
-      toast.success(`已於展櫃新增 #${res.item.itemNumber} ${res.item.name}`, {
+      if (addPriceUnit !== 'all') { try { await updateDetails11AddMut.mutateAsync({ shopId: (res.item as any).shopId, itemId: res.item.id, priceUnit: addPriceUnit as any }); } catch {} } toast.success(`已於展櫃新增 #${res.item.itemNumber} ${res.item.name}`, {
         className: "bb-toast-success",
         duration: 3000,
       });
@@ -5524,7 +5528,7 @@ function AddDotItemSheet({
               查詢報價
             </button>
           </div>
-          {priceType === "fixed" && (
+          {priceType === "fixed" && (<>
             <input
               type="number"
               inputMode="decimal"
@@ -5535,9 +5539,9 @@ function AddDotItemSheet({
               value={priceStr}
               onChange={(e) => setPriceStr(e.target.value)}
               placeholder="輸入 HKD 售價，例如：280"
-              className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
+              className="inline-block w-[calc(100%-150px)] align-middle px-3 py-2 text-sm text-slate-900 outline-none"
               style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
-            />
+            /><span className="ml-1 shrink-0 text-xs font-bold text-slate-500">價錢單位</span><PriceUnitMenu value={addPriceUnit} onChange={(unit) => setAddPriceUnit(unit)} /></>
           )}
         </div>
 
