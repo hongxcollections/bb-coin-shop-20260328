@@ -1198,7 +1198,7 @@ function PhotoManagerSheet({
         noteTouched && (privateNoteQuery.data?.privateNote ?? null) !== noteValue;
       const itemChanged = titleChanged || infoChanged || statusChanged || soldVisibilityChanged || Boolean(pricePatch);
       const details11Changed = isTestEdit !== Boolean((item as any).isTestItem) || priceUnitEdit !== ((item as any).priceUnit ?? 'all') || (detailTextEdit || null) !== ((item as any).conditionText ?? null);
-      const shouldSave = itemChanged || photosChanged || noteChanged || statusDraft === 'sold';
+      const shouldSave = details11Changed || itemChanged || photosChanged || noteChanged || statusDraft === 'sold';
       if (!shouldSave) {
         toast.info("沒有更改，未送出儲存", {
           className: "bb-toast-info",
