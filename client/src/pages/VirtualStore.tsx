@@ -1789,7 +1789,7 @@ function PhotoManagerSheet({
               maxLength={200}
               disabled={isBusy}
               value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value.replace(/\r?\n/g, " "))}
+              onChange={(e) => setTitleDraft(e.target.value.replace(/\r\n?/g, "\n"))}
               placeholder="請輸入貨品標題（不可空白，最多 200 字）"
               className="w-full px-3 py-2 text-sm text-slate-900 outline-none resize-none leading-snug"
               style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
@@ -4380,7 +4380,7 @@ function ItemDetailSheet({
             {/* 貨品標題（100% 全闊橫排換行，不受任何按鈕或 pill 擠壓） */}
             <h3
               data-testid="detail-item-title"
-              className={`w-full text-base font-bold leading-snug break-words ${isSold ? "text-gray-500 line-through" : "text-gray-900"}`}
+              className={`whitespace-pre-line w-full text-base font-bold leading-snug break-words ${isSold ? "text-gray-500 line-through" : "text-gray-900"}`}
             >
               {item.name}
             </h3>
@@ -4818,7 +4818,7 @@ function PromoPostQueueSheet({
                   <div className="w-12 h-12 rounded-lg bg-slate-200 shrink-0" />
                 )}
                 <div className="min-w-0">
-                  <p className="text-xs font-bold text-slate-900 line-clamp-2">{item.name}</p>
+                  <p className="whitespace-pre-line text-xs font-bold text-slate-900 line-clamp-2">{item.name}</p>
                   <p className="text-[11px] text-slate-500 mt-0.5">原價：{formatPriceShort(item)}</p>
                 </div>
               </div>
@@ -5484,7 +5484,7 @@ function AddDotItemSheet({
             maxLength={200}
             disabled={createDotMut.isPending}
             value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value.replace(/\r?\n/g, " "))}
+            onChange={(e) => setNameDraft(e.target.value.replace(/\r\n?/g, "\n"))}
             placeholder="例如：PMG67 2019 拾圓塑膠鈔"
             className="w-full px-3 py-2 text-sm text-slate-900 outline-none resize-none leading-snug"
             style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
@@ -5740,7 +5740,7 @@ function InquiryListSheet({
                     <span>{it.caseId != null ? (caseTitleById.get(it.caseId) || "展櫃") : "未分配展櫃"}</span>
                     <span>#{it.itemNumber}</span>
                   </div>
-                  <p className="text-sm font-bold text-gray-900 leading-snug">{it.name}</p>
+                  <p className="whitespace-pre-line text-sm font-bold text-gray-900 leading-snug">{it.name}</p>
                   <p className="text-xs font-semibold text-slate-700 mt-0.5 whitespace-pre-line leading-relaxed">{formatPriceShort(it)}</p>
                   {it.isDualPrice && (
                     <p className="text-[11px] text-amber-700 mt-0.5">
@@ -7950,7 +7950,7 @@ export default function VirtualStore() {
                               <span className="text-[10px] font-bold text-gray-400">已售</span>
                             )}
                           </div>
-                          <p className="text-xs font-semibold text-slate-800 truncate">{it.name}</p>
+                          <p className="whitespace-pre-line text-xs font-semibold text-slate-800">{it.name}</p>
                         </div>
                         <div className="text-right shrink-0 tabular-nums">
                           {isItemOnSale(it) ? (
@@ -8109,7 +8109,7 @@ export default function VirtualStore() {
                     }}
                     className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:border-pink-300 text-left cursor-pointer"
                   >
-                    <span className="text-xs font-semibold text-slate-800 truncate">{it.name}</span>
+                    <span className="whitespace-pre-line text-xs font-semibold text-slate-800">{it.name}</span>
                     <span className="text-xs font-bold text-slate-900 shrink-0">{formatPriceShort(it)}</span>
                   </button>
                 ))}

@@ -6011,7 +6011,7 @@ export async function createVirtualShopCabinetDotItem(params: {
     };
   }
 
-  const cleanName = String(params.name ?? "").replace(/\r?\n/g, " ").trim();
+  const cleanName = String(params.name ?? "").replace(/\r\n?/g, "\n").trim();
   if (!cleanName) {
     return { ok: false, code: "BAD_REQUEST", message: "請輸入貨品名稱" };
   }

@@ -1443,8 +1443,9 @@ async function injectVirtualStoreOgMeta(
     const esc = (s: string) =>
       s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+    const itemOgName = data.itemOg ? data.itemOg.name.replace(/\s+/g, " ").trim() : "";
     const ogTitle = data.itemOg
-      ? `${data.itemOg.name} | ${data.itemOg.priceLabel} | ${data.shopName}`
+      ? `${itemOgName} | ${data.itemOg.priceLabel} | ${data.shopName}`
       : `${data.shopName} 虛擬商店 | hongxcollections.com`;
     const ogDesc = data.itemOg
       ? `${data.itemOg.name} · ${data.itemOg.priceLabel} · ${data.shopName} 線上實景展櫃 | 香港錢幣 hongxcollections`

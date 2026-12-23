@@ -180,7 +180,7 @@ export default function PublicItemView() {
   const priceText = formatPriceText(item);
   const singleLinePrice = priceText.replace(/\r?\n/g, " / ");
 
-  const contactMessage = `你好，我想查詢「${item.name}」（價錢：${singleLinePrice}），請問有貨嗎？`;
+  const contactMessage = `你好，我想查詢「${item.name.replace(/\s+/g, " ")}」（價錢：${singleLinePrice}），請問有貨嗎？`;
   const waUrl = shop.whatsapp ? buildWhatsAppUrl(shop.whatsapp, contactMessage) : null;
 
   const handleMessengerOrder = async () => {
@@ -221,7 +221,7 @@ export default function PublicItemView() {
     <div className="space-y-2 text-xs leading-relaxed text-slate-100">
       <div className="grid grid-cols-[56px_1fr] gap-y-1.5 gap-x-2">
         <span className="text-slate-400">品名</span>
-        <span className="font-bold text-white break-words">{item.name}</span>
+        <span className="whitespace-pre-line font-bold text-white break-words">{item.name}</span>
         <span className="text-slate-400">價錢</span>
         <span className="font-bold text-pink-200 whitespace-pre-line">{priceText}</span>
         <span className="text-slate-400">狀態</span>

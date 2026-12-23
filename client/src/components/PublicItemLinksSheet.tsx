@@ -142,7 +142,7 @@ export default function PublicItemLinksSheet({
               <Link2 className="w-4 h-4 text-[#D81B60] shrink-0" />
               公開單件連結
             </h3>
-            <p className="text-[11px] text-slate-500 truncate mt-0.5">{itemName}</p>
+            <p className="whitespace-pre-line text-[11px] text-slate-500 mt-0.5">{itemName}</p>
           </div>
         </div>
 
