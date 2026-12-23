@@ -16387,10 +16387,12 @@ EXAMPLE OUTPUT (exact format):
         return { covers: res.covers, deletedS3Key: res.deletedS3Key };
       }),
 
+    updateItemDetails11: protectedProcedure.input(z.object({ shopId: z.number(), itemId: z.number(), priceUnit: z.enum(['all','single_coin','single_note','set']).optional(), conditionText: z.string().max(2000).nullable().optional(), certificateText: z.string().max(2000).nullable().optional(), flawText: z.string().max(2000).nullable().optional(), handoverText: z.string().max(2000).nullable().optional() })).mutation(async ({ctx,input})=>{ const shop=await getVirtualShopById(input.shopId); if(!shop) throw new TRPCError({code:'NOT_FOUND',message:'商店不存在'}); if(ctx.user.role!=='admin' && shop.ownerId!==ctx.user.id) throw new TRPCError({code:'FORBIDDEN',message:'無權限'}); const { updateVirtualShopItemDetails11 } = await import('./virtualShop'); return updateVirtualShopItemDetails11(input.shopId,input.itemId,input); }),
+    revokeGuestLinksBatch: protectedProcedure.input(z.object({ shopId: z.number(), ids: z.array(z.number()).min(1).max(200) })).mutation(async ({ctx,input})=>{ const shop=await getVirtualShopById(input.shopId); if(!shop) throw new TRPCError({code:'NOT_FOUND',message:'商店不存在'}); if(ctx.user.role!=='admin' && shop.ownerId!==ctx.user.id) throw new TRPCError({code:'FORBIDDEN',message:'無權限'}); const { revokeVirtualShopGuestLinksBatch } = await import('./virtualShop'); return revokeVirtualShopGuestLinksBatch(input.shopId,input.ids); }),
     recordEvent: publicProcedure
       .input(z.object({
         shopId: z.number().int().positive(),
-        eventType: z.enum(['shop_view', 'case_view', 'item_view', 'guest_link_use', 'inquiry_add']),
+        eventType: z.enum(['shop_view', 'case_view', 'item_view', 'guest_link_use', 'inquiry_add', 'favorite_add', 'whatsapp_click']),
         caseId: z.number().int().positive().optional(),
         itemId: z.number().int().positive().optional(),
         guestToken: z.string().max(128).optional(),

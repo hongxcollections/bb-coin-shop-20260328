@@ -168,7 +168,8 @@ export default function VirtualShopAnalyticsSheet({ shopId, shopName, onClose }:
                   <Eye className="w-3.5 h-3.5 text-[#D81B60]" />
                   熱門貨品 Top 10（按瀏覽次數）
                 </h4>
-                {data.topItems.length === 0 ? (
+                {(data as any)?.funnel && <div className="rounded-xl border p-3"><div className="mb-2 font-bold">數據漏斗（瀏覽 → 收藏 → 查詢 → WhatsApp）</div>{(data as any).funnel.map((f:any)=><div key={f.key} className="flex justify-between py-1 text-sm"><span>{f.label}</span><span>{f.count}（{f.rateFromBrowse}%）</span></div>)}</div>}
+{data.topItems.length === 0 ? (
                   <p className="text-xs text-slate-400 py-2">暫無貨品瀏覽數據</p>
                 ) : (
                   <div className="space-y-2">

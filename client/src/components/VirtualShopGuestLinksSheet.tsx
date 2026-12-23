@@ -172,7 +172,7 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
     },
   });
 
-  const revokeMutation = trpc.virtualShop.revokeGuestLink.useMutation({
+  const revokeBatchMutation = trpc.virtualShop.revokeGuestLinksBatch.useMutation(); const [selected11,setSelected11]=useState<number[]>([]); const revokeMutation = trpc.virtualShop.revokeGuestLink.useMutation({
     onSuccess: (_, vars) => {
       if (justCreated?.id === vars.linkId) {
         setJustCreated(null);
@@ -552,7 +552,8 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
               </div>
             ) : (
               <div className="space-y-2">
-                {activeLinks.map((link) => {
+                {selected11.length>0 && <button type="button" className="mb-2 rounded-full bg-red-600 px-3 py-1.5 text-xs font-bold text-white" onClick={async()=>{await revokeBatchMutation.mutateAsync({shopId,ids:selected11});setSelected11([]);}}>批量撤銷已選訪客連結（{selected11.length}）</button>}
+{activeLinks.map((link) => {
                   const isPending = link.status === "pending";
                   const fullUrl = buildGuestLinkUrl(link.token);
                   return (
@@ -641,7 +642,8 @@ export default function VirtualShopGuestLinksSheet({ shopId, shopName, onClose }
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-1.5 pt-0.5">
+                      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={selected11.includes(link.id)} onChange={e=>setSelected11(prev=>e.target.checked?[...prev,link.id]:prev.filter(id=>id!==link.id))}/>批量撤銷選取 · 連結遮罩：{link.token?link.token.slice(0,4)+'••••'+link.token.slice(-4):'••••'} · 絕對到期：{link.expiresAt?formatDateTimeHK(link.expiresAt):'首次開啟後起計'}</label>
+<div className="flex items-center gap-1.5 pt-0.5">
                         <button
                           type="button"
                           onClick={() => void handleShare(link.token, link.durationHours, link.id)}

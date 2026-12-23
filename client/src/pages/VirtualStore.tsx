@@ -45,6 +45,7 @@ import {
   RefreshCw,
   X,
 } from "lucide-react";
+import { PRICE_UNITS, priceUnitLabel, safeArray, matchesMultiFilters, detailRows, extractGrade, extractYear, priceRangeOf } from "@shared/virtualShop11";
 import VirtualShopGuestLinksSheet, {
   formatCountdown,
   formatDateTimeHK,
@@ -3190,7 +3191,7 @@ function CoverManagerSheet({
 }) {
   useBodyScrollLock(true);
   const confirm = useConfirm();
-  const [localCovers, setLocalCovers] = useState<ShopCover[]>(covers);
+  const [localCovers, setLocalCovers] = useState<ShopCover[]>(safeArray(covers));
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const uploadCoverMut = trpc.virtualShop.uploadCover.useMutation();
@@ -3243,7 +3244,7 @@ function CoverManagerSheet({
           shopId,
           imageBase64: b64,
         });
-        setLocalCovers(res.covers as ShopCover[]);
+        setLocalCovers(safeArray(res.covers) as ShopCover[]);
       }
       toast.success(`已上載 ${files.length} 張商店封面圖`, {
         className: "bb-toast-success",
@@ -3263,7 +3264,7 @@ function CoverManagerSheet({
   const handleSetDefault = async (coverId: number) => {
     try {
       const res = await setDefaultMut.mutateAsync({ shopId, coverId });
-      setLocalCovers(res.covers as ShopCover[]);
+      setLocalCovers(safeArray(res.covers) as ShopCover[]);
       toast.success("已更新預設商店封面", {
         className: "bb-toast-success",
         duration: 3000,
@@ -3289,7 +3290,7 @@ function CoverManagerSheet({
     if (!ok) return;
     try {
       const res = await deleteCoverMut.mutateAsync({ shopId, coverId });
-      setLocalCovers(res.covers as ShopCover[]);
+      setLocalCovers(safeArray(res.covers) as ShopCover[]);
       toast.success("已刪除封面圖", {
         className: "bb-toast-success",
         duration: 3000,
@@ -3380,7 +3381,7 @@ function CoverManagerSheet({
             <div className="grid grid-cols-2 gap-2.5">
               {localCovers.map((c, idx) => (
                 <div
-                  key={tab.key}
+                  key={c.id}
                   data-testid={`cover-manager-card-${c.id}`}
                   className={`rounded-xl overflow-hidden border bg-slate-50 flex flex-col ${
                     c.isDefault ? "border-[#D81B60] ring-1 ring-[#D81B60]/30" : "border-slate-200"
@@ -4062,6 +4063,7 @@ function ItemDetailSheet({
     window.open(messengerUrl, "_blank", "noopener,noreferrer");
   };
 
+  const updateDetails11Mut = trpc.virtualShop.updateItemDetails11.useMutation();
   const isSold = item.status === "sold";
   if (isSoldHiddenShopItem(item) && !canManagePhotos) return (<div data-testid="item-sold-hidden" className="fixed inset-x-0 top-0 bottom-[calc(51px+env(safe-area-inset-bottom,0px))] z-40 flex items-end sm:inset-0 sm:z-50 sm:items-center justify-center bg-black/50 px-0 pt-6 pb-0 sm:px-4 sm:py-6" onClick={onClose}><div className="w-full max-w-none sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white px-8 pt-8 pb-[30px] sm:pb-8 text-center space-y-3" onClick={(e) => e.stopPropagation()}><h2 className="text-xl font-extrabold text-slate-900">已售出</h2><p className="text-sm text-slate-500">此貨品已售出。</p><button type="button" onClick={onClose} className="rounded-full bg-slate-900 px-5 py-2 text-sm font-bold text-white">關閉</button></div></div>);
   const activeItemPromos = useMemo(() => {
@@ -4385,7 +4387,9 @@ function ItemDetailSheet({
               {item.name}
             </h3>
 
-            {/* 詳情操作按鈕列（收藏 / 公開連結 / 商戶管理：單行文字、橫排 wrap、零重疊） */}
+            {detailRows(item as any).length>0 && <div data-detail11 className="mt-3 space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-50/60 p-3 text-sm">{detailRows(item as any).map(r=><div key={r.label} className="flex gap-2"><span className="shrink-0 font-bold">{r.label}</span><span className="whitespace-pre-wrap">{r.value}</span></div>)}<div className="text-xs opacity-70">價錢單位：{priceUnitLabel((item as any).priceUnit)}</div></div>}
+      {canManagePhotos && <button type="button" className="mt-2 rounded-full border border-amber-600 px-3 py-1.5 text-xs font-bold" onClick={async()=>{const unit=window.prompt('價錢單位：all=全部 / single_coin=單枚 / single_note=單張 / set=套盒',(item as any).priceUnit??'all');if(unit===null)return;const conditionText=window.prompt('品相（留空隱藏）',(item as any).conditionText??'');if(conditionText===null)return;const certificateText=window.prompt('證書（留空隱藏）',(item as any).certificateText??'');if(certificateText===null)return;const flawText=window.prompt('瑕疵（留空隱藏）',(item as any).flawText??'');if(flawText===null)return;const handoverText=window.prompt('交收（留空隱藏）',(item as any).handoverText??'');if(handoverText===null)return;try{await updateDetails11Mut.mutateAsync({shopId:shop.id,itemId:item.id,priceUnit:(['all','single_coin','single_note','set'].includes(unit)?unit:'all') as any,conditionText:conditionText||null,certificateText:certificateText||null,flawText:flawText||null,handoverText:handoverText||null});toast.success('品相／證書／瑕疵／交收已儲存，請重新整理查看');}catch(e:any){toast.error(e?.message??'儲存失敗');}}}>編輯品相／證書／瑕疵／交收／價錢單位</button>}
+      {/* 詳情操作按鈕列（收藏 / 公開連結 / 商戶管理：單行文字、橫排 wrap、零重疊） */}
             <div data-testid="detail-item-actions" className="flex items-center gap-2 flex-wrap w-full">
               <button
                 type="button"
@@ -5867,6 +5871,9 @@ export default function VirtualStore() {
   const [caseIdx, setCaseIdx] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
+  const [browseView11, setBrowseView11] = useState<'showcase'|'grid'>('showcase');
+  const [multi11, setMulti11] = useState<{statuses:string[];priceRanges:string[];grades:string[];years:string[];priceUnits:string[]}>({statuses:[],priceRanges:[],grades:[],years:[],priceUnits:[]});
+  const toggleMulti11=(key:keyof typeof multi11,value:string)=>setMulti11(prev=>({...prev,[key]:prev[key].includes(value)?prev[key].filter(v=>v!==value):[...prev[key],value]}));
   const [sortMode, setSortMode] = useState<SortMode>("default");
   const [selectedCategory, setSelectedCategory] = useState<string>("全部類別");
   const [catMenuOpen, setCatMenuOpen] = useState(false);
@@ -6043,6 +6050,9 @@ export default function VirtualStore() {
 
   const cabinetItems = useMemo(() => cases.flatMap((c) => c.items), [cases]);
   const allItems = useMemo(() => [...cabinetItems, ...unassignedItems], [cabinetItems, unassignedItems]);
+  const filteredItems11 = useMemo(()=>allItems.filter((i:any)=>matchesMultiFilters(i,multi11)),[allItems,multi11]);
+  const gradeOptions11 = useMemo(()=>Array.from(new Set(allItems.map((i:any)=>extractGrade(i)?.replace(/[0-9]+$/,'')).filter(Boolean))) as string[],[allItems]);
+  const yearOptions11 = useMemo(()=>Array.from(new Set(allItems.map((i:any)=>extractYear(i)).filter(Boolean))) as string[],[allItems]);
 
   // 登入會員收藏清單（未登入／訪客模式不查詢）
   const favoritesQuery = trpc.virtualShop.listFavorites.useQuery(
@@ -6102,7 +6112,7 @@ export default function VirtualStore() {
       return;
     }
     try {
-      const res = await toggleFavoriteMut.mutateAsync({ itemId });
+      const res = await toggleFavoriteMut.mutateAsync({ itemId }); if((res as any)?.favorited!==false && shop?.id) recordEventMut.mutate({shopId:shop.id,eventType:'favorite_add',itemId,guestToken:isGuestMode?guestToken:undefined});
       toast.success(res.favorited ? "已加入我的收藏" : "已從收藏移除", {
         className: "bb-toast-success",
         duration: 2500,
@@ -6392,7 +6402,7 @@ export default function VirtualStore() {
     }> = [];
     cases.forEach((c, idx) => {
       for (const it of c.items) {
-        if (Number(it.viewCount ?? 0) > 0 && (canManageShop || !isSoldHiddenShopItem(it))) {
+        if (Number(it.viewCount ?? 0) > 0 && it.status !== 'sold' && !isHiddenTestItemName(it.name)) {
           entries.push({
             item: it,
             caseIndex: idx,
@@ -7245,7 +7255,7 @@ export default function VirtualStore() {
                 <span>{moveDotMode ? "開" : "關"}</span>
               </button>
               {cases.length > 0 && (
-                  
+
               <button
                     type="button"
                     data-testid="virtual-shop-add-dot-toggle"
@@ -7464,7 +7474,24 @@ export default function VirtualStore() {
             onPickClick={openPickDetail}
             whatsappUrl={shop?.whatsapp ? `https://wa.me/${String(shop.whatsapp).replace(/[^0-9]/g, "")}?text=${encodeURIComponent("你好，我想查詢虛擬商店貨品")}` : null}
           />
-        {/* 首頁頂部入店影片（poster 先行，未點播放不下載 5MB 影片檔；點擊才載入並靜音播放）＋ 進入展櫃按鈕 */}
+
+      <section data-virtual11 className="mx-auto w-full max-w-6xl px-3 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={()=>setBrowseView11('showcase')} className={browseView11==='showcase'?'rounded-full bg-amber-500 px-4 py-2 text-sm font-bold text-black':'rounded-full border border-amber-500/50 px-4 py-2 text-sm'}>展櫃</button>
+          <button type="button" onClick={()=>setBrowseView11('grid')} className={browseView11==='grid'?'rounded-full bg-amber-500 px-4 py-2 text-sm font-bold text-black':'rounded-full border border-amber-500/50 px-4 py-2 text-sm'}>全部格仔</button>
+          <span className="text-sm opacity-80">{filteredItems11.length} / {allItems.length} 件</span>
+          {(multi11.statuses.length+multi11.priceRanges.length+multi11.grades.length+multi11.years.length+multi11.priceUnits.length)>0 && <button type="button" className="text-sm underline" onClick={()=>setMulti11({statuses:[],priceRanges:[],grades:[],years:[],priceUnits:[]})}>清除多選篩選</button>}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+          {[['available','有貨'],['reserved','已留'],['sold','已售']].map(([v,l])=><button key={v} type="button" onClick={()=>toggleMulti11('statuses',v)} className={multi11.statuses.includes(v)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>{l}</button>)}
+          {['500以下','500–1999','2000–9999','10000以上','待詢'].map(v=><button key={v} type="button" onClick={()=>toggleMulti11('priceRanges',v)} className={multi11.priceRanges.includes(v)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>{v}</button>)}
+          {PRICE_UNITS.map(u=><button key={u.value} type="button" onClick={()=>toggleMulti11('priceUnits',u.value)} className={multi11.priceUnits.includes(u.value)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>價錢單位：{u.label}</button>)}
+          {gradeOptions11.slice(0,12).map(v=><button key={v} type="button" onClick={()=>toggleMulti11('grades',v)} className={multi11.grades.includes(v)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>評級 {v}</button>)}
+          {yearOptions11.slice(0,20).map(v=><button key={v} type="button" onClick={()=>toggleMulti11('years',v)} className={multi11.years.includes(v)?'rounded-full bg-amber-500 px-3 py-1 font-bold text-black':'rounded-full border px-3 py-1'}>{v}</button>)}
+        </div>
+        {browseView11==='grid' && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">{filteredItems11.map((item:any)=><button key={item.id} type="button" onClick={()=>openPickDetail(item)} className="rounded-xl border border-amber-500/30 bg-black/20 p-3 text-left"><div className="line-clamp-2 min-h-10 text-sm font-semibold">{item.name}</div><div className="mt-1 text-sm text-amber-400">{item.salePrice??item.price?`HK$${item.salePrice??item.price}`:'待詢'} / {priceUnitLabel(item.priceUnit)}</div><div className="text-xs opacity-70">{item.status==='sold'?'已售':item.status==='reserved'?'已留':'有貨'}</div></button>)}</div>}
+      </section>
+      {/* 首頁頂部入店影片（poster 先行，未點播放不下載 5MB 影片檔；點擊才載入並靜音播放）＋ 進入展櫃按鈕 */}
         <section className="rounded-2xl overflow-hidden bg-white border border-slate-200/90 shadow-sm">
           {shop.introVideoUrl ? (
             <div className="relative w-full bg-slate-950 aspect-video">
@@ -8254,7 +8281,7 @@ export default function VirtualStore() {
       {canManageShop && coverManagerOpen && (
         <CoverManagerSheet
           shopId={shop.id}
-          covers={covers}
+          covers={safeArray(covers)}
           onUpdated={() => {
             void trpcUtils.virtualShop.getShopData.invalidate();
           }}
@@ -8338,7 +8365,7 @@ export default function VirtualStore() {
       {shareSheetOpen && (
         <VirtualShopShareSheet
           shop={shop}
-          covers={covers}
+          covers={safeArray(covers)}
           onClose={() => setShareSheetOpen(false)}
         />
       )}
