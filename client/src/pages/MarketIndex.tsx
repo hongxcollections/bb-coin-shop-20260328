@@ -48,11 +48,7 @@ function GradeSection({ score, free }: { score: string; free: boolean }) {
           {records.map((r, i) => { const locked = isLocked(r); return (
             <div key={r.date + r.lot + i} className="relative border border-orange-100 rounded-xl px-3 py-2.5">
               <div className={locked ? "blur-sm select-none pointer-events-none" : ""} aria-hidden={locked}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-bold text-gray-800">{(r.auction_name || r.auction || r.house) + " | " + (r.title || "")}</span>
-                  <span className="font-extrabold text-orange-600">{fmt(r.hammer_hkd)}</span>
-                </div>
-                <div className="text-xs text-gray-500 mt-0.5">{r.date} · 拍賣 {r.house} · Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 {fmt(r.hammer_hkd)}</div>
+                <div className="text-xs text-gray-500">{r.date} · {r.house}</div><div className="font-bold text-gray-800 mt-0.5">{(r.auction_name || r.auction || r.house) + " | " + (r.title || "")}</div><div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
                 {!locked && <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}
               </div>
               {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 最近三年成交 · 訂閱解鎖</div>}
