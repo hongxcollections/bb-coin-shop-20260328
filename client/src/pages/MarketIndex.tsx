@@ -38,32 +38,34 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
   const g = dataset.grades[score];
   if (!g) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>暫無數據</section>;
   if (!g.records.length) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center"><h2 className="font-bold text-lg mb-2">{label} PCGS {score}</h2><p className="text-gray-600">{g.note || "暫無數據"}</p></section>;
-  const years = g.summary.yearly_index ? Object.entries(g.summary.yearly_index).sort((a,b)=>a[0].localeCompare(b[0])) : [];
+  const allYears = g.summary.yearly_index ? Object.entries(g.summary.yearly_index).sort((a,b)=>a[0].localeCompare(b[0])) : []; const years = free ? allYears.filter(([y]) => parseInt(y,10) < new Date().getFullYear()-2) : allYears;
   const records = [...g.records].sort((a,b)=>b.date.localeCompare(a.date));
-  const cutoffYear = new Date().getFullYear() - 2; const isLocked = (r: Rec) => free && parseInt(r.date.slice(0, 4), 10) >= cutoffYear;
+  const cutoffYear = new Date().getFullYear() - 2; const older = records.filter(r => parseInt(r.date.slice(0, 4), 10) < cutoffYear);
+  const olderVisible = Math.ceil(older.length / 2);
+  const isLocked = (r: Rec) => { if (!free) return false; const y = parseInt(r.date.slice(0, 4), 10); if (y >= cutoffYear) return true; return older.indexOf(r) >= olderVisible; };
   return (
     <section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4 sm:p-6 space-y-5">
       <h2 className="text-lg font-extrabold text-gray-900">{label} PCGS {score} <span className="text-sm font-normal text-gray-500">共 {g.summary.count} 單成交</span></h2>
       <div className="grid grid-cols-3 gap-3 text-center">
         <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">中位價</div><div className="font-extrabold text-orange-600">{fmt(g.summary.median_hkd)}</div></div>
-        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最高</div><div className="font-extrabold text-orange-600">{fmt(g.summary.high_hkd)}</div></div>
-        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className="font-extrabold text-orange-600">{fmt(g.summary.low_hkd)}</div></div>
+        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最高</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(g.summary.high_hkd)}</div></div>
+        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(g.summary.low_hkd)}</div></div>
       </div>
       <div>
         <h3 className="font-bold text-gray-800 mb-2">成交明細（最近成交在上）</h3>
-        {free && <p className="text-sm text-orange-600 bg-orange-50 rounded-lg px-3 py-2 mb-3">🔒 免費模式：最近三年成交紀錄已模糊鎖定，訂閱模式可全面解鎖；第四年或之前紀錄可見。</p>}
+        {free && <p className="text-sm text-orange-600 bg-orange-50 rounded-lg px-3 py-2 mb-3">🔒 免費版：只顯示中位價同三年前紀錄一半，其餘模糊；訂閱基本版解鎖最近三年全部品種成交。</p>}
         <div className="space-y-2">
           {records.map((r, i) => { const locked = isLocked(r); return (
             <div key={r.date + r.lot + i} className="relative border border-orange-100 rounded-xl px-3 py-2.5">
               <div className={locked ? "blur-sm select-none pointer-events-none" : ""} aria-hidden={locked}>
                 <div className="text-xs text-gray-500">{r.date} · {r.house}</div><div className="font-bold text-gray-800 mt-0.5">{(r.auction_name || r.auction || r.house) + " | " + (r.title_zh || r.title || "")}</div>{r.title_zh && <div className="text-xs text-gray-400 mt-0.5">{r.title}</div>}<div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
-                {!locked && <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}
+                {!locked && <span className="inline-flex gap-3 mt-0.5"><a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
               </div>
-              {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 最近三年成交 · 訂閱解鎖</div>}
+              {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 訂閱解鎖</div>}
             </div>); })}
         </div>
       <div>
-        <h3 className="font-bold text-gray-800 mb-2">升跌指數表（年度指數）</h3>
+        <h3 className="font-bold text-gray-800 mb-2">升跌指數表（年度指數）{free ? " · 免費版只顯示舊年份" : " · 完整版"}</h3>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="text-left text-gray-500 border-b"><th className="py-2 pr-2">年份</th><th className="py-2 pr-2">平均落槌價</th><th className="py-2 pr-2">指數</th><th className="py-2 pr-2">升跌</th><th className="py-2">單數</th></tr></thead>
           <tbody>{years.map(([y, v], i) => { const prev = i > 0 ? years[i-1][1].index : null; const chg = prev ? Math.round((v.index - prev) / prev * 100) : null; return (
@@ -85,6 +87,7 @@ export default function MarketIndex() {
   const [notify, setNotify] = useState(true);
   const [demoMsg, setDemoMsg] = useState("");
   const [comingSoon, setComingSoon] = useState(false);
+  const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
   const [varieties, setVarieties] = useState<string[]>(["機制幣"]);
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
   const [scores, setScores] = useState<string[]>(["MS63"]);
@@ -108,7 +111,7 @@ export default function MarketIndex() {
             {mode === "free" ? <p className="text-[8px] leading-tight text-orange-600 mt-1">免費使用，某些功能受限制</p> : <p className="text-[8px] leading-tight text-green-600 mt-1">{plan === "pro" ? "進階版已開通（示範）：全部解鎖" : "基本版已開通（示範）：最近三年已解鎖"}</p>}
           </div>
         </div>
-        <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">{subVariety} PCGS · 全部以落槌價計算，不含佣金</p></div><div className="grid sm:grid-cols-2 gap-4">
+        <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">{subVariety} PCGS · 全部以落槌價計算，不含佣金</p></div>{mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
           <ChipGroup label="品種" options={VARIETIES} selected={varieties} onToggle={toggle(setVarieties)} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
         </div>
@@ -141,7 +144,7 @@ export default function MarketIndex() {
             <div className="space-y-2">
               <button type="button" onClick={() => { setSelPlan("basic"); setComingSoon(false); }} className={selPlan === "basic" ? "w-full text-left border-2 border-orange-500 bg-orange-50 rounded-2xl p-4" : "w-full text-left border border-orange-200 rounded-2xl p-4"}>
                 <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">基本版</span><span className="font-extrabold text-orange-600">HK$88<span className="text-xs text-gray-500">/月</span></span></div>
-                <p className="text-sm text-gray-600 mt-1">✓ 解鎖最近三年成交紀錄</p>
+                <p className="text-sm text-gray-600 mt-1">✓ 最近三年全部品種成交解鎖<br/>✓ 升跌指數表完整版<br/>✓ 中位/最高/最低統計<br/>✓ 每月新增品種優先睇<br/>✓ 成交紀錄一鍵分享</p><p className="text-xs text-orange-600 font-bold mt-2">首月試用 HK$38 · 年費 HK$880（送兩個月）</p>
               </button>
               <button type="button" onClick={() => setSelPlan("pro")} className={selPlan === "pro" ? "w-full text-left border-2 border-orange-500 bg-orange-50 rounded-2xl p-4" : "w-full text-left border border-orange-200 rounded-2xl p-4"}>
                 <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">進階版 ⭐</span><span className="font-extrabold text-orange-600">HK$188<span className="text-xs text-gray-500">/月</span></span></div>
@@ -149,13 +152,13 @@ export default function MarketIndex() {
               </button>
             </div>
             <div>
-              <div className="text-sm font-bold text-gray-700 mb-2">付款方式（示範）</div>
+              <p className="text-center text-sm font-bold text-orange-700 bg-orange-50 rounded-2xl px-3 py-2.5">查一次價，買賣唔使估估下，一單買平咗已經回本</p><div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => setBilling("monthly")} className={billing === "monthly" ? "py-2.5 rounded-xl border-2 border-orange-500 bg-orange-50 font-bold text-orange-700 text-sm" : "py-2.5 rounded-xl border border-orange-200 text-gray-600 text-sm"}>月費 HK$88/月<br/><span className="text-[11px]">首月試用 HK$38</span></button><button type="button" onClick={() => setBilling("yearly")} className={billing === "yearly" ? "py-2.5 rounded-xl border-2 border-orange-500 bg-orange-50 font-bold text-orange-700 text-sm" : "py-2.5 rounded-xl border border-orange-200 text-gray-600 text-sm"}>年費 HK$880/年<br/><span className="text-[11px]">送兩個月</span></button></div><div className="text-sm font-bold text-gray-700 mb-2">付款方式（示範）</div>
               <div className="grid grid-cols-3 gap-2">
                 {["FPS","PayMe","信用卡"].map(m => <button key={m} type="button" onClick={() => setPayMethod(m)} className={payMethod === m ? "py-2.5 rounded-xl border-2 border-orange-500 bg-orange-50 font-bold text-orange-700 text-sm" : "py-2.5 rounded-xl border border-orange-200 text-gray-600 text-sm"}>{m}</button>)}
               </div>
               <p className="text-[11px] text-gray-400 mt-1.5">示範標明：唔會跳去真付款，唔會扣錢。</p>
             </div>
-            <button type="button" onClick={() => { if (selPlan === "pro") { setComingSoon(true); return; } setPlan(selPlan); setMode("sub"); setShowSub(false); }} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold text-base shadow">示範開通{selPlan === "basic" ? "基本版 HK$88/月" : "進階版 HK$188/月"}</button>
+            <button type="button" onClick={() => { if (selPlan === "pro") { setComingSoon(true); return; } setPlan(selPlan); setMode("sub"); setShowSub(false); }} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold text-base shadow">示範開通{selPlan === "basic" ? (billing === "yearly" ? "基本版年費 HK$880（送兩個月）" : "基本版首月試用 HK$38，之後 HK$88/月") : "進階版 HK$188/月"}</button>
             {comingSoon && selPlan === "pro" && <div className="text-center bg-orange-50 border border-orange-200 rounded-2xl py-4 px-3"><div className="text-2xl">🚧</div><div className="font-extrabold text-orange-700 mt-1">密切期待 開發中。。。</div><p className="text-xs text-gray-500 mt-1">進階版開發中，暫時未開通；可先開通基本版。</p></div>}<button type="button" onClick={() => setShowSub(false)} className="w-full py-2 text-sm text-gray-500">取消</button>
           </div>
         </div>
