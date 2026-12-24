@@ -86,6 +86,14 @@ export const marketIndexRouter = router({
     await db.execute(sql`UPDATE market_index_orders SET status='rejected' WHERE id=${input.id} AND status IN ('pending_payment','pending_confirmation')`);
     return { ok: true };
   }),
+  adminDisable: adminProcedure.input(z.object({ id: z.number() })).mutation(async ({ input }) => {
+    const db = await getDb(); if (!db) throw new Error("資料庫未連接");
+    await ensureTable(db);
+    const found = await rows(db, sql`SELECT * FROM market_index_orders WHERE id=${input.id} LIMIT 1`);
+    if (!found[0]) throw new Error("訂單不存在");
+    await db.execute(sql`UPDATE market_index_orders SET status='disabled' WHERE userId=${found[0].userId} AND status='active'`);
+    return { ok: true };
+  }),
   adminSetFps: adminProcedure.input(z.object({ fpsInfo: z.string().max(500), fpsQrUrl: z.string().max(1000) })).mutation(async ({ input }) => {
     await setSiteSetting("marketIndex.fpsInfo", input.fpsInfo.trim());
     await setSiteSetting("marketIndex.fpsQrUrl", input.fpsQrUrl.trim());

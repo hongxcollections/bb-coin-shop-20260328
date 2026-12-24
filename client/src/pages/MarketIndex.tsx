@@ -88,6 +88,7 @@ export default function MarketIndex() {
   const [notify, setNotify] = useState(true);
   const [demoMsg, setDemoMsg] = useState("");
   const [comingSoon, setComingSoon] = useState(false);
+  const [tier, setTier] = useState<"basic" | "pro">("basic");
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
   const [order, setOrder] = useState<any>(null);
   const [proofUrl, setProofUrl] = useState("");
@@ -163,7 +164,7 @@ export default function MarketIndex() {
                 <span key={s} className={step === i + 1 ? "font-bold text-orange-600" : "text-gray-400"}>{s}</span>
               ))}
             </div>
-            {comingSoon && <div className="mb-3 rounded-xl bg-orange-50 border border-orange-200 text-orange-700 text-center font-bold py-3">密切期待 開發中。。。</div>}
+            {comingSoon && (<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-6" onClick={() => setComingSoon(false)}><div className="bg-white rounded-2xl px-8 py-6 text-center shadow-xl" onClick={e => e.stopPropagation()}><p className="text-3xl mb-2">🚧</p><p className="font-bold text-orange-600 text-lg">密切期待 開發中。。。</p><button type="button" onClick={() => setComingSoon(false)} className="mt-4 bg-orange-500 text-white font-bold rounded-full px-8 py-2">知道了</button></div></div>)}
             {msg && <div className="mb-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm px-3 py-2">{msg}</div>}
             {step === 1 && (
               <div className="space-y-3">
@@ -174,8 +175,8 @@ export default function MarketIndex() {
             )}
             {step === 2 && (
               <div className="space-y-3">
-                <div className="border-2 border-orange-500 rounded-2xl p-4">
-                  <div className="flex justify-between font-bold"><span>基本版</span><span className="text-orange-600">HK$88/月</span></div>
+                <div onClick={() => setTier("basic")} className={`rounded-2xl p-4 cursor-pointer ${tier === "basic" ? "border-2 border-orange-500 bg-orange-50/50" : "border border-gray-200"}`}>
+                  <div className="flex justify-between font-bold"><span>基本版{tier === "basic" ? " ✓ 已選" : ""}</span><span className="text-orange-600">HK$88/月</span></div>
                   <p className="text-sm text-orange-600 font-bold mt-1">首月試用 HK$38 · 年費 HK$880（送兩個月）</p>
                   <ul className="text-sm text-gray-600 mt-2 space-y-1">
                     <li>✓ 最近三年全部品種成交解鎖</li><li>✓ 升跌指數表完整版</li><li>✓ 中位/最高/最低統計</li><li>✓ 每月新增品種優先睇</li><li>✓ 成交紀錄一鍵分享</li>
@@ -186,10 +187,10 @@ export default function MarketIndex() {
                   </div>
                   <button type="button" disabled={createOrder.isPending} onClick={async () => { setMsg(""); try { const o = await createOrder.mutateAsync({ plan: billing }); setOrder(o); setStep(3); } catch (e: any) { setMsg(e?.message || "建立訂單失敗，請稍後再試"); } }} className="w-full mt-3 bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">{createOrder.isPending ? "建立訂單中…" : "確認基本版，建立訂單"}</button>
                 </div>
-                <div className="border border-gray-200 rounded-2xl p-4">
-                  <div className="flex justify-between font-bold"><span>進階版</span><span className="text-orange-600">HK$188/月</span></div>
+                <div onClick={() => setTier("pro")} className={`rounded-2xl p-4 cursor-pointer ${tier === "pro" ? "border-2 border-orange-500 bg-orange-50/50" : "border border-gray-200"}`}>
+                  <div className="flex justify-between font-bold"><span>進階版{tier === "pro" ? " ✓ 已選" : ""}</span><span className="text-orange-600">HK$188/月</span></div>
                   <p className="text-sm text-gray-500 mt-1">全部年份 + 圖片識別查詢 + 新成交通知</p>
-                  <button type="button" onClick={() => setComingSoon(true)} className="w-full mt-3 bg-gray-100 text-gray-600 font-bold rounded-full py-2.5">開通進階版</button>
+                  <button type="button" onClick={e => { e.stopPropagation(); setTier("pro"); setComingSoon(true); }} className="w-full mt-3 bg-orange-500 text-white font-bold rounded-full py-2.5">開通進階版</button>
                 </div>
               </div>
             )}
@@ -204,12 +205,12 @@ export default function MarketIndex() {
                 {statusQ.data?.fpsQrUrl ? <img src={statusQ.data.fpsQrUrl} alt="FPS 收款碼" className="w-44 h-44 object-contain mx-auto border rounded-xl" /> : null}
                 {statusQ.data?.fpsInfo ? <p className="whitespace-pre-wrap bg-gray-50 rounded-xl p-3">{statusQ.data.fpsInfo}</p> : <p className="bg-gray-50 rounded-xl p-3 text-gray-500">收款資料待商戶設定，請聯絡商戶取得 FPS 收款資料後再付款。</p>}
                 <p>付款備註請填訂單編號：<b>{order.orderNo}</b></p>
-                <label className="block">
-                  <span className="font-bold">上載付款截圖</span>
-                  <input type="file" accept="image/*" className="mt-2 w-full text-sm" onChange={async e => { const f = e.target.files?.[0]; if (!f) return; setMsg(""); setUploading(true); try { const dataUrl = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); }); const up = await uploadImage.mutateAsync({ imageData: dataUrl.split(",")[1] || "", fileName: f.name, mimeType: f.type || "image/jpeg" }); setProofUrl(up.url); } catch (err: any) { setMsg(err?.message || "上載失敗，請再試"); } finally { setUploading(false); } }} />
+                <label className="block cursor-pointer">
+                  <span className="flex items-center justify-center gap-2 w-full border-2 border-dashed border-orange-400 bg-orange-50 text-orange-600 font-bold text-base rounded-2xl py-5">📷 {proofUrl ? "重新揀選付款截圖" : "上載付款截圖"}</span>
+                  <input type="file" accept="image/*" className="hidden" onChange={async e => { const f = e.target.files?.[0]; if (!f) return; setMsg(""); setUploading(true); try { const dataUrl = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); }); const up = await uploadImage.mutateAsync({ imageData: dataUrl.split(",")[1] || "", fileName: f.name, mimeType: f.type || "image/jpeg" }); setProofUrl(up.url); } catch (err: any) { setMsg(err?.message || "上載失敗，請再試"); } finally { setUploading(false); } }} />
                 </label>
                 {uploading && <p className="text-orange-600">上載中…</p>}
-                {proofUrl && <img src={proofUrl} alt="付款截圖" className="w-full max-h-48 object-contain border rounded-xl" />}
+                {proofUrl && <div className="text-center"><img src={proofUrl} alt="付款截圖預覽" className="w-full max-h-56 object-contain border-2 border-green-300 rounded-xl" /><p className="text-green-600 text-xs font-bold mt-1">✓ 已揀選截圖，可撳上面大按鈕重揀</p></div>}
                 <button type="button" disabled={!proofUrl || submitProof.isPending} onClick={async () => { setMsg(""); try { const o = await submitProof.mutateAsync({ orderNo: order.orderNo, proofImageUrl: proofUrl }); setOrder(o); setStep(4); statusQ.refetch(); } catch (e: any) { setMsg(e?.message || "提交失敗，請再試"); } }} className="w-full bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">已付款，提交確認</button>
                 <p className="text-xs text-gray-400 text-center">信用卡 / PayMe 付款未開通</p>
               </div>

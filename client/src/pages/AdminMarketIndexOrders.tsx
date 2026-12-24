@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import AdminHeader from "@/components/AdminHeader";
 
-const statusLabel: Record<string, string> = { pending_payment: "待付款", pending_confirmation: "待確認", active: "已開通", rejected: "已拒絕" };
+const statusLabel: Record<string, string> = { pending_payment: "待付款", pending_confirmation: "待確認", active: "已開通", rejected: "已拒絕", disabled: "已停用" };
 
 export default function AdminMarketIndexOrders() {
   const q = trpc.marketIndex.adminList.useQuery();
   const confirm = trpc.marketIndex.adminConfirm.useMutation({ onSuccess: () => q.refetch() });
   const reject = trpc.marketIndex.adminReject.useMutation({ onSuccess: () => q.refetch() });
+  const disable = trpc.marketIndex.adminDisable.useMutation({ onSuccess: () => q.refetch() });
   const setFps = trpc.marketIndex.adminSetFps.useMutation({ onSuccess: () => q.refetch() });
   const [fpsInfo, setFpsInfo] = useState("");
   const [fpsQrUrl, setFpsQrUrl] = useState("");
@@ -37,8 +38,18 @@ export default function AdminMarketIndexOrders() {
             {o.proofImageUrl && <a href={o.proofImageUrl} target="_blank" rel="noreferrer"><img src={o.proofImageUrl} alt="付款截圖" className="max-h-56 rounded-xl border" /></a>}
             {(o.status === "pending_confirmation" || o.status === "pending_payment") && (
               <div className="flex gap-2 pt-2">
-                <button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ id: o.id })} className="bg-green-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2">確認開通</button>
+                <button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ id: o.id })} className="bg-green-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2">批准開通</button>
                 <button type="button" disabled={reject.isPending} onClick={() => reject.mutate({ id: o.id })} className="bg-gray-100 disabled:opacity-50 text-gray-600 font-bold rounded-full px-5 py-2">拒絕</button>
+              </div>
+            )}
+            {o.status === "active" && (
+              <div className="flex gap-2 pt-2">
+                <button type="button" disabled={disable.isPending} onClick={() => { if (window.confirm("停用此用戶訂閱？停用後即降返免費版。")) disable.mutate({ id: o.id }); }} className="bg-red-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2">停用訂閱</button>
+              </div>
+            )}
+            {(o.status === "disabled" || o.status === "rejected") && (
+              <div className="flex gap-2 pt-2">
+                <button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ id: o.id })} className="bg-green-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2">批准開通</button>
               </div>
             )}
           </section>
