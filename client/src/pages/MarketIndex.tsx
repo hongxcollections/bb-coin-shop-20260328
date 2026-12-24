@@ -79,7 +79,7 @@ export default function MarketIndex() {
   return (
     <div className="min-h-screen bg-[#fff8f1]">
       <Header />
-      <main className="max-w-5xl mx-auto px-4 pt-[70px] pb-28 space-y-4">
+      <main className="max-w-5xl mx-auto px-4 pt-[6px] pb-28 space-y-4">
         <div className="flex flex-col">
           <div className="order-2 min-w-0 mt-1">
             <h1 className="text-[28px] leading-tight sm:text-4xl font-extrabold tracking-tight text-gray-900">市場行情指數</h1>
