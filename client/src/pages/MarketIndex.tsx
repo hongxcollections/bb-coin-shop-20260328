@@ -27,7 +27,7 @@ function ChipGroup({ label, options, selected, onToggle }: { label: string; opti
       <div className="flex flex-wrap gap-1.5">
         {options.map(o => {
           const on = selected.includes(o);
-          return <button key={o} type="button" aria-pressed={on} onClick={() => onToggle(o)} className={on ? "px-2 py-1 rounded-full text-[9px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2 py-1 rounded-full text-[9px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>;
+          return <button key={o} type="button" aria-pressed={on} onClick={() => onToggle(o)} className={on ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>;
         })}
       </div>
     </div>
@@ -84,6 +84,7 @@ export default function MarketIndex() {
   const [payMethod, setPayMethod] = useState("FPS");
   const [notify, setNotify] = useState(true);
   const [demoMsg, setDemoMsg] = useState("");
+  const [comingSoon, setComingSoon] = useState(false);
   const [varieties, setVarieties] = useState<string[]>(["機制幣"]);
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
   const [scores, setScores] = useState<string[]>(["MS63"]);
@@ -111,7 +112,7 @@ export default function MarketIndex() {
           <ChipGroup label="品種" options={VARIETIES} selected={varieties} onToggle={toggle(setVarieties)} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
         </div>
-        {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（單選）</div><div className="flex flex-wrap gap-1.5">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVariety===o} onClick={() => setSubVariety(o)} className={subVariety===o ? "px-2 py-1 rounded-full text-[9px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2 py-1 rounded-full text-[9px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
+        {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（單選）</div><div className="flex flex-wrap gap-1.5">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVariety===o} onClick={() => setSubVariety(o)} className={subVariety===o ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
         {!supported || orderedScores.length === 0 ? (
           <div className="bg-white rounded-2xl border border-orange-100 p-10 text-center text-gray-500">暫無數據</div>
         ) : orderedScores.map(s => <GradeSection key={subVariety+s} score={s} free={mode === "free"} dataset={DATA_BY_SUB[subVariety]} label={subVariety} />)}
@@ -138,12 +139,12 @@ export default function MarketIndex() {
               <button type="button" aria-label="關閉" onClick={() => setShowSub(false)} className="text-gray-400 text-xl leading-none px-2">✕</button>
             </div>
             <div className="space-y-2">
-              <button type="button" onClick={() => setSelPlan("basic")} className={selPlan === "basic" ? "w-full text-left border-2 border-orange-500 bg-orange-50 rounded-2xl p-4" : "w-full text-left border border-orange-200 rounded-2xl p-4"}>
-                <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">基本版</span><span className="font-extrabold text-orange-600">HK$8<span className="text-xs text-gray-500">/月</span></span></div>
+              <button type="button" onClick={() => { setSelPlan("basic"); setComingSoon(false); }} className={selPlan === "basic" ? "w-full text-left border-2 border-orange-500 bg-orange-50 rounded-2xl p-4" : "w-full text-left border border-orange-200 rounded-2xl p-4"}>
+                <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">基本版</span><span className="font-extrabold text-orange-600">HK$88<span className="text-xs text-gray-500">/月</span></span></div>
                 <p className="text-sm text-gray-600 mt-1">✓ 解鎖最近三年成交紀錄</p>
               </button>
               <button type="button" onClick={() => setSelPlan("pro")} className={selPlan === "pro" ? "w-full text-left border-2 border-orange-500 bg-orange-50 rounded-2xl p-4" : "w-full text-left border border-orange-200 rounded-2xl p-4"}>
-                <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">進階版 ⭐</span><span className="font-extrabold text-orange-600">HK$28<span className="text-xs text-gray-500">/月</span></span></div>
+                <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">進階版 ⭐</span><span className="font-extrabold text-orange-600">HK$188<span className="text-xs text-gray-500">/月</span></span></div>
                 <p className="text-sm text-gray-600 mt-1">✓ 全部年份成交紀錄<br/>✓ 圖片識別查詢<br/>✓ 新成交通知</p>
               </button>
             </div>
@@ -154,8 +155,8 @@ export default function MarketIndex() {
               </div>
               <p className="text-[11px] text-gray-400 mt-1.5">示範標明：唔會跳去真付款，唔會扣錢。</p>
             </div>
-            <button type="button" onClick={() => { setPlan(selPlan); setMode("sub"); setShowSub(false); }} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold text-base shadow">示範開通{selPlan === "basic" ? "基本版 HK$8/月" : "進階版 HK$28/月"}</button>
-            <button type="button" onClick={() => setShowSub(false)} className="w-full py-2 text-sm text-gray-500">取消</button>
+            <button type="button" onClick={() => { if (selPlan === "pro") { setComingSoon(true); return; } setPlan(selPlan); setMode("sub"); setShowSub(false); }} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold text-base shadow">示範開通{selPlan === "basic" ? "基本版 HK$88/月" : "進階版 HK$188/月"}</button>
+            {comingSoon && selPlan === "pro" && <div className="text-center bg-orange-50 border border-orange-200 rounded-2xl py-4 px-3"><div className="text-2xl">🚧</div><div className="font-extrabold text-orange-700 mt-1">密切期待 開發中。。。</div><p className="text-xs text-gray-500 mt-1">進階版開發中，暫時未開通；可先開通基本版。</p></div>}<button type="button" onClick={() => setShowSub(false)} className="w-full py-2 text-sm text-gray-500">取消</button>
           </div>
         </div>
       )}
