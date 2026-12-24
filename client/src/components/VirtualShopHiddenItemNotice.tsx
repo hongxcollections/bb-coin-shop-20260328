@@ -1,8 +1,9 @@
 import React from "react";
 import { isTestItem } from "@shared/virtualShop11";
+import { VIRTUAL_SHOP_POPUP_BOTTOM_OFFSET_PX } from "@/lib/virtualShopPopupVisibility";
 
 export const HIDDEN_ITEM_NOTICE_TEXT = "貨品更新中。。。";
-export const HIDDEN_ITEM_NOTICE_BOTTOM_OFFSET_PX = 50;
+export const HIDDEN_ITEM_NOTICE_BOTTOM_OFFSET_PX = VIRTUAL_SHOP_POPUP_BOTTOM_OFFSET_PX;
 export const hiddenItemNoticePanelStyle = {
   marginBottom: `${HIDDEN_ITEM_NOTICE_BOTTOM_OFFSET_PX}px`,
 } as const;

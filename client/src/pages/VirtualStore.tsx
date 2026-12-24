@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, useEffect, useLayoutEffect } from "react";
+import React, { useState, useMemo, useRef, useEffect, useLayoutEffect, useContext } from "react";
 import { useParams, useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -65,6 +65,9 @@ import {
 import { VirtualShopItemShareMenu } from "@/components/ShareMenu";
 import PublicItemLinksSheet from "@/components/PublicItemLinksSheet";
 import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
+import { VirtualShopSoldHiddenNotice } from "@/components/VirtualShopSoldHiddenNotice";
+import { BottomNavVisibilityContext } from "@/contexts/BottomNavVisibilityContext";
+import { shouldHideBottomNavForVirtualShopPopups } from "@/lib/virtualShopPopupVisibility";
 import {
   HIDDEN_ITEM_NOTICE_TEXT,
   shouldShowHiddenItemNotice,
@@ -4132,7 +4135,9 @@ function ItemDetailSheet({
       });
     }
   };
-  if (isSoldHiddenShopItem(item) && !canManagePhotos) return (<div data-testid="item-sold-hidden" className="fixed inset-x-0 top-0 bottom-[calc(51px+env(safe-area-inset-bottom,0px))] z-40 flex items-end sm:inset-0 sm:z-50 sm:items-center justify-center bg-black/50 px-0 pt-6 pb-0 sm:px-4 sm:py-6" onClick={onClose}><div className="w-full max-w-none sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white px-8 pt-8 pb-[30px] sm:pb-8 text-center space-y-3" onClick={(e) => e.stopPropagation()}><h2 className="text-xl font-extrabold text-slate-900">已售出</h2><p className="text-sm text-slate-500">此貨品已售出。</p><button type="button" onClick={onClose} className="rounded-full bg-slate-900 px-5 py-2 text-sm font-bold text-white">關閉</button></div></div>);
+  if (isSoldHiddenShopItem(item) && !canManagePhotos) {
+    return <VirtualShopSoldHiddenNotice onClose={onClose} />;
+  }
   const activeItemPromos = useMemo(() => {
     if (!canManagePhotos || promoTasks.length === 0) return [];
     const nowMs = Date.now();
@@ -5910,6 +5915,7 @@ export default function VirtualStore() {
   const params = useParams<{ merchantUserId?: string }>();
   const [, navigate] = useLocation();
   const { user, loading: authLoading } = useAuth();
+  const setBottomNavHidden = useContext(BottomNavVisibilityContext);
   const trpcUtils = trpc.useUtils();
 
   const merchantUserId = params?.merchantUserId ? Number(params.merchantUserId) : undefined;
@@ -6145,6 +6151,24 @@ export default function VirtualStore() {
 
   const cabinetItems = useMemo(() => cases.flatMap((c) => c.items), [cases]);
   const allItems = useMemo(() => [...cabinetItems, ...unassignedItems], [cabinetItems, unassignedItems]);
+  const liveDetailItem = detailItem
+    ? allItems.find((item) => item.id === detailItem.item.id) ?? detailItem.item
+    : null;
+  const soldHiddenPopupOpen = Boolean(
+    liveDetailItem && isSoldHiddenShopItem(liveDetailItem) && !canManageShop,
+  );
+  const hideBottomNavForPopup = shouldHideBottomNavForVirtualShopPopups(
+    hiddenItemNoticeOpen,
+    soldHiddenPopupOpen,
+  );
+  useLayoutEffect(() => {
+    if (!setBottomNavHidden) return;
+    setBottomNavHidden(hideBottomNavForPopup);
+  }, [hideBottomNavForPopup, setBottomNavHidden]);
+  useLayoutEffect(
+    () => () => setBottomNavHidden?.(false),
+    [setBottomNavHidden],
+  );
   const filteredItems11 = useMemo(()=>allItems.filter((i:any)=>matchesMultiFilters(i,multi11)),[allItems,multi11]);
   const gradeOptions11 = useMemo(()=>Array.from(new Set(allItems.map((i:any)=>extractGrade(i)?.replace(/[0-9]+$/,'')).filter(Boolean))) as string[],[allItems]);
   const yearOptions11 = useMemo(()=>Array.from(new Set(allItems.map((i:any)=>extractYear(i)).filter(Boolean))) as string[],[allItems]);

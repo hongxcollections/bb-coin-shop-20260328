@@ -5,6 +5,8 @@ import { Route, Switch, Link, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ToastProvider } from "./contexts/ToastContext";
+import { BottomNavVisibilityContext } from "./contexts/BottomNavVisibilityContext";
+import { shouldRenderBottomNav } from "./lib/virtualShopPopupVisibility";
 import BottomNav from "./components/BottomNav";
 import { AutoPushSubscribe } from "./components/AutoPushSubscribe";
 import { PushForegroundHandler } from "./components/PushForegroundHandler";
@@ -294,6 +296,7 @@ function Router() {
 
 function AppShell() {
   const [location] = useLocation();
+  const [bottomNavHidden, setBottomNavHidden] = useState(false);
   const isIsolatedPublicItem = location.startsWith("/v/");
   return (
     <>
@@ -308,8 +311,10 @@ function AppShell() {
       )}
       {!isIsolatedPublicItem && <AutoPushSubscribe />}
       {!isIsolatedPublicItem && <PushForegroundHandler />}
-      <Router />
-      {!isIsolatedPublicItem && <BottomNav />}
+      <BottomNavVisibilityContext.Provider value={setBottomNavHidden}>
+        <Router />
+        {shouldRenderBottomNav(isIsolatedPublicItem, bottomNavHidden) && <BottomNav />}
+      </BottomNavVisibilityContext.Provider>
       {!isIsolatedPublicItem && (
         <Suspense fallback={null}>
           <Chatbot />
