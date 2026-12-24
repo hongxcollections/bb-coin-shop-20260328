@@ -154,6 +154,7 @@ interface ShopItem {
   isDualPrice: boolean;
   status: "available" | "reserved" | "sold";
   soldVisibility?: "public" | "hidden";
+  isTestItem?: boolean;
   dotX: number;
   dotY: number;
   boxX: number | null;
@@ -647,6 +648,7 @@ function uploadItemVideoWithProgress(
 interface MerchantItemPatch {
   name: string;
   infoText?: string | null;
+  isTestItem?: boolean;
   privateNote?: string | null;
   status: ShopItem["status"];
   priceType: ShopItem["priceType"];
@@ -821,7 +823,7 @@ function PhotoManagerSheet({
   const [rawDualText, setRawDualText] = useState<string>(initialParsedMerged.raw);
   const [priceTouched, setPriceTouched] = useState(false);
   const [priceUnitEdit, setPriceUnitEdit] = useState<string>((item as any).priceUnit ?? 'all'); const updateDetails11EditMut = trpc.virtualShop.updateItemDetails11.useMutation();
-  const [isTestEdit, setIsTestEdit] = useState<boolean>(Boolean((item as any).isTestItem)); const [detailTextEdit, setDetailTextEdit] = useState<string>((item as any).conditionText ?? '');
+  const [detailTextEdit, setDetailTextEdit] = useState<string>((item as any).conditionText ?? '');
 
   // 相片草稿 state
   const [drafts, setDrafts] = useState<DraftPhoto[]>(() =>
@@ -1197,7 +1199,7 @@ function PhotoManagerSheet({
       const noteChanged =
         noteTouched && (privateNoteQuery.data?.privateNote ?? null) !== noteValue;
       const itemChanged = titleChanged || infoChanged || statusChanged || soldVisibilityChanged || Boolean(pricePatch);
-      const details11Changed = isTestEdit !== Boolean((item as any).isTestItem) || priceUnitEdit !== ((item as any).priceUnit ?? 'all') || (detailTextEdit || null) !== ((item as any).conditionText ?? null);
+      const details11Changed = priceUnitEdit !== ((item as any).priceUnit ?? 'all') || (detailTextEdit || null) !== ((item as any).conditionText ?? null);
       const shouldSave = details11Changed || itemChanged || photosChanged || noteChanged || statusDraft === 'sold';
       if (!shouldSave) {
         toast.info("沒有更改，未送出儲存", {
@@ -1207,9 +1209,9 @@ function PhotoManagerSheet({
         return;
       }
 
-      // 隱藏/價錢單位/詳情欄獨立先存：唔受主貨品版本衝突或核對阻擋，確保撳「隱藏」儲存一定生效。
+      // 價錢單位／詳情欄獨立儲存，唔受主貨品版本衝突或核對阻擋。
     if (details11Changed) {
-      await updateDetails11EditMut.mutateAsync({ shopId: (item as any).shopId, itemId: item.id, isTestItem: isTestEdit, priceUnit: priceUnitEdit, conditionText: detailTextEdit || null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null });
+        await updateDetails11EditMut.mutateAsync({ shopId: (item as any).shopId, itemId: item.id, priceUnit: priceUnitEdit, conditionText: detailTextEdit || null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null });
     }
     const changedLabels: string[] = [];
       if (titleChanged) changedLabels.push("名稱");
@@ -1219,7 +1221,7 @@ function PhotoManagerSheet({
       if (soldVisibilityChanged) changedLabels.push("已售出顯示");
       if (photosChanged) changedLabels.push("相片");
       if (noteChanged) changedLabels.push("私人備註");
-    if (details11Changed) changedLabels.push(isTestEdit ? "隱藏（客人不可見）" : "狀態／價錢單位／詳情");
+      if (details11Changed) changedLabels.push("價錢單位／詳情");
 
       const res = await updateItemMutation.mutateAsync({
         itemId: item.id,
@@ -1808,7 +1810,7 @@ function PhotoManagerSheet({
             />
           </div>
 
-          <div className="space-y-2"><div className="flex items-center gap-2"><span className="text-xs font-bold text-slate-700">貨品狀態</span><button type="button" data-item-normal onClick={() => setIsTestEdit(false)} className={"h-9 rounded-lg border-2 px-4 text-sm font-extrabold " + (isTestEdit === false ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-700')}>正常</button><button type="button" data-item-hidden onClick={() => setIsTestEdit(true)} className={"h-9 rounded-lg border-2 px-4 text-sm font-extrabold " + (isTestEdit ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white text-slate-700')}>隱藏</button></div><label className="block text-xs font-bold text-slate-700">詳情（品相／證書／瑕疵／交收）</label><textarea data-item-detail rows={3} value={detailTextEdit} onChange={(e) => setDetailTextEdit(e.target.value)} placeholder="輸入品相、證書、瑕疵、交收詳情（無資料可留空，客人唔會見到）" className="w-full rounded-xl border px-3 py-2 text-sm text-slate-900 outline-none resize-none" /></div>
+          <div className="space-y-2"><label className="block text-xs font-bold text-slate-700">詳情（品相／證書／瑕疵／交收）</label><textarea data-item-detail rows={3} value={detailTextEdit} onChange={(e) => setDetailTextEdit(e.target.value)} placeholder="輸入品相、證書、瑕疵、交收詳情（無資料可留空，客人唔會見到）" className="w-full rounded-xl border px-3 py-2 text-sm text-slate-900 outline-none resize-none" /></div>
         {/* 0.5. 貨品資訊（公開顯示，純文字，上限 4000 字） */}
           <div className="space-y-1.5 pt-3 border-t border-gray-100">
             <div className="flex items-center justify-between gap-2">
@@ -1884,7 +1886,7 @@ function PhotoManagerSheet({
         {/* 2. 貨品售價 */}
           <div className="space-y-2 pt-3 border-t border-gray-100">
             <p className="inline-block text-xs font-bold text-slate-700">貨品售價（HKD）</p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-4 gap-1">
               {(
                 [
                   { value: "fixed", label: "定價" },
@@ -1899,11 +1901,12 @@ function PhotoManagerSheet({
                     key={opt.value}
                     type="button"
                     disabled={isBusy}
+                      data-testid={`merchant-price-mode-${opt.value}`}
                     onClick={() => {
                       setPriceMode(opt.value);
                       setPriceTouched(true);
                     }}
-                    className={`py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer active:scale-95 ${
+                      className={`min-w-0 whitespace-nowrap px-0.5 py-2 rounded-xl text-[9px] sm:text-xs font-bold border transition-all cursor-pointer active:scale-95 ${
                       active
                         ? "bg-[#D81B60] text-white border-[#D81B60]"
                         : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
@@ -3920,6 +3923,7 @@ function ItemDetailSheet({
     if (el) strip.scrollTo({ left: el.offsetLeft - strip.clientWidth / 2 + el.clientWidth / 2, behavior: "smooth" });
   }, [activePhotoIdx]);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [isTestItemHidden, setIsTestItemHidden] = useState(Boolean(item.isTestItem));
   const { setPhotoZoomed, resetCarouselTimer } = usePhotoCarousel({
     count: orderedPhotos.length,
     activeIndex: activePhotoIdx,
@@ -3945,10 +3949,11 @@ function ItemDetailSheet({
     setPhotoManagerOpen(false);
     setActivePhotoIdx(0);
     setInfoOpen(false);
+    setIsTestItemHidden(Boolean(item.isTestItem));
     setDragY(0);
     setNoteDraft("");
     setNoteDirty(false);
-  }, [item.id]);
+  }, [item.id, item.isTestItem]);
 
   useEffect(() => {
     if (!canManagePhotos) return;
@@ -4077,6 +4082,51 @@ function ItemDetailSheet({
 
   const updateDetails11Mut = trpc.virtualShop.updateItemDetails11.useMutation();
   const isSold = item.status === "sold";
+  const handleToggleItemVisibility = async () => {
+    if (!canManagePhotos || updateDetails11Mut.isPending) return;
+    const previousHidden = isTestItemHidden;
+    const nextHidden = !previousHidden;
+    setIsTestItemHidden(nextHidden);
+    try {
+      await updateDetails11Mut.mutateAsync({
+        shopId: item.shopId,
+        itemId: item.id,
+        isTestItem: nextHidden,
+      });
+      onItemManaged({
+        itemPatch: {
+          name: item.name,
+          infoText: item.infoText,
+          isTestItem: nextHidden,
+          status: item.status,
+          priceType: item.priceType,
+          price: item.price,
+          salePrice: item.salePrice,
+          priceDisplay: item.priceDisplay,
+          tagLabel: item.tagLabel ?? null,
+          isDualPrice: item.isDualPrice,
+          editVersion: item.editVersion,
+        },
+      });
+      toast.success(
+        nextHidden ? "商品已隱藏，客人即時看不到" : "商品已恢復正常，客人可再次查看",
+        { className: "bb-toast-success", duration: 3000 },
+      );
+      void Promise.all([
+        trpcUtils.virtualShop.getShopData.invalidate({ merchantUserId: shop.merchantUserId }),
+        trpcUtils.virtualShop.getItemDetail.invalidate({ itemId: item.id }),
+        item.caseId == null
+          ? Promise.resolve()
+          : trpcUtils.virtualShop.getCaseItemDetails.invalidate({ caseId: item.caseId }),
+      ]).catch(() => undefined);
+    } catch (err: any) {
+      setIsTestItemHidden(previousHidden);
+      toast.error(err?.message || "商品狀態未能更新，已還原原狀", {
+        className: "bb-toast-err",
+        duration: 4000,
+      });
+    }
+  };
   if (isSoldHiddenShopItem(item) && !canManagePhotos) return (<div data-testid="item-sold-hidden" className="fixed inset-x-0 top-0 bottom-[calc(51px+env(safe-area-inset-bottom,0px))] z-40 flex items-end sm:inset-0 sm:z-50 sm:items-center justify-center bg-black/50 px-0 pt-6 pb-0 sm:px-4 sm:py-6" onClick={onClose}><div className="w-full max-w-none sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-white px-8 pt-8 pb-[30px] sm:pb-8 text-center space-y-3" onClick={(e) => e.stopPropagation()}><h2 className="text-xl font-extrabold text-slate-900">已售出</h2><p className="text-sm text-slate-500">此貨品已售出。</p><button type="button" onClick={onClose} className="rounded-full bg-slate-900 px-5 py-2 text-sm font-bold text-white">關閉</button></div></div>);
   const activeItemPromos = useMemo(() => {
     if (!canManagePhotos || promoTasks.length === 0) return [];
@@ -4474,6 +4524,8 @@ function ItemDetailSheet({
 
             {/* 價錢顯示區 */}
             <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
               {item.priceType === "sale" && item.salePrice != null ? (
                 <div className="flex items-baseline gap-2.5 flex-wrap">
                   <span className="text-xl font-extrabold text-pink-600">
@@ -4488,7 +4540,7 @@ function ItemDetailSheet({
                   </span>
                 </div>
               ) : item.priceType === "inquire" ? (
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-lg font-extrabold text-amber-700">查詢</span>
                   <span className="text-[11px] text-gray-500">請向店主查詢最新報價</span>
                 </div>
@@ -4504,6 +4556,32 @@ function ItemDetailSheet({
                   {item.price != null ? `$${item.price}` : priceText}
                 </span><span data-price-unit-display className="text-sm font-bold text-amber-700">/{priceUnitLabel((item as any).priceUnit)}</span>
               </>)}
+                </div>
+                {canManagePhotos && (
+                  <button
+                    type="button"
+                    data-testid="detail-item-visibility-toggle"
+                    data-hidden={isTestItemHidden}
+                    aria-label={isTestItemHidden ? "恢復商品正常顯示" : "隱藏商品"}
+                    aria-pressed={isTestItemHidden}
+                    title={isTestItemHidden ? "目前隱藏；按此恢復正常顯示" : "目前正常；按此隱藏商品"}
+                    disabled={updateDetails11Mut.isPending}
+                    onClick={() => void handleToggleItemVisibility()}
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-1 text-[10px] font-bold leading-tight transition-colors disabled:opacity-50 ${
+                      isTestItemHidden
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-800"
+                        : "border-rose-300 bg-rose-50 text-rose-800"
+                    }`}
+                  >
+                    {updateDetails11Mut.isPending ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Eye className="h-3 w-3" />
+                    )}
+                    {isTestItemHidden ? "正常" : "隱藏"}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* 私人備註區（僅貨品所屬商戶本人與超級管理員可見及編輯，絕不公開） */}

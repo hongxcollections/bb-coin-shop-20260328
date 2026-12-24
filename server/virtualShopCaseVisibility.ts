@@ -5,7 +5,11 @@ export function normalizeVirtualShopCaseLayout(value: unknown): VirtualShopCaseL
 }
 
 /** 測試貨（例如「12 Testung $999」）唔公開俾客人，店主仍見到可管理。 */
-export function isHiddenTestItem(item: {name?:unknown;isTestItem?:unknown}): boolean { return item?.isTestItem===undefined||item?.isTestItem===null ? isHiddenTestItem(item) : Boolean(item.isTestItem); }
+export function isHiddenTestItem(item: {name?:unknown;isTestItem?:unknown}): boolean {
+  return item?.isTestItem===undefined||item?.isTestItem===null
+    ? isHiddenTestItemName(item?.name)
+    : Boolean(item.isTestItem);
+}
 export function isHiddenTestItemName(name: unknown): boolean {
   return typeof name === "string" && /testung/i.test(name);
 }
@@ -22,6 +26,15 @@ export function projectVirtualShopItemForViewer<T extends Record<string, unknown
   return out as T;
 }
 export function projectVirtualShopItemsForViewer<T extends Record<string, unknown>>(items: T[], canManage: boolean): T[] { return canManage ? items : items.map((it) => projectVirtualShopItemForViewer(it, false)); }
+export function filterVirtualShopItemDetailsForViewer<T extends Record<string, unknown>>(
+  details: Record<number, T>,
+  canManage: boolean,
+): Record<number, T> {
+  if (canManage) return details;
+  return Object.fromEntries(
+    Object.entries(details).filter(([, item]) => !isHiddenTestItem(item)),
+  ) as Record<number, T>;
+}
 
 export function projectVirtualShopCasesForViewer<T extends {
   isOpen?: boolean;

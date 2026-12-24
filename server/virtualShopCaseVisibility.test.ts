@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { normalizeVirtualShopCaseLayout, projectVirtualShopCasesForViewer } from "./virtualShopCaseVisibility";
+import {
+  filterVirtualShopItemDetailsForViewer,
+  isSoldHiddenItem,
+  normalizeVirtualShopCaseLayout,
+  projectVirtualShopItemForViewer,
+  projectVirtualShopCasesForViewer,
+} from "./virtualShopCaseVisibility";
 
 describe("virtual shop case visibility", () => {
   const cases = [
@@ -30,6 +36,18 @@ describe("hidden test items", () => {
   it("hides test item from guests, owner still sees", () => {
     expect(projectVirtualShopCasesForViewer(cases, false)[0].items).toEqual([{ name: "龍銀" }]);
     expect(projectVirtualShopCasesForViewer(cases, true)[0].items).toHaveLength(2);
+  });
+
+  it("also removes hidden items from direct detail projections for guests", () => {
+    const details = {
+      10: { itemId: 10, name: "Testung coin", isTestItem: true, photos: [{ photoUrl: "/private.jpg" }] },
+      11: { itemId: 11, name: "Visible coin", isTestItem: false, photos: [{ photoUrl: "/public.jpg" }] },
+    };
+    const guestDetails = filterVirtualShopItemDetailsForViewer(details, false);
+
+    expect(Object.keys(guestDetails)).toEqual(["11"]);
+    expect(JSON.stringify(guestDetails)).not.toContain("private.jpg");
+    expect(filterVirtualShopItemDetailsForViewer(details, true)).toEqual(details);
   });
 });
 
