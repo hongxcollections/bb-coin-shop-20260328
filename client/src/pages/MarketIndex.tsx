@@ -22,10 +22,10 @@ const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
 const SCORES = ["MS61","MS62","MS63","MS64","MS65","MS66","MS67","MS68","MS69","MS70","MS","PF","樣幣"];
 
-function ChipGroup({ label, options, selected, onToggle }: { label: string; options: string[]; selected: string[]; onToggle: (v: string) => void }) {
+function ChipGroup({ label, options, selected, onToggle, single }: { label: string; options: string[]; selected: string[]; onToggle: (v: string) => void; single?: boolean }) {
   return (
     <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
-      <div className="text-sm font-bold text-gray-700 mb-2">{label}（可多選）</div>
+      <div className="text-sm font-bold text-gray-700 mb-2">{label}（{single ? "單選" : "可多選"}）</div>
       <div className="flex flex-wrap gap-1.5">
         {options.map(o => {
           const on = selected.includes(o);
@@ -108,7 +108,7 @@ export default function MarketIndex() {
   const [varieties, setVarieties] = useState<string[]>(["機制幣"]);
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
   const [scores, setScores] = useState<string[]>(["MS63"]);
-  const [subVariety, setSubVariety] = useState<string>("袁大頭三年");
+  const [subVarieties, setSubVarieties] = useState<string[]>(["袁大頭三年"]);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
   const noDataRatings = ratings.filter(r => r !== "PCGS");
@@ -129,16 +129,16 @@ export default function MarketIndex() {
             {mode === "free" ? <p className="text-[8px] leading-tight text-orange-600 mt-1">免費使用，某些功能受限制</p> : <p className="text-[8px] leading-tight text-green-600 mt-1">{plan === "pro" ? "進階版已開通：全部解鎖" : "基本版已開通：最近三年已解鎖"}</p>}
           </div>
         </div>
-        <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">{subVariety} PCGS · 全部以落槌價計算，不含佣金</p></div>{mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
+        <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">{subVarieties.join("、") || "袁大頭"} PCGS · 全部以落槌價計算，不含佣金</p></div>{mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
           {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
-        <ChipGroup label="品種" options={VARIETIES} selected={varieties} onToggle={toggle(setVarieties)} />
+        <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => setVarieties([v])} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
         </div>
-        {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（單選）</div><div className="flex flex-wrap gap-1.5">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVariety===o} onClick={() => setSubVariety(o)} className={subVariety===o ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
+        {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div><div className="flex flex-wrap gap-1.5">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVarieties.includes(o)} onClick={() => setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
         {noDataRatings.map(r => <div key={r} className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">{r}：暫未有數據</div>)}
-        {!supported || orderedScores.length === 0 ? (
+        {!supported || orderedScores.length === 0 || subVarieties.length === 0 ? (
           <div className="bg-white rounded-2xl border border-orange-100 p-10 text-center text-gray-500">暫無數據</div>
-        ) : orderedScores.map(s => <GradeSection key={subVariety+s} score={s} free={mode === "free"} dataset={DATA_BY_SUB[subVariety]} label={subVariety} />)}
+        ) : SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} dataset={DATA_BY_SUB[sub]} label={sub} />))}
         <p className="text-xs text-gray-400 text-center">註：全部以落槌價計算，不含佣金。數據來源見每單來源連結。</p>
         {mode === "sub" && plan === "pro" && (
           <section className="bg-white rounded-2xl border border-orange-200 shadow-sm p-4 space-y-3">
