@@ -24,10 +24,10 @@ function ChipGroup({ label, options, selected, onToggle }: { label: string; opti
   return (
     <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
       <div className="text-sm font-bold text-gray-700 mb-2">{label}（可多選）</div>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {options.map(o => {
           const on = selected.includes(o);
-          return <button key={o} type="button" aria-pressed={on} onClick={() => onToggle(o)} className={on ? "px-3 py-1.5 rounded-full text-sm font-bold bg-orange-500 text-white shadow" : "px-3 py-1.5 rounded-full text-sm bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>;
+          return <button key={o} type="button" aria-pressed={on} onClick={() => onToggle(o)} className={on ? "px-2 py-1 rounded-full text-[9px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2 py-1 rounded-full text-[9px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>;
         })}
       </div>
     </div>
@@ -105,7 +105,7 @@ export default function MarketIndex() {
           <ChipGroup label="品種" options={VARIETIES} selected={varieties} onToggle={toggle(setVarieties)} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
         </div>
-        {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（單選）</div><div className="flex flex-wrap gap-2">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVariety===o} onClick={() => setSubVariety(o)} className={subVariety===o ? "px-3 py-1.5 rounded-full text-sm font-bold bg-orange-500 text-white shadow" : "px-3 py-1.5 rounded-full text-sm bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
+        {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（單選）</div><div className="flex flex-wrap gap-1.5">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVariety===o} onClick={() => setSubVariety(o)} className={subVariety===o ? "px-2 py-1 rounded-full text-[9px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2 py-1 rounded-full text-[9px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
         {!supported || orderedScores.length === 0 ? (
           <div className="bg-white rounded-2xl border border-orange-100 p-10 text-center text-gray-500">暫無數據</div>
         ) : orderedScores.map(s => <GradeSection key={subVariety+s} score={s} free={mode === "free"} dataset={DATA_BY_SUB[subVariety]} label={subVariety} />)}
