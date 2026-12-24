@@ -120,7 +120,7 @@ export default function MarketIndex() {
           <div className="order-1 self-end text-right shrink-0">
             <div className="inline-flex rounded-full bg-white border border-orange-200 p-1 shadow-sm" role="group" aria-label="模式切換">
               <button type="button" onClick={() => setMode("free")} className={mode === "free" ? "px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] leading-tight font-bold" : "px-2 py-0.5 rounded-full text-[8px] leading-tight text-gray-600"}>免費模式</button>
-              <button type="button" onClick={() => { setStep(1); setShowSub(true); }} className={mode === "sub" ? "px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] leading-tight font-bold" : "px-2 py-0.5 rounded-full text-[8px] leading-tight text-gray-600"}>訂閱模式</button>
+              <button type="button" onClick={openSub} className={mode === "sub" ? "px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] leading-tight font-bold" : "px-2 py-0.5 rounded-full text-[8px] leading-tight text-gray-600"}>訂閱模式</button>
             </div>
             {mode === "free" ? <p className="text-[8px] leading-tight text-orange-600 mt-1">免費使用，某些功能受限制</p> : <p className="text-[8px] leading-tight text-green-600 mt-1">{plan === "pro" ? "進階版已開通：全部解鎖" : "基本版已開通：最近三年已解鎖"}</p>}
           </div>
