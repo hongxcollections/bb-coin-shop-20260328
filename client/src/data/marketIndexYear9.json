@@ -149,6 +149,39 @@
       "note": "北京阿城哥無合資格MS62紀錄",
       "records": [
         {
+          "date": "2026-11-20",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2026秋拍-机制币(3)",
+          "title": "民国九年袁世凯像壹圆中发",
+          "variety": "中发",
+          "published_price": "RMB 3,000 落槌",
+          "hammer_hkd": 3270,
+          "url": "http://coin.shouxi.com/news/market/2026/1120/13999.html",
+          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number"
+        },
+        {
+          "date": "2026-11-20",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2026秋拍-机制币(3)",
+          "title": "民国九年袁世凯像壹圆中发",
+          "variety": "中发",
+          "published_price": "RMB 2,800 落槌",
+          "hammer_hkd": 3052,
+          "url": "http://coin.shouxi.com/news/market/2026/1120/13999.html",
+          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number"
+        },
+        {
+          "date": "2026-11-18",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2026秋拍-机制币(1)/章/现代币",
+          "title": "民国九年袁世凯像壹圆中发",
+          "variety": "中发",
+          "published_price": "RMB 4,000 落槌",
+          "hammer_hkd": 4360,
+          "url": "http://coin.shouxi.com/news/market/2026/1118/13987.html",
+          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number"
+        },
+        {
           "date": "2026-04-09",
           "house": "Spink",
           "auction_name": "CSS123B - China Banknotes and Coins",
@@ -280,6 +313,50 @@
       },
       "note": "北京阿城哥無合資格MS63紀錄；HA 2023 #3111海南MS63有拍品無公開價未列",
       "records": [
+        {
+          "date": "2026-11-20",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2026秋拍-机制币(3)",
+          "title": "民国九年袁世凯像壹圆中发",
+          "variety": "中发",
+          "published_price": "RMB 3,800 落槌",
+          "hammer_hkd": 4142,
+          "url": "http://coin.shouxi.com/news/market/2026/1120/13999.html",
+          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number"
+        },
+        {
+          "date": "2026-11-19",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2026秋拍-机制币(2)",
+          "title": "民国九年袁世凯像壹圆中发",
+          "variety": "中发",
+          "published_price": "RMB 2,200 落槌",
+          "hammer_hkd": 2398,
+          "url": "http://coin.shouxi.com/news/market/2026/1119/13988.html",
+          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number"
+        },
+        {
+          "date": "2026-11-18",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2026秋拍-机制币(1)/章/现代币",
+          "title": "民国九年袁世凯像壹圆中发",
+          "variety": "中发",
+          "published_price": "RMB 8,500 落槌",
+          "hammer_hkd": 9265,
+          "url": "http://coin.shouxi.com/news/market/2026/1118/13987.html",
+          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number"
+        },
+        {
+          "date": "2026-11-18",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2026秋拍-机制币(1)/章/现代币",
+          "title": "民国九年袁世凯像壹圆中发",
+          "variety": "中发",
+          "published_price": "RMB 10,000 落槌",
+          "hammer_hkd": 10900,
+          "url": "http://coin.shouxi.com/news/market/2026/1118/13987.html",
+          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number"
+        },
         {
           "date": "2025-10-09",
           "house": "Spink",
@@ -442,6 +519,17 @@
           "hammer_hkd": 12000,
           "url": "http://coin.shouxi.com/news/market/2026/1015/13914.html",
           "note": "首席收藏報道，lot號未有，標題為報道原文簡體"
+        },
+        {
+          "date": "2025-10-31",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2025秋拍-机制币(二)",
+          "title": "民国九年袁世凯像壹圆海南版",
+          "variety": "海南版",
+          "published_price": "RMB 11,000 落槌",
+          "hammer_hkd": 11990,
+          "url": "http://coin.shouxi.com/news/market/2025/1031/13084.html",
+          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number"
         },
         {
           "date": "2025-06-23",
