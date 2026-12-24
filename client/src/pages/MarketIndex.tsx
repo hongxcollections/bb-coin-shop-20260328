@@ -79,12 +79,12 @@ export default function MarketIndex() {
   return (
     <div className="min-h-screen bg-[#fff8f1]">
       <Header />
-      <main className="max-w-5xl mx-auto px-4 pt-[76px] pb-28 space-y-4">
-        <div className="flex flex-nowrap items-start justify-between gap-3">
-          <div className="min-w-0">
+      <main className="max-w-5xl mx-auto px-4 pt-[70px] pb-28 space-y-4">
+        <div className="flex flex-col">
+          <div className="order-2 min-w-0 mt-1">
             <h1 className="text-[28px] leading-tight sm:text-4xl font-extrabold tracking-tight text-gray-900">市場行情指數</h1>
           </div>
-          <div className="text-right shrink-0">
+          <div className="order-1 self-end text-right shrink-0">
             <div className="inline-flex rounded-full bg-white border border-orange-200 p-1 shadow-sm" role="group" aria-label="模式切換">
               <button type="button" onClick={() => setMode("free")} className={mode === "free" ? "px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] leading-tight font-bold" : "px-2 py-0.5 rounded-full text-[8px] leading-tight text-gray-600"}>免費模式</button>
               <button type="button" onClick={() => setMode("sub")} className={mode === "sub" ? "px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] leading-tight font-bold" : "px-2 py-0.5 rounded-full text-[8px] leading-tight text-gray-600"}>訂閱模式</button>
