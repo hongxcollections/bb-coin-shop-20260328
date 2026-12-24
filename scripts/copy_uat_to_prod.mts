@@ -1,12 +1,27 @@
 /**
  * 將 UAT 資料庫資料複製到 Production（緊急恢復用）
- * UAT:        mainline.proxy.rlwy.net:34622    / bbcoinshop_uat
- * Production: interchange.proxy.rlwy.net:59081 / bbcoinshop
+ * 必須由操作者明確設定 UAT_DATABASE_URL / PROD_DATABASE_URL。
  */
 import mysql2 from 'mysql2/promise';
 
-const UAT  = { host: 'mainline.proxy.rlwy.net',   port: 34622,  user: 'uatuser', password: 'uatpass456', database: 'bbcoinshop_uat', connectTimeout: 20000 };
-const PROD = { host: 'interchange.proxy.rlwy.net', port: 59081,  user: 'bbuser',  password: 'bbpass123',  database: 'bbcoinshop',     connectTimeout: 20000 };
+function requireDatabaseUrl(name: string, expectedDatabase: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`${name} must be a valid MySQL connection URL`);
+  }
+  if (decodeURIComponent(parsed.pathname.replace(/^\/+/, '')) !== expectedDatabase) {
+    throw new Error(`${name} must target database ${expectedDatabase}`);
+  }
+  return value;
+}
+
+const UAT = requireDatabaseUrl('UAT_DATABASE_URL', 'bbcoinshop_uat');
+const PROD = requireDatabaseUrl('PROD_DATABASE_URL', 'bbcoinshop');
 
 const SKIP_TABLES = new Set(['__drizzle_migrations']);
 
@@ -72,13 +87,15 @@ async function main() {
     console.log('\n🎉 完成！UAT 所有資料已同步到 Production');
 
     // 最終確認
-    const checks = ['users','auctions','merchantProducts','deposit_transactions','site_settings'];
+    const checks = ['users', 'auctions', 'merchantProducts', 'deposit_transactions', 'site_settings'];
     console.log('\n📊 Production 資料確認：');
-    for (const t of checks) {
+    for (const table of checks) {
       try {
-        const [r] = await dst.execute('SELECT COUNT(*) as cnt FROM \`' + t + '\`');
-        console.log('  -', t + ':', (r as any[])[0].cnt, '筆');
-      } catch { console.log('  -', t + ': 無法查詢'); }
+        const [rows] = await dst.execute(`SELECT COUNT(*) as cnt FROM \`${table}\``);
+        console.log('  -', `${table}:`, (rows as any[])[0].cnt, '筆');
+      } catch {
+        console.log('  -', `${table}:`, '無法查詢');
+      }
     }
   } finally {
     await dst.execute('SET FOREIGN_KEY_CHECKS = 1');

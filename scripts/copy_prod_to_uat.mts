@@ -1,12 +1,27 @@
 /**
  * 將 Production 資料庫資料複製到 UAT
- * Production: interchange.proxy.rlwy.net:59081 / bbcoinshop
- * UAT:        mainline.proxy.rlwy.net:34622    / bbcoinshop_uat
+ * 必須由操作者明確設定 PROD_DATABASE_URL / UAT_DATABASE_URL。
  */
 import mysql2 from 'mysql2/promise';
 
-const PROD = { host: 'interchange.proxy.rlwy.net', port: 59081, user: 'bbuser',  password: 'bbpass123',  database: 'bbcoinshop',     connectTimeout: 20000 };
-const UAT  = { host: 'mainline.proxy.rlwy.net',   port: 34622,  user: 'uatuser', password: 'uatpass456', database: 'bbcoinshop_uat', connectTimeout: 20000 };
+function requireDatabaseUrl(name: string, expectedDatabase: string): string {
+  const value = process.env[name]?.trim();
+  if (!value) throw new Error(`Missing required environment variable: ${name}`);
+
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`${name} must be a valid MySQL connection URL`);
+  }
+  if (decodeURIComponent(parsed.pathname.replace(/^\/+/, '')) !== expectedDatabase) {
+    throw new Error(`${name} must target database ${expectedDatabase}`);
+  }
+  return value;
+}
+
+const PROD = requireDatabaseUrl('PROD_DATABASE_URL', 'bbcoinshop');
+const UAT = requireDatabaseUrl('UAT_DATABASE_URL', 'bbcoinshop_uat');
 
 // 跳過這些資料表（系統自有，不需複製）
 const SKIP_TABLES = new Set(['__drizzle_migrations']);
@@ -42,7 +57,7 @@ async function copyTable(prod: mysql2.Connection, uat: mysql2.Connection, table:
 async function main() {
   console.log('🔗 連接資料庫...');
   const prod = await mysql2.createConnection(PROD);
-  const uat  = await mysql2.createConnection(UAT);
+  const uat = await mysql2.createConnection(UAT);
 
   // 關閉外鍵約束（避免插入順序問題）
   await uat.execute('SET FOREIGN_KEY_CHECKS = 0');
