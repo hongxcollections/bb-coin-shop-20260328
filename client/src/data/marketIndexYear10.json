@@ -1,0 +1,535 @@
+{
+  "item": "袁大頭十年 (1921 Yuan Shikai dollar Year 10) PCGS",
+  "basis": "落槌價HKD，不含佣金；HA/Stack's公佈含佣價除1.2（2026 HA 22%或CoinArchives已為落槌價者按紀錄note）；Spink公佈價作落槌待確認；阿城哥RMB落槌x1.09；US$1=HK$7.8",
+  "population_note": "PCGS Population Report（$1 1912-1934，2026-12-24 16:44 UTC 爬取，https://www.pcgs.com/pop/detail/category/4207?bsn=568445&ccid=4207&l=1-1912-1934&p=MS&pn=1&ps=100&sn=506925 及 pn=2 同表）：袁大頭十年普通版最高分 MS67。PCGS#173680 (1921)十 $1 Y-329.6 LM-79 年 NC：MS65=203（+16）、MS66=21（+1）、MS67=1、MS68=0、MS69=0、MS70=0，即普通版 MS67 全人口僅 1 枚，MS68/MS69/MS70 未評出。PCGS#568448 (1921)十 $1 LM-79（無版別後綴）：最高 MS65=31（+3），MS66 以上全 0。已排除特殊版別：PCGS#509916 \"T\" 年 CN（T點年）MS67=8、MS68 以上 0，不計入普通版；其餘十年版別（Open 中、Dbl ★s、軍閥版 LM-79B、缺口造、DDO/DDR、大耳、點造等）最高 MS66 或以下，MS68/MS69/MS70 全十年所有版別均為 0。成交搜尋（Spink、Heritage HA、Stack's Bowers 經 PCGS Auction Prices、北京阿城哥ACG/首席收藏網報道）：普通版 PCGS MS67/MS68/MS69/MS70 均未找到大拍成交紀錄（MS67 僅 1 枚入人口，未見於上述四家公開成交；搜尋命中的 MS67 十年相關結果為 T點年版或九年精髮等，已排除）。",
+  "grades": {
+    "MS61": {
+      "summary": {
+        "count": 6,
+        "median_hkd": 3000.5,
+        "high_hkd": 5000,
+        "low_hkd": 2180,
+        "yearly_index": {
+          "2022": {
+            "avg_hkd": 5000,
+            "index": 100,
+            "count": 2
+          },
+          "2024": {
+            "avg_hkd": 3276,
+            "index": 66,
+            "count": 1
+          },
+          "2025": {
+            "avg_hkd": 2362,
+            "index": 47,
+            "count": 3
+          }
+        }
+      },
+      "note": "",
+      "records": [
+        {
+          "date": "2025-05-25",
+          "house": "北京阿城哥 ACG",
+          "auction_name": "北京阿城哥2025春拍-钱币专场",
+          "title": "连续3枚PCGS-MS61民国十年袁世凯像壹圆，第1枚光度充沛2000元落槌",
+          "title_zh": "连续3枚PCGS-MS61民国十年袁世凯像壹圆，第1枚光度充沛2000元落槌",
+          "lot": null,
+          "published_price": "2000元落槌 (RMB hammer)",
+          "hammer_hkd": 2180,
+          "url": "http://coin.shouxi.com/news/market/2025/0525/12701.html",
+          "variety": "普通版 (no variety stated)",
+          "note": "RMB2000 x 1.09 = HK$2,180. Exact lot not stated in report; 机制币部分 Lot 5512-5811."
+        },
+        {
+          "date": "2025-05-25",
+          "house": "北京阿城哥 ACG",
+          "auction_name": "北京阿城哥2025春拍-钱币专场",
+          "title": "连续3枚PCGS-MS61民国十年袁世凯像壹圆，第2枚车轮转光2500元落槌",
+          "title_zh": "连续3枚PCGS-MS61民国十年袁世凯像壹圆，第2枚车轮转光2500元落槌",
+          "lot": null,
+          "published_price": "2500元落槌 (RMB hammer)",
+          "hammer_hkd": 2725,
+          "url": "http://coin.shouxi.com/news/market/2025/0525/12701.html",
+          "variety": "普通版 (no variety stated)",
+          "note": "RMB2500 x 1.09 = HK$2,725. Exact lot not stated in report."
+        },
+        {
+          "date": "2025-05-25",
+          "house": "北京阿城哥 ACG",
+          "auction_name": "北京阿城哥2025春拍-钱币专场",
+          "title": "连续3枚PCGS-MS61民国十年袁世凯像壹圆，第3枚五彩包浆2000元落槌",
+          "title_zh": "连续3枚PCGS-MS61民国十年袁世凯像壹圆，第3枚五彩包浆2000元落槌",
+          "lot": null,
+          "published_price": "2000元落槌 (RMB hammer)",
+          "hammer_hkd": 2180,
+          "url": "http://coin.shouxi.com/news/market/2025/0525/12701.html",
+          "variety": "普通版 (no variety stated)",
+          "note": "RMB2000 x 1.09 = HK$2,180. Exact lot not stated in report."
+        },
+        {
+          "date": "2024-12-09",
+          "house": "Heritage HA",
+          "auction_name": "2024 December 8 - 10 HKINF World & Ancient Coins Platinum Session and Signature® Auction - Hong Kong #3120",
+          "title": "China: Republic Yuan Shih-kai Dollar Year 10 (1921) MS61 PCGS",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS61，T點年版",
+          "lot": "32206",
+          "published_price": "Sold on Dec 9, 2024 for: $504.00",
+          "hammer_hkd": 3276,
+          "url": "https://coins.ha.com/itm/china/republic-yuan-shih-kai-dollar-year-10-1921-ms61-pcgs-/a/3120-32206.s",
+          "variety": "T點年版 (Variety with \"T\"-shaped or \"7\"-like stroke in Nien, connected), L&M-79",
+          "note": "HA published price incl. 20% premium: 504 / 1.2 x 7.8 = HK$3,276."
+        },
+        {
+          "date": "2022-06-04",
+          "house": "Spink",
+          "auction_name": "CSS78C - The Numismatic Collectors' Series sale - Chinese Coins",
+          "title": "China, Republic, silver $1, Year 10(1921), Yuan Shih Kai dollar, (LM-79), good luster, PCGS MS61. Cert.#40352364",
+          "title_zh": "中國民國十年（1921）袁世凱壹圓銀幣 PCGS MS61",
+          "lot": "4368",
+          "published_price": "Sold for HK$5,000",
+          "hammer_hkd": 5000,
+          "url": "https://spink.com/lot/CSS78C004368",
+          "variety": "普通版 LM-79",
+          "note": "Spink published price treated as hammer HKD."
+        },
+        {
+          "date": "2022-01",
+          "house": "Spink",
+          "auction_name": "CSS73B - Banknotes, Bonds & Shares and Coins of China and Hong Kong",
+          "title": "China, Republic, silver $1, Year 10(1921), Yuan Shih Kai dollar, (LM-79), PCGS MS61. #80701658",
+          "title_zh": "中國民國十年袁世凱像壹圓銀幣 PCGS MS61",
+          "lot": "3347",
+          "published_price": "Sold for HK$5,000",
+          "hammer_hkd": 5000,
+          "url": "https://www.spink.com/lot/CSS73B003347",
+          "variety": "普通版 LM-79",
+          "note": "Spink published price treated as hammer HKD. Exact sale day unverified; CSS73B sequence Jan 2022."
+        }
+      ]
+    },
+    "MS62": {
+      "summary": {
+        "count": 8,
+        "median_hkd": 4100.0,
+        "high_hkd": 8580,
+        "low_hkd": 3432,
+        "yearly_index": {
+          "2022": {
+            "avg_hkd": 6630,
+            "index": 100,
+            "count": 1
+          },
+          "2023": {
+            "avg_hkd": 6790,
+            "index": 102,
+            "count": 2
+          },
+          "2025": {
+            "avg_hkd": 3875,
+            "index": 58,
+            "count": 4
+          },
+          "2026": {
+            "avg_hkd": 3432,
+            "index": 52,
+            "count": 1
+          }
+        }
+      },
+      "note": "",
+      "records": [
+        {
+          "date": "2026-10-04",
+          "house": "Heritage HA",
+          "auction_name": "Showcase Auction 61658",
+          "title": "China    Republic Yuan Shih-kai Dollar Year 10 (1921) MS62 PCGS, KM-Y329.6, L&M-79. Nien not connected variety.",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS62，年字不相連",
+          "lot": "21162",
+          "published_price": "440 USD (CoinArchives price realized for HA lot; Note: Prices do not include buyer's fees)",
+          "hammer_hkd": 3432,
+          "url": "https://coins.ha.com/itm/china/republic-yuan-shih-kai-dollar-year-10-1921-ms62-pcgs-/p/61658-25001.s?type=DA-DMC-CoinArchives-WorldCoins-61658-10042026",
+          "variety": "年字不相連 (Nien not connected), L&M-79",
+          "note": "CoinArchives price already hammer, not divided by 1.22: 440 x 7.8 = HK$3,432."
+        },
+        {
+          "date": "2025-10-09",
+          "house": "Spink",
+          "auction_name": "CSS118B - China Banknotes and Coins",
+          "title": "China, Republic, [PCGS MS62] silver dollar, Year 10 (1921), variety with 'T'-shaped stroke in 'Nian' on obverse, (LM-79, Y-329.6)",
+          "title_zh": "中國民國十年袁世凱像壹圓 PCGS MS62，T點年",
+          "lot": "1492",
+          "published_price": "Sold for HK$4,200",
+          "hammer_hkd": 4200,
+          "url": "https://www.spink.com/lot/CSS118B001492",
+          "variety": "T點年, LM-79",
+          "note": "Spink published price treated as hammer HKD."
+        },
+        {
+          "date": "2025-07-17",
+          "house": "Spink",
+          "auction_name": "SPINK7月香港#A-中国及世界钱币专场",
+          "title": "民国十年袁世凯像壹圆，PCGS-MS62，银光闪耀，浅灰包浆，3500港币落槌",
+          "title_zh": "民国十年袁世凯像壹圆，PCGS-MS62，银光闪耀，浅灰包浆，3500港币落槌",
+          "lot": null,
+          "published_price": "3500港币落槌",
+          "hammer_hkd": 3500,
+          "url": "http://coin.shouxi.com/news/market/2025/0717/12887.html",
+          "variety": "普通版 (no variety stated in report)",
+          "note": "Via 首席收藏网 report of Spink sale; exact lot not stated. Distinct from CSS117A Lot 198 T點年 HK$3,800 same day."
+        },
+        {
+          "date": "2025-07-17",
+          "house": "Spink",
+          "auction_name": "CSS117A - China, Hong Kong and World Coins summer auction",
+          "title": "China, Republic, [PCGS MS62] silver dollar, Year 10 (1921), 'Fatman Dollar', variety with 'T'-shaped stroke in 'Nian' on obverse, (LM-79, Y-329.6)",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓 PCGS MS62，T點年",
+          "lot": "198",
+          "published_price": "Sold for HK$3,800",
+          "hammer_hkd": 3800,
+          "url": "https://www.spink.com/lot/CSS117A000198",
+          "variety": "T點年, LM-79",
+          "note": "Spink published price treated as hammer HKD."
+        },
+        {
+          "date": "2025-04-03",
+          "house": "Spink",
+          "auction_name": "CSS116A - Chinese Banknotes and Coins",
+          "title": "China, Republic, [PCGS MS62] silver dollar, Year 10 (1921), 'Fatman dollar' variety with 'T'-shaped stroke in 'Nien' on obverse, (LM-79, Y-329.6)",
+          "title_zh": "中國民國十年袁世凱像壹圓 PCGS MS62，T點年",
+          "lot": "333",
+          "published_price": "Sold for HK$4,000",
+          "hammer_hkd": 4000,
+          "url": "https://spink.com/lot/CSS116A000333",
+          "variety": "T點年, LM-79",
+          "note": "Spink published price treated as hammer HKD."
+        },
+        {
+          "date": "2023-10-08",
+          "house": "Spink",
+          "auction_name": "CSS96B - CHINESE BANKNOTES AND COINS FEATURING THE MR. LAI PO HUNG COLLECTION OF CHINESE BANKNOTES &",
+          "title": "China, Republic, [PCGS MS62] silver dollar, Year 10 (1921), 'Fatman Dollar', T-like stroke in the Chinese character 'Nien' variety, (LM-79, Y-329.6)",
+          "title_zh": "中國民國十年袁世凱像壹圓 PCGS MS62，T點年版",
+          "lot": "1473",
+          "published_price": "Sold for HK$5,000",
+          "hammer_hkd": 5000,
+          "url": "https://spink.com/lot/CSS96B001473",
+          "variety": "T點年版, LM-79",
+          "note": "Spink published price treated as hammer HKD. Auction name truncated on lot page."
+        },
+        {
+          "date": "2023-04",
+          "house": "Stack's Bowers (via PCGS Auction Prices)",
+          "auction_name": "April 2023 Hong Kong World Coins Auction",
+          "title": "(t) CHINA. Dollar, Year 10 (1921). PCGS MS-62.",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS62，7點年",
+          "lot": "42164",
+          "published_price": "Sale Price $1,320.00",
+          "hammer_hkd": 8580,
+          "url": "https://www.pcgs.com/auctionprices/item/1921-1-lm-79/568448/3193308050081576026",
+          "variety": "7點年 (Chinese description), L&M-79; WS-0183-1",
+          "note": "Published incl. 20% premium: 1320 / 1.2 x 7.8 = HK$8,580."
+        },
+        {
+          "date": "2022-05",
+          "house": "Stack's Bowers (via PCGS Auction Prices)",
+          "auction_name": "May 2022 Hong Kong World Coins Auction",
+          "title": "(t) CHINA. Dollar, Year 10 (1921). PCGS MS-62.",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS62",
+          "lot": "61448",
+          "published_price": "Sale Price $1,020.00",
+          "hammer_hkd": 6630,
+          "url": "https://www.pcgs.com/auctionprices/item/1921-1-lm-79/568448/-7987681119400924179",
+          "variety": "普通版 L&M-79; WS-0183-1",
+          "note": "Published incl. 20% premium: 1020 / 1.2 x 7.8 = HK$6,630."
+        }
+      ]
+    },
+    "MS63": {
+      "summary": {
+        "count": 8,
+        "median_hkd": 6370.0,
+        "high_hkd": 10920,
+        "low_hkd": 4290,
+        "yearly_index": {
+          "2022": {
+            "avg_hkd": 10920,
+            "index": 100,
+            "count": 1
+          },
+          "2023": {
+            "avg_hkd": 6435,
+            "index": 59,
+            "count": 2
+          },
+          "2024": {
+            "avg_hkd": 5500,
+            "index": 50,
+            "count": 1
+          },
+          "2026": {
+            "avg_hkd": 5948,
+            "index": 54,
+            "count": 4
+          }
+        }
+      },
+      "note": "",
+      "records": [
+        {
+          "date": "2026-12-05",
+          "house": "Heritage HA",
+          "auction_name": "Hong Kong Signature Sale 3137",
+          "title": "China    Republic Yuan Shih-kai Dollar Year 10 (1921) MS63 PCGS, KM-Y329.6, L&M-79. Nien not connected variety.",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS63，年字不相連",
+          "lot": "38265",
+          "published_price": "550 USD (CoinArchives price realized for HA lot; Note: Prices do not include buyer's fees)",
+          "hammer_hkd": 4290,
+          "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-10-1921-ms63-pcgs-/a/3137-38265.s?type=DA-DMC-CoinArchives-WorldCoins-3137-12052026",
+          "variety": "年字不相連 (Nien not connected), L&M-79",
+          "note": "CoinArchives auction date 5 Dec 2026 (sale 5-8 Dec), price already hammer, not divided by 1.22: 550 x 7.8 = HK$4,290."
+        },
+        {
+          "date": "2026-10-15",
+          "house": "Spink",
+          "auction_name": "CSS128B - China Banknotes and Coins",
+          "title": "China, Republic, [PCGS MS63] silver dollar, Year 10 (1921), 'connected zao character' and '5 dots at reverse', (LM-79), #40602521.",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS63，連造字、背面五點",
+          "lot": "1354",
+          "published_price": "Price realized: 8,000 HKD (CoinArchives; Note: Prices do not include buyer's fees)",
+          "hammer_hkd": 8000,
+          "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8794486&AucID=10522&Lot=3224&Val=8c3da6e8d28c2e2f3273231a8545caa3&Match=1",
+          "variety": "連造字 + 背面五點 (connected zao character and 5 dots at reverse), LM-79",
+          "note": "Spink via CoinArchives; treated as hammer HKD, not divided."
+        },
+        {
+          "date": "2026-01-10",
+          "house": "Spink",
+          "auction_name": "CSS120A - China Banknotes and Coins",
+          "title": "China, Republic, [PCGS MS63] silver dollar, Year 10 (1921), 'Yuan Shih Kai' Chinese character 'Nian' on reverse not connected, (LM-79, KM-Y-329.6)",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS63，年字不相連",
+          "lot": "397",
+          "published_price": "Sold for HK$6,500",
+          "hammer_hkd": 6500,
+          "url": "https://www.Spink.com/lot/CSS120A000397",
+          "variety": "年字不相連, LM-79",
+          "note": "Spink published price treated as hammer HKD."
+        },
+        {
+          "date": "2026-01-10",
+          "house": "Spink",
+          "auction_name": "CSS120A - China Banknotes and Coins",
+          "title": "China, Republic, [PCGS MS63] silver dollar, Year 10 (1921), 'Yuan Shih Kai' (LM-79)",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS63",
+          "lot": "396",
+          "published_price": "Sold for HK$5,000",
+          "hammer_hkd": 5000,
+          "url": "https://www.Spink.com/lot/CSS120A000396",
+          "variety": "普通版 LM-79",
+          "note": "Spink published price treated as hammer HKD."
+        },
+        {
+          "date": "2024-01-20",
+          "house": "Spink",
+          "auction_name": "CSS100A - Chinese Banknotes and Coins",
+          "title": "China, Republic, [PCGS MS63] silver dollar, Year 10 (1921), Fatman dollar, (LM-79)",
+          "title_zh": "中國民國十年袁世凱像壹圓 PCGS MS63",
+          "lot": "387",
+          "published_price": "Sold for HK$5,500",
+          "hammer_hkd": 5500,
+          "url": "https://www.spink.com/lot/CSS100A000387",
+          "variety": "普通版 LM-79",
+          "note": "Spink published price treated as hammer HKD."
+        },
+        {
+          "date": "2023-06",
+          "house": "Stack's Bowers (via PCGS Auction Prices)",
+          "auction_name": "June 2023 Collectors Choice Online Auction World Coins",
+          "title": "(t) CHINA. Dollar, Year 10 (1921). PCGS MS-63.",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS63，T點年",
+          "lot": "76320",
+          "published_price": "Sale Price $1,020.00",
+          "hammer_hkd": 6630,
+          "url": "https://www.pcgs.com/auctionprices/item/1921-1-y-329-6-lm-79-t-cn/509916/-1437371803147764215",
+          "variety": "T點年 (Variety with T-like stroke in nien), L&M-79; WS-0183-14",
+          "note": "Published incl. 20% premium: 1020 / 1.2 x 7.8 = HK$6,630."
+        },
+        {
+          "date": "2023-06",
+          "house": "Stack's Bowers (via PCGS Auction Prices)",
+          "auction_name": "June 2023 Collectors Choice Online Auction World Coins",
+          "title": "(t) CHINA. Dollar, Year 10 (1921). PCGS MS-63.",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS63，T點年",
+          "lot": "76321",
+          "published_price": "Sale Price $960.00",
+          "hammer_hkd": 6240,
+          "url": "https://www.pcgs.com/auctionprices/item/1921-1-y-329-6-lm-79-t-cn/509916/6745037791304978987",
+          "variety": "T點年 (Variety with T-like stroke in nien), L&M-79; WS-0183-14",
+          "note": "Published incl. 20% premium: 960 / 1.2 x 7.8 = HK$6,240."
+        },
+        {
+          "date": "2022-05",
+          "house": "Stack's Bowers (via PCGS Auction Prices)",
+          "auction_name": "May 2022 Hong Kong World Coins Auction",
+          "title": "(t) CHINA. Dollar, Year 10 (1921). PCGS MS-63.",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS63",
+          "lot": "61437",
+          "published_price": "Sale Price $1,680.00",
+          "hammer_hkd": 10920,
+          "url": "https://www.pcgs.com/auctionprices/item/1921-1-lm-79/568448/-3539002560125043753",
+          "variety": "普通版 L&M-79; WS-0183-1",
+          "note": "Published incl. 20% premium: 1680 / 1.2 x 7.8 = HK$10,920."
+        }
+      ]
+    },
+    "MS64": {
+      "summary": {
+        "count": 3,
+        "median_hkd": 13000,
+        "high_hkd": 62400,
+        "low_hkd": 10900,
+        "yearly_index": {
+          "2021": {
+            "avg_hkd": 62400,
+            "index": 100,
+            "count": 1
+          },
+          "2025": {
+            "avg_hkd": 11950,
+            "index": 19,
+            "count": 2
+          }
+        }
+      },
+      "note": "",
+      "records": [
+        {
+          "auction_name": "CSS118B - China Banknotes and Coins",
+          "date": "2025-10-09",
+          "hammer_hkd": 13000,
+          "house": "Spink",
+          "lot": "1495",
+          "note": "Spink published price treated as hammer HKD. Cert. #86151613.",
+          "published_price": "Sold for HK$13,000",
+          "title": "China, Republic, [PCGS MS64] silver dollar, Year 10 (1921), 'Fatman Dollar', (Y-329.6, LM-79)",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS64",
+          "url": "https://www.spink.com/lot/CSS118B001495",
+          "variety": "普通版 LM-79 (no variety stated)"
+        },
+        {
+          "auction_name": "北京阿城哥2024秋拍-钱币专场",
+          "date": "2025-01-08",
+          "hammer_hkd": 10900,
+          "house": "北京阿城哥 ACG",
+          "lot": null,
+          "note": "RMB10,000 x 1.09 = HK$10,900. Exact lot not stated in 首席收藏 report; title is report wording, not catalogue lot title.",
+          "published_price": "1万元落槌 (RMB hammer)",
+          "title": "连续2枚PCGS评级民国十年袁世凯像壹圆，第1枚MS64人面黄油包浆1万元落槌",
+          "title_zh": "连续2枚PCGS评级民国十年袁世凯像壹圆，第1枚MS64人面黄油包浆1万元落槌",
+          "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
+          "variety": "普通版 (no variety stated in report)"
+        },
+        {
+          "auction_name": "April 2021 Hong Kong World Coins Auction",
+          "date": "2021-04-11",
+          "hammer_hkd": 62400,
+          "house": "Stack's Bowers",
+          "lot": "52387",
+          "note": "9600 / 1.2 x 7.8 = HK$62,400. PCGS labelled AUCTION RECORD; high outlier vs recent records. Cert #38842040.",
+          "published_price": "Sale Price $9,600.00 (PCGS Auction Prices, incl. 20% premium)",
+          "title": "CHINA. Dollar, Year 10 (1921). PCGS MS-64 Gold Shield.",
+          "title_zh": "中國民國十年（1921）袁世凱像壹圓銀幣 PCGS MS64 Gold Shield",
+          "url": "https://www.pcgs.com/auctionprices/item/china-dollar-year-10-1921-pcgs-ms-64-gold-shield/568448/-3445518555941217392",
+          "variety": "普通版 LM-79 (PCGS #568448, no variety stated)"
+        }
+      ]
+    },
+    "MS65": {
+      "summary": {
+        "count": 1,
+        "median_hkd": 38150,
+        "high_hkd": 38150,
+        "low_hkd": 38150,
+        "yearly_index": {
+          "2025": {
+            "avg_hkd": 38150,
+            "index": 100,
+            "count": 1
+          }
+        }
+      },
+      "note": "",
+      "records": [
+        {
+          "auction_name": "北京阿城哥2025春拍-钱币专场",
+          "date": "2025-05-25",
+          "hammer_hkd": 38150,
+          "house": "北京阿城哥 ACG",
+          "lot": null,
+          "note": "RMB35,000 x 1.09 = HK$38,150. Exact lot not stated in 首席收藏 report; title is report wording, not catalogue lot title.",
+          "published_price": "3.5万元落槌 (RMB hammer)",
+          "title": "民国十年袁世凯像壹圆，PCGS-MS65，酱色浓郁包浆，3.5万元落槌",
+          "title_zh": "民国十年袁世凯像壹圆，PCGS-MS65，酱色浓郁包浆，3.5万元落槌",
+          "url": "http://coin.shouxi.com/news/market/2025/0525/12700.html",
+          "variety": "普通版 (no variety stated in report)"
+        }
+      ]
+    },
+    "MS66": {
+      "summary": {
+        "count": 0,
+        "median_hkd": null,
+        "high_hkd": null,
+        "low_hkd": null,
+        "yearly_index": {}
+      },
+      "note": "PCGS普通版MS66人口21+1，四家指定來源未找到合資格普通版成交",
+      "records": []
+    },
+    "MS67": {
+      "summary": {
+        "count": 0,
+        "median_hkd": null,
+        "high_hkd": null,
+        "low_hkd": null,
+        "yearly_index": {}
+      },
+      "note": "普通版PCGS MS67僅1枚，四家大拍未見公開成交（阿城哥2026秋拍曾報MS67 RMB39.5萬，未能核實版別/來源，未收入）",
+      "records": []
+    },
+    "MS68": {
+      "summary": {
+        "count": 0,
+        "median_hkd": null,
+        "high_hkd": null,
+        "low_hkd": null,
+        "yearly_index": {}
+      },
+      "note": "PCGS未評出此分（普通版最高MS67，僅1枚）",
+      "records": []
+    },
+    "MS69": {
+      "summary": {
+        "count": 0,
+        "median_hkd": null,
+        "high_hkd": null,
+        "low_hkd": null,
+        "yearly_index": {}
+      },
+      "note": "PCGS未評出此分（普通版最高MS67，僅1枚）",
+      "records": []
+    },
+    "MS70": {
+      "summary": {
+        "count": 0,
+        "median_hkd": null,
+        "high_hkd": null,
+        "low_hkd": null,
+        "yearly_index": {}
+      },
+      "note": "PCGS未評出此分（普通版最高MS67，僅1枚）",
+      "records": []
+    }
+  }
+}
