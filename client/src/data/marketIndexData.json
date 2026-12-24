@@ -4,8 +4,8 @@
   "grades": {
     "MS61": {
       "summary": {
-        "count": 8,
-        "median_hkd": 2800,
+        "count": 13,
+        "median_hkd": 2808,
         "high_hkd": 4875,
         "low_hkd": 2200,
         "yearly_index": {
@@ -30,9 +30,9 @@
             "count": 2
           },
           "2026": {
-            "avg_hkd": 2898,
-            "index": 59,
-            "count": 3
+            "avg_hkd": 3131,
+            "index": 64,
+            "count": 8
           }
         }
       },
@@ -198,8 +198,8 @@
     },
     "MS62": {
       "summary": {
-        "count": 7,
-        "median_hkd": 3744,
+        "count": 11,
+        "median_hkd": 4142,
         "high_hkd": 7410,
         "low_hkd": 2600,
         "yearly_index": {
@@ -214,9 +214,9 @@
             "count": 1
           },
           "2026": {
-            "avg_hkd": 3351,
-            "index": 58,
-            "count": 3
+            "avg_hkd": 3865,
+            "index": 67,
+            "count": 7
           }
         }
       },
@@ -359,10 +359,10 @@
     },
     "MS63": {
       "summary": {
-        "count": 8,
-        "median_hkd": 7995,
-        "high_hkd": 14040,
-        "low_hkd": 5500,
+        "count": 16,
+        "median_hkd": 6858,
+        "high_hkd": 15260,
+        "low_hkd": 4578,
         "yearly_index": {
           "2021": {
             "avg_hkd": 14040,
@@ -380,14 +380,14 @@
             "count": 3
           },
           "2025": {
-            "avg_hkd": 6000,
-            "index": 43,
-            "count": 1
+            "avg_hkd": 6270,
+            "index": 45,
+            "count": 2
           },
           "2026": {
-            "avg_hkd": 5500,
-            "index": 39,
-            "count": 1
+            "avg_hkd": 7554,
+            "index": 54,
+            "count": 8
           }
         }
       },
@@ -587,30 +587,35 @@
     },
     "MS64": {
       "summary": {
-        "count": 8,
-        "median_hkd": 13260,
+        "count": 14,
+        "median_hkd": 14260,
         "high_hkd": 28000,
-        "low_hkd": 10900,
+        "low_hkd": 8720,
         "yearly_index": {
+          "2018": {
+            "avg_hkd": 10900,
+            "index": 100,
+            "count": 1
+          },
           "2021": {
             "avg_hkd": 28000,
-            "index": 100,
+            "index": 257,
             "count": 1
           },
           "2022": {
             "avg_hkd": 18720,
-            "index": 67,
+            "index": 172,
             "count": 1
           },
           "2025": {
-            "avg_hkd": 11993,
-            "index": 43,
-            "count": 3
+            "avg_hkd": 14717,
+            "index": 135,
+            "count": 6
           },
           "2026": {
-            "avg_hkd": 14560,
-            "index": 52,
-            "count": 3
+            "avg_hkd": 13968,
+            "index": 128,
+            "count": 5
           }
         }
       },
@@ -784,35 +789,40 @@
     },
     "MS65": {
       "summary": {
-        "count": 8,
-        "median_hkd": 35070,
+        "count": 12,
+        "median_hkd": 37795,
         "high_hkd": 97500,
         "low_hkd": 31200,
         "yearly_index": {
+          "2018": {
+            "avg_hkd": 32700,
+            "index": 100,
+            "count": 1
+          },
           "2021": {
             "avg_hkd": 70200,
-            "index": 100,
+            "index": 215,
             "count": 2
           },
           "2022": {
             "avg_hkd": 46800,
-            "index": 67,
+            "index": 143,
             "count": 1
           },
           "2024": {
             "avg_hkd": 31200,
-            "index": 44,
+            "index": 95,
             "count": 1
           },
           "2025": {
-            "avg_hkd": 32155,
-            "index": 46,
-            "count": 2
+            "avg_hkd": 47597,
+            "index": 146,
+            "count": 3
           },
           "2026": {
-            "avg_hkd": 34320,
-            "index": 49,
-            "count": 2
+            "avg_hkd": 37598,
+            "index": 115,
+            "count": 4
           }
         }
       },
@@ -965,25 +975,35 @@
     },
     "MS66": {
       "summary": {
-        "count": 5,
-        "median_hkd": 163500,
+        "count": 10,
+        "median_hkd": 143400,
         "high_hkd": 200000,
-        "low_hkd": 117000,
+        "low_hkd": 59950,
         "yearly_index": {
-          "2022": {
-            "avg_hkd": 117000,
+          "2017": {
+            "avg_hkd": 59950,
             "index": 100,
             "count": 1
           },
+          "2021": {
+            "avg_hkd": 200000,
+            "index": 334,
+            "count": 1
+          },
+          "2022": {
+            "avg_hkd": 117000,
+            "index": 195,
+            "count": 1
+          },
           "2025": {
-            "avg_hkd": 168950,
-            "index": 144,
-            "count": 2
+            "avg_hkd": 174400,
+            "index": 291,
+            "count": 3
           },
           "2026": {
-            "avg_hkd": 156000,
-            "index": 133,
-            "count": 1
+            "avg_hkd": 114482,
+            "index": 191,
+            "count": 4
           }
         }
       },

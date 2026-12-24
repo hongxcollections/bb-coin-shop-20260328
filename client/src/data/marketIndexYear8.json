@@ -5,11 +5,17 @@
   "grades": {
     "MS61": {
       "summary": {
-        "count": 0,
-        "median_hkd": null,
-        "high_hkd": null,
-        "low_hkd": null,
-        "yearly_index": null
+        "count": 1,
+        "median_hkd": 52320,
+        "high_hkd": 52320,
+        "low_hkd": 52320,
+        "yearly_index": {
+          "2023": {
+            "avg_hkd": 52320,
+            "index": 100,
+            "count": 1
+          }
+        }
       },
       "note": "指定來源（Spink、Heritage HA、Stack's Bowers經PCGS Auction Prices、北京阿城哥ACG經首席收藏網等報告）內未找到2020年後普通版PCGS MS61成交紀錄；搜到多為NGC MS61、金幣拾圓/貳拾圓或Details品，已排除。",
       "records": [
@@ -28,8 +34,8 @@
     },
     "MS62": {
       "summary": {
-        "count": 4,
-        "median_hkd": 91800,
+        "count": 5,
+        "median_hkd": 90000,
         "high_hkd": 109200,
         "low_hkd": 43600,
         "yearly_index": {
@@ -46,6 +52,11 @@
           "2025": {
             "avg_hkd": 43600,
             "index": 47,
+            "count": 1
+          },
+          "2026": {
+            "avg_hkd": 45780,
+            "index": 49,
             "count": 1
           }
         }
@@ -123,24 +134,29 @@
     },
     "MS63": {
       "summary": {
-        "count": 3,
-        "median_hkd": 117000,
+        "count": 6,
+        "median_hkd": 109185,
         "high_hkd": 156000,
-        "low_hkd": 95920,
+        "low_hkd": 92650,
         "yearly_index": {
+          "2020": {
+            "avg_hkd": 126985,
+            "index": 100,
+            "count": 2
+          },
           "2022": {
             "avg_hkd": 156000,
-            "index": 100,
+            "index": 123,
             "count": 1
           },
           "2025": {
-            "avg_hkd": 95920,
-            "index": 61,
-            "count": 1
+            "avg_hkd": 94285,
+            "index": 74,
+            "count": 2
           },
           "2026": {
             "avg_hkd": 117000,
-            "index": 75,
+            "index": 92,
             "count": 1
           }
         }
@@ -220,19 +236,24 @@
     },
     "MS64": {
       "summary": {
-        "count": 3,
+        "count": 5,
         "median_hkd": 171600,
         "high_hkd": 234000,
-        "low_hkd": 171600,
+        "low_hkd": 141700,
         "yearly_index": {
+          "2019": {
+            "avg_hkd": 141700,
+            "index": 100,
+            "count": 2
+          },
           "2020": {
             "avg_hkd": 202800,
-            "index": 100,
+            "index": 143,
             "count": 2
           },
           "2026": {
             "avg_hkd": 171600,
-            "index": 85,
+            "index": 121,
             "count": 1
           }
         }

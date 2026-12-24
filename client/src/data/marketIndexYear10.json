@@ -5,8 +5,8 @@
   "grades": {
     "MS61": {
       "summary": {
-        "count": 6,
-        "median_hkd": 3000.5,
+        "count": 9,
+        "median_hkd": 2725,
         "high_hkd": 5000,
         "low_hkd": 2180,
         "yearly_index": {
@@ -23,6 +23,11 @@
           "2025": {
             "avg_hkd": 2362,
             "index": 47,
+            "count": 3
+          },
+          "2026": {
+            "avg_hkd": 2798,
+            "index": 56,
             "count": 3
           }
         }
@@ -144,10 +149,10 @@
     },
     "MS62": {
       "summary": {
-        "count": 8,
-        "median_hkd": 4100.0,
+        "count": 10,
+        "median_hkd": 4100,
         "high_hkd": 8580,
-        "low_hkd": 3432,
+        "low_hkd": 3052,
         "yearly_index": {
           "2022": {
             "avg_hkd": 6630,
@@ -165,9 +170,9 @@
             "count": 4
           },
           "2026": {
-            "avg_hkd": 3432,
-            "index": 52,
-            "count": 1
+            "avg_hkd": 3796,
+            "index": 57,
+            "count": 3
           }
         }
       },
@@ -303,8 +308,8 @@
     },
     "MS63": {
       "summary": {
-        "count": 8,
-        "median_hkd": 6370.0,
+        "count": 10,
+        "median_hkd": 6118,
         "high_hkd": 10920,
         "low_hkd": 4290,
         "yearly_index": {
@@ -322,6 +327,11 @@
             "avg_hkd": 5500,
             "index": 50,
             "count": 1
+          },
+          "2025": {
+            "avg_hkd": 5722,
+            "index": 52,
+            "count": 2
           },
           "2026": {
             "avg_hkd": 5948,
@@ -462,8 +472,8 @@
     },
     "MS64": {
       "summary": {
-        "count": 3,
-        "median_hkd": 13000,
+        "count": 6,
+        "median_hkd": 13080,
         "high_hkd": 62400,
         "low_hkd": 10900,
         "yearly_index": {
@@ -473,9 +483,14 @@
             "count": 1
           },
           "2025": {
-            "avg_hkd": 11950,
-            "index": 19,
-            "count": 2
+            "avg_hkd": 12515,
+            "index": 20,
+            "count": 4
+          },
+          "2026": {
+            "avg_hkd": 14170,
+            "index": 23,
+            "count": 1
           }
         }
       },
@@ -557,14 +572,19 @@
     },
     "MS65": {
       "summary": {
-        "count": 1,
-        "median_hkd": 38150,
-        "high_hkd": 38150,
+        "count": 2,
+        "median_hkd": 40875,
+        "high_hkd": 43600,
         "low_hkd": 38150,
         "yearly_index": {
           "2025": {
             "avg_hkd": 38150,
             "index": 100,
+            "count": 1
+          },
+          "2026": {
+            "avg_hkd": 43600,
+            "index": 114,
             "count": 1
           }
         }
