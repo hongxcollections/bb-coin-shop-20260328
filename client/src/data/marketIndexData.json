@@ -46,7 +46,9 @@
           "published_price": "525 USD hammer",
           "hammer_hkd": 4095,
           "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-3-1914-ms61-pcgs-/a/3137-36158.s",
-          "auction": "Sale 3137"
+          "auction": "Sale 3137",
+          "title": "Republic Yuan Shih-kai Dollar Year 3 (1914) MS61 PCGS, Bold Leaves",
+          "auction_name": "Hong Kong Signature Sale 3137"
         },
         {
           "date": "2026-01-10",
@@ -56,7 +58,9 @@
           "published_price": "HK$2,400",
           "hammer_hkd": 2400,
           "url": "https://www.Spink.com/lot/CSS120A000376",
-          "auction": "CSS120A"
+          "auction": "CSS120A",
+          "title": "China, Republic, [PCGS MS61] silver dollar, Year 3 (1914), triangle Yuan recut stars",
+          "auction_name": "CSS120A - China Banknotes and Coins"
         },
         {
           "date": "2026-01-10",
@@ -66,7 +70,9 @@
           "published_price": "HK$2,200",
           "hammer_hkd": 2200,
           "url": "https://www.Spink.com/lot/CSS120A000380",
-          "auction": "CSS120A"
+          "auction": "CSS120A",
+          "title": "China, Republic, [PCGS MS61] silver dollar, Year 3 (1914), Yuan not connected",
+          "auction_name": "CSS120A - China Banknotes and Coins"
         },
         {
           "date": "2025-10-09",
@@ -76,7 +82,9 @@
           "published_price": "HK$2,800",
           "hammer_hkd": 2800,
           "url": "https://www.spink.com/lot/CSS118B001475",
-          "auction": "CSS118B"
+          "auction": "CSS118B",
+          "title": "民國三年袁世凱像壹圓，PCGS MS61，環彩氧化",
+          "auction_name": "CSS118B - China Banknotes and Coins"
         },
         {
           "date": "2025-05-25",
@@ -86,7 +94,9 @@
           "published_price": "RMB2,500落槌",
           "hammer_hkd": 2725,
           "url": "http://coin.shouxi.com/news/market/2025/0525/12701.html",
-          "auction": "2025春拍錢幣專場"
+          "auction": "2025春拍錢幣專場",
+          "title": "民国三年袁世凯像壹圆，PCGS-MS61，铸打有力，原光晃动",
+          "auction_name": "北京阿城哥2025春拍-钱币专场"
         },
         {
           "date": "2024-04-11",
@@ -96,7 +106,9 @@
           "published_price": "HK$2,800",
           "hammer_hkd": 2800,
           "url": "https://www.spink.com/lot/CSS103B001370",
-          "auction": "CSS103B"
+          "auction": "CSS103B",
+          "title": "民國三年袁世凱像壹圓，PCGS MS61",
+          "auction_name": "CSS103B - Chinese Banknotes and Coins"
         },
         {
           "date": "2022-10",
@@ -106,7 +118,9 @@
           "published_price": "US$432 incl premium",
           "hammer_hkd": 2808,
           "url": "https://www.pcgseurope.com/valueview/auctiondetail/itemid/6828661873144518903",
-          "auction": "October 2022 Auction"
+          "auction": "October 2022 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-61.",
+          "auction_name": "October 2022 Hong Kong World Coins Auction"
         },
         {
           "date": "2021-12",
@@ -116,7 +130,9 @@
           "published_price": "US$750 incl premium",
           "hammer_hkd": 4875,
           "url": "https://www.pcgs.com/auctionprices/item/1914-1-y-329-lm-63-recut-cn/509520/7220586519897683999",
-          "auction": "December 2021 Auction"
+          "auction": "December 2021 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-61.",
+          "auction_name": "December 2021 Hong Kong Collectors Choice Online Auction World Coins"
         }
       ]
     },
@@ -154,7 +170,9 @@
           "published_price": "450 USD hammer",
           "hammer_hkd": 3510,
           "url": "https://coins.ha.com/itm/china/republic-yuan-shih-kai-dollar-year-3-1914-ms62-pcgs-/p/61658-14003.s",
-          "auction": "Sale 61658"
+          "auction": "Sale 61658",
+          "title": "Republic Yuan Shih-kai Dollar Year 3 (1914) MS62 PCGS, Triangle Yuan Not Connected",
+          "auction_name": "Showcase Auction 61658"
         },
         {
           "date": "2026-04-05",
@@ -164,7 +182,9 @@
           "published_price": "480 USD hammer",
           "hammer_hkd": 3744,
           "url": "https://coins.ha.com/itm/china/republic-yuan-shih-kai-dollar-year-3-1914-ms62-pcgs-/p/61610-16063.s",
-          "auction": "Sale 61610"
+          "auction": "Sale 61610",
+          "title": "Republic Yuan Shih-kai Dollar Year 3 (1914) MS62 PCGS, Character Not Connected",
+          "auction_name": "Showcase Auction 61610"
         },
         {
           "date": "2026-01-10",
@@ -174,7 +194,9 @@
           "published_price": "HK$2,800",
           "hammer_hkd": 2800,
           "url": "https://www.Spink.com/lot/CSS120A000379",
-          "auction": "CSS120A"
+          "auction": "CSS120A",
+          "title": "China, Republic, [PCGS MS62] silver dollar, Year 3 (1914), Yuan not connected",
+          "auction_name": "CSS120A - China Banknotes and Coins"
         },
         {
           "date": "2024-10-10",
@@ -184,7 +206,9 @@
           "published_price": "HK$2,600",
           "hammer_hkd": 2600,
           "url": "https://www.Spink.com/lot/CSS108C002472",
-          "auction": "CSS108C"
+          "auction": "CSS108C",
+          "title": "民國三年袁世凱像壹圓，三角圓版，PCGS MS62，帶車輪原光，底版光潔雪白",
+          "auction_name": "CSS108C - Chinese Banknotes and Coins"
         },
         {
           "date": "2023-10-08",
@@ -194,7 +218,9 @@
           "published_price": "HK$4,500",
           "hammer_hkd": 4500,
           "url": "https://spink.com/lot/CSS96B001460",
-          "auction": "CSS96B"
+          "auction": "CSS96B",
+          "title": "民國三年袁世凱像壹圓，PCGS MS62，霜白底板，熠熠車輪光",
+          "auction_name": "CSS96B - CHINESE BANKNOTES AND COINS"
         },
         {
           "date": "2023-06",
@@ -204,7 +230,9 @@
           "published_price": "US$840 incl premium",
           "hammer_hkd": 5460,
           "url": "https://www.PCGS.com/auctionprices/item/1914-1-y-329-lm-63-nc/506925/1331795463117152313",
-          "auction": "June 2023 Auction"
+          "auction": "June 2023 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-62.",
+          "auction_name": "June 2023 Collectors Choice Online Auction World Coins"
         },
         {
           "date": "2023-03",
@@ -214,7 +242,9 @@
           "published_price": "US$1,140 incl premium",
           "hammer_hkd": 7410,
           "url": "https://www.PCGS.com/auctionprices/item/1914-1-y-329-lm-63-nc/506925/-1921401695428917945",
-          "auction": "March 2023 Auction"
+          "auction": "March 2023 Auction",
+          "title": "CHINA. Dollar, Year 3 (1914). PCGS MS-62.",
+          "auction_name": "February 2023 Collectors Choice Online Auction World Coins"
         }
       ]
     },
@@ -262,7 +292,9 @@
           "published_price": "HK$5,500",
           "hammer_hkd": 5500,
           "url": "https://www.spink.com/lot/CSS123B001332",
-          "auction": "CSS123B China Banknotes and Coins"
+          "auction": "CSS123B China Banknotes and Coins",
+          "title": "民國三年袁世凱像壹圓，切割星，三角圓，PCGS MS63，底板細膩絲滑",
+          "auction_name": "CSS123B - China Banknotes and Coins"
         },
         {
           "date": "2025-01-11",
@@ -272,7 +304,9 @@
           "published_price": "HK$6,000",
           "hammer_hkd": 6000,
           "url": "https://www.spink.com/lot/CSS112A000218",
-          "auction": "CSS112A"
+          "auction": "CSS112A",
+          "title": "China, Republic, [PCGS MS63] silver dollar, Year 3 (1914), Fatman Dollar, triangle Yuan",
+          "auction_name": "CSS112A - CHINESE BANKNOTES AND COINS"
         },
         {
           "date": "2023-06-21",
@@ -282,7 +316,9 @@
           "published_price": "US$1,020 incl premium",
           "hammer_hkd": 6630,
           "url": "http://coins.ha.com/c/item.zx?saleNo=3108&lotNo=32228&type=DA-DMC-NGC-WorldCoins-3108-06212023",
-          "auction": "Sale 3108"
+          "auction": "Sale 3108",
+          "title": "民國三年袁世凱像壹圓，三角圓，PCGS MS63",
+          "auction_name": "2023 June HKINF World Coins Signature Auction - Hong Kong #3108"
         },
         {
           "date": "2023-06-21",
@@ -292,7 +328,9 @@
           "published_price": "US$990 incl premium",
           "hammer_hkd": 6435,
           "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-3-1914-ms63-pcgs-/a/3108-31223.s",
-          "auction": "Sale 3108"
+          "auction": "Sale 3108",
+          "title": "China: Republic Yuan Shih-kai Dollar Year 3 (1914) MS63 PCGS",
+          "auction_name": "2023 June HKINF World Coins Signature Auction - Hong Kong #3108"
         },
         {
           "date": "2023-06",
@@ -302,7 +340,9 @@
           "published_price": "US$1,440 incl premium",
           "hammer_hkd": 9360,
           "url": "https://www.PCGS.com/auctionprices/item/1914-1-y-329-lm-63-nc/506925/871362707306127779",
-          "auction": "June 2023 Auction"
+          "auction": "June 2023 Auction",
+          "title": "CHINA. Dollar, Year 3 (1914). PCGS MS-63.",
+          "auction_name": "June 2023 Collectors Choice Online Auction World Coins"
         },
         {
           "date": "2022-05",
@@ -312,7 +352,9 @@
           "published_price": "US$1,560 incl premium",
           "hammer_hkd": 10140,
           "url": "https://www.pcgs.com/auctionprices/item/1914-1-lm-63h-cn/116543/7545211956855758213",
-          "auction": "May 2022 Auction"
+          "auction": "May 2022 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-63.",
+          "auction_name": "May 2022 Hong Kong World Coins Auction"
         },
         {
           "date": "2021-12",
@@ -322,7 +364,9 @@
           "published_price": "US$2,160 incl premium",
           "hammer_hkd": 14040,
           "url": "https://www.pcgs.com/auctionprices/item/1914-1-y-329-lm-63-recut-cn/509520/6318832154650157114",
-          "auction": "December 2021 Auction"
+          "auction": "December 2021 Auction",
+          "title": "CHINA. Dollar, Year 3 (1914). PCGS MS-63.",
+          "auction_name": "December 2021 Hong Kong Collectors Choice Online Auction World Coins"
         },
         {
           "date": "2021-10",
@@ -332,7 +376,9 @@
           "published_price": "US$2,160 incl premium",
           "hammer_hkd": 14040,
           "url": "https://www.pcgs.com/auctionprices/item/1914-1-lm-63h-cn/116543/-1021408797335523234",
-          "auction": "October 2021 Auction"
+          "auction": "October 2021 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-63.",
+          "auction_name": "September 2021 Hong Kong Coins Auction"
         }
       ]
     },
@@ -375,7 +421,9 @@
           "published_price": "1,700 USD hammer",
           "hammer_hkd": 13260,
           "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8879433&AucID=10638&Lot=38258&Val=e183e4969761663311778bc38d2af93b&Match=1",
-          "auction": "Sale 3137"
+          "auction": "Sale 3137",
+          "title": "China Republic Yuan Shih-kai Dollar Year 3 (1914) MS64 PCGS",
+          "auction_name": "Hong Kong Signature Sale 3137"
         },
         {
           "date": "2026-10-19",
@@ -385,7 +433,9 @@
           "published_price": "2,200 USD hammer",
           "hammer_hkd": 17160,
           "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8780156&AucID=10496&Lot=43304&Val=d4bbb8880d70cb55a1ea17ff052f3723&Match=1",
-          "auction": "October 2026 Auction"
+          "auction": "October 2026 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-64.",
+          "auction_name": "October 2026 Hong Kong Auction"
         },
         {
           "date": "2026-10-19",
@@ -395,7 +445,9 @@
           "published_price": "1,700 USD hammer",
           "hammer_hkd": 13260,
           "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8780156&AucID=10496&Lot=43304&Val=d4bbb8880d70cb55a1ea17ff052f3723&Match=1",
-          "auction": "October 2026 Auction"
+          "auction": "October 2026 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-64.",
+          "auction_name": "October 2026 Hong Kong Auction"
         },
         {
           "date": "2025-10-09",
@@ -405,7 +457,9 @@
           "published_price": "HK$12,000",
           "hammer_hkd": 12000,
           "url": "https://www.spink.com/lot/CSS118B001471",
-          "auction": "CSS118B"
+          "auction": "CSS118B",
+          "title": "民國三年袁世凱像壹圓，PCGS MS64",
+          "auction_name": "CSS118B - China Banknotes and Coins"
         },
         {
           "date": "2025-01-08",
@@ -415,7 +469,9 @@
           "published_price": "RMB12,000落槌",
           "hammer_hkd": 13080,
           "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
-          "auction": "2024秋拍錢幣專場"
+          "auction": "2024秋拍錢幣專場",
+          "title": "民国三年袁世凯像壹圆三角元，PCGS-MS64，底光柔泽，五彩包浆",
+          "auction_name": "北京阿城哥2024秋拍-钱币专场"
         },
         {
           "date": "2025-01-08",
@@ -425,7 +481,9 @@
           "published_price": "RMB10,000落槌",
           "hammer_hkd": 10900,
           "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
-          "auction": "2024秋拍錢幣專場"
+          "auction": "2024秋拍錢幣專場",
+          "title": "民国三年袁世凯像壹圆三角元，PCGS-MS64，原色原味，黄油包浆",
+          "auction_name": "北京阿城哥2024秋拍-钱币专场"
         },
         {
           "date": "2022-10",
@@ -435,7 +493,9 @@
           "published_price": "US$2,880 incl premium",
           "hammer_hkd": 18720,
           "url": "https://www.PCGS.com/auctionprices/item/1914-1-y-329-lm-63-nc/506925/1376501723870943350",
-          "auction": "October 2022 Auction"
+          "auction": "October 2022 Auction",
+          "title": "CHINA. Dollar, Year 3 (1914). PCGS MS-64.",
+          "auction_name": "October 2022 Hong Kong World Coins Auction"
         },
         {
           "date": "2021-07-11",
@@ -445,7 +505,9 @@
           "published_price": "HK$28,000",
           "hammer_hkd": 28000,
           "url": "https://www.spink.com/lot/CSS66000756",
-          "auction": "CSS66"
+          "auction": "CSS66",
+          "title": "民國三年袁世凱像銀元，PCGS MS64",
+          "auction_name": "CSS66 - Collection of a Gentleman plus other properties"
         }
       ]
     },
@@ -493,7 +555,9 @@
           "published_price": "4,800 USD hammer",
           "hammer_hkd": 37440,
           "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8879433&AucID=10638&Lot=38258&Val=e183e4969761663311778bc38d2af93b&Match=1",
-          "auction": "Sale 3137"
+          "auction": "Sale 3137",
+          "title": "China Republic Yuan Shih-kai Dollar Year 3 (1914) MS65 PCGS",
+          "auction_name": "Hong Kong Signature Sale 3137"
         },
         {
           "date": "2026-12-05",
@@ -503,7 +567,9 @@
           "published_price": "4,000 USD hammer",
           "hammer_hkd": 31200,
           "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8878446&AucID=10638&Lot=34084&Val=c3585a6ed53bde0bd248b5da1c295e7b&Match=1",
-          "auction": "Sale 3137"
+          "auction": "Sale 3137",
+          "title": "China Republic Yuan Shih-kai Dollar Year 3 (1914) MS65 PCGS",
+          "auction_name": "Hong Kong Signature Sale 3137"
         },
         {
           "date": "2025-01-08",
@@ -513,7 +579,9 @@
           "published_price": "RMB29,000落槌",
           "hammer_hkd": 31610,
           "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
-          "auction": "2024秋拍錢幣專場"
+          "auction": "2024秋拍錢幣專場",
+          "title": "民国三年袁世凯像壹圆，PCGS-MS65，底光充沛",
+          "auction_name": "北京阿城哥2024秋拍-钱币专场"
         },
         {
           "date": "2025-01-08",
@@ -523,7 +591,9 @@
           "published_price": "RMB30,000落槌",
           "hammer_hkd": 32700,
           "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
-          "auction": "2024秋拍錢幣專場"
+          "auction": "2024秋拍錢幣專場",
+          "title": "民国三年袁世凯像壹圆三角元，PCGS-MS65，铸压有力，棕黄包浆",
+          "auction_name": "北京阿城哥2024秋拍-钱币专场"
         },
         {
           "date": "2024-12-15",
@@ -533,7 +603,9 @@
           "published_price": "4,000 USD hammer",
           "hammer_hkd": 31200,
           "url": "http://coin.shouxi.com/news/market/2024/1215/12162.html",
-          "auction": "2024-12香港 Auction"
+          "auction": "2024-12香港 Auction",
+          "title": "民国三年袁世凯像壹圆三角元，PCGS-MS65，铸压有力，浅橙包浆",
+          "auction_name": "SBP2024年12月香港-中国及世界钱币"
         },
         {
           "date": "2022-05",
@@ -543,7 +615,9 @@
           "published_price": "US$7,200 incl premium",
           "hammer_hkd": 46800,
           "url": "https://www.pcgs.com/auctionprices/item/1914-1-lm-63h-cn/116543/7558342824425858436",
-          "auction": "May 2022 Auction"
+          "auction": "May 2022 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-65.",
+          "auction_name": "May 2022 Hong Kong World Coins Auction"
         },
         {
           "date": "2021-10",
@@ -553,7 +627,9 @@
           "published_price": "US$15,000 incl premium",
           "hammer_hkd": 97500,
           "url": "https://www.pcgs.com/auctionprices/item/1914-1-y-329-lm-63-recut-cn/509520/3734899193036011704",
-          "auction": "October 2021 Auction"
+          "auction": "October 2021 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-65.",
+          "auction_name": "September 2021 Hong Kong Coins Auction"
         },
         {
           "date": "2021-04",
@@ -563,7 +639,9 @@
           "published_price": "US$6,600 incl premium",
           "hammer_hkd": 42900,
           "url": "https://www.pcgs.com/auctionprices/item/1914-1-lm-63h-cn/116543/1397812119500679434",
-          "auction": "April 2021 Auction"
+          "auction": "April 2021 Auction",
+          "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-65 Gold Shield.",
+          "auction_name": "April 2021 Hong Kong World Coins Auction"
         }
       ]
     },
@@ -601,7 +679,9 @@
           "published_price": "US$24,400 incl 22% premium",
           "hammer_hkd": 156000,
           "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-3-1914-ms66-pcgs-/a/3134-33078.s",
-          "auction": "Sale 3134"
+          "auction": "Sale 3134",
+          "title": "三角圓 Triangle Yuan not connected, KM-Y329, L&M-63, Kann-646 PCGS MS66",
+          "auction_name": "Heritage Auctions Auction 3134"
         },
         {
           "date": "2025-05-25",
@@ -611,7 +691,9 @@
           "published_price": "RMB160,000落槌",
           "hammer_hkd": 174400,
           "url": "http://coin.shouxi.com/news/market/2025/0525/12700.html",
-          "auction": "2025春拍錢幣專場"
+          "auction": "2025春拍錢幣專場",
+          "title": "民国三年袁世凯像壹圆，PCGS-MS66，压印充分，黄油包浆",
+          "auction_name": "北京阿城哥2025春拍-钱币专场"
         },
         {
           "date": "2025-05-25",
@@ -621,7 +703,9 @@
           "published_price": "RMB150,000落槌",
           "hammer_hkd": 163500,
           "url": "http://coin.shouxi.com/news/market/2025/0525/12700.html",
-          "auction": "2025春拍錢幣專場"
+          "auction": "2025春拍錢幣專場",
+          "title": "民国三年袁世凯像壹圆，PCGS-MS66，铸压有力，酱黑环彩",
+          "auction_name": "北京阿城哥2025春拍-钱币专场"
         },
         {
           "date": "2022-12-07",
@@ -631,7 +715,9 @@
           "published_price": "US$18,000 incl premium",
           "hammer_hkd": 117000,
           "url": "https://www.ngccoin.com/auction-central/world/china-republic-scid-779/auctions/yr31914-china-landm-63h-triangle-yuan-recut-star-coinid-404472",
-          "auction": "Sale 3103"
+          "auction": "Sale 3103",
+          "title": "YR3(1914) CHINA L&M-63H TRIANGLE YUAN RECUT STAR",
+          "auction_name": "2022 December HKINF World & Ancient Coins Signature Auction - Hong Kong"
         },
         {
           "date": "2021-12",
@@ -641,7 +727,9 @@
           "published_price": "HK$200,000",
           "hammer_hkd": 200000,
           "url": "https://www.spink.com/lot/CSS73B003320",
-          "auction": "CSS73B"
+          "auction": "CSS73B",
+          "title": "民國三年袁世凱像壹圓銀幣，(prooflike)，PCGS MS66",
+          "auction_name": "CSS73B - Banknotes, Bonds & Shares and Coins of China and Hong Kong"
         }
       ]
     },
