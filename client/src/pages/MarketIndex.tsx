@@ -99,6 +99,7 @@ export default function MarketIndex() {
   const submitProof = trpc.marketIndex.submitProof.useMutation();
   const uploadImage = trpc.community.uploadImage.useMutation();
   useEffect(() => { if (statusQ.data?.active) setMode("sub"); }, [statusQ.data?.active]);
+  useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get("subscribe") === "1" && user && statusQ.data && !statusQ.data.active && !showSub) { window.history.replaceState(null, "", "/market-index"); openSub(); } }, [user, statusQ.data]);
   useEffect(() => { if (!showSub) return; const prevBody = document.body.style.overflow; const prevHtml = document.documentElement.style.overflow; document.body.style.overflow = "hidden"; document.documentElement.style.overflow = "hidden"; return () => { document.body.style.overflow = prevBody; document.documentElement.style.overflow = prevHtml; }; }, [showSub]);
   const openSub = () => { setComingSoon(false); setMsg(""); if (statusQ.data?.active) { setMode("sub"); return; } const o = statusQ.data?.order; if (!user) setStep(1); else if (o && o.status === "pending_payment") { setOrder(o); setBilling(o.plan === "yearly" ? "yearly" : "monthly"); setStep(3); } else if (o && o.status === "pending_confirmation") { setOrder(o); setStep(4); } else setStep(2); setShowSub(true); };
   const [step, setStep] = useState(1);
@@ -151,8 +152,8 @@ export default function MarketIndex() {
         )}
       </main>
       {showSub && (
-        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-3 pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setShowSub(false)}>
-          <div className="bg-white rounded-2xl w-full max-w-md max-h-[calc(100dvh-96px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain touch-pan-y p-5" onClick={e => e.stopPropagation()}>
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setShowSub(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-md max-h-[calc(100dvh-160px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain touch-pan-y p-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-bold text-orange-600">開通基本版</h2>
               <button type="button" onClick={() => setShowSub(false)} className="text-gray-400 text-xl leading-none">×</button>
@@ -167,7 +168,7 @@ export default function MarketIndex() {
             {step === 1 && (
               <div className="space-y-3">
                 <p className="text-sm text-gray-600">請先註冊或登入會員帳戶，開通後訂閱會綁定你嘅帳戶。</p>
-                <a href="/login" className="block text-center w-full bg-orange-500 text-white font-bold rounded-full py-3">註冊 / 登入</a>
+                <a href="/login?from=%2Fmarket-index%3Fsubscribe%3D1" className="block text-center w-full bg-orange-500 text-white font-bold rounded-full py-3">註冊 / 登入</a>
                 <p className="text-xs text-gray-400 text-center">登入後返回此頁，再撳「訂閱模式」繼續。</p>
               </div>
             )}
