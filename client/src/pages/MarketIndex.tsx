@@ -79,19 +79,19 @@ export default function MarketIndex() {
   return (
     <div className="min-h-screen bg-[#fff8f1]">
       <Header />
-      <main className="max-w-5xl mx-auto px-4 pt-[84px] pb-28 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-gray-900">市場行情指數</h1>
+      <main className="max-w-5xl mx-auto px-4 pt-[94px] pb-28 space-y-4">
+        <div className="flex flex-nowrap items-start justify-between gap-3">
+          <div className="pt-[20px] min-w-0">
+            <h1 className="text-[28px] leading-tight sm:text-4xl font-extrabold tracking-tight text-gray-900">市場行情指數</h1>
             <p className="text-sm text-gray-500 mt-1">大拍成交紀錄 · 付費訂閱全面解鎖</p>
             <p className="text-xs text-gray-400 mt-1">{data.item} · 全部以落槌價計算，不含佣金</p>
           </div>
-          <div className="text-right">
+          <div className="text-right shrink-0">
             <div className="inline-flex rounded-full bg-white border border-orange-200 p-1 shadow-sm" role="group" aria-label="模式切換">
-              <button type="button" onClick={() => setMode("free")} className={mode === "free" ? "px-4 py-1.5 rounded-full bg-orange-500 text-white text-sm font-bold" : "px-4 py-1.5 rounded-full text-sm text-gray-600"}>免費模式</button>
-              <button type="button" onClick={() => setMode("sub")} className={mode === "sub" ? "px-4 py-1.5 rounded-full bg-orange-500 text-white text-sm font-bold" : "px-4 py-1.5 rounded-full text-sm text-gray-600"}>訂閱模式</button>
+              <button type="button" onClick={() => setMode("free")} className={mode === "free" ? "px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] leading-tight font-bold" : "px-2 py-0.5 rounded-full text-[8px] leading-tight text-gray-600"}>免費模式</button>
+              <button type="button" onClick={() => setMode("sub")} className={mode === "sub" ? "px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] leading-tight font-bold" : "px-2 py-0.5 rounded-full text-[8px] leading-tight text-gray-600"}>訂閱模式</button>
             </div>
-            {mode === "free" ? <p className="text-xs text-orange-600 mt-2">免費使用，某些功能受限制</p> : <p className="text-xs text-green-600 mt-2">訂閱模式（試版）：全部成交紀錄可見</p>}
+            {mode === "free" ? <p className="text-[8px] leading-tight text-orange-600 mt-1">免費使用，某些功能受限制</p> : <p className="text-[8px] leading-tight text-green-600 mt-1">訂閱模式（試版）：全部成交紀錄可見</p>}
           </div>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
