@@ -1207,7 +1207,11 @@ function PhotoManagerSheet({
         return;
       }
 
-      const changedLabels: string[] = [];
+      // 隱藏/價錢單位/詳情欄獨立先存：唔受主貨品版本衝突或核對阻擋，確保撳「隱藏」儲存一定生效。
+    if (details11Changed) {
+      await updateDetails11EditMut.mutateAsync({ shopId: (item as any).shopId, itemId: item.id, isTestItem: isTestEdit, priceUnit: priceUnitEdit, conditionText: detailTextEdit || null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null });
+    }
+    const changedLabels: string[] = [];
       if (titleChanged) changedLabels.push("名稱");
       if (pricePatch) changedLabels.push("價錢");
       if (infoChanged) changedLabels.push("資訊");
@@ -1215,6 +1219,7 @@ function PhotoManagerSheet({
       if (soldVisibilityChanged) changedLabels.push("已售出顯示");
       if (photosChanged) changedLabels.push("相片");
       if (noteChanged) changedLabels.push("私人備註");
+    if (details11Changed) changedLabels.push(isTestEdit ? "隱藏（客人不可見）" : "狀態／價錢單位／詳情");
 
       const res = await updateItemMutation.mutateAsync({
         itemId: item.id,
@@ -1465,7 +1470,7 @@ function PhotoManagerSheet({
       }
 
       if (verificationIssues.length === 0) {
-        if (details11Changed) { await updateDetails11EditMut.mutateAsync({ shopId: (item as any).shopId, itemId: item.id, isTestItem: isTestEdit, priceUnit: priceUnitEdit, conditionText: detailTextEdit || null, certificateText: (item as any).certificateText ?? null, flawText: (item as any).flawText ?? null, handoverText: (item as any).handoverText ?? null }); changedLabels.push('狀態／價錢單位／詳情'); }
+
         toast.success(`已儲存並核實：${changedLabels.join("、")}`, {
           className: "bb-toast-success",
           duration: 3000,
@@ -1878,7 +1883,7 @@ function PhotoManagerSheet({
         )}
         {/* 2. 貨品售價 */}
           <div className="space-y-2 pt-3 border-t border-gray-100">
-            <p className="inline-block text-xs font-bold text-slate-700">貨品售價（HKD）</p><span className="ml-1 text-xs font-bold text-slate-500">價錢單位</span><PriceUnitMenu value={priceUnitEdit} onChange={(unit) => setPriceUnitEdit(unit)} />
+            <p className="inline-block text-xs font-bold text-slate-700">貨品售價（HKD）</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(
                 [
@@ -2035,7 +2040,7 @@ function PhotoManagerSheet({
                 <label className="block text-[11px] font-medium text-slate-500">
                   售價（HKD，留空則視為「查詢」）
                 </label>
-                <input
+                <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><input
                   type="number"
                   inputMode="decimal"
                   min="0"
@@ -2049,7 +2054,7 @@ function PhotoManagerSheet({
                   placeholder="例如：350"
                   className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
                   style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
-                />
+                /></div><PriceUnitMenu value={priceUnitEdit} onChange={(unit) => setPriceUnitEdit(unit)} /></div>
               </div>
             )}
 
@@ -2057,7 +2062,7 @@ function PhotoManagerSheet({
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <label className="block text-[11px] font-medium text-pink-700">特價（HKD）</label>
-                  <input
+                  <div className="flex items-center gap-2"><div className="min-w-0 flex-1"><input
                     type="number"
                     inputMode="decimal"
                     min="0"
@@ -2071,7 +2076,7 @@ function PhotoManagerSheet({
                     placeholder="例如：280"
                     className="w-full px-3 py-2 text-sm text-slate-900 outline-none"
                     style={{ background: "#fff", border: "1px solid #E5E5E5", borderRadius: "12px" }}
-                  />
+                  /></div><PriceUnitMenu value={priceUnitEdit} onChange={(unit) => setPriceUnitEdit(unit)} /></div>
                 </div>
                 <div className="space-y-1">
                   <label className="block text-[11px] font-medium text-slate-500">原牌價（選填）</label>
@@ -4394,7 +4399,7 @@ function ItemDetailSheet({
               {item.name}
             </h3>
 
-            {detailRows(item as any).length>0 && <div data-detail11 className="mt-3 space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-50/60 p-3 text-sm">{detailRows(item as any).map(r=><div key={r.label} className="flex gap-2"><span className="shrink-0 font-bold">{r.label}</span><span className="whitespace-pre-wrap">{r.value}</span></div>)}<div className="text-xs opacity-70">價錢單位：{priceUnitLabel((item as any).priceUnit)}</div></div>}
+            {detailRows(item as any).length>0 && <div data-detail11 className="mt-3 space-y-1.5 rounded-xl border border-amber-500/30 bg-amber-50/60 p-3 text-sm">{detailRows(item as any).map(r=><div key={r.label} className="flex gap-2"><span className="shrink-0 font-bold">{r.label}</span><span className="whitespace-pre-wrap">{r.value}</span></div>)}</div>}
       {/* 詳情操作按鈕列（收藏 / 公開連結 / 商戶管理：單行文字、橫排 wrap、零重疊） */}
             <div data-testid="detail-item-actions" className="flex items-center gap-2 flex-wrap w-full">
               <button
@@ -4472,8 +4477,7 @@ function ItemDetailSheet({
               {item.priceType === "sale" && item.salePrice != null ? (
                 <div className="flex items-baseline gap-2.5 flex-wrap">
                   <span className="text-xl font-extrabold text-pink-600">
-                    HKD ${item.salePrice.toLocaleString()}
-                  </span>
+                    ${item.salePrice}<span data-price-unit-display className="text-sm font-bold text-amber-700">/{priceUnitLabel((item as any).priceUnit)}</span></span>
                   {item.price != null && item.price > 0 && (
                     <span className="text-xs text-gray-400 line-through">
                       牌價 HKD ${item.price.toLocaleString()}
@@ -4490,15 +4494,15 @@ function ItemDetailSheet({
                 </div>
               ) : item.isDualPrice || item.priceType === "dual" ? (
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2"><div className="text-base font-extrabold text-slate-900 whitespace-pre-line leading-relaxed">{priceText}</div><span data-price-unit-display className="ml-2 text-sm font-bold text-amber-700">價錢單位：{priceUnitLabel((item as any).priceUnit)}</span></div>
+                  <div className="flex flex-wrap items-center gap-0"><div className="text-base font-extrabold text-slate-900 whitespace-pre-line leading-relaxed">{priceText}</div><span data-price-unit-display className="text-sm font-bold text-amber-700">/{priceUnitLabel((item as any).priceUnit)}</span></div>
                   <p className="text-[11px] text-amber-700">
                     多價錢合併貨：加入查詢清單時不計入總額，請向店主確認所選件數與價錢。
                   </p>
                 </div>
               ) : (<>
                 <span className="text-xl font-extrabold text-slate-900">
-                  {item.price != null ? `HKD $${item.price.toLocaleString()}` : priceText}
-                </span><span data-price-unit-display className="ml-2 text-sm font-bold text-amber-700">價錢單位：{priceUnitLabel((item as any).priceUnit)}</span>
+                  {item.price != null ? `$${item.price}` : priceText}
+                </span><span data-price-unit-display className="text-sm font-bold text-amber-700">/{priceUnitLabel((item as any).priceUnit)}</span>
               </>)}
             </div>
 
