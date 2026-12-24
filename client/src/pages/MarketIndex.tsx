@@ -110,7 +110,8 @@ export default function MarketIndex() {
   const [scores, setScores] = useState<string[]>(["MS63"]);
   const [subVariety, setSubVariety] = useState<string>("袁大頭三年");
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
-  const supported = varieties.length === 1 && varieties[0] === "機制幣" && ratings.length === 1 && ratings[0] === "PCGS";
+  const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
+  const noDataRatings = ratings.filter(r => r !== "PCGS");
   const orderedScores = useMemo(() => SCORES.filter(s => scores.includes(s)), [scores]);
   return (
     <div className="min-h-screen bg-[#fff8f1]">
@@ -134,6 +135,7 @@ export default function MarketIndex() {
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
         </div>
         {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（單選）</div><div className="flex flex-wrap gap-1.5">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVariety===o} onClick={() => setSubVariety(o)} className={subVariety===o ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
+        {noDataRatings.map(r => <div key={r} className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">{r}：暫未有數據</div>)}
         {!supported || orderedScores.length === 0 ? (
           <div className="bg-white rounded-2xl border border-orange-100 p-10 text-center text-gray-500">暫無數據</div>
         ) : orderedScores.map(s => <GradeSection key={subVariety+s} score={s} free={mode === "free"} dataset={DATA_BY_SUB[subVariety]} label={subVariety} />)}
