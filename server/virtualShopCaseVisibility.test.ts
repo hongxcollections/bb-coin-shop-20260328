@@ -32,10 +32,49 @@ describe("virtual shop case visibility", () => {
 });
 
 describe("hidden test items", () => {
-  const cases = [{ isOpen: true, wideImageUrl: "a", items: [{ name: "12 Testung" }, { name: "龍銀" }] }];
-  it("hides test item from guests, owner still sees", () => {
-    expect(projectVirtualShopCasesForViewer(cases, false)[0].items).toEqual([{ name: "龍銀" }]);
+  const hiddenItem = {
+    id: 10,
+    shopId: 1,
+    caseId: 1,
+    itemCode: "PRIVATE-10",
+    itemNumber: 12,
+    name: "Hidden coin name",
+    tagLabel: "Hidden label",
+    category: "gold",
+    price: 999,
+    priceDisplay: "HKD $999",
+    infoText: "private details",
+    isTestItem: true,
+    dotX: 38,
+    dotY: 62,
+    photos: [{ photoUrl: "https://private.example/hidden.jpg" }],
+    thumbnailUrl: "https://private.example/thumb.jpg",
+    firstPhotoUrl: "https://private.example/first.jpg",
+  };
+  const cases = [{ isOpen: true, wideImageUrl: "a", items: [hiddenItem, { id: 11, name: "龍銀", isTestItem: false }] }];
+  it("keeps a privacy-safe numbered dot placeholder for guests, owner still sees full data", () => {
+    const guestCase = projectVirtualShopCasesForViewer(cases, false)[0];
+    expect(guestCase.items).toHaveLength(2);
+    expect(guestCase.items[0]).toMatchObject({
+      id: 10,
+      itemNumber: 12,
+      dotX: 38,
+      dotY: 62,
+      isTestItem: true,
+      name: "",
+      price: null,
+      priceDisplay: null,
+      infoText: null,
+      photos: [],
+      thumbnailUrl: null,
+      firstPhotoUrl: null,
+    });
+    expect(JSON.stringify(guestCase.items[0])).not.toContain("Hidden coin name");
+    expect(JSON.stringify(guestCase.items[0])).not.toContain("Hidden label");
+    expect(JSON.stringify(guestCase.items[0])).not.toContain("999");
+    expect(JSON.stringify(guestCase.items[0])).not.toContain("private.example");
     expect(projectVirtualShopCasesForViewer(cases, true)[0].items).toHaveLength(2);
+    expect(projectVirtualShopCasesForViewer(cases, true)[0].items[0]).toBe(hiddenItem);
   });
 
   it("also removes hidden items from direct detail projections for guests", () => {

@@ -65,11 +65,16 @@ import {
 import { VirtualShopItemShareMenu } from "@/components/ShareMenu";
 import PublicItemLinksSheet from "@/components/PublicItemLinksSheet";
 import VirtualShopPinchZoomPhoto from "@/components/VirtualShopPinchZoomPhoto";
+import {
+  HIDDEN_ITEM_NOTICE_TEXT,
+  shouldShowHiddenItemNotice,
+  VirtualShopHiddenItemNotice,
+} from "@/components/VirtualShopHiddenItemNotice";
 import { usePhotoCarousel } from "@/hooks/usePhotoCarousel";
 import { scoreVirtualShopItemSearch } from "@/lib/virtualShopSearch";
 import JoaPresetSettingsEditor from "@/components/JoaPresetSettingsEditor";
 import VirtualShopHomeHero from "@/components/VirtualShopHomeHero";
-import { caseDisplayName, caseShortName, groupTabLabel, isHiddenTestItemName, matchesQuickFilter, normalizeDisplayText, pickTodayPicks, normalizeTodayPickSettings, type TodayPickSettings, joaPresetAnswer, joaQuestionLabel, normalizeJoaPresetSettings, scrollAnswerIntoView, type JoaPresetSettings, quickFilterForKeyword, type QuickFilter } from "@/lib/virtualShopHome";
+import { caseDisplayName, caseShortName, groupTabLabel, matchesQuickFilter, normalizeDisplayText, pickTodayPicks, normalizeTodayPickSettings, type TodayPickSettings, joaPresetAnswer, joaQuestionLabel, normalizeJoaPresetSettings, scrollAnswerIntoView, type JoaPresetSettings, quickFilterForKeyword, type QuickFilter } from "@/lib/virtualShopHome";
 import { photoCollectionsMatch } from "@/lib/virtualShopPhotoVerification";
 
 const MORE_INFO_LINKS = [
@@ -5969,6 +5974,7 @@ export default function VirtualStore() {
 
   // Highlighted tag on wide photo (pink box + arrow + unnumbered label)
   const [highlightedItemId, setHighlightedItemId] = useState<number | null>(null);
+  const [hiddenItemNoticeOpen, setHiddenItemNoticeOpen] = useState(false);
   // Zoom-in transition before opening detail sheet
   const [zoomTarget, setZoomTarget] = useState<{ x: number; y: number } | null>(null);
   const detailOpenSeqRef = useRef(0);
@@ -6227,7 +6233,7 @@ export default function VirtualStore() {
       const targetId = Number(rawItemId);
       if (Number.isInteger(targetId) && targetId > 0) {
         const target = allItems.find((it) => it.id === targetId);
-        if (target) {
+        if (target && (canManageShop || !isTestItem(target as any))) {
           deepLinkOpenedRef.current = true;
           const matchedCaseIdx = cases.findIndex((c) => c.id === target.caseId);
           if (matchedCaseIdx >= 0) setCaseIdx(matchedCaseIdx);
@@ -6248,7 +6254,7 @@ export default function VirtualStore() {
         }
       }
     }
-  }, [allItems, cases]);
+  }, [allItems, cases, canManageShop]);
   const matchingUnassignedItems = useMemo(() => {
     const q = searchQuery.trim();
     if (!q) return [];
@@ -6277,7 +6283,7 @@ export default function VirtualStore() {
   };
   const todayPickSettings = todayPickSettingsOverride ?? normalizeTodayPickSettings(shopQuery.data?.todayPickSettings);
   const pickableItems = useMemo(
-    () => allItems.filter((i) => canManageShop || (!isHiddenTestItemName(i.name) && !isSoldHiddenShopItem(i))),
+    () => allItems.filter((i) => canManageShop || (!isTestItem(i as any) && !isSoldHiddenShopItem(i))),
     [allItems, canManageShop],
   );
   const joaSettings = joaSettingsOverride ?? normalizeJoaPresetSettings((shopQuery.data as { joaPresetSettings?: unknown } | undefined)?.joaPresetSettings);
@@ -6373,8 +6379,8 @@ export default function VirtualStore() {
   }, [cases]);
 
   const inquiryItems = useMemo(
-    () => inquiryIds.map((id) => allItems.find((it) => it.id === id)).filter(Boolean) as ShopItem[],
-    [inquiryIds, allItems]
+    () => inquiryIds.map((id) => allItems.find((it) => it.id === id)).filter((it) => it && (canManageShop || !isTestItem(it as any))) as ShopItem[],
+    [inquiryIds, allItems, canManageShop]
   );
 
   const toggleInquiry = (itemId: number) => {
@@ -7057,6 +7063,10 @@ export default function VirtualStore() {
                               suppressDotClickRef.current = null;
                               return;
                             }
+                            if (shouldShowHiddenItemNotice(it, canManageShop)) {
+                              setHiddenItemNoticeOpen(true);
+                              return;
+                            }
                             if (canManageShop && addDotMode) return;
                             openDetailWithZoom(it, caseObj.title);
                           }}
@@ -7068,9 +7078,15 @@ export default function VirtualStore() {
                           className={`absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center rounded-full ${
                             canMoveDots ? "w-7 h-7 sm:w-5 sm:h-5 cursor-grab active:cursor-grabbing" : "w-5 h-5 cursor-pointer"
                           } ${canManageShop && addDotMode ? "pointer-events-none opacity-75" : ""} ${isDragging ? "z-50" : ""}`}
-                          aria-label={`查看 #${it.itemNumber} ${it.name}`}
+                          aria-label={
+                            shouldShowHiddenItemNotice(it, canManageShop)
+                              ? HIDDEN_ITEM_NOTICE_TEXT
+                              : `查看 #${it.itemNumber} ${it.name}`
+                          }
                           aria-grabbed={isDragging}
-                            data-testid={`virtual-shop-dot-${it.id}`} data-can-move-dot={canMoveDots ? "true" : "false"}
+                          data-testid={`virtual-shop-dot-${it.id}`}
+                          data-hidden-item={isTestItem(it as any) ? "true" : "false"}
+                          data-can-move-dot={canMoveDots ? "true" : "false"}
                         >
                           <span
                             className={`flex w-5 h-5 items-center justify-center rounded-full text-[10px] leading-none font-extrabold shadow-md transition-transform border-[1.5px] ${
@@ -7088,7 +7104,9 @@ export default function VirtualStore() {
                     })}
 
                     {/* 點擊下方標籤後：粉紅框 + 箭咀 + 不帶編號數字的懸浮標籤 */}
-                    {highlightedItem && highlightGeometry && (
+                    {highlightedItem &&
+                      !shouldShowHiddenItemNotice(highlightedItem, canManageShop) &&
+                      highlightGeometry && (
                       <>
                         {/* 粉紅框 */}
                         <div
@@ -7209,16 +7227,25 @@ export default function VirtualStore() {
                     {cardItems.map((it) => {
                       const isSold = it.status === "sold";
                       const isHighlighted = it.id === highlightedItemId;
-                      const pillLabel =
-                        it.tagLabel && it.tagLabel.trim()
+                      const hiddenForGuest = shouldShowHiddenItemNotice(it, canManageShop);
+                      const pillLabel = hiddenForGuest
+                        ? HIDDEN_ITEM_NOTICE_TEXT
+                        : it.tagLabel && it.tagLabel.trim()
                           ? it.tagLabel.trim()
                           : `${it.name} ${formatPriceShort(it)}`;
                       return (
                         <button
                           key={it.id}
                           type="button"
+                          data-testid={`virtual-shop-item-label-${it.id}`}
+                          data-hidden-item={isTestItem(it as any) ? "true" : "false"}
+                          aria-label={hiddenForGuest ? HIDDEN_ITEM_NOTICE_TEXT : undefined}
                           onClick={() => {
-                              if (directDetail || isHighlighted) {
+                            if (hiddenForGuest) {
+                              setHiddenItemNoticeOpen(true);
+                              return;
+                            }
+                            if (directDetail || isHighlighted) {
                               if (directDetail) { setCaseIdx(caseIndexForCard); setHighlightedItemId(it.id); }
                               openDetailWithZoom(it, caseObj.title);
                             } else {
@@ -7242,7 +7269,7 @@ export default function VirtualStore() {
                           >
                             {it.itemNumber}
                           </span>
-                          {isWithinNewBadgeWindow(it.createdAt) && (
+                          {!hiddenForGuest && isWithinNewBadgeWindow(it.createdAt) && (
                             <span
                               data-testid={`list-item-new-badge-${it.id}`}
                               className="inline-flex items-center px-1.5 py-px rounded-full bg-[#EC3B83] text-white text-[8px] font-extrabold tracking-wide leading-tight shrink-0"
@@ -7250,7 +7277,7 @@ export default function VirtualStore() {
                               NEW
                             </span>
                           )}
-                          {isItemOnSale(it) && (
+                          {!hiddenForGuest && isItemOnSale(it) && (
                             <span
                               data-testid={`list-item-sale-badge-${it.id}`}
                               className="inline-flex items-center px-1.5 py-px rounded-full bg-gradient-to-r from-[#EF4444] to-[#F97316] text-white text-[8px] font-extrabold tracking-wide leading-tight shrink-0"
@@ -8431,6 +8458,10 @@ export default function VirtualStore() {
           onNavigate={(path) => navigate(path)}
           onClose={() => setFavPromptReturnUrl(null)}
         />
+      )}
+
+      {hiddenItemNoticeOpen && (
+        <VirtualShopHiddenItemNotice onClose={() => setHiddenItemNoticeOpen(false)} />
       )}
 
       {/* 分享虛擬商店底層彈窗（含封面選擇與專屬 OG 連結） */}
