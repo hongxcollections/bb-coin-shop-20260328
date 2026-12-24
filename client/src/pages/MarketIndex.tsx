@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { trpc } from "@/lib/trpc";
+import { useAuth } from "@/_core/hooks/useAuth";
 import Header from "@/components/Header";
 // @ts-ignore JSON data file
 import rawData from "@/data/marketIndexData.json";
@@ -83,15 +85,22 @@ export default function MarketIndex() {
   const [plan, setPlan] = useState<"basic" | "pro" | null>(null);
   const [selPlan, setSelPlan] = useState<"basic" | "pro">("basic");
   const [showSub, setShowSub] = useState(false);
-  const [payMethod, setPayMethod] = useState("FPS");
   const [notify, setNotify] = useState(true);
   const [demoMsg, setDemoMsg] = useState("");
   const [comingSoon, setComingSoon] = useState(false);
   const [billing, setBilling] = useState<"monthly" | "yearly">("monthly");
+  const [order, setOrder] = useState<any>(null);
+  const [proofUrl, setProofUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [msg, setMsg] = useState("");
+  const { user } = useAuth();
+  const statusQ = trpc.marketIndex.status.useQuery(undefined, { refetchOnWindowFocus: true });
+  const createOrder = trpc.marketIndex.createOrder.useMutation();
+  const submitProof = trpc.marketIndex.submitProof.useMutation();
+  const uploadImage = trpc.community.uploadImage.useMutation();
+  useEffect(() => { if (statusQ.data?.active) setMode("sub"); }, [statusQ.data?.active]);
+  const openSub = () => { setComingSoon(false); setMsg(""); if (statusQ.data?.active) { setMode("sub"); return; } const o = statusQ.data?.order; if (!user) setStep(1); else if (o && o.status === "pending_payment") { setOrder(o); setBilling(o.plan === "yearly" ? "yearly" : "monthly"); setStep(3); } else if (o && o.status === "pending_confirmation") { setOrder(o); setStep(4); } else setStep(2); setShowSub(true); };
   const [step, setStep] = useState(1);
-  const [email, setEmail] = useState("");
-  const [orderNo, setOrderNo] = useState("");
-  const [orderStatus, setOrderStatus] = useState("");
   const expiryDate = (() => { const d = new Date(); if (billing === "yearly") d.setMonth(d.getMonth() + 14); else d.setMonth(d.getMonth() + 1); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); })();
   const [varieties, setVarieties] = useState<string[]>(["機制幣"]);
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
@@ -113,7 +122,7 @@ export default function MarketIndex() {
               <button type="button" onClick={() => setMode("free")} className={mode === "free" ? "px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] leading-tight font-bold" : "px-2 py-0.5 rounded-full text-[8px] leading-tight text-gray-600"}>免費模式</button>
               <button type="button" onClick={() => { setStep(1); setShowSub(true); }} className={mode === "sub" ? "px-2 py-0.5 rounded-full bg-orange-500 text-white text-[8px] leading-tight font-bold" : "px-2 py-0.5 rounded-full text-[8px] leading-tight text-gray-600"}>訂閱模式</button>
             </div>
-            {mode === "free" ? <p className="text-[8px] leading-tight text-orange-600 mt-1">免費使用，某些功能受限制</p> : <p className="text-[8px] leading-tight text-green-600 mt-1">{plan === "pro" ? "進階版已開通（示範）：全部解鎖" : "基本版已開通（示範）：最近三年已解鎖"}</p>}
+            {mode === "free" ? <p className="text-[8px] leading-tight text-orange-600 mt-1">免費使用，某些功能受限制</p> : <p className="text-[8px] leading-tight text-green-600 mt-1">{plan === "pro" ? "進階版已開通：全部解鎖" : "基本版已開通：最近三年已解鎖"}</p>}
           </div>
         </div>
         <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">{subVariety} PCGS · 全部以落槌價計算，不含佣金</p></div>{mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
@@ -127,12 +136,12 @@ export default function MarketIndex() {
         <p className="text-xs text-gray-400 text-center">註：全部以落槌價計算，不含佣金。數據來源見每單來源連結。</p>
         {mode === "sub" && plan === "pro" && (
           <section className="bg-white rounded-2xl border border-orange-200 shadow-sm p-4 space-y-3">
-            <h2 className="font-extrabold text-gray-900">進階版功能（示範）</h2>
+            <h2 className="font-extrabold text-gray-900">進階版功能</h2>
             <div className="border-2 border-dashed border-orange-300 rounded-2xl p-5 text-center bg-orange-50">
               <div className="text-3xl">📷</div>
               <div className="font-bold text-orange-700 mt-1">圖片識別查詢</div>
-              <p className="text-xs text-gray-500 mt-1">上載錢幣圖片，識別品種同評級分數（示範位，未接真識別）</p>
-              <label className="inline-block mt-3 px-4 py-2 rounded-full bg-orange-500 text-white text-sm font-bold cursor-pointer">上載圖片（示範）<input type="file" accept="image/*" className="hidden" onChange={() => setDemoMsg("已收到圖片（示範，未作識別）")} /></label>
+              <p className="text-xs text-gray-500 mt-1">上載錢幣圖片，識別品種同評級分數（位，未接真識別）</p>
+              <label className="inline-block mt-3 px-4 py-2 rounded-full bg-orange-500 text-white text-sm font-bold cursor-pointer">上載圖片<input type="file" accept="image/*" className="hidden" onChange={() => setDemoMsg("已收到圖片（，未作識別）")} /></label>
               {demoMsg && <p className="text-xs text-green-600 mt-2">{demoMsg}</p>}
             </div>
             <label className="flex items-center justify-between gap-3 text-sm text-gray-700"><span>🔔 新成交通知（有新大拍成交即通知）</span><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} className="w-5 h-5 accent-orange-500" /></label>
@@ -140,87 +149,83 @@ export default function MarketIndex() {
         )}
       </main>
       {showSub && (
-        <div className="fixed inset-0 z-[80] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label="訂閱開通">
-          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 pb-24 sm:pb-5 space-y-4 max-h-[92vh] overflow-y-auto">
-            <div className="flex items-start justify-between">
-              <div><h2 className="text-xl font-extrabold text-gray-900">訂閱開通</h2><p className="text-xs text-gray-500 mt-0.5">示範流程，唔接真註冊/真付款，不會扣錢</p></div>
-              <button type="button" aria-label="關閉" onClick={() => setShowSub(false)} className="text-gray-400 text-xl leading-none px-2">✕</button>
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-3" onClick={() => setShowSub(false)}>
+          <div className="bg-white rounded-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-5" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-lg font-bold text-orange-600">開通基本版</h2>
+              <button type="button" onClick={() => setShowSub(false)} className="text-gray-400 text-xl leading-none">×</button>
             </div>
-            <div className="flex items-center justify-between text-[11px] font-bold">
-              {["1 註冊","2 揀計劃","3 付款","4 開通"].map((label, i) => <span key={label} className={step === i + 1 ? "bg-orange-500 text-white rounded-full px-2.5 py-1" : step > i + 1 ? "bg-orange-100 text-orange-700 rounded-full px-2.5 py-1" : "bg-gray-100 text-gray-500 rounded-full px-2.5 py-1"}>{label}</span>)}
+            <div className="flex justify-between text-xs mb-4">
+              {["1 註冊/登入", "2 揀計劃", "3 付款", "4 開通"].map((s, i) => (
+                <span key={s} className={step === i + 1 ? "font-bold text-orange-600" : "text-gray-400"}>{s}</span>
+              ))}
             </div>
+            {comingSoon && <div className="mb-3 rounded-xl bg-orange-50 border border-orange-200 text-orange-700 text-center font-bold py-3">密切期待 開發中。。。</div>}
+            {msg && <div className="mb-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm px-3 py-2">{msg}</div>}
             {step === 1 && (
               <div className="space-y-3">
-                <h3 className="font-extrabold text-gray-900">步驟1：註冊 / 登入（示範）</h3>
-                <label className="block text-sm text-gray-700">電郵<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className="mt-1 w-full border border-orange-200 rounded-xl px-3 py-2.5 text-base outline-none focus:border-orange-500" /></label>
-                <button type="button" onClick={() => setStep(2)} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold">繼續（當註冊完成）</button>
-                <button type="button" onClick={() => { setEmail("demo@gmail.com"); setStep(2); }} className="w-full py-3 rounded-full border border-gray-300 font-bold text-gray-700 bg-white"><span className="font-extrabold text-orange-500">G</span> Google 一鍵登入（示範）</button>
-                <p className="text-[11px] text-gray-400 text-center">示範：唔會真註冊，唔會寄電郵。</p>
+                <p className="text-sm text-gray-600">請先註冊或登入會員帳戶，開通後訂閱會綁定你嘅帳戶。</p>
+                <a href="/login" className="block text-center w-full bg-orange-500 text-white font-bold rounded-full py-3">註冊 / 登入</a>
+                <p className="text-xs text-gray-400 text-center">登入後返回此頁，再撳「訂閱模式」繼續。</p>
               </div>
             )}
             {step === 2 && (
               <div className="space-y-3">
-                <h3 className="font-extrabold text-gray-900">步驟2：揀計劃{email ? "（" + email + "）" : ""}</h3>
-                <button type="button" onClick={() => { setSelPlan("basic"); setComingSoon(false); }} className={selPlan === "basic" ? "w-full text-left border-2 border-orange-500 bg-orange-50 rounded-2xl p-4" : "w-full text-left border border-orange-200 rounded-2xl p-4"}>
-                  <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">基本版</span><span className="font-extrabold text-orange-600">HK$88<span className="text-xs text-gray-500">/月</span></span></div>
-                  <p className="text-sm text-gray-600 mt-1">✓ 最近三年全部品種成交解鎖<br/>✓ 升跌指數表完整版<br/>✓ 中位/最高/最低統計<br/>✓ 每月新增品種優先睇<br/>✓ 成交紀錄一鍵分享</p>
-                  <p className="text-xs text-orange-600 font-bold mt-2">首月試用 HK$38 · 年費 HK$880（送兩個月）</p>
-                </button>
-                <button type="button" onClick={() => setSelPlan("pro")} className={selPlan === "pro" ? "w-full text-left border-2 border-orange-500 bg-orange-50 rounded-2xl p-4" : "w-full text-left border border-orange-200 rounded-2xl p-4"}>
-                  <div className="flex justify-between items-baseline"><span className="font-extrabold text-gray-900">進階版 ⭐</span><span className="font-extrabold text-orange-600">HK$188<span className="text-xs text-gray-500">/月</span></span></div>
-                  <p className="text-sm text-gray-600 mt-1">✓ 全部年份成交紀錄<br/>✓ 圖片識別查詢<br/>✓ 新成交通知</p>
-                </button>
-                <div className="grid grid-cols-2 gap-2">
-                  <button type="button" onClick={() => setBilling("monthly")} className={billing === "monthly" ? "py-2.5 rounded-xl border-2 border-orange-500 bg-orange-50 font-bold text-orange-700 text-sm" : "py-2.5 rounded-xl border border-orange-200 text-gray-600 text-sm"}>月費 HK$88/月<br/><span className="text-[11px]">首月試用 HK$38</span></button>
-                  <button type="button" onClick={() => setBilling("yearly")} className={billing === "yearly" ? "py-2.5 rounded-xl border-2 border-orange-500 bg-orange-50 font-bold text-orange-700 text-sm" : "py-2.5 rounded-xl border border-orange-200 text-gray-600 text-sm"}>年費 HK$880/年<br/><span className="text-[11px]">送兩個月</span></button>
+                <div className="border-2 border-orange-500 rounded-2xl p-4">
+                  <div className="flex justify-between font-bold"><span>基本版</span><span className="text-orange-600">HK$88/月</span></div>
+                  <p className="text-sm text-orange-600 font-bold mt-1">首月試用 HK$38 · 年費 HK$880（送兩個月）</p>
+                  <ul className="text-sm text-gray-600 mt-2 space-y-1">
+                    <li>✓ 最近三年全部品種成交解鎖</li><li>✓ 升跌指數表完整版</li><li>✓ 中位/最高/最低統計</li><li>✓ 每月新增品種優先睇</li><li>✓ 成交紀錄一鍵分享</li>
+                  </ul>
+                  <div className="flex gap-2 mt-3">
+                    <button type="button" onClick={() => setBilling("monthly")} className={`flex-1 rounded-full py-2 text-sm font-bold ${billing === "monthly" ? "bg-orange-500 text-white" : "bg-orange-50 text-orange-600"}`}>月費 · 首月 HK$38</button>
+                    <button type="button" onClick={() => setBilling("yearly")} className={`flex-1 rounded-full py-2 text-sm font-bold ${billing === "yearly" ? "bg-orange-500 text-white" : "bg-orange-50 text-orange-600"}`}>年費 HK$880</button>
+                  </div>
+                  <button type="button" disabled={createOrder.isPending} onClick={async () => { setMsg(""); try { const o = await createOrder.mutateAsync({ plan: billing }); setOrder(o); setStep(3); } catch (e: any) { setMsg(e?.message || "建立訂單失敗，請稍後再試"); } }} className="w-full mt-3 bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">{createOrder.isPending ? "建立訂單中…" : "確認基本版，建立訂單"}</button>
                 </div>
-                {comingSoon && selPlan === "pro" && <div className="text-center bg-orange-50 border border-orange-200 rounded-2xl py-4 px-3"><div className="text-2xl">🚧</div><div className="font-extrabold text-orange-700 mt-1">密切期待 開發中。。。</div><p className="text-xs text-gray-500 mt-1">進階版開發中，暫時未開通；可先開通基本版。</p></div>}
-                <button type="button" onClick={() => { if (selPlan === "pro") { setComingSoon(true); return; } const d = new Date(); const no = "MI-" + d.getFullYear() + String(d.getMonth()+1).padStart(2,"0") + String(d.getDate()).padStart(2,"0") + "-001"; setOrderNo(no); setOrderStatus("待付款"); setStep(3); }} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold">確認計劃，生成訂單</button>
+                <div className="border border-gray-200 rounded-2xl p-4">
+                  <div className="flex justify-between font-bold"><span>進階版</span><span className="text-orange-600">HK$188/月</span></div>
+                  <p className="text-sm text-gray-500 mt-1">全部年份 + 圖片識別查詢 + 新成交通知</p>
+                  <button type="button" onClick={() => setComingSoon(true)} className="w-full mt-3 bg-gray-100 text-gray-600 font-bold rounded-full py-2.5">開通進階版</button>
+                </div>
               </div>
             )}
-            {step === 3 && (
-              <div className="space-y-3">
-                <h3 className="font-extrabold text-gray-900">步驟3：付款（示範）</h3>
-                <div className="bg-orange-50 border border-orange-200 rounded-2xl p-3 text-sm text-gray-700">訂單編號：<b>{orderNo}</b><br/>計劃：基本版{billing === "yearly" ? "年費 HK$880（送兩個月）" : "月費首月試用 HK$38，之後 HK$88/月"}<br/>狀態：<b className="text-orange-700">{orderStatus}</b></div>
-                <div className="grid grid-cols-3 gap-2">
-                  {["FPS","PayMe","信用卡"].map(m => <button key={m} type="button" onClick={() => setPayMethod(m)} className={payMethod === m ? "py-2.5 rounded-xl border-2 border-orange-500 bg-orange-50 font-bold text-orange-700 text-sm" : "py-2.5 rounded-xl border border-orange-200 text-gray-600 text-sm"}>{m}</button>)}
+            {step === 3 && order && (
+              <div className="space-y-3 text-sm">
+                <div className="bg-orange-50 rounded-xl p-3 space-y-1">
+                  <p>訂單編號：<b>{order.orderNo}</b></p>
+                  <p>計劃：基本版{billing === "yearly" ? "年費" : "月費（首月試用）"} · 金額：<b>HK${order.amount}</b></p>
+                  <p>狀態：<b>待付款</b></p>
                 </div>
-                {payMethod === "FPS" ? (
-                  <div className="space-y-3">
-                    <div className="border-2 border-dashed border-orange-300 rounded-2xl p-5 text-center bg-orange-50"><div className="text-4xl">▦</div><div className="font-bold text-orange-700 mt-1">FPS 收款碼（示範位）</div><p className="text-xs text-gray-500 mt-1">轉賬時備註請填訂單編號：<b>{orderNo}</b></p></div>
-                    <label className="block text-center border border-orange-200 rounded-2xl py-3 text-sm font-bold text-orange-700 cursor-pointer">上載付款截圖（示範位）<input type="file" accept="image/*" className="hidden" onChange={() => setDemoMsg("已收到截圖（示範）")} /></label>
-                    {demoMsg && <p className="text-xs text-green-600 text-center">{demoMsg}</p>}
-                    <button type="button" onClick={() => { setOrderStatus("待確認"); setStep(4); }} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold">已付款，提交確認</button>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <p className="text-sm text-gray-600 text-center bg-orange-50 rounded-2xl py-3 px-3">{payMethod}：付款成功自動開通（示範）</p>
-                    <button type="button" onClick={() => { setPlan("basic"); setMode("sub"); setOrderStatus("已開通"); setStep(4); }} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold">示範付款成功，自動開通</button>
-                  </div>
-                )}
+                <h3 className="font-bold">FPS 轉數快付款</h3>
+                {statusQ.data?.fpsQrUrl ? <img src={statusQ.data.fpsQrUrl} alt="FPS 收款碼" className="w-44 h-44 object-contain mx-auto border rounded-xl" /> : null}
+                {statusQ.data?.fpsInfo ? <p className="whitespace-pre-wrap bg-gray-50 rounded-xl p-3">{statusQ.data.fpsInfo}</p> : <p className="bg-gray-50 rounded-xl p-3 text-gray-500">收款資料待商戶設定，請聯絡商戶取得 FPS 收款資料後再付款。</p>}
+                <p>付款備註請填訂單編號：<b>{order.orderNo}</b></p>
+                <label className="block">
+                  <span className="font-bold">上載付款截圖</span>
+                  <input type="file" accept="image/*" className="mt-2 w-full text-sm" onChange={async e => { const f = e.target.files?.[0]; if (!f) return; setMsg(""); setUploading(true); try { const dataUrl = await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(f); }); const up = await uploadImage.mutateAsync({ imageData: dataUrl.split(",")[1] || "", fileName: f.name, mimeType: f.type || "image/jpeg" }); setProofUrl(up.url); } catch (err: any) { setMsg(err?.message || "上載失敗，請再試"); } finally { setUploading(false); } }} />
+                </label>
+                {uploading && <p className="text-orange-600">上載中…</p>}
+                {proofUrl && <img src={proofUrl} alt="付款截圖" className="w-full max-h-48 object-contain border rounded-xl" />}
+                <button type="button" disabled={!proofUrl || submitProof.isPending} onClick={async () => { setMsg(""); try { const o = await submitProof.mutateAsync({ orderNo: order.orderNo, proofImageUrl: proofUrl }); setOrder(o); setStep(4); statusQ.refetch(); } catch (e: any) { setMsg(e?.message || "提交失敗，請再試"); } }} className="w-full bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">已付款，提交確認</button>
+                <p className="text-xs text-gray-400 text-center">信用卡 / PayMe 付款未開通</p>
               </div>
             )}
             {step === 4 && (
-              <div className="space-y-3 text-center">
-                <h3 className="font-extrabold text-gray-900">步驟4：開通</h3>
-                {orderStatus === "待確認" ? (
-                  <>
-                    <div className="text-4xl">⏳</div>
-                    <p className="font-bold text-gray-800">訂單 {orderNo} 狀態：待確認</p>
-                    <p className="text-sm text-gray-600">商戶確認後自動開通</p>
-                    <button type="button" onClick={() => { setPlan("basic"); setMode("sub"); setOrderStatus("已開通"); }} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold">模擬商戶確認（示範用）</button>
-                  </>
-                ) : (
-                  <>
-                    <div className="text-4xl">🎉</div>
-                    <p className="font-extrabold text-green-700">基本版已開通（示範）</p>
-                    <p className="text-sm text-gray-600">訂單 {orderNo} · 狀態：已開通<br/>到期日：{expiryDate}</p>
-                    <button type="button" onClick={() => setShowSub(false)} className="w-full py-3.5 rounded-full bg-orange-500 text-white font-extrabold">開始睇最近三年成交</button>
-                  </>
-                )}
+              <div className="space-y-3 text-sm text-center">
+                {statusQ.data?.active ? (<>
+                  <p className="text-3xl">✅</p><p className="font-bold text-green-600">基本版已開通</p>
+                  <p>到期日：{statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0, 10) : ""}</p>
+                  <button type="button" onClick={() => { setMode("sub"); setShowSub(false); }} className="w-full bg-orange-500 text-white font-bold rounded-full py-3">開始使用</button>
+                </>) : (<>
+                  <p className="text-3xl">⏳</p><p className="font-bold">狀態：待確認</p>
+                  {order && <p>訂單編號：{order.orderNo}</p>}
+                  <p className="text-gray-600">商戶確認後自動開通，開通後登入即可解鎖最近三年成交。</p>
+                  <button type="button" onClick={() => statusQ.refetch()} className="w-full bg-orange-50 text-orange-600 font-bold rounded-full py-2.5">重新整理狀態</button>
+                </>)}
               </div>
             )}
-            <button type="button" onClick={() => setShowSub(false)} className="w-full py-2 text-sm text-gray-500">取消</button>
+            <button type="button" onClick={() => setShowSub(false)} className="w-full mt-4 text-gray-400 text-sm">取消</button>
           </div>
         </div>
       )}

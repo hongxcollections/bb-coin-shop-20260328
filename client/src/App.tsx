@@ -42,6 +42,7 @@ const AdminWonOrders = lazy(() => import("./pages/AdminWonOrders"));
 const AdminProductOrders = lazy(() => import("./pages/AdminProductOrders"));
 const AdminDeposits = lazy(() => import("./pages/AdminDeposits"));
 const AdminSubscriptions = lazy(() => import("./pages/AdminSubscriptions"));
+const AdminMarketIndexOrders = lazy(() => import("./pages/AdminMarketIndexOrders"));
 const AdminMerchantCenter = lazy(() => import("./pages/AdminMerchantCenter"));
 const AdminLoyalty = lazy(() => import("./pages/AdminLoyalty"));
 const AdminDailyChallenge = lazy(() => import("./pages/AdminDailyChallenge"));
