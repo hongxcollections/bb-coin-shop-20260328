@@ -79,12 +79,10 @@ export default function MarketIndex() {
   return (
     <div className="min-h-screen bg-[#fff8f1]">
       <Header />
-      <main className="max-w-5xl mx-auto px-4 pt-[94px] pb-28 space-y-4">
+      <main className="max-w-5xl mx-auto px-4 pt-[76px] pb-28 space-y-4">
         <div className="flex flex-nowrap items-start justify-between gap-3">
-          <div className="pt-[20px] min-w-0">
+          <div className="min-w-0">
             <h1 className="text-[28px] leading-tight sm:text-4xl font-extrabold tracking-tight text-gray-900">市場行情指數</h1>
-            <p className="text-sm text-gray-500 mt-1">大拍成交紀錄 · 付費訂閱全面解鎖</p>
-            <p className="text-xs text-gray-400 mt-1">{data.item} · 全部以落槌價計算，不含佣金</p>
           </div>
           <div className="text-right shrink-0">
             <div className="inline-flex rounded-full bg-white border border-orange-200 p-1 shadow-sm" role="group" aria-label="模式切換">
@@ -94,7 +92,7 @@ export default function MarketIndex() {
             {mode === "free" ? <p className="text-[8px] leading-tight text-orange-600 mt-1">免費使用，某些功能受限制</p> : <p className="text-[8px] leading-tight text-green-600 mt-1">訂閱模式（試版）：全部成交紀錄可見</p>}
           </div>
         </div>
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">{data.item} · 全部以落槌價計算，不含佣金</p></div><div className="grid sm:grid-cols-2 gap-4">
           <ChipGroup label="品種" options={VARIETIES} selected={varieties} onToggle={toggle(setVarieties)} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
         </div>
