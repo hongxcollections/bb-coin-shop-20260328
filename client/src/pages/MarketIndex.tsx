@@ -32,7 +32,7 @@ function GradeSection({ score, free }: { score: string; free: boolean }) {
   if (["MS68","MS69","MS70"].includes(score)) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center"><h2 className="font-bold text-lg mb-2">袁大頭三年 PCGS {score}</h2><p className="text-gray-600">PCGS未評出此分（最高MS67+）</p></section>;
   const years = g.summary.yearly_index ? Object.entries(g.summary.yearly_index).sort((a,b)=>a[0].localeCompare(b[0])) : [];
   const records = [...g.records].sort((a,b)=>b.date.localeCompare(a.date));
-  const lockCount = free ? Math.min(3, Math.max(1, records.length - 2)) : 0;
+  const cutoffYear = new Date().getFullYear() - 2; const isLocked = (r: Rec) => free && parseInt(r.date.slice(0, 4), 10) >= cutoffYear;
   return (
     <section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4 sm:p-6 space-y-5">
       <h2 className="text-lg font-extrabold text-gray-900">袁大頭三年 PCGS {score} <span className="text-sm font-normal text-gray-500">共 {g.summary.count} 單成交</span></h2>
@@ -43,9 +43,9 @@ function GradeSection({ score, free }: { score: string; free: boolean }) {
       </div>
       <div>
         <h3 className="font-bold text-gray-800 mb-2">成交明細（最近成交在上）</h3>
-        {free && <p className="text-sm text-orange-600 bg-orange-50 rounded-lg px-3 py-2 mb-3">🔒 免費模式：最近成交紀錄已模糊鎖定，訂閱模式可全面解鎖；較早紀錄可見。</p>}
+        {free && <p className="text-sm text-orange-600 bg-orange-50 rounded-lg px-3 py-2 mb-3">🔒 免費模式：最近三年成交紀錄已模糊鎖定，訂閱模式可全面解鎖；第四年或之前紀錄可見。</p>}
         <div className="space-y-2">
-          {records.map((r, i) => { const locked = i < lockCount; return (
+          {records.map((r, i) => { const locked = isLocked(r); return (
             <div key={r.date + r.lot + i} className="relative border border-orange-100 rounded-xl px-3 py-2.5">
               <div className={locked ? "blur-sm select-none pointer-events-none" : ""} aria-hidden={locked}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -55,7 +55,7 @@ function GradeSection({ score, free }: { score: string; free: boolean }) {
                 <div className="text-xs text-gray-500 mt-0.5">拍賣 {r.house} · {r.auction} · Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 {fmt(r.hammer_hkd)}</div>
                 {!locked && <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}
               </div>
-              {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 最近成交 · 訂閱解鎖</div>}
+              {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 最近三年成交 · 訂閱解鎖</div>}
             </div>); })}
         </div>
       <div>
