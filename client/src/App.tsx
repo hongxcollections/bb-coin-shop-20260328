@@ -230,6 +230,7 @@ function Router() {
         <Route path={"/admin/product-orders"} component={AdminProductOrders} />
         <Route path={"/admin/deposits"} component={AdminDeposits} />
         <Route path={"/admin/subscriptions"} component={AdminSubscriptions} />
+        <Route path="/admin/market-index-orders" component={AdminMarketIndexOrders} />
         <Route path={"/admin/merchant-center"} component={AdminMerchantCenter} />
         <Route path={"/admin/loyalty"} component={AdminLoyalty} />
         <Route path={"/admin/daily-challenge"} component={AdminDailyChallenge} />
