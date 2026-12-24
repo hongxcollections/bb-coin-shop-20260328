@@ -13,12 +13,51 @@ export default function AdminMarketIndexOrders() {
   const [fpsInfo, setFpsInfo] = useState("");
   const [fpsQrUrl, setFpsQrUrl] = useState("");
   const [saved, setSaved] = useState(false);
+  const [search, setSearch] = useState("");
+  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [grantTier, setGrantTier] = useState<"basic" | "pro">("basic");
+  const [grantMonths, setGrantMonths] = useState(1);
+  const [notice, setNotice] = useState("");
+  const [confirmDisable, setConfirmDisable] = useState<{ label: string; action: () => void } | null>(null);
+  const usersQ = trpc.marketIndex.adminSearchUsers.useQuery({ q: search }, { enabled: true });
+  const grant = trpc.marketIndex.adminGrant.useMutation({ onSuccess: (r: any) => { setNotice(`已開通，到期日 ${String(r.expiresAt).slice(0, 10)}`); q.refetch(); usersQ.refetch(); } });
+  const disableUser = trpc.marketIndex.adminDisableUser.useMutation({ onSuccess: () => { setNotice("已暫停訂閱，該用戶已降返免費版"); q.refetch(); usersQ.refetch(); } });
   useEffect(() => { if (q.data) { setFpsInfo(q.data.fpsInfo); setFpsQrUrl(q.data.fpsQrUrl); } }, [q.data?.fpsInfo, q.data?.fpsQrUrl]);
   return (
     <div className="min-h-screen bg-gray-50">
       <AdminHeader />
-      <main className="max-w-3xl mx-auto p-4 space-y-4">
+      <main className="max-w-3xl mx-auto p-4 space-y-4 pb-24">
         <h1 className="text-xl font-bold text-orange-600">市場行情指數訂閱訂單</h1>
+        {notice && <div className="bg-green-50 border border-green-200 text-green-700 rounded-2xl px-4 py-3 text-sm font-bold">{notice}</div>}
+        <section className="bg-white rounded-2xl p-4 space-y-3">
+          <h2 className="font-bold">用戶管理（搜尋用戶開通／暫停訂閱）</h2>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="搜尋用戶名稱／電郵／電話／ID" className="w-full border rounded-xl p-2.5 text-sm" />
+          <div className="space-y-1 max-h-64 overflow-y-auto">
+            {usersQ.data?.map((u: any) => (
+              <button key={u.id} type="button" onClick={() => setSelectedUser(u)} className={`w-full text-left rounded-xl px-3 py-2 text-sm ${selectedUser?.id === u.id ? "bg-orange-50 border-2 border-orange-500" : "bg-gray-50 border border-gray-100"}`}>
+                <span className="font-bold">{u.name || "（無名稱）"}</span> <span className="text-gray-500">ID {u.id}{u.email ? ` · ${u.email}` : ""}{u.phone ? ` · ${u.phone}` : ""}</span>
+                {u.subTier ? <span className="ml-2 text-green-600 font-bold">{u.subTier === "pro" ? "進階版" : "基本版"}至 {String(u.subExpiresAt).slice(0, 10)}</span> : <span className="ml-2 text-gray-400">免費版</span>}
+              </button>
+            ))}
+            {usersQ.data?.length === 0 && <p className="text-gray-400 text-sm">搵唔到用戶</p>}
+          </div>
+          {selectedUser && (
+            <div className="border border-orange-200 bg-orange-50/50 rounded-2xl p-3 space-y-3 text-sm">
+              <p>已選用戶：<b>{selectedUser.name || ""}（ID {selectedUser.id}）</b></p>
+              <div className="flex flex-wrap gap-2 items-center">
+                <button type="button" onClick={() => setGrantTier("basic")} className={`rounded-full px-4 py-2 font-bold ${grantTier === "basic" ? "bg-orange-500 text-white" : "bg-white text-orange-600 border border-orange-300"}`}>基本版{grantTier === "basic" ? " ✓" : ""}</button>
+                <button type="button" onClick={() => setGrantTier("pro")} className={`rounded-full px-4 py-2 font-bold ${grantTier === "pro" ? "bg-orange-500 text-white" : "bg-white text-orange-600 border border-orange-300"}`}>進階版{grantTier === "pro" ? " ✓" : ""}</button>
+                <select value={grantMonths} onChange={e => setGrantMonths(Number(e.target.value))} className="border rounded-full px-3 py-2 bg-white">
+                  <option value={1}>1 個月</option><option value={3}>3 個月</option><option value={6}>6 個月</option><option value={12}>12 個月</option><option value={14}>14 個月</option>
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <button type="button" disabled={grant.isPending} onClick={() => grant.mutate({ userId: selectedUser.id, tier: grantTier, months: grantMonths })} className="bg-green-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2.5">開通訂閱</button>
+                <button type="button" disabled={disableUser.isPending} onClick={() => setConfirmDisable({ label: `${selectedUser.name || ""}（ID ${selectedUser.id}）`, action: () => disableUser.mutate({ userId: selectedUser.id }) })} className="bg-red-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2.5">暫停訂閱</button>
+              </div>
+            </div>
+          )}
+        </section>
         <section className="bg-white rounded-2xl p-4 space-y-2">
           <h2 className="font-bold">FPS 收款資料（顯示俾付款用戶）</h2>
           <textarea value={fpsInfo} onChange={e => setFpsInfo(e.target.value)} rows={3} placeholder="例如：轉數快識別碼 / 電話 / 電郵，收款人名稱" className="w-full border rounded-xl p-2 text-sm" />
@@ -31,30 +70,39 @@ export default function AdminMarketIndexOrders() {
         {q.data?.orders.length === 0 && <p className="text-gray-500">暫時未有訂閱訂單。</p>}
         {q.data?.orders.map((o: any) => (
           <section key={o.id} className="bg-white rounded-2xl p-4 space-y-1 text-sm">
-            <div className="flex justify-between font-bold"><span>{o.orderNo}</span><span className="text-orange-600">{statusLabel[o.status] || o.status}</span></div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold">{o.orderNo}</span>
+              <span className="flex items-center gap-2">
+                <span className="font-bold text-orange-600">{statusLabel[o.status] || o.status}{o.status === "active" ? `（${o.tier === "pro" ? "進階版" : "基本版"}）` : ""}</span>
+                {o.status === "active" && <button type="button" disabled={disable.isPending} onClick={() => setConfirmDisable({ label: `${o.userName || ""}（訂單 ${o.orderNo}）`, action: () => disable.mutate({ id: o.id }) })} className="bg-red-600 disabled:opacity-50 text-white font-bold rounded-full px-4 py-1.5 text-xs">停用訂閱</button>}
+              </span>
+            </div>
             <p>用戶：{o.userName || ""} {o.userEmail ? `(${o.userEmail})` : ""} · ID {o.userId}</p>
-            <p>計劃：基本版{o.plan === "yearly" ? "年費" : "月費（首月）"} · 金額 HK${o.amount}</p>
+            <p>計劃：{o.tier === "pro" ? "進階版" : "基本版"}{o.plan === "yearly" ? "年費" : "月費"} · 金額 HK${o.amount}</p>
             <p>建立：{o.createdAt ? o.createdAt.slice(0, 10) : ""}{o.expiresAt ? ` · 到期日 ${o.expiresAt.slice(0, 10)}` : ""}</p>
             {o.proofImageUrl && <a href={o.proofImageUrl} target="_blank" rel="noreferrer"><img src={o.proofImageUrl} alt="付款截圖" className="max-h-56 rounded-xl border" /></a>}
-            {(o.status === "pending_confirmation" || o.status === "pending_payment") && (
+            {(o.status === "pending_confirmation" || o.status === "pending_payment" || o.status === "disabled" || o.status === "rejected") && (
               <div className="flex gap-2 pt-2">
                 <button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ id: o.id })} className="bg-green-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2">批准開通</button>
-                <button type="button" disabled={reject.isPending} onClick={() => reject.mutate({ id: o.id })} className="bg-gray-100 disabled:opacity-50 text-gray-600 font-bold rounded-full px-5 py-2">拒絕</button>
-              </div>
-            )}
-            {o.status === "active" && (
-              <div className="flex gap-2 pt-2">
-                <button type="button" disabled={disable.isPending} onClick={() => { if (window.confirm("停用此用戶訂閱？停用後即降返免費版。")) disable.mutate({ id: o.id }); }} className="bg-red-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2">停用訂閱</button>
-              </div>
-            )}
-            {(o.status === "disabled" || o.status === "rejected") && (
-              <div className="flex gap-2 pt-2">
-                <button type="button" disabled={confirm.isPending} onClick={() => confirm.mutate({ id: o.id })} className="bg-green-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2">批准開通</button>
+                {(o.status === "pending_confirmation" || o.status === "pending_payment") && <button type="button" disabled={reject.isPending} onClick={() => reject.mutate({ id: o.id })} className="bg-gray-100 disabled:opacity-50 text-gray-600 font-bold rounded-full px-5 py-2">拒絕</button>}
               </div>
             )}
           </section>
         ))}
       </main>
+      {confirmDisable && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 px-6" onClick={() => setConfirmDisable(null)}>
+          <div className="bg-white rounded-2xl w-full max-w-sm p-6 text-center shadow-xl" onClick={e => e.stopPropagation()}>
+            <p className="text-3xl mb-2">⚠️</p>
+            <p className="font-bold text-lg">停用訂閱？</p>
+            <p className="text-sm text-gray-600 mt-2">停用 {confirmDisable.label} 嘅訂閱後，該用戶即降返免費版。</p>
+            <div className="flex gap-2 mt-5">
+              <button type="button" onClick={() => setConfirmDisable(null)} className="flex-1 bg-gray-100 text-gray-600 font-bold rounded-full py-2.5">取消</button>
+              <button type="button" onClick={() => { confirmDisable.action(); setConfirmDisable(null); }} className="flex-1 bg-red-600 text-white font-bold rounded-full py-2.5">確認停用</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

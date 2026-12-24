@@ -11,6 +11,7 @@ async function ensureTable(db: any) {
     orderNo varchar(32) NOT NULL UNIQUE,
     userId int NOT NULL,
     plan varchar(16) NOT NULL,
+    tier varchar(16) NOT NULL DEFAULT 'basic',
     amount int NOT NULL,
     status varchar(32) NOT NULL DEFAULT 'pending_payment',
     proofImageUrl text NULL,
@@ -20,6 +21,7 @@ async function ensureTable(db: any) {
     INDEX idx_mio_user (userId),
     INDEX idx_mio_status (status)
   )`));
+  try { await db.execute(sql.raw(`ALTER TABLE market_index_orders ADD COLUMN tier varchar(16) NOT NULL DEFAULT 'basic'`)); } catch {}
   ensured = true;
 }
 async function rows(db: any, q: any): Promise<any[]> {
@@ -34,12 +36,12 @@ export const marketIndexRouter = router({
   status: publicProcedure.query(async ({ ctx }) => {
     const fpsInfo = (await getSiteSetting("marketIndex.fpsInfo")) || "";
     const fpsQrUrl = (await getSiteSetting("marketIndex.fpsQrUrl")) || "";
-    if (!ctx.user) return { loggedIn: false, active: false, expiresAt: null as string | null, order: null as any, fpsInfo, fpsQrUrl };
-    const db = await getDb(); if (!db) return { loggedIn: true, active: false, expiresAt: null, order: null, fpsInfo, fpsQrUrl };
+    if (!ctx.user) return { loggedIn: false, active: false, tier: 'basic', expiresAt: null as string | null, order: null as any, fpsInfo, fpsQrUrl };
+    const db = await getDb(); if (!db) return { loggedIn: true, active: false, tier: 'basic', expiresAt: null, order: null, fpsInfo, fpsQrUrl };
     await ensureTable(db);
     const act = await rows(db, sql`SELECT * FROM market_index_orders WHERE userId=${ctx.user.id} AND status='active' AND expiresAt > NOW() ORDER BY expiresAt DESC LIMIT 1`);
     const latest = await rows(db, sql`SELECT * FROM market_index_orders WHERE userId=${ctx.user.id} ORDER BY id DESC LIMIT 1`);
-    return { loggedIn: true, active: act.length > 0, expiresAt: act[0] ? fmt(act[0].expiresAt) : null, order: mapOrder(latest[0]), fpsInfo, fpsQrUrl };
+    return { loggedIn: true, active: act.length > 0, tier: act[0]?.tier === 'pro' ? 'pro' : 'basic', expiresAt: act[0] ? fmt(act[0].expiresAt) : null, order: mapOrder(latest[0]), fpsInfo, fpsQrUrl };
   }),
   createOrder: protectedProcedure.input(z.object({ plan: z.enum(["monthly", "yearly"]) })).mutation(async ({ ctx, input }) => {
     const db = await getDb(); if (!db) throw new Error("資料庫未連接");
@@ -92,6 +94,30 @@ export const marketIndexRouter = router({
     const found = await rows(db, sql`SELECT * FROM market_index_orders WHERE id=${input.id} LIMIT 1`);
     if (!found[0]) throw new Error("訂單不存在");
     await db.execute(sql`UPDATE market_index_orders SET status='disabled' WHERE userId=${found[0].userId} AND status='active'`);
+    return { ok: true };
+  }),
+  adminSearchUsers: adminProcedure.input(z.object({ q: z.string().max(100) })).query(async ({ input }) => {
+    const db = await getDb(); if (!db) return [] as any[];
+    await ensureTable(db);
+    const like = `%${input.q.trim()}%`;
+    const list = input.q.trim() ? await rows(db, sql`SELECT u.id, u.name, u.email, u.phone, o.tier AS subTier, o.expiresAt AS subExpiresAt FROM users u LEFT JOIN market_index_orders o ON o.userId=u.id AND o.status='active' AND o.expiresAt > NOW() WHERE u.name LIKE ${like} OR u.email LIKE ${like} OR u.phone LIKE ${like} OR CAST(u.id AS CHAR) = ${input.q.trim()} ORDER BY u.id DESC LIMIT 20`) : await rows(db, sql`SELECT u.id, u.name, u.email, u.phone, o.tier AS subTier, o.expiresAt AS subExpiresAt FROM users u LEFT JOIN market_index_orders o ON o.userId=u.id AND o.status='active' AND o.expiresAt > NOW() ORDER BY u.id DESC LIMIT 20`);
+    const seen = new Set(); return list.filter((u:any)=>{ if(seen.has(u.id)) return false; seen.add(u.id); return true; }).map((u:any)=>({ ...u, subExpiresAt: fmt(u.subExpiresAt) }));
+  }),
+  adminGrant: adminProcedure.input(z.object({ userId: z.number(), tier: z.enum(["basic","pro"]), months: z.number().int().min(1).max(36) })).mutation(async ({ input }) => {
+    const db = await getDb(); if (!db) throw new Error("資料庫未連接");
+    await ensureTable(db);
+    const user = await rows(db, sql`SELECT id FROM users WHERE id=${input.userId} LIMIT 1`);
+    if (!user[0]) throw new Error("用戶不存在");
+    await db.execute(sql`UPDATE market_index_orders SET status='disabled' WHERE userId=${input.userId} AND status='active'`);
+    const expiresAt = addMonths(new Date(), input.months);
+    const orderNo = `MI-ADM-${Date.now().toString(36).toUpperCase()}`;
+    await db.execute(sql`INSERT INTO market_index_orders (orderNo, userId, plan, tier, amount, status, confirmedAt, expiresAt) VALUES (${orderNo}, ${input.userId}, ${input.months >= 12 ? 'yearly' : 'monthly'}, ${input.tier}, 0, 'active', NOW(), ${expiresAt})`);
+    return { ok: true, orderNo, expiresAt: expiresAt.toISOString() };
+  }),
+  adminDisableUser: adminProcedure.input(z.object({ userId: z.number() })).mutation(async ({ input }) => {
+    const db = await getDb(); if (!db) throw new Error("資料庫未連接");
+    await ensureTable(db);
+    await db.execute(sql`UPDATE market_index_orders SET status='disabled' WHERE userId=${input.userId} AND status='active'`);
     return { ok: true };
   }),
   adminSetFps: adminProcedure.input(z.object({ fpsInfo: z.string().max(500), fpsQrUrl: z.string().max(1000) })).mutation(async ({ input }) => {
