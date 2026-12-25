@@ -13,6 +13,7 @@ import {
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
+  marketIndexSubscriptionClickAction,
   marketIndexFavoriteId,
   marketIndexFavoriteStorageKey,
   marketIndexYear3VarietyLabel,
@@ -134,6 +135,7 @@ function GradeSection({
   varieties,
   ratings,
   label,
+  onSubscribe,
 }: {
   score: string;
   free: boolean;
@@ -141,6 +143,7 @@ function GradeSection({
   varieties: string[];
   ratings: string[];
   label: string;
+  onSubscribe: () => void;
 }) {
   const [src, setSrc] = useState<Rec | null>(null); const [photo, setPhoto] = useState<{ rec: Rec; src: string } | null>(null);
   const [sharingImage, setSharingImage] = useState(false);
@@ -252,7 +255,7 @@ function GradeSection({
                 <div className="text-xs text-gray-500">{r.date} · {r.house}</div>{(r.photos?.length ? r.photos : r.photo ? [r.photo] : []).length > 0 && !locked && (<span className="flex flex-wrap justify-end gap-1 mt-1">{(r.photos?.length ? r.photos : [r.photo!]).map((src, i) => (<button key={src + i} type="button" aria-label={`放大拍品相片 ${i + 1}`} onClick={() => setPhoto({ rec: r, src })} className="shrink-0"><img src={src} alt={r.title_zh || r.title || "拍品相片"} loading="lazy" className="w-7 h-7 object-cover rounded-lg border" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} /></button>))}</span>)}<div className="font-bold text-gray-800 mt-0.5">{r.excerpt || (r.title_zh && /MS\d|PF\d/.test(r.title_zh) ? r.title_zh : [r.title_zh || r.title, score, r.variety && !["普通", "普通版"].includes(r.variety) ? r.variety : "", r.published_price].filter(Boolean).join("，"))}</div><div className="text-xs text-gray-500 mt-0.5">{r.auction_name || r.auction || r.house}</div><div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
                 {!locked && <span className="inline-flex gap-3 mt-0.5">{(r.house.includes("泓盛") || r.house.includes("阿城哥")) ? <button type="button" onClick={() => setSrc(r)} className="text-xs text-orange-600 underline">來源連結</button> : <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
               </div>
-              {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 訂閱解鎖</div>}
+              {locked && <button type="button" onClick={onSubscribe} aria-label="訂閱解鎖" data-testid="button-market-index-subscribe-unlock" className="absolute inset-0 flex h-full w-full cursor-pointer items-center justify-center border-0 bg-transparent text-sm font-bold text-orange-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">🔒訂閱解鎖</button>}
             </div>); })}
         </div>
       <div>
@@ -310,6 +313,14 @@ export default function MarketIndex() {
   useEffect(() => { if (!showSub) return; const prevBody = document.body.style.overflow; const prevHtml = document.documentElement.style.overflow; document.body.style.overflow = "hidden"; document.documentElement.style.overflow = "hidden"; return () => { document.body.style.overflow = prevBody; document.documentElement.style.overflow = prevHtml; }; }, [showSub]);
   const openSub = () => { setComingSoon(false); setMsg(""); if (statusQ.data?.active) { setMode("sub"); return; } const o = statusQ.data?.order; if (!user) setStep(1); else if (o && o.status === "pending_payment") { setOrder(o); setBilling(o.plan === "yearly" ? "yearly" : "monthly"); setStep(3); } else if (o && o.status === "pending_confirmation") { setOrder(o); setStep(4); } else setStep(2); setShowSub(true); };
   const [step, setStep] = useState(1);
+  const handleLockedSubscription = () => {
+    const action = marketIndexSubscriptionClickAction(Boolean(user));
+    if (action.type === "login") {
+      window.location.href = action.href;
+      return;
+    }
+    openSub();
+  };
   const expiryDate = (() => { const d = new Date(); if (billing === "yearly") d.setMonth(d.getMonth() + 14); else d.setMonth(d.getMonth() + 1); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); })();
   const [paperMsg, setPaperMsg] = useState(false);
   useEffect(() => { if (!paperMsg) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [paperMsg]);
@@ -594,7 +605,7 @@ export default function MarketIndex() {
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
         <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>
         {supported && orderedScores.length > 0 && subVarieties.length > 0
-          ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={sub === "袁大頭三年" ? year3Varieties : []} ratings={ratings} label={sub === "袁大頭三年" ? sub + " " + (year3Varieties.map(varietyLabel).join("、") || "未選版式") : sub} />))
+          ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={sub === "袁大頭三年" ? year3Varieties : []} ratings={ratings} label={sub === "袁大頭三年" ? sub + " " + (year3Varieties.map(varietyLabel).join("、") || "未選版式") : sub} onSubscribe={handleLockedSubscription} />))
           : null}
         <p className="text-xs text-gray-400 text-center">註：全部以落槌價計算，不含佣金。數據來源見每單來源連結。</p>
         {mode === "sub" && plan === "pro" && (
@@ -629,7 +640,7 @@ export default function MarketIndex() {
             {step === 1 && (
               <div className="space-y-3">
                 <p className="text-sm text-gray-600">請先註冊或登入會員帳戶，開通後訂閱會綁定你嘅帳戶。</p>
-                <a href="/login?from=%2Fmarket-index%3Fsubscribe%3D1" className="block text-center w-full bg-orange-500 text-white font-bold rounded-full py-3">註冊 / 登入</a>
+                <a href={marketIndexSubscriptionLoginHref()} className="block text-center w-full bg-orange-500 text-white font-bold rounded-full py-3">註冊 / 登入</a>
                 <p className="text-xs text-gray-400 text-center">登入後返回此頁，再撳「訂閱模式」繼續。</p>
               </div>
             )}

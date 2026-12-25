@@ -9,6 +9,9 @@ import {
   MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
   MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
+  MARKET_INDEX_SUBSCRIPTION_RETURN_PATH,
+  marketIndexSubscriptionClickAction,
+  marketIndexSubscriptionLoginHref,
   marketIndexToolsToggleLabel,
   marketIndexYear3VarietyLabel,
   parseMarketIndexSearch,
@@ -42,6 +45,16 @@ describe("market index enhancement helpers", () => {
     expect(MARKET_INDEX_TOOLS_DEFAULT_EXPANDED).toBe(false);
     expect(marketIndexToolsToggleLabel(false)).toBe("搜尋");
     expect(marketIndexToolsToggleLabel(true)).toBe("收起搜尋");
+  });
+
+  it("returns unauthenticated subscription clicks to the market page and reopens subscribe", () => {
+    expect(MARKET_INDEX_SUBSCRIPTION_RETURN_PATH).toBe("/market-index?subscribe=1");
+    expect(marketIndexSubscriptionLoginHref()).toBe("/login?from=%2Fmarket-index%3Fsubscribe%3D1");
+    expect(marketIndexSubscriptionClickAction(false)).toEqual({
+      type: "login",
+      href: "/login?from=%2Fmarket-index%3Fsubscribe%3D1",
+    });
+    expect(marketIndexSubscriptionClickAction(true)).toEqual({ type: "open-subscription" });
   });
 
   it("splits Gansu curved-stroke records from Gansu and removes the obsolete variety", () => {

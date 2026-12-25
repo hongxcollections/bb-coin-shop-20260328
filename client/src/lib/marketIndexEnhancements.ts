@@ -43,6 +43,20 @@ export function marketIndexToolsToggleLabel(expanded: boolean): string {
   return expanded ? "收起搜尋" : "搜尋";
 }
 
+export const MARKET_INDEX_SUBSCRIPTION_RETURN_PATH = "/market-index?subscribe=1";
+
+export function marketIndexSubscriptionLoginHref(): string {
+  return `/login?from=${encodeURIComponent(MARKET_INDEX_SUBSCRIPTION_RETURN_PATH)}`;
+}
+
+export function marketIndexSubscriptionClickAction(isAuthenticated: boolean):
+  | { type: "login"; href: string }
+  | { type: "open-subscription" } {
+  return isAuthenticated
+    ? { type: "open-subscription" }
+    : { type: "login", href: marketIndexSubscriptionLoginHref() };
+}
+
 export type MarketIndexFilters = {
   categories: string[];
   subVarieties: string[];
