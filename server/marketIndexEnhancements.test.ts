@@ -50,6 +50,7 @@ describe("market index enhancement helpers", () => {
     expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("燕子版 Bird Rev");
     expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("三年八背 Open Leaf Rev");
     expect(MARKET_INDEX_YEAR3_VARIETIES).not.toContain("粗髮");
+    expect(marketIndexYear3VarietyLabel("甘肅曲筆民")).toBe("甘肅曲筆民 Kansu Curved");
     expect(marketIndexYear3VarietyLabel("竹節花")).toBe("竹節花 Bold Leaves / 粗葉");
     expect(marketIndexYear3VarietyLabel("雲南版")).toBe("雲南版 Lg Char");
     expect(marketIndexYear3VarietyLabel("湖南捲髮")).toBe("湖南版 Curly Hair/Hunan Long Denticle");
