@@ -11,7 +11,7 @@ import rawYear9 from "@/data/marketIndexYear9.json";
 // @ts-ignore JSON data file
 import rawYear10 from "@/data/marketIndexYear10.json";
 
-type Rec = { date: string; house: string; lot: string; variety: string; published_price: string; hammer_hkd: number; url: string; auction?: string; title?: string; auction_name?: string; title_zh?: string };
+type Rec = { date: string; house: string; lot: string; variety: string; published_price: string; hammer_hkd: number; url: string; auction?: string; title?: string; auction_name?: string; title_zh?: string; excerpt?: string; };
 type Grade = { summary: { count: number; median_hkd: number | null; high_hkd: number | null; low_hkd: number | null; yearly_index: Record<string, { avg_hkd: number; index: number; count: number }> | null }; note: string; records: Rec[] };
 type DataSet = { item: string; basis: string; grades: Record<string, Grade> };
 const data = rawData as unknown as DataSet;
@@ -36,7 +36,11 @@ function ChipGroup({ label, options, selected, onToggle, single }: { label: stri
   );
 }
 
+const HOUSES = ["全部", "Spink", "Stack's Bowers", "Heritage", "北京阿城哥", "上海泓盛", "中國嘉德", "北京誠軒", "北京保利"];
 function GradeSection({ score, free, dataset, label }: { score: string; free: boolean; dataset: DataSet; label: string }) {
+  const [src, setSrc] = useState<Rec | null>(null);
+  const [house, setHouse] = useState("全部");
+  useEffect(() => { if (!src) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [src]);
   const g = dataset.grades[score];
   if (!g) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>暫無數據</section>;
   if (!g.records.length) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center"><h2 className="font-bold text-lg mb-2">{label} PCGS {score}</h2><p className="text-gray-600">{g.note || "暫無數據"}</p></section>;
@@ -44,24 +48,34 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
   const records = [...g.records].sort((a,b)=>b.date.localeCompare(a.date));
   const cutoffYear = new Date().getFullYear() - 2; const older = records.filter(r => parseInt(r.date.slice(0, 4), 10) < cutoffYear);
   const olderVisible = Math.ceil(older.length / 2);
+  const filtered = house === "全部" ? records : records.filter(r => r.house.includes(house));
+  const vals = filtered.map(r => r.hammer_hkd).filter((n): n is number => n != null).sort((a, b) => a - b);
+  const median = vals.length ? (vals.length % 2 ? vals[(vals.length - 1) / 2] : Math.round((vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2)) : null;
+  const high = vals.length ? vals[vals.length - 1] : null;
+  const low = vals.length ? vals[0] : null;
   const isLocked = (r: Rec) => { if (!free) return false; const y = parseInt(r.date.slice(0, 4), 10); if (y >= cutoffYear) return true; return older.indexOf(r) >= olderVisible; };
   return (
     <section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4 sm:p-6 space-y-5">
-      <h2 className="text-lg font-extrabold text-gray-900">{label} PCGS {score} <span className="text-sm font-normal text-gray-500">共 {g.summary.count} 單成交</span></h2>
+      <h2 className="text-lg font-extrabold text-gray-900">{label} PCGS {score} <span className="text-sm font-normal text-gray-500">共 {filtered.length} 單成交</span></h2>
       <div className="grid grid-cols-3 gap-3 text-center">
-        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">中位價</div><div className="font-extrabold text-orange-600">{fmt(g.summary.median_hkd)}</div></div>
-        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最高</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(g.summary.high_hkd)}</div></div>
-        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(g.summary.low_hkd)}</div></div>
+        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">中位價</div><div className="font-extrabold text-orange-600">{fmt(median)}</div></div>
+        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最高</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(high)}</div></div>
+        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(low)}</div></div>
       </div>
       <div>
+      <div className="flex gap-1.5 overflow-x-auto pb-1 mb-2 -mx-1 px-1">
+        {HOUSES.map(h => (
+          <button key={h} type="button" onClick={() => setHouse(h)} className={`shrink-0 text-xs px-2.5 py-1 rounded-full border ${house === h ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{h}</button>
+        ))}
+      </div>
         <h3 className="font-bold text-gray-800 mb-2">成交明細（最近成交在上）</h3>
         {free && <p className="text-sm text-orange-600 bg-orange-50 rounded-lg px-3 py-2 mb-3">🔒 免費版：只顯示中位價同三年前紀錄一半，其餘模糊；訂閱基本版解鎖最近三年全部品種成交。</p>}
         <div className="space-y-2">
-          {records.map((r, i) => { const locked = isLocked(r); return (
+          {filtered.map((r, i) => { const locked = isLocked(r); return (
             <div key={r.date + r.lot + i} className="relative border border-orange-100 rounded-xl px-3 py-2.5">
               <div className={locked ? "blur-sm select-none pointer-events-none" : ""} aria-hidden={locked}>
                 <div className="text-xs text-gray-500">{r.date} · {r.house}</div><div className="font-bold text-gray-800 mt-0.5">{(r.auction_name || r.auction || r.house) + " | " + (r.title_zh || r.title || "")}</div>{r.title_zh && <div className="text-xs text-gray-400 mt-0.5">{r.title}</div>}<div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
-                {!locked && <span className="inline-flex gap-3 mt-0.5"><a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
+                {!locked && <span className="inline-flex gap-3 mt-0.5">{r.excerpt ? <button type="button" onClick={() => setSrc(r)} className="text-xs text-orange-600 underline">來源連結</button> : <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
               </div>
               {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 訂閱解鎖</div>}
             </div>); })}
@@ -74,7 +88,21 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
             <tr key={y} className="border-b border-orange-50"><td className="py-2 pr-2 font-bold">{y}</td><td className="py-2 pr-2">{fmt(v.avg_hkd)}</td><td className="py-2 pr-2"><span className="inline-block align-middle h-2 rounded bg-orange-500 mr-2" style={{ width: Math.min(100, v.index) + "px" }} />{v.index}</td><td className={chg == null ? "py-2 pr-2 text-gray-400" : chg >= 0 ? "py-2 pr-2 text-red-500 font-bold" : "py-2 pr-2 text-green-600 font-bold"}>{chg == null ? "—" : (chg >= 0 ? "▲ +" : "▼ ") + chg + "%"}</td><td className="py-2">{v.count}</td></tr>); })}</tbody>
         </table></div>
       </div>
+      {filtered.length === 0 && <p className="text-sm text-gray-400">此拍賣行暫無成交明細</p>}
         {g.note && <p className="text-xs text-gray-400 mt-3">{g.note}</p>}
+      {src && (
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setSrc(null)}>
+          <div className="bg-white rounded-2xl p-5 w-full max-w-md max-h-full overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="font-bold text-gray-900">{src.title_zh || src.title || "拍品"}</h3>
+              <button type="button" aria-label="關閉" onClick={() => setSrc(null)} className="text-gray-400 text-xl leading-none shrink-0">×</button>
+            </div>
+            <p className="text-xs text-gray-500 mt-1">{src.house} · {src.date}{src.lot ? " · Lot " + src.lot : ""}</p>
+            <p className="text-sm text-gray-700 leading-relaxed mt-3">{src.excerpt}</p>
+            <a href={src.url.split("#")[0]} target="_blank" rel="noreferrer" className="inline-block mt-4 text-sm text-orange-600 underline">去首席收藏睇全文</a>
+          </div>
+        </div>
+      )}
       </div>
     </section>
   );
@@ -105,6 +133,8 @@ export default function MarketIndex() {
   const openSub = () => { setComingSoon(false); setMsg(""); if (statusQ.data?.active) { setMode("sub"); return; } const o = statusQ.data?.order; if (!user) setStep(1); else if (o && o.status === "pending_payment") { setOrder(o); setBilling(o.plan === "yearly" ? "yearly" : "monthly"); setStep(3); } else if (o && o.status === "pending_confirmation") { setOrder(o); setStep(4); } else setStep(2); setShowSub(true); };
   const [step, setStep] = useState(1);
   const expiryDate = (() => { const d = new Date(); if (billing === "yearly") d.setMonth(d.getMonth() + 14); else d.setMonth(d.getMonth() + 1); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); })();
+  const [paperMsg, setPaperMsg] = useState(false);
+  useEffect(() => { if (!paperMsg) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [paperMsg]);
   const [varieties, setVarieties] = useState<string[]>(["機制幣"]);
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
   const [scores, setScores] = useState<string[]>(["MS63"]);
@@ -131,7 +161,7 @@ export default function MarketIndex() {
         </div>
         <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">{subVarieties.join("、") || "袁大頭"} PCGS · 全部以落槌價計算，不含佣金</p></div>{mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
           {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
-        <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => setVarieties([v])} />
+        <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
         </div>
         {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div><div className="flex flex-wrap gap-1.5">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVarieties.includes(o)} onClick={() => setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
@@ -168,7 +198,8 @@ export default function MarketIndex() {
                 <span key={s} className={step === i + 1 ? "font-bold text-orange-600" : "text-gray-400"}>{s}</span>
               ))}
             </div>
-            {comingSoon && (<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-6" onClick={() => setComingSoon(false)}><div className="bg-white rounded-2xl px-8 py-6 text-center shadow-xl" onClick={e => e.stopPropagation()}><p className="text-3xl mb-2">🚧</p><p className="font-bold text-orange-600 text-lg">密切期待 開發中。。。</p><button type="button" onClick={() => setComingSoon(false)} className="mt-4 bg-orange-500 text-white font-bold rounded-full px-8 py-2">知道了</button></div></div>)}
+            {paperMsg && (<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-6 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setPaperMsg(false)}><div className="bg-white rounded-2xl px-8 py-6 text-center shadow-xl max-h-full overflow-y-auto" onClick={e => e.stopPropagation()}><p className="font-bold text-orange-600 text-lg">數據更新中。。。</p><button type="button" onClick={() => setPaperMsg(false)} className="mt-4 bg-orange-500 text-white font-bold rounded-full px-8 py-2">知道了</button></div></div>)}
+      {comingSoon && (<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-6" onClick={() => setComingSoon(false)}><div className="bg-white rounded-2xl px-8 py-6 text-center shadow-xl" onClick={e => e.stopPropagation()}><p className="text-3xl mb-2">🚧</p><p className="font-bold text-orange-600 text-lg">密切期待 開發中。。。</p><button type="button" onClick={() => setComingSoon(false)} className="mt-4 bg-orange-500 text-white font-bold rounded-full px-8 py-2">知道了</button></div></div>)}
             {msg && <div className="mb-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm px-3 py-2">{msg}</div>}
             {step === 1 && (
               <div className="space-y-3">
