@@ -13,6 +13,7 @@ import {
 import {
   buildMarketIndexShareTrend,
   getMarketIndexShareFooterLines,
+  getMarketIndexShareFooterLayout,
 } from "../client/src/lib/marketIndexShareImage";
 
 const defaultFilters: MarketIndexFilters = {
@@ -141,5 +142,13 @@ describe("market index enhancement helpers", () => {
       "數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利",
       "hongxcollections.com® | 大BB錢幣店®",
     ]);
+  });
+
+  it("leaves a 30px gap above the brand and at least 30px below it", () => {
+    const layout = getMarketIndexShareFooterLayout(1280, 4, 14, 4);
+
+    expect(layout.gap).toBe(30);
+    expect(layout.brandBaseline).toBe(1328);
+    expect(layout.minCanvasHeight - (layout.brandBaseline + 4)).toBeGreaterThanOrEqual(30);
   });
 });

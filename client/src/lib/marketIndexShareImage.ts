@@ -14,6 +14,8 @@ export type MarketIndexShareImageData = {
 
 const SHARE_CHART_SOURCE = { left: 72, right: 694, top: 26, bottom: 202 };
 const SHARE_CHART = { left: 245, right: 988, top: 1070, bottom: 1158 };
+const SHARE_IMAGE_WIDTH = 1080;
+const SHARE_IMAGE_HEIGHT = 1350;
 
 export function getMarketIndexShareFooterLines(): [string, string, string] {
   return [
@@ -21,6 +23,23 @@ export function getMarketIndexShareFooterLines(): [string, string, string] {
     "數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利",
     "hongxcollections.com® | 大BB錢幣店®",
   ];
+}
+
+export function getMarketIndexShareFooterLayout(
+  sourceBaseline: number,
+  sourceDescent: number,
+  brandAscent: number,
+  brandDescent: number,
+  gap = 30,
+  bottomPadding = 30,
+) {
+  const brandBaseline = sourceBaseline + sourceDescent + gap + brandAscent;
+  return {
+    sourceBaseline,
+    brandBaseline,
+    gap: brandBaseline - brandAscent - (sourceBaseline + sourceDescent),
+    minCanvasHeight: Math.ceil(brandBaseline + brandDescent + bottomPadding),
+  };
 }
 
 export function buildMarketIndexShareTrend(
@@ -97,6 +116,20 @@ function formatSharePrice(price: number | null): string {
   return price == null ? "—" : `HK$${price.toLocaleString("en-HK")}`;
 }
 
+function fitCanvasFontSize(
+  context: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  weight: number,
+  preferredSize: number,
+): number {
+  for (let size = preferredSize; size >= 14; size -= 1) {
+    context.font = `${weight} ${size}px system-ui, sans-serif`;
+    if (context.measureText(text).width <= maxWidth) return size;
+  }
+  return 14;
+}
+
 function drawFittedFooterLine(
   context: CanvasRenderingContext2D,
   text: string,
@@ -105,24 +138,40 @@ function drawFittedFooterLine(
   maxWidth: number,
   weight: number,
   preferredSize: number,
-): void {
-  for (let size = preferredSize; size >= 14; size -= 1) {
-    context.font = `${weight} ${size}px system-ui, sans-serif`;
-    if (context.measureText(text).width <= maxWidth) {
-      context.fillText(text, x, y);
-      return;
-    }
+): number {
+  const size = fitCanvasFontSize(context, text, maxWidth, weight, preferredSize);
+  context.font = `${weight} ${size}px system-ui, sans-serif`;
+  if (context.measureText(text).width <= maxWidth) {
+    context.fillText(text, x, y);
+    return size;
   }
-
   // Keep the full source list visible even if a platform font renders wider than expected.
-  context.font = `${weight} 14px system-ui, sans-serif`;
   context.fillText(text, x, y, maxWidth);
+  return size;
 }
 
 export async function createMarketIndexShareImage(data: MarketIndexShareImageData): Promise<Blob> {
   const canvas = document.createElement("canvas");
-  canvas.width = 1080;
-  canvas.height = 1350;
+  canvas.width = SHARE_IMAGE_WIDTH;
+  canvas.height = SHARE_IMAGE_HEIGHT;
+  const measureContext = canvas.getContext("2d");
+  if (!measureContext) throw new Error("瀏覽器未能建立分享圖片畫布");
+  const [priceBasisLine, dataSourceLine, brandLine] = getMarketIndexShareFooterLines();
+  const dataSourceFontSize = fitCanvasFontSize(measureContext, dataSourceLine, 924, 500, 23);
+  measureContext.font = `500 ${dataSourceFontSize}px system-ui, sans-serif`;
+  const sourceMetrics = measureContext.measureText(dataSourceLine);
+  measureContext.font = `600 ${dataSourceFontSize}px system-ui, sans-serif`;
+  const brandMetrics = measureContext.measureText(brandLine);
+  const sourceDescent = sourceMetrics.actualBoundingBoxDescent || dataSourceFontSize * 0.2;
+  const brandAscent = brandMetrics.actualBoundingBoxAscent || dataSourceFontSize * 0.8;
+  const brandDescent = brandMetrics.actualBoundingBoxDescent || dataSourceFontSize * 0.2;
+  const footerLayout = getMarketIndexShareFooterLayout(
+    1280,
+    sourceDescent,
+    brandAscent,
+    brandDescent,
+  );
+  canvas.height = Math.max(SHARE_IMAGE_HEIGHT, footerLayout.minCanvasHeight);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("瀏覽器未能建立分享圖片畫布");
 
@@ -288,12 +337,27 @@ export async function createMarketIndexShareImage(data: MarketIndexShareImageDat
     context.textAlign = "left";
   }
 
-  const [priceBasisLine, dataSourceLine, brandLine] = getMarketIndexShareFooterLines();
   context.fillStyle = "#7c2d12";
   context.textAlign = "left";
   drawFittedFooterLine(context, priceBasisLine, 78, 1240, 924, 600, 25);
-  drawFittedFooterLine(context, dataSourceLine, 78, 1280, 924, 500, 23);
-  drawFittedFooterLine(context, brandLine, 78, 1320, 924, 600, 25);
+  const renderedDataSourceFontSize = drawFittedFooterLine(
+    context,
+    dataSourceLine,
+    78,
+    footerLayout.sourceBaseline,
+    924,
+    500,
+    dataSourceFontSize,
+  );
+  drawFittedFooterLine(
+    context,
+    brandLine,
+    78,
+    footerLayout.brandBaseline,
+    924,
+    600,
+    renderedDataSourceFontSize,
+  );
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
