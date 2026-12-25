@@ -209,7 +209,7 @@ export default function MarketIndex() {
       <main className="max-w-5xl mx-auto px-4 pt-[6px] pb-28 space-y-4">
         <div className="flex flex-col">
           <div className="order-2 min-w-0 mt-1">
-            <h1><img src="/market-index-logo.webp" alt="市場行情指數" className="w-[340px] max-w-[85vw] h-auto object-contain" /></h1>
+            <h1><img src="/market-index-logo.webp?v=3" alt="市場行情指數" className="w-[340px] max-w-[85vw] h-auto object-contain" /></h1>
           </div>
           <div className="order-1 self-end text-right shrink-0">
             <div className="inline-flex rounded-full bg-white border border-orange-200 p-1 shadow-sm" role="group" aria-label="模式切換">
