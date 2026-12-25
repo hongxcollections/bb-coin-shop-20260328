@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   addMarketIndexFavorite,
   buildMarketIndexTrend,
+  classifyYear3Variety,
   createMarketIndexFavorite,
   hasNewMarketIndexDeals,
+  MARKET_INDEX_YEAR3_VARIETIES,
   MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
   marketIndexToolsToggleLabel,
   parseMarketIndexSearch,
@@ -29,6 +31,22 @@ describe("market index enhancement helpers", () => {
     expect(MARKET_INDEX_TOOLS_DEFAULT_EXPANDED).toBe(false);
     expect(marketIndexToolsToggleLabel(false)).toBe("搜尋");
     expect(marketIndexToolsToggleLabel(true)).toBe("收起搜尋");
+  });
+
+  it("splits Gansu curved-stroke records from Gansu and removes the obsolete variety", () => {
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("甘肅版");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("甘肅曲筆民");
+    expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅曲筆民")).toBe(
+      MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅版") + 1,
+    );
+    expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅加字版")).toBe(
+      MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅曲筆民") + 1,
+    );
+    expect(MARKET_INDEX_YEAR3_VARIETIES).not.toContain("粗髮");
+    expect(classifyYear3Variety({ variety: "甘肅版", title: "民国三年袁世凯像壹圆甘肃曲笔“民”版" })).toBe("甘肅曲筆民");
+    expect(classifyYear3Variety({ variety: "甘肅版", title: "甘肃曲笔民版" })).toBe("甘肅曲筆民");
+    expect(classifyYear3Variety({ variety: "甘肅版", title_zh: "甘肅版，直筆「民」" })).toBe("甘肅版");
+    expect(classifyYear3Variety({ variety: "甘肅加字版", title: "甘肅曲筆民版" })).toBe("甘肅加字版");
   });
 
   it("adds a favorite once and removes it by its stable filter key", () => {

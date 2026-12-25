@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "./db";
+import { classifyYear3Variety } from "../client/src/lib/marketIndexEnhancements";
 import dataY3 from "../client/src/data/marketIndexData.json";
 import dataY8 from "../client/src/data/marketIndexYear8.json";
 import dataY9 from "../client/src/data/marketIndexYear9.json";
@@ -11,7 +12,7 @@ function seedRows(): Row[] {
   const rows: Row[] = [];
   const push = (sub: string, variety: string, score: string, r: Rec) => rows.push({ sub, variety, score, house: String(r.house || ""), date: String(r.date || ""), hammer: typeof r.hammer_hkd === "number" ? r.hammer_hkd : null, dedup: [r.date, r.house, r.lot, r.published_price, r.url].join("|"), data: r });
   for (const [score, g] of Object.entries((dataY3 as any).grades)) for (const r of (g as any).records) push("袁大頭三年", /三角[圓圆]/.test((r.variety || "") + "|" + (r.title || "") + "|" + (r.title_zh || "")) ? "三角圓" : "普通版", score, r);
-  for (const r of (dataVar as any).records) { const m = String(r.grade || "").match(/MS\d+\+?/); if (m) push("袁大頭三年", String(r.variety || ""), m[0], r); }
+  for (const r of (dataVar as any).records) { const m = String(r.grade || "").match(/MS\d+\+?/); if (m) push("袁大頭三年", classifyYear3Variety(r), m[0], r); }
   const others: [string, any][] = [["袁大頭八年", dataY8], ["袁大頭九年", dataY9], ["袁大頭十年", dataY10]];
   for (const [sub, d] of others) for (const [score, g] of Object.entries(d.grades)) for (const r of (g as any).records) push(sub, "", score, r);
   return rows;

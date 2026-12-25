@@ -1,8 +1,18 @@
 export const MARKET_INDEX_YEAR3_VARIETIES = [
   "普通版", "三角圓", "O版", "淺O", "竹節花", "山東大扣", "新疆版", "湖南捲髮",
-  "甘肅版", "甘肅加字版", "開口貝", "粗髮", "福建版", "雲南版", "武昌版",
+  "甘肅版", "甘肅曲筆民", "甘肅加字版", "開口貝", "福建版", "雲南版", "武昌版",
   "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋",
 ];
+
+export function classifyYear3Variety(record: Record<string, unknown>): string {
+  const variety = typeof record.variety === "string" ? record.variety : "";
+  if (variety !== "甘肅版") return variety;
+  const descriptiveText = [record.title, record.title_zh, record.excerpt]
+    .filter((value): value is string => typeof value === "string")
+    .join(" ")
+    .replace(/\s+/g, "");
+  return /曲[笔筆]\s*[“”"'「『]?\s*民/.test(descriptiveText) ? "甘肅曲筆民" : "甘肅版";
+}
 
 export const MARKET_INDEX_TOOLS_DEFAULT_EXPANDED = false;
 
