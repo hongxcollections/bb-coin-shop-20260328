@@ -13,6 +13,8 @@ import {
   MARKET_INDEX_YEAR3_VARIETIES,
   marketIndexFavoriteId,
   marketIndexFavoriteStorageKey,
+  MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
+  marketIndexToolsToggleLabel,
   normalizeMarketIndexFilters,
   parseMarketIndexSearch,
   readMarketIndexFavorites,
@@ -287,6 +289,7 @@ function GradeSection({
 }
 
 export default function MarketIndex() {
+  const [searchToolsExpanded, setSearchToolsExpanded] = useState(MARKET_INDEX_TOOLS_DEFAULT_EXPANDED);
   const [mode, setMode] = useState<"free" | "sub">("free");
   const [plan, setPlan] = useState<"basic" | "pro" | null>(null);
   const [selPlan, setSelPlan] = useState<"basic" | "pro">("basic");
@@ -435,9 +438,23 @@ export default function MarketIndex() {
         <div className="flex flex-col">
           <div className="order-2 min-w-0 mt-1">
             <h1><img src="/market-index-logo.webp?v=4" alt="市場行情指數" className="block w-[250px] h-[40px] object-contain object-left mr-auto" /></h1>
-            <div className="mt-1 w-full min-w-0 text-left">
-              <p className="text-[13px] sm:text-sm text-gray-500">大拍成交紀錄 · 付費訂閱全面解鎖</p>
-              <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5">全部成交拍賣以落槌價計算，不含佣金</p>
+            <div className="mt-1 w-full min-w-0 flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1 text-left">
+                <p className="text-[13px] sm:text-sm text-gray-500">大拍成交紀錄 · 付費訂閱全面解鎖</p>
+                <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5">全部成交拍賣以落槌價計算，不含佣金</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSearchToolsExpanded((expanded) => !expanded)}
+                aria-controls="market-index-tools"
+                aria-expanded={searchToolsExpanded}
+                aria-label={marketIndexToolsToggleLabel(searchToolsExpanded)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-orange-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-orange-700 shadow-sm hover:bg-orange-50"
+                data-testid="button-toggle-market-index-tools"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{marketIndexToolsToggleLabel(searchToolsExpanded)}</span>
+              </button>
             </div>
           </div>
           <div className="order-1 self-end text-right shrink-0">
@@ -448,7 +465,7 @@ export default function MarketIndex() {
             {mode === "free" ? <p className="text-[8px] leading-tight text-orange-600 mt-1">免費使用，某些功能受限制</p> : <p className="text-[8px] leading-tight text-green-600 mt-1">{plan === "pro" ? "進階版已開通：全部解鎖" : "基本版已開通：最近三年已解鎖"}</p>}
           </div>
         </div>
-        <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm space-y-3" data-testid="market-index-tools">
+        <section id="market-index-tools" hidden={!searchToolsExpanded} className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm space-y-3" data-testid="market-index-tools">
           <form onSubmit={handleKeywordSearch} className="flex flex-col sm:flex-row gap-2">
             <input
               type="search"

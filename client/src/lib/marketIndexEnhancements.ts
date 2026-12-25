@@ -4,6 +4,12 @@ export const MARKET_INDEX_YEAR3_VARIETIES = [
   "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋",
 ];
 
+export const MARKET_INDEX_TOOLS_DEFAULT_EXPANDED = false;
+
+export function marketIndexToolsToggleLabel(expanded: boolean): string {
+  return expanded ? "收起搜尋" : "搜尋";
+}
+
 export type MarketIndexFilters = {
   categories: string[];
   subVarieties: string[];

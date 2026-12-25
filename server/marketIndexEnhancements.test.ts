@@ -4,6 +4,8 @@ import {
   buildMarketIndexTrend,
   createMarketIndexFavorite,
   hasNewMarketIndexDeals,
+  MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
+  marketIndexToolsToggleLabel,
   parseMarketIndexSearch,
   removeMarketIndexFavorite,
   type MarketIndexFilters,
@@ -22,6 +24,12 @@ const defaultFilters: MarketIndexFilters = {
 };
 
 describe("market index enhancement helpers", () => {
+  it("starts the tools panel collapsed and labels both disclosure states", () => {
+    expect(MARKET_INDEX_TOOLS_DEFAULT_EXPANDED).toBe(false);
+    expect(marketIndexToolsToggleLabel(false)).toBe("搜尋");
+    expect(marketIndexToolsToggleLabel(true)).toBe("收起搜尋");
+  });
+
   it("adds a favorite once and removes it by its stable filter key", () => {
     const first = createMarketIndexFavorite(defaultFilters, "袁大頭三年 · 普通版 · PCGS · MS63", {
       count: 7,
