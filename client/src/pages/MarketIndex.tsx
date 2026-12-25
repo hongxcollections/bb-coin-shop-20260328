@@ -21,7 +21,7 @@ const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭三年": data, "袁大�
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
-const SCORES = ["MS61","MS62","MS63","MS64","MS65","MS66","MS67","MS68","MS69","MS70","MS","PF","樣幣"];
+const SCORES = ["MS61","MS62","MS63","MS64","MS64+","MS65","MS66","MS67","MS68","MS69","MS70","MS","PF","樣幣"];
 
 function ChipGroup({ label, options, selected, onToggle, single }: { label: string; options: string[]; selected: string[]; onToggle: (v: string) => void; single?: boolean }) {
   return (
