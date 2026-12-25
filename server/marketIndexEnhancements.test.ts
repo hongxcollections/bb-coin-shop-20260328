@@ -44,10 +44,20 @@ describe("market index enhancement helpers", () => {
     expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅加字版")).toBe(
       MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅曲筆民") + 1,
     );
-    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("挑華");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("挑华 Strg Col Wk Patch");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("甘肃-落叶版 Extra Leaf");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("軍阀 Military");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("燕子版 Bird Rev");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("三年八背 Open Leaf Rev");
     expect(MARKET_INDEX_YEAR3_VARIETIES).not.toContain("粗髮");
+    expect(marketIndexYear3VarietyLabel("竹節花")).toBe("竹節花 Bold Leaves / 粗葉");
+    expect(marketIndexYear3VarietyLabel("雲南版")).toBe("雲南版 Lg Char");
+    expect(marketIndexYear3VarietyLabel("湖南捲髮")).toBe("湖南版 Curly Hair/Hunan Long Denticle");
+    expect(marketIndexYear3VarietyLabel("新疆版")).toBe("新疆版 SinKiang");
+    expect(marketIndexYear3VarietyLabel("小嘉禾")).toBe("小嘉禾 Small Leaves");
+    expect(marketIndexYear3VarietyLabel("山東大扣")).toBe("山東大扣 Big Button");
     expect(marketIndexYear3VarietyLabel("福建版")).toBe("福建 Fukien");
-    expect(marketIndexYear3VarietyLabel("竹節花")).toBe("竹節花/粗葉");
+    expect(marketIndexYear3VarietyLabel("竹節花")).toBe("竹節花 Bold Leaves / 粗葉");
     expect(classifyYear3Variety({ variety: "甘肅版", title: "民国三年袁世凯像壹圆甘肃曲笔“民”版" })).toBe("甘肅曲筆民");
     expect(classifyYear3Variety({ variety: "甘肅版", title: "甘肃曲笔民版" })).toBe("甘肅曲筆民");
     expect(classifyYear3Variety({ variety: "甘肅版", title_zh: "甘肅版，直筆「民」" })).toBe("甘肅版");
@@ -61,15 +71,30 @@ describe("market index enhancement helpers", () => {
 
     expect(records).toHaveLength(3);
     expect(records.map((record) => classifyYear3Variety(record))).toEqual([
-      "挑華",
-      "挑華",
-      "挑華",
+      "挑华 Strg Col Wk Patch",
+      "挑华 Strg Col Wk Patch",
+      "挑华 Strg Col Wk Patch",
     ]);
     expect(records.map((record) => record.grade)).toEqual([
       "PCGS MS63+",
       "PCGS MS64",
       "PCGS MS65+",
     ]);
+  });
+
+  it("keeps the four explicitly empty varieties separate from all existing records", () => {
+    const emptyVarieties = [
+      "甘肃-落叶版 Extra Leaf",
+      "軍阀 Military",
+      "燕子版 Bird Rev",
+      "三年八背 Open Leaf Rev",
+    ];
+    const classifiedData = year3VarietyData.records.map((record) => classifyYear3Variety(record));
+
+    for (const variety of emptyVarieties) {
+      expect(MARKET_INDEX_YEAR3_VARIETIES).toContain(variety);
+      expect(classifiedData).not.toContain(variety);
+    }
   });
 
   it("adds a favorite once and removes it by its stable filter key", () => {

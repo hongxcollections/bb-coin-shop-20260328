@@ -1,12 +1,13 @@
 export const MARKET_INDEX_YEAR3_VARIETIES = [
   "普通版", "三角圓", "O版", "淺O", "竹節花", "山東大扣", "新疆版", "湖南捲髮",
-  "甘肅版", "甘肅曲筆民", "甘肅加字版", "開口貝", "福建版", "挑華", "雲南版", "武昌版",
-  "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋",
+  "甘肅版", "甘肅曲筆民", "甘肅加字版", "甘肃-落叶版 Extra Leaf", "軍阀 Military",
+  "開口貝", "福建版", "挑华 Strg Col Wk Patch", "雲南版", "武昌版",
+  "燕子版 Bird Rev", "三年八背 Open Leaf Rev", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋",
 ];
 
 export function classifyYear3Variety(record: Record<string, unknown>): string {
   const variety = typeof record.variety === "string" ? record.variety : "";
-  if (/^挑[華华](?:版)?$/.test(variety)) return "挑華";
+  if (/^挑[華华](?:版)?$/.test(variety)) return "挑华 Strg Col Wk Patch";
   if (variety !== "甘肅版") return variety;
   const descriptiveText = [record.title, record.title_zh, record.excerpt]
     .filter((value): value is string => typeof value === "string")
@@ -16,9 +17,16 @@ export function classifyYear3Variety(record: Record<string, unknown>): string {
 }
 
 export function marketIndexYear3VarietyLabel(variety: string): string {
-  if (variety === "福建版") return "福建 Fukien";
-  if (variety === "竹節花") return "竹節花/粗葉";
-  return variety;
+  const labels: Record<string, string> = {
+    "竹節花": "竹節花 Bold Leaves / 粗葉",
+    "湖南捲髮": "湖南版 Curly Hair/Hunan Long Denticle",
+    "新疆版": "新疆版 SinKiang",
+    "山東大扣": "山東大扣 Big Button",
+    "福建版": "福建 Fukien",
+    "雲南版": "雲南版 Lg Char",
+    "小嘉禾": "小嘉禾 Small Leaves",
+  };
+  return labels[variety] ?? variety;
 }
 
 export const MARKET_INDEX_TOOLS_DEFAULT_EXPANDED = false;
