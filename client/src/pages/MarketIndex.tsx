@@ -42,7 +42,7 @@ function year3Dataset(variety: string): DataSet {
   const byGrade: Record<string, Rec[]> = {};
   const add = (score: string, r: Rec) => { (byGrade[score] = byGrade[score] || []).push(r); };
   if (variety === "普通版" || variety === "三角圓") {
-    for (const [score, g] of Object.entries(data.grades)) for (const r of g.records) if (((r.variety || "") + (r.title || "") + (r.title_zh || "")).includes("三角圓") === (variety === "三角圓")) add(score, r);
+    for (const [score, g] of Object.entries(data.grades)) for (const r of g.records) if (/三角[圓圆]/.test((r.variety || "") + (r.title || "") + (r.title_zh || "")) === (variety === "三角圓")) add(score, r);
   } else {
     for (const r of (rawYear3Varieties as { records: (Rec & { grade?: string })[] }).records) {
       if (r.variety !== variety) continue;
