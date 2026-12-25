@@ -8,6 +8,7 @@ import {
   resolveMarketIndexAccess,
   type MarketIndexTrialRecord,
 } from "./marketIndexTrial";
+import { canCancelMarketIndexOrder } from "./marketIndexOrderCancellation";
 
 let ensured = false;
 async function ensureTable(db: any) {
@@ -160,6 +161,15 @@ export const marketIndexRouter = router({
     await db.execute(sql`UPDATE market_index_orders SET proofImageUrl=${input.proofImageUrl}, status='pending_confirmation' WHERE id=${found[0].id}`);
     const updated = await rows(db, sql`SELECT * FROM market_index_orders WHERE id=${found[0].id} LIMIT 1`);
     return mapOrder(updated[0]);
+  }),
+  cancelPendingOrder: protectedProcedure.input(z.object({ orderNo: z.string().min(1).max(32) })).mutation(async ({ ctx, input }) => {
+    const db = await getDb(); if (!db) throw new Error("資料庫未連接");
+    await ensureTable(db);
+    const found = await rows(db, sql`SELECT id, status FROM market_index_orders WHERE orderNo=${input.orderNo} AND userId=${ctx.user.id} LIMIT 1`);
+    if (!found[0] || !canCancelMarketIndexOrder(found[0].status)) return { ok: true, cancelled: false };
+    await db.execute(sql`UPDATE market_index_orders SET status='cancelled' WHERE id=${found[0].id} AND userId=${ctx.user.id} AND status='pending_payment'`);
+    const updated = await rows(db, sql`SELECT status FROM market_index_orders WHERE id=${found[0].id} AND userId=${ctx.user.id} LIMIT 1`);
+    return { ok: true, cancelled: updated[0]?.status === "cancelled" };
   }),
   adminList: adminProcedure.query(async () => {
     const db = await getDb(); if (!db) return { orders: [] as any[], fpsInfo: "", fpsQrUrl: "" };

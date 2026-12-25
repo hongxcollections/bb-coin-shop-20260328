@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import Header from "@/components/Header";
@@ -31,6 +31,11 @@ import {
   type MarketIndexSnapshot,
 } from "@/lib/marketIndexEnhancements";
 import { createMarketIndexShareImage } from "@/lib/marketIndexShareImage";
+import {
+  hasPendingMarketIndexConfirmation,
+  marketIndexSubscriptionEntryStep,
+  pendingMarketIndexOrderToCancel,
+} from "@/lib/marketIndexSubscriptionFlow";
 // @ts-ignore JSON data file
 import rawData from "@/data/marketIndexData.json";
 // @ts-ignore JSON data file
@@ -308,6 +313,10 @@ export default function MarketIndex() {
   const utils = trpc.useUtils();
   const statusQ = trpc.marketIndex.status.useQuery(undefined, { refetchOnWindowFocus: true, refetchInterval: 60_000 });
   const createOrder = trpc.marketIndex.createOrder.useMutation();
+  const cancelPendingOrder = trpc.marketIndex.cancelPendingOrder.useMutation({
+    onSuccess: async () => { await statusQ.refetch(); },
+    onError: () => toast.error("視窗已關閉，但未能取消待付款訂單；已保留喺揀計劃畫面，請重試取消。"),
+  });
   const claimBasicTrial = trpc.marketIndex.claimBasicTrial.useMutation({
     onSuccess: async (result) => {
       await statusQ.refetch();
@@ -334,6 +343,7 @@ export default function MarketIndex() {
   const submitProof = trpc.marketIndex.submitProof.useMutation();
   const uploadImage = trpc.community.uploadImage.useMutation();
   const previousTrialStatus = useRef<string | undefined>(undefined);
+  const subscriptionFlowGeneration = useRef(0);
   useEffect(() => {
     const currentTrialStatus = statusQ.data?.trial.status;
     if (statusQ.data?.active) {
@@ -348,7 +358,50 @@ export default function MarketIndex() {
   }, [statusQ.data?.active, statusQ.data?.tier, statusQ.data?.trial.status]);
   useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get("subscribe") === "1" && user && statusQ.data && !statusQ.data.active && !showSub) { window.history.replaceState(null, "", "/market-index"); openSub(); } }, [user, statusQ.data]);
   useEffect(() => { if (!showSub) return; const prevBody = document.body.style.overflow; const prevHtml = document.documentElement.style.overflow; document.body.style.overflow = "hidden"; document.documentElement.style.overflow = "hidden"; return () => { document.body.style.overflow = prevBody; document.documentElement.style.overflow = prevHtml; }; }, [showSub]);
-  const openSub = () => { setComingSoon(false); setMsg(""); if (!user) { window.location.href = marketIndexSubscriptionLoginHref(); return; } if (statusQ.data?.active) { setMode("sub"); return; } const o = statusQ.data?.order; if (o && o.status === "pending_payment") { setOrder(o); setBilling(o.plan === "yearly" ? "yearly" : "monthly"); setStep(3); } else if (o && o.status === "pending_confirmation") { setOrder(o); setStep(4); } else setStep(2); setShowSub(true); };
+  const openSub = useCallback(() => {
+    setComingSoon(false);
+    setMsg("");
+    if (!user) {
+      window.location.href = marketIndexSubscriptionLoginHref();
+      return;
+    }
+    if (statusQ.data?.active) {
+      setMode("sub");
+      return;
+    }
+    subscriptionFlowGeneration.current += 1;
+    setOrder(null);
+    setProofUrl("");
+    setUploading(false);
+    setTier("basic");
+    setSelPlan("basic");
+    setBilling("monthly");
+    setStep(marketIndexSubscriptionEntryStep(true, false) ?? 2);
+    setShowSub(true);
+  }, [statusQ.data?.active, user]);
+  const closeSubscriptionFlow = useCallback(() => {
+    const orderNoToCancel = pendingMarketIndexOrderToCancel(order);
+    subscriptionFlowGeneration.current += 1;
+    setShowSub(false);
+    setOrder(null);
+    setProofUrl("");
+    setUploading(false);
+    setMsg("");
+    setComingSoon(false);
+    setTier("basic");
+    setSelPlan("basic");
+    setBilling("monthly");
+    setStep(user ? 2 : 1);
+    if (orderNoToCancel) cancelPendingOrder.mutate({ orderNo: orderNoToCancel });
+  }, [cancelPendingOrder, order, user]);
+  useEffect(() => {
+    if (!showSub) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeSubscriptionFlow();
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [showSub, closeSubscriptionFlow]);
   const [step, setStep] = useState(1);
   const handleLockedSubscription = () => {
     const action = marketIndexSubscriptionClickAction(Boolean(user));
@@ -662,11 +715,11 @@ export default function MarketIndex() {
       </main>
             {paperMsg && (<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-6 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setPaperMsg(false)}><div className="bg-white rounded-2xl px-8 py-6 text-center shadow-xl max-h-full overflow-y-auto" onClick={e => e.stopPropagation()}><p className="font-bold text-orange-600 text-lg">數據更新中。。。</p><button type="button" onClick={() => setPaperMsg(false)} className="mt-4 bg-orange-500 text-white font-bold rounded-full px-8 py-2">知道了</button></div></div>)}
       {showSub && (
-        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setShowSub(false)}>
+        <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={closeSubscriptionFlow}>
           <div className="bg-white rounded-2xl w-full max-w-md max-h-[calc(100dvh-160px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain touch-pan-y p-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-lg font-bold text-orange-600">開通基本版</h2>
-              <button type="button" onClick={() => setShowSub(false)} className="text-gray-400 text-xl leading-none">×</button>
+              <button type="button" aria-label="關閉訂閱視窗" onClick={closeSubscriptionFlow} className="text-gray-400 text-xl leading-none">×</button>
             </div>
             <div className="flex justify-between text-xs mb-4">
               {["1 註冊/登入", "2 揀計劃", "3 付款", "4 開通"].map((s, i) => (
@@ -684,6 +737,25 @@ export default function MarketIndex() {
             )}
             {step === 2 && (
               <div className="space-y-3">
+                {statusQ.data?.order?.status === "pending_payment" && (
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800" data-testid="market-index-pending-payment-notice">
+                    上一張訂單仍待付款，不會自動返回付款頁；請先取消舊訂單，再重新選擇計劃。
+                    <button
+                      type="button"
+                      disabled={cancelPendingOrder.isPending}
+                      onClick={() => cancelPendingOrder.mutate({ orderNo: statusQ.data!.order.orderNo })}
+                      className="mt-2 block font-bold underline disabled:opacity-50"
+                      data-testid="button-cancel-pending-market-index-order"
+                    >
+                      {cancelPendingOrder.isPending ? "取消中…" : "取消舊待付款訂單"}
+                    </button>
+                  </div>
+                )}
+                {hasPendingMarketIndexConfirmation(statusQ.data?.order) && (
+                  <p className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800" data-testid="market-index-pending-confirmation-notice">
+                    上一張訂單已提交付款證明，正等待確認。此訂單不會被取消；請勿重複付款。
+                  </p>
+                )}
                 <div onClick={() => setTier("basic")} className={`rounded-2xl p-4 cursor-pointer ${tier === "basic" ? "border-2 border-orange-500 bg-orange-50/50" : "border border-gray-200"}`}>
                   <div className="flex justify-between font-bold"><span>基本版{tier === "basic" ? " ✓ 已選" : ""}</span><span className="text-orange-600">HK$88/月</span></div>
                   <p className="text-sm text-orange-600 font-bold mt-1">首月試用 HK$38 · 年費 HK$880（送兩個月）</p>
@@ -711,7 +783,7 @@ export default function MarketIndex() {
                     <button type="button" onClick={() => setBilling("monthly")} className={`flex-1 rounded-full py-2 text-sm font-bold ${billing === "monthly" ? "bg-orange-500 text-white" : "bg-orange-50 text-orange-600"}`}>月費 · 首月 HK$38</button>
                     <button type="button" onClick={() => setBilling("yearly")} className={`flex-1 rounded-full py-2 text-sm font-bold ${billing === "yearly" ? "bg-orange-500 text-white" : "bg-orange-50 text-orange-600"}`}>年費 HK$880</button>
                   </div>
-                  <button type="button" disabled={createOrder.isPending} onClick={async () => { setMsg(""); try { const o = await createOrder.mutateAsync({ plan: billing }); setOrder(o); setStep(3); } catch (e: any) { setMsg(e?.message || "建立訂單失敗，請稍後再試"); } }} className="w-full mt-3 bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">{createOrder.isPending ? "建立訂單中…" : "確認基本版，建立訂單"}</button>
+                  <button type="button" disabled={createOrder.isPending || cancelPendingOrder.isPending || Boolean(statusQ.data?.order && ["pending_payment", "pending_confirmation"].includes(statusQ.data.order.status))} onClick={async () => { setMsg(""); const generation = subscriptionFlowGeneration.current; try { const o = await createOrder.mutateAsync({ plan: billing }); if (subscriptionFlowGeneration.current !== generation) { cancelPendingOrder.mutate({ orderNo: o.orderNo }); return; } setOrder(o); setStep(3); } catch (e: any) { setMsg(e?.message || "建立訂單失敗，請稍後再試"); } }} className="w-full mt-3 bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">{createOrder.isPending ? "建立訂單中…" : statusQ.data?.order?.status === "pending_confirmation" ? "已有訂單待確認" : statusQ.data?.order?.status === "pending_payment" ? "請先取消舊訂單" : "確認基本版，建立訂單"}</button>
                 </div>
                 <div onClick={() => setTier("pro")} className={`rounded-2xl p-4 cursor-pointer ${tier === "pro" ? "border-2 border-orange-500 bg-orange-50/50" : "border border-gray-200"}`}>
                   <div className="flex justify-between font-bold"><span>進階版{tier === "pro" ? " ✓ 已選" : ""}</span><span className="text-orange-600">HK$188/月</span></div>
@@ -755,7 +827,7 @@ export default function MarketIndex() {
                 </>)}
               </div>
             )}
-            <button type="button" onClick={() => setShowSub(false)} className="w-full mt-4 text-gray-400 text-sm">取消</button>
+            <button type="button" onClick={closeSubscriptionFlow} className="w-full mt-4 text-gray-400 text-sm" data-testid="button-close-market-index-subscription">取消</button>
           </div>
         </div>
       )}
