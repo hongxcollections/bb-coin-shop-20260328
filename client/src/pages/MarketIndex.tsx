@@ -120,7 +120,7 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
         <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setSrc(null)}>
           <div className="bg-white rounded-2xl p-5 w-full max-w-md max-h-full overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
-              <h3 className="font-bold text-gray-900">{src.title_zh || src.title || "拍品"}</h3>
+              <h3 className="font-bold text-gray-900">{(src.auction_name || src.auction || src.house) + " | " + (src.title_zh || src.title || "拍品")}</h3>
               <button type="button" aria-label="關閉" onClick={() => setSrc(null)} className="text-gray-400 text-xl leading-none shrink-0">×</button>
             </div>
             <p className="text-xs text-gray-500 mt-1">{src.house} · {src.date}{src.lot ? " · Lot " + src.lot : ""}</p>
