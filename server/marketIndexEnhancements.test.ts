@@ -4,7 +4,9 @@ import {
   buildMarketIndexTrend,
   classifyYear3Variety,
   createMarketIndexFavorite,
+  hasMarketIndexResults,
   hasNewMarketIndexDeals,
+  MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
   MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
   marketIndexToolsToggleLabel,
@@ -29,6 +31,13 @@ const defaultFilters: MarketIndexFilters = {
 };
 
 describe("market index enhancement helpers", () => {
+  it("states that unpopulated filter combinations are omitted and hides empty result cards", () => {
+    expect(MARKET_INDEX_EMPTY_RESULTS_HINT).toBe("* 已選擇的品種/分數 未有數據的不會顯示 *");
+    expect(hasMarketIndexResults(0)).toBe(false);
+    expect(hasMarketIndexResults(1)).toBe(true);
+    expect(hasMarketIndexResults(Number.NaN)).toBe(false);
+  });
+
   it("starts the tools panel collapsed and labels both disclosure states", () => {
     expect(MARKET_INDEX_TOOLS_DEFAULT_EXPANDED).toBe(false);
     expect(marketIndexToolsToggleLabel(false)).toBe("搜尋");

@@ -9,7 +9,9 @@ import { Bookmark, BookmarkCheck, Image as ImageIcon, Search, Trash2 } from "luc
 import {
   addMarketIndexFavorite,
   createMarketIndexFavorite,
+  hasMarketIndexResults,
   hasNewMarketIndexDeals,
+  MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
   marketIndexFavoriteId,
   marketIndexFavoriteStorageKey,
@@ -150,14 +152,7 @@ function GradeSection({
   const g = q.data ? { records: apiRecords, summary: { yearly_index: q.data.yearly ?? {} }, note: undefined as string | undefined } : undefined;
   if (q.isError) return (<section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2><p className="mb-3">數據載入失敗，請重試。</p><div className="flex flex-wrap justify-center gap-1 mb-3">{HOUSES.map((h) => (<button key={h} type="button" onClick={() => toggleHouse(h)} className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${houses.includes(h) ? "bg-orange-500 text-white" : "bg-white text-orange-600 border border-orange-300"}`}>{h}</button>))}</div><button type="button" onClick={() => q.refetch()} className="bg-orange-500 text-white rounded-full px-4 py-2 text-sm font-bold">重新載入</button></section>);
   if (q.isLoading) return (<section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>載入中...</section>);
-  if (!g) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>暫未有數據</section>;
-  if (!g.records.length) return (
-    <section className="bg-white rounded-2xl border border-orange-100 p-4 sm:p-6 space-y-3">
-      <h2 className="font-bold text-lg">{label} {ratings.join(" / ")} {score}</h2>
-      <MarketIndexPriceTrend records={[]} median={null} formatPrice={fmt} />
-      <p className="text-center text-gray-600">{g.note || "暫未有數據"}</p>
-    </section>
-  );
+  if (!g || !hasMarketIndexResults(g.records.length)) return null;
   const allYears = g.summary.yearly_index ? Object.entries(g.summary.yearly_index).sort((a,b)=>a[0].localeCompare(b[0])) : []; const years = free ? allYears.filter(([y]) => parseInt(y,10) < new Date().getFullYear()-2) : allYears;
   const records = [...g.records].sort((a,b)=>b.date.localeCompare(a.date));
   const cutoffYear = new Date().getFullYear() - 2; const older = records.filter(r => parseInt((r.date || "").slice(0, 4), 10) < cutoffYear);
@@ -327,7 +322,6 @@ export default function MarketIndex() {
   const [subVarieties, setSubVarieties] = useState<string[]>(["袁大頭三年"]);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
-  const noDataRatings = ratings.filter(r => r !== "PCGS");
   const orderedScores = useMemo(() => scores.includes("任何分數") ? SCORES : SCORES.filter(s => scores.includes(s)), [scores]);
   const [searchInput, setSearchInput] = useState("");
   const [searchFeedback, setSearchFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
@@ -598,11 +592,11 @@ export default function MarketIndex() {
       <ChipGroup label="分數" options={["任何分數", ...SCORES]} selected={scores} onToggle={v => setScores(prev => v === "任何分數" ? ["任何分數"] : prev.includes(v) ? (prev.filter(x => x !== v).length ? prev.filter(x => x !== v) : ["任何分數"]) : [...prev.filter(x => x !== "任何分數"), v])} />
         </div>
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
+        <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>
         <div className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">北京保利：暫未有數據</div>
-        {noDataRatings.map(r => <div key={r} className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">{r}：暫未有數據</div>)}
-        {!supported || orderedScores.length === 0 || subVarieties.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-orange-100 p-10 text-center text-gray-500">暫未有數據</div>
-        ) : SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={sub === "袁大頭三年" ? year3Varieties : []} ratings={ratings} label={sub === "袁大頭三年" ? sub + " " + (year3Varieties.map(varietyLabel).join("、") || "未選版式") : sub} />))}
+        {supported && orderedScores.length > 0 && subVarieties.length > 0
+          ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={sub === "袁大頭三年" ? year3Varieties : []} ratings={ratings} label={sub === "袁大頭三年" ? sub + " " + (year3Varieties.map(varietyLabel).join("、") || "未選版式") : sub} />))
+          : null}
         <p className="text-xs text-gray-400 text-center">註：全部以落槌價計算，不含佣金。數據來源見每單來源連結。</p>
         {mode === "sub" && plan === "pro" && (
           <section className="bg-white rounded-2xl border border-orange-200 shadow-sm p-4 space-y-3">

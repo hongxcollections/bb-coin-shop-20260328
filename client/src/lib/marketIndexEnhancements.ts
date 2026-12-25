@@ -32,6 +32,11 @@ export function marketIndexYear3VarietyLabel(variety: string): string {
 }
 
 export const MARKET_INDEX_TOOLS_DEFAULT_EXPANDED = false;
+export const MARKET_INDEX_EMPTY_RESULTS_HINT = "* 已選擇的品種/分數 未有數據的不會顯示 *";
+
+export function hasMarketIndexResults(recordCount: number): boolean {
+  return Number.isFinite(recordCount) && recordCount > 0;
+}
 
 export function marketIndexToolsToggleLabel(expanded: boolean): string {
   return expanded ? "收起搜尋" : "搜尋";
