@@ -188,7 +188,7 @@ export default function MarketIndex() {
           {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
-      <ChipGroup label="分數（可多選）" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
+      <ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
         </div>
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
         <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>
@@ -229,6 +229,7 @@ export default function MarketIndex() {
           </section>
         )}
       </main>
+            {paperMsg && (<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-6 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setPaperMsg(false)}><div className="bg-white rounded-2xl px-8 py-6 text-center shadow-xl max-h-full overflow-y-auto" onClick={e => e.stopPropagation()}><p className="font-bold text-orange-600 text-lg">數據更新中。。。</p><button type="button" onClick={() => setPaperMsg(false)} className="mt-4 bg-orange-500 text-white font-bold rounded-full px-8 py-2">知道了</button></div></div>)}
       {showSub && (
         <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setShowSub(false)}>
           <div className="bg-white rounded-2xl w-full max-w-md max-h-[calc(100dvh-160px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain touch-pan-y p-5" onClick={e => e.stopPropagation()}>
@@ -241,7 +242,6 @@ export default function MarketIndex() {
                 <span key={s} className={step === i + 1 ? "font-bold text-orange-600" : "text-gray-400"}>{s}</span>
               ))}
             </div>
-            {paperMsg && (<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-6 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setPaperMsg(false)}><div className="bg-white rounded-2xl px-8 py-6 text-center shadow-xl max-h-full overflow-y-auto" onClick={e => e.stopPropagation()}><p className="font-bold text-orange-600 text-lg">數據更新中。。。</p><button type="button" onClick={() => setPaperMsg(false)} className="mt-4 bg-orange-500 text-white font-bold rounded-full px-8 py-2">知道了</button></div></div>)}
       {comingSoon && (<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-6" onClick={() => setComingSoon(false)}><div className="bg-white rounded-2xl px-8 py-6 text-center shadow-xl" onClick={e => e.stopPropagation()}><p className="text-3xl mb-2">🚧</p><p className="font-bold text-orange-600 text-lg">密切期待 開發中。。。</p><button type="button" onClick={() => setComingSoon(false)} className="mt-4 bg-orange-500 text-white font-bold rounded-full px-8 py-2">知道了</button></div></div>)}
             {msg && <div className="mb-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-sm px-3 py-2">{msg}</div>}
             {step === 1 && (
