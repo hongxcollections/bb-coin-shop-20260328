@@ -64,7 +64,7 @@ function year3Dataset(varieties: string[]): DataSet {
 const HOUSES = ["全部", "Spink", "Stack's Bowers", "Heritage", "北京阿城哥", "上海泓盛", "中國嘉德", "北京誠軒", "北京保利"];
 function PhotoViewer({ rec, src, onClose }: { rec: Rec; src?: string; onClose: () => void }) {
   const [scale, setScale] = useState(1); const [tx, setTx] = useState(0); const [ty, setTy] = useState(0);
-  const last = useRef<{ d: number; x: number; y: number } | null>(null);
+  const photos = rec.photos?.length ? rec.photos : rec.photo ? [rec.photo] : []; const [idx, setIdx] = useState(() => Math.max(0, photos.indexOf(src || rec.photo || ""))); const go = (d: number) => { setIdx((i) => (i + d + photos.length) % photos.length); setScale(1); setTx(0); setTy(0); }; const last = useRef<{ d: number; x: number; y: number } | null>(null);
   useEffect(() => { const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, []);
   const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   return (
@@ -73,15 +73,16 @@ function PhotoViewer({ rec, src, onClose }: { rec: Rec; src?: string; onClose: (
       <div className="flex-1 overflow-hidden flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
         onTouchStart={(e) => { last.current = e.touches.length === 2 ? { d: dist(e.touches), x: 0, y: 0 } : { d: 0, x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
         onTouchMove={(e) => { if (!last.current) return; if (e.touches.length === 2) { const d = dist(e.touches); if (last.current.d) setScale((s) => Math.min(5, Math.max(1, s * d / last.current!.d))); last.current = { d, x: 0, y: 0 }; } else if (e.touches.length === 1 && scale > 1) { setTx((v) => v + e.touches[0].clientX - last.current!.x); setTy((v) => v + e.touches[0].clientY - last.current!.y); last.current = { d: 0, x: e.touches[0].clientX, y: e.touches[0].clientY }; } }}
-        onTouchEnd={() => { last.current = null; if (scale <= 1) { setTx(0); setTy(0); } }}
+        onTouchEnd={(e) => { const dx = last.current && scale <= 1 ? e.changedTouches[0].clientX - last.current.x : 0; last.current = null; if (scale <= 1) { setTx(0); setTy(0); if (Math.abs(dx) > 50 && photos.length > 1) go(dx < 0 ? 1 : -1); } }}
         onMouseDown={(e) => { last.current = { d: 0, x: e.clientX, y: e.clientY }; }}
         onMouseMove={(e) => { if (last.current && e.buttons === 1 && scale > 1) { setTx((v) => v + e.clientX - last.current!.x); setTy((v) => v + e.clientY - last.current!.y); last.current = { d: 0, x: e.clientX, y: e.clientY }; } }}
         onMouseUp={() => { last.current = null; }}
         onWheel={(e) => setScale((s) => Math.min(5, Math.max(1, s * (e.deltaY < 0 ? 1.1 : 0.9))))}
         onDoubleClick={() => { if (scale > 1) { setScale(1); setTx(0); setTy(0); } else setScale(2); }}>
-        <img src={src || rec.photo} alt={rec.title_zh || rec.title || "拍品相片"} draggable={false} className="max-w-full max-h-full object-contain select-none" style={{ transform: "translate(" + tx + "px," + ty + "px) scale(" + scale + ")" }} />
+        <img src={photos[idx] || src || rec.photo} alt={rec.title_zh || rec.title || "拍品相片"} draggable={false} className="max-w-full max-h-full object-contain select-none" style={{ transform: "translate(" + tx + "px," + ty + "px) scale(" + scale + ")" }} />
       </div>
-      <p className="text-center text-white/80 text-sm pb-[calc(16px+env(safe-area-inset-bottom))] pt-2">來源：{rec.house}（雙指拉大縮小，拖動移動）</p>
+      {photos.length > 1 && (<><button type="button" aria-label="上一幅" onClick={() => go(-1)} className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/15 text-white text-2xl leading-none">‹</button><button type="button" aria-label="下一幅" onClick={() => go(1)} className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/15 text-white text-2xl leading-none">›</button></>)}
+      <p className="text-center text-white/80 text-sm pb-[calc(16px+env(safe-area-inset-bottom))] pt-2">來源：{rec.house}{photos.length > 1 ? `（${idx + 1}/${photos.length}，左右滑動睇其他相，雙指拉大縮小）` : "（雙指拉大縮小，拖動移動）"}</p>
     </div>
   );
 }
@@ -127,7 +128,7 @@ function GradeSection({ score, free, sub, varieties, ratings, label }: { score: 
           {filtered.map((r, i) => { const locked = isLocked(r); return (
             <div key={r.date + r.lot + i} className="relative border border-orange-100 rounded-xl px-3 py-2.5">
               <div className={locked ? "blur-sm select-none pointer-events-none" : ""} aria-hidden={locked}>
-                {(r.photos?.length ? r.photos : r.photo ? [r.photo] : []).length > 0 && !locked && (<span className="float-right ml-3 mb-1 flex flex-wrap justify-end gap-1 max-w-[46%]">{(r.photos?.length ? r.photos : [r.photo!]).map((src, i) => (<button key={src + i} type="button" aria-label={`放大拍品相片 ${i + 1}`} onClick={() => setPhoto({ rec: r, src })} className="shrink-0"><img src={src} alt={r.title_zh || r.title || "拍品相片"} loading="lazy" className="w-12 h-12 object-cover rounded-lg border" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} /></button>))}</span>)}<div className="text-xs text-gray-500">{r.date} · {r.house}</div><div className="font-bold text-gray-800 mt-0.5">{r.excerpt || (r.title_zh && /MS\d|PF\d/.test(r.title_zh) ? r.title_zh : [r.title_zh || r.title, score, r.variety && !["普通", "普通版"].includes(r.variety) ? r.variety : "", r.published_price].filter(Boolean).join("，"))}</div><div className="text-xs text-gray-500 mt-0.5">{r.auction_name || r.auction || r.house}</div><div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
+                <div className="text-xs text-gray-500">{r.date} · {r.house}</div>{(r.photos?.length ? r.photos : r.photo ? [r.photo] : []).length > 0 && !locked && (<span className="flex flex-wrap justify-end gap-1 mt-1">{(r.photos?.length ? r.photos : [r.photo!]).map((src, i) => (<button key={src + i} type="button" aria-label={`放大拍品相片 ${i + 1}`} onClick={() => setPhoto({ rec: r, src })} className="shrink-0"><img src={src} alt={r.title_zh || r.title || "拍品相片"} loading="lazy" className="w-7 h-7 object-cover rounded-lg border" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} /></button>))}</span>)}<div className="font-bold text-gray-800 mt-0.5">{r.excerpt || (r.title_zh && /MS\d|PF\d/.test(r.title_zh) ? r.title_zh : [r.title_zh || r.title, score, r.variety && !["普通", "普通版"].includes(r.variety) ? r.variety : "", r.published_price].filter(Boolean).join("，"))}</div><div className="text-xs text-gray-500 mt-0.5">{r.auction_name || r.auction || r.house}</div><div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
                 {!locked && <span className="inline-flex gap-3 mt-0.5">{(r.house.includes("泓盛") || r.house.includes("阿城哥")) ? <button type="button" onClick={() => setSrc(r)} className="text-xs text-orange-600 underline">來源連結</button> : <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
               </div>
               {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 訂閱解鎖</div>}
@@ -219,9 +220,6 @@ export default function MarketIndex() {
         <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">{subVarieties.join("、") || "袁大頭"} PCGS · 全部以落槌價計算，不含佣金</p></div>{mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
           {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
-          <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
-      <ChipGroup label="分數" options={["任何分數", ...SCORES]} selected={scores} onToggle={v => setScores(prev => v === "任何分數" ? ["任何分數"] : prev.includes(v) ? (prev.filter(x => x !== v).length ? prev.filter(x => x !== v) : ["任何分數"]) : [...prev.filter(x => x !== "任何分數"), v])} />
-        </div>
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
         <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>
         <div className="flex flex-wrap gap-1.5 items-start">
@@ -240,6 +238,9 @@ export default function MarketIndex() {
           ))}
         </div>
       </div>}
+          <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
+      <ChipGroup label="分數" options={["任何分數", ...SCORES]} selected={scores} onToggle={v => setScores(prev => v === "任何分數" ? ["任何分數"] : prev.includes(v) ? (prev.filter(x => x !== v).length ? prev.filter(x => x !== v) : ["任何分數"]) : [...prev.filter(x => x !== "任何分數"), v])} />
+        </div>
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
         <div className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">北京保利：暫未有數據</div>
         {noDataRatings.map(r => <div key={r} className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">{r}：暫未有數據</div>)}
