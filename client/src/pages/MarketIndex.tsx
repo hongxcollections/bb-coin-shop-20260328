@@ -102,14 +102,14 @@ function GradeSection({ score, free, sub, varieties, ratings, label }: { score: 
   if (!g.records.length) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center"><h2 className="font-bold text-lg mb-2">{label} PCGS {score}</h2><p className="text-gray-600">{g.note || "暫未有數據"}</p></section>;
   const allYears = g.summary.yearly_index ? Object.entries(g.summary.yearly_index).sort((a,b)=>a[0].localeCompare(b[0])) : []; const years = free ? allYears.filter(([y]) => parseInt(y,10) < new Date().getFullYear()-2) : allYears;
   const records = [...g.records].sort((a,b)=>b.date.localeCompare(a.date));
-  const cutoffYear = new Date().getFullYear() - 2; const older = records.filter(r => parseInt(r.date.slice(0, 4), 10) < cutoffYear);
+  const cutoffYear = new Date().getFullYear() - 2; const older = records.filter(r => parseInt((r.date || "").slice(0, 4), 10) < cutoffYear);
   const olderVisible = Math.ceil(older.length / 2);
   const filtered = houses.includes("全部") ? records : records.filter(r => houses.some(h => r.house.includes(h)));
   const vals = filtered.map(r => r.hammer_hkd).filter((n): n is number => n != null).sort((a, b) => a - b);
   const median = vals.length ? (vals.length % 2 ? vals[(vals.length - 1) / 2] : Math.round((vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2)) : null;
   const high = vals.length ? vals[vals.length - 1] : null;
   const low = vals.length ? vals[0] : null;
-  const isLocked = (r: Rec) => { if (!free) return false; const y = parseInt(r.date.slice(0, 4), 10); if (y >= cutoffYear) return true; return older.indexOf(r) >= olderVisible; };
+  const isLocked = (r: Rec) => { if (!free) return false; const y = parseInt((r.date || "").slice(0, 4), 10); if (y >= cutoffYear) return true; return older.indexOf(r) >= olderVisible; };
   return (
     <section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4 sm:p-6 space-y-5">
       <h2 className="text-lg font-extrabold text-gray-900">{label} PCGS {score} <span className="text-sm font-normal text-gray-500">共 {filtered.length} 單成交</span></h2>
