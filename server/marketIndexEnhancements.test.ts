@@ -68,6 +68,10 @@ describe("market index enhancement helpers", () => {
     expect(marketIndexYear3VarietyLabel("小嘉禾")).toBe("小嘉禾 Small Leaves");
     expect(marketIndexYear3VarietyLabel("山東大扣")).toBe("山東大扣 Big Button");
     expect(marketIndexYear3VarietyLabel("福建版")).toBe("福建 Fukien");
+    expect(marketIndexYear3VarietyLabel("淺O")).toBe("淺O Weak O");
+    expect(marketIndexYear3VarietyLabel("O版")).toBe("O版");
+    expect(classifyYear3Variety({ variety: "淺O", title_zh: "袁大頭三年淺O" })).toBe("淺O");
+    expect(classifyYear3Variety({ variety: "O版", title_zh: "袁大頭三年 O版" })).toBe("O版");
     expect(classifyYear3Variety({ variety: "甘肅版", title: "民国三年袁世凯像壹圆甘肃曲笔“民”版" })).toBe("甘肅曲筆民");
     expect(classifyYear3Variety({ variety: "甘肅版", title: "甘肃曲笔民版" })).toBe("甘肅曲筆民");
     expect(classifyYear3Variety({ variety: "甘肅版", title_zh: "甘肅版，直筆「民」" })).toBe("甘肅版");

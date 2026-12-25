@@ -18,6 +18,7 @@ export function classifyYear3Variety(record: Record<string, unknown>): string {
 
 export function marketIndexYear3VarietyLabel(variety: string): string {
   const labels: Record<string, string> = {
+    "淺O": "淺O Weak O",
     "竹節花": "竹節花 Bold Leaves / 粗葉",
     "甘肅版": "甘肅版 Kansu",
     "甘肅曲筆民": "甘肅曲筆民 Kansu Curved",
