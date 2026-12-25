@@ -92,9 +92,10 @@ function GradeSection({ score, free, sub, varieties, ratings, label }: { score: 
   const [houses, setHouses] = useState<string[]>(["全部"]);
   const toggleHouse = (h: string) => setHouses(prev => h === "全部" ? ["全部"] : prev.includes(h) ? (prev.filter(x => x !== h).length ? prev.filter(x => x !== h) : ["全部"]) : [...prev.filter(x => x !== "全部"), h]);
   useEffect(() => { if (!src) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [src]);
-  const q = trpc.marketIndex.records.useQuery({ category: "機制幣", sub, varieties, score, ratings, houses });
+  const q = trpc.marketIndex.records.useQuery({ category: "機制幣", sub, varieties, score, ratings, houses }, { retry: 3, retryDelay: 1500 });
   const apiRecords = (q.data?.records ?? []) as Rec[];
   const g = q.data ? { records: apiRecords, summary: { yearly_index: q.data.yearly ?? {} }, note: undefined as string | undefined } : undefined;
+  if (q.isError) return (<section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2><p className="mb-3">數據載入失敗，請重試。</p><div className="flex flex-wrap justify-center gap-1 mb-3">{HOUSES.map((h) => (<button key={h} type="button" onClick={() => toggleHouse(h)} className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${houses.includes(h) ? "bg-orange-500 text-white" : "bg-white text-orange-600 border border-orange-300"}`}>{h}</button>))}</div><button type="button" onClick={() => q.refetch()} className="bg-orange-500 text-white rounded-full px-4 py-2 text-sm font-bold">重新載入</button></section>);
   if (q.isLoading) return (<section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>載入中...</section>);
   if (!g) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>暫未有數據</section>;
   if (!g.records.length) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center"><h2 className="font-bold text-lg mb-2">{label} PCGS {score}</h2><p className="text-gray-600">{g.note || "暫未有數據"}</p></section>;
