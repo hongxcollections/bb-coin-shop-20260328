@@ -200,7 +200,7 @@ export default function MarketIndex() {
           {SUB_VARIETIES.map(o => (
             <div key={o} className="contents">
               <span className="inline-flex items-center gap-0.5">
-                <button type="button" aria-pressed={subVarieties.includes(o)} onClick={() => setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>
+                <button type="button" aria-pressed={subVarieties.includes(o)} onClick={() => o === "袁大頭三年" ? setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o]) : setPaperMsg(true)} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>
                 {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && <button type="button" aria-label={openVarietySub === o ? "收起版式" : "展開版式"} aria-expanded={openVarietySub === o} onClick={() => setOpenVarietySub(openVarietySub === o ? null : o)} className="text-[10px] leading-none text-orange-600 px-0.5">{openVarietySub === o ? "▲" : "▼"}</button>}
               </span>
               {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && openVarietySub === o && (
