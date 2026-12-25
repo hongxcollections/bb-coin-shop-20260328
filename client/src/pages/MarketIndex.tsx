@@ -432,6 +432,10 @@ export default function MarketIndex() {
         <div className="flex flex-col">
           <div className="order-2 min-w-0 mt-1">
             <h1><img src="/market-index-logo.webp?v=4" alt="市場行情指數" className="block w-[250px] h-[40px] object-contain object-left mr-auto" /></h1>
+            <div className="mt-1 w-full min-w-0 text-left">
+              <p className="text-[13px] sm:text-sm text-gray-500">大拍成交紀錄 · 付費訂閱全面解鎖</p>
+              <p className="text-[11px] sm:text-xs text-gray-400 mt-0.5">全部成交拍賣以落槌價計算，不含佣金</p>
+            </div>
           </div>
           <div className="order-1 self-end text-right shrink-0">
             <div className="inline-flex rounded-full bg-white border border-orange-200 p-1 shadow-sm" role="group" aria-label="模式切換">
@@ -548,7 +552,7 @@ export default function MarketIndex() {
             </div>
           )}
         </section>
-        <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">全部成交拍賣以落槌價計算，不含佣金</p></div>{mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
+        {mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
           {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
