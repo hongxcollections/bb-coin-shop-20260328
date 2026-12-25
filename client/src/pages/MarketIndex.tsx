@@ -174,7 +174,10 @@ function GradeSection({
         high: free ? null : high,
         low: free ? null : low,
         count: filtered.length,
-        dates: chartRecords.map((record) => record.date),
+        records: chartRecords.map((record) => ({
+          date: record.date,
+          hammer_hkd: record.hammer_hkd,
+        })),
       });
       const shareNavigator = navigator as Navigator & {
         canShare?: (data: ShareData) => boolean;

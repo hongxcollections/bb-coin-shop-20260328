@@ -8,6 +8,7 @@ import {
   removeMarketIndexFavorite,
   type MarketIndexFilters,
 } from "../client/src/lib/marketIndexEnhancements";
+import { buildMarketIndexShareTrend } from "../client/src/lib/marketIndexShareImage";
 
 const defaultFilters: MarketIndexFilters = {
   categories: ["機制幣"],
@@ -92,5 +93,34 @@ describe("market index enhancement helpers", () => {
     expect(sameDate.points.map((point) => point.date)).toEqual(["2025-01-01", "2025-01-01", "日期未提供"]);
     expect(new Set(sameDate.points.map((point) => point.x)).size).toBe(3);
     expect(sameDate.medianY).not.toBeNull();
+  });
+
+  it("lays out share-image trends safely for zero, one, and dated sales", () => {
+    const empty = buildMarketIndexShareTrend([], null);
+    expect(empty.points).toEqual([]);
+    expect(empty.medianY).toBeNull();
+
+    const single = buildMarketIndexShareTrend([
+      { date: "2026-03-01", hammer_hkd: 8720 },
+    ], 8720);
+    expect(single.points).toHaveLength(1);
+    expect(single.points[0].x).toBeCloseTo((245 + 988) / 2);
+    expect(single.points[0].y).toBeGreaterThanOrEqual(1070);
+    expect(single.points[0].y).toBeLessThanOrEqual(1158);
+    expect(single.medianY).toBeCloseTo(single.points[0].y);
+
+    const multiple = buildMarketIndexShareTrend([
+      { date: "2026-03-01", hammer_hkd: 9200 },
+      { date: "2026-01-01", hammer_hkd: 7800 },
+      { date: null, hammer_hkd: 8500 },
+    ], 8500);
+    expect(multiple.points.map((point) => point.date)).toEqual([
+      "2026-01-01",
+      "2026-03-01",
+      "日期未提供",
+    ]);
+    expect(multiple.points.every((point) => point.x >= 245 && point.x <= 988)).toBe(true);
+    expect(multiple.points.every((point) => point.y >= 1070 && point.y <= 1158)).toBe(true);
+    expect(multiple.medianY).not.toBeNull();
   });
 });

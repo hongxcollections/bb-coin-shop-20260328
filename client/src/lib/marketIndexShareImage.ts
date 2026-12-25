@@ -1,11 +1,41 @@
+import {
+  buildMarketIndexTrend,
+  type MarketIndexTrendRecord,
+} from "@/lib/marketIndexEnhancements";
+
 export type MarketIndexShareImageData = {
   title: string;
   median: number | null;
   high: number | null;
   low: number | null;
   count: number;
-  dates: (string | null | undefined)[];
+  records: MarketIndexTrendRecord[];
 };
+
+const SHARE_CHART_SOURCE = { left: 72, right: 694, top: 26, bottom: 202 };
+const SHARE_CHART = { left: 245, right: 988, top: 1070, bottom: 1158 };
+
+export function buildMarketIndexShareTrend(
+  records: MarketIndexTrendRecord[],
+  median: number | null,
+) {
+  const trend = buildMarketIndexTrend(records, median);
+  const mapX = (x: number) => SHARE_CHART.left
+    + ((x - SHARE_CHART_SOURCE.left) / (SHARE_CHART_SOURCE.right - SHARE_CHART_SOURCE.left))
+      * (SHARE_CHART.right - SHARE_CHART.left);
+  const mapY = (y: number) => SHARE_CHART.top
+    + ((y - SHARE_CHART_SOURCE.top) / (SHARE_CHART_SOURCE.bottom - SHARE_CHART_SOURCE.top))
+      * (SHARE_CHART.bottom - SHARE_CHART.top);
+
+  return {
+    points: trend.points.map((point) => ({ ...point, x: mapX(point.x), y: mapY(point.y) })),
+    medianY: trend.medianY == null ? null : mapY(trend.medianY),
+    minPrice: trend.minPrice,
+    maxPrice: trend.maxPrice,
+    firstDate: trend.firstDate,
+    lastDate: trend.lastDate,
+  };
+}
 
 function wrapCanvasText(
   context: CanvasRenderingContext2D,
@@ -53,6 +83,10 @@ function beginRoundedRectangle(
   context.arcTo(x, y + height, x, y, r);
   context.arcTo(x, y, x + width, y, r);
   context.closePath();
+}
+
+function formatSharePrice(price: number | null): string {
+  return price == null ? "—" : `HK$${price.toLocaleString("en-HK")}`;
 }
 
 export async function createMarketIndexShareImage(data: MarketIndexShareImageData): Promise<Blob> {
@@ -124,7 +158,8 @@ export async function createMarketIndexShareImage(data: MarketIndexShareImageDat
   context.fillStyle = "#1f2937";
   context.font = "700 36px system-ui, sans-serif";
   context.fillText(`成交單數：${data.count}`, 78, 945);
-  const validDates = data.dates
+  const validDates = data.records
+    .map((record) => record.date)
     .filter((date): date is string => !!date && Number.isFinite(Date.parse(date)))
     .sort((a, b) => Date.parse(a) - Date.parse(b));
   const dateText = validDates.length
@@ -134,10 +169,99 @@ export async function createMarketIndexShareImage(data: MarketIndexShareImageDat
   context.font = "500 27px system-ui, sans-serif";
   context.fillText(dateText, 78, 1005);
 
+  const trend = buildMarketIndexShareTrend(data.records, data.median);
+  const chartCard = { x: 70, y: 1020, width: 940, height: 190 };
+  context.fillStyle = "#ffffff";
+  beginRoundedRectangle(context, chartCard.x, chartCard.y, chartCard.width, chartCard.height, 22);
+  context.fill();
+  context.strokeStyle = "#fed7aa";
+  context.lineWidth = 3;
+  context.stroke();
+
+  context.fillStyle = "#1f2937";
+  context.font = "700 26px system-ui, sans-serif";
+  context.textAlign = "left";
+  context.fillText("成交價格走勢（日期由舊至新）", 92, 1054);
+  context.fillStyle = "#c2410c";
+  context.font = "600 22px system-ui, sans-serif";
+  context.textAlign = "right";
+  context.fillText(`中位價 ${formatSharePrice(data.median)}`, 988, 1054);
+  context.textAlign = "left";
+
+  const plot = { left: 245, right: 988, top: 1070, bottom: 1158 };
+  if (!trend.points.length) {
+    context.fillStyle = "#78716c";
+    context.font = "500 24px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.fillText("目前篩選沒有可繪製的成交價格", 540, 1125);
+    context.textAlign = "left";
+  } else {
+    context.fillStyle = "#78716c";
+    context.font = "500 17px system-ui, sans-serif";
+    context.textAlign = "center";
+    context.fillText("落槌價", 147, (plot.top + plot.bottom) / 2);
+    context.textAlign = "left";
+
+    context.strokeStyle = "#d6d3d1";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(plot.left, plot.top);
+    context.lineTo(plot.left, plot.bottom);
+    context.lineTo(plot.right, plot.bottom);
+    context.stroke();
+
+    if (trend.medianY != null) {
+      context.strokeStyle = "#ea580c";
+      context.lineWidth = 3;
+      context.setLineDash([10, 8]);
+      context.beginPath();
+      context.moveTo(plot.left, trend.medianY);
+      context.lineTo(plot.right, trend.medianY);
+      context.stroke();
+      context.setLineDash([]);
+    }
+
+    if (trend.points.length > 1) {
+      context.strokeStyle = "#f97316";
+      context.lineWidth = 5;
+      context.lineJoin = "round";
+      context.lineCap = "round";
+      context.beginPath();
+      trend.points.forEach((point, index) => {
+        if (index === 0) context.moveTo(point.x, point.y);
+        else context.lineTo(point.x, point.y);
+      });
+      context.stroke();
+    }
+
+    trend.points.forEach((point) => {
+      context.fillStyle = "#ea580c";
+      context.strokeStyle = "#ffffff";
+      context.lineWidth = 4;
+      context.beginPath();
+      context.arc(point.x, point.y, 9, 0, Math.PI * 2);
+      context.fill();
+      context.stroke();
+    });
+
+    context.fillStyle = "#57534e";
+    context.font = "500 17px system-ui, sans-serif";
+    if (trend.points.length === 1) {
+      context.textAlign = "center";
+      context.fillText(trend.firstDate || "日期未提供", (plot.left + plot.right) / 2, 1187);
+    } else {
+      context.textAlign = "left";
+      context.fillText(trend.firstDate || "日期未提供", plot.left, 1187);
+      context.textAlign = "right";
+      context.fillText(trend.lastDate || "日期未提供", plot.right, 1187);
+    }
+    context.textAlign = "left";
+  }
+
   context.fillStyle = "#7c2d12";
   context.font = "600 25px system-ui, sans-serif";
-  context.fillText("來源：本頁目前篩選的成交紀錄；落槌價，不含佣金。", 78, 1175);
-  context.fillText("hongxcollections.com", 78, 1265);
+  context.fillText("來源：本頁目前篩選的成交紀錄；落槌價，不含佣金。", 78, 1240);
+  context.fillText("hongxcollections.com", 78, 1305);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
