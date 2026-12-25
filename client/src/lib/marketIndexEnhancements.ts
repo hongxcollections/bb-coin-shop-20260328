@@ -19,6 +19,7 @@ export function classifyYear3Variety(record: Record<string, unknown>): string {
 export function marketIndexYear3VarietyLabel(variety: string): string {
   const labels: Record<string, string> = {
     "竹節花": "竹節花 Bold Leaves / 粗葉",
+    "甘肅版": "甘肅版 Kansu",
     "甘肅曲筆民": "甘肅曲筆民 Kansu Curved",
     "湖南捲髮": "湖南版 Curly Hair/Hunan Long Denticle",
     "新疆版": "新疆版 SinKiang",

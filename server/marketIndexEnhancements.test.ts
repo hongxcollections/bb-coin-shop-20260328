@@ -41,6 +41,8 @@ describe("market index enhancement helpers", () => {
     expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅曲筆民")).toBe(
       MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅版") + 1,
     );
+    expect(marketIndexYear3VarietyLabel("甘肅版")).toBe("甘肅版 Kansu");
+    expect(marketIndexYear3VarietyLabel("甘肅曲筆民")).toBe("甘肅曲筆民 Kansu Curved");
     expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅加字版")).toBe(
       MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅曲筆民") + 1,
     );
@@ -50,7 +52,6 @@ describe("market index enhancement helpers", () => {
     expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("燕子版 Bird Rev");
     expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("三年八背 Open Leaf Rev");
     expect(MARKET_INDEX_YEAR3_VARIETIES).not.toContain("粗髮");
-    expect(marketIndexYear3VarietyLabel("甘肅曲筆民")).toBe("甘肅曲筆民 Kansu Curved");
     expect(marketIndexYear3VarietyLabel("竹節花")).toBe("竹節花 Bold Leaves / 粗葉");
     expect(marketIndexYear3VarietyLabel("雲南版")).toBe("雲南版 Lg Char");
     expect(marketIndexYear3VarietyLabel("湖南捲髮")).toBe("湖南版 Curly Hair/Hunan Long Denticle");
@@ -58,7 +59,6 @@ describe("market index enhancement helpers", () => {
     expect(marketIndexYear3VarietyLabel("小嘉禾")).toBe("小嘉禾 Small Leaves");
     expect(marketIndexYear3VarietyLabel("山東大扣")).toBe("山東大扣 Big Button");
     expect(marketIndexYear3VarietyLabel("福建版")).toBe("福建 Fukien");
-    expect(marketIndexYear3VarietyLabel("竹節花")).toBe("竹節花 Bold Leaves / 粗葉");
     expect(classifyYear3Variety({ variety: "甘肅版", title: "民国三年袁世凯像壹圆甘肃曲笔“民”版" })).toBe("甘肅曲筆民");
     expect(classifyYear3Variety({ variety: "甘肅版", title: "甘肃曲笔民版" })).toBe("甘肅曲筆民");
     expect(classifyYear3Variety({ variety: "甘肅版", title_zh: "甘肅版，直筆「民」" })).toBe("甘肅版");
