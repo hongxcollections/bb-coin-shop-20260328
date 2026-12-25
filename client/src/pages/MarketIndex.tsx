@@ -38,6 +38,7 @@ function ChipGroup({ label, options, selected, onToggle, single }: { label: stri
 }
 
 const YEAR3_VARIETIES = ["普通版", "三角圓", "O版", "淺O", "竹節花", "山東大扣", "新疆版", "湖南捲髮", "甘肅版", "甘肅加字版", "開口貝", "粗髮", "福建版", "雲南版", "武昌版", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋"];
+const VARIETIES_BY_SUB: Record<string, string[]> = { "袁大頭三年": YEAR3_VARIETIES };
 function year3Dataset(variety: string): DataSet {
   const byGrade: Record<string, Rec[]> = {};
   const add = (score: string, r: Rec) => { (byGrade[score] = byGrade[score] || []).push(r); };
@@ -60,7 +61,8 @@ function year3Dataset(variety: string): DataSet {
 const HOUSES = ["全部", "Spink", "Stack's Bowers", "Heritage", "北京阿城哥", "上海泓盛", "中國嘉德", "北京誠軒", "北京保利"];
 function GradeSection({ score, free, dataset, label }: { score: string; free: boolean; dataset: DataSet; label: string }) {
   const [src, setSrc] = useState<Rec | null>(null);
-  const [house, setHouse] = useState("全部");
+  const [houses, setHouses] = useState<string[]>(["全部"]);
+  const toggleHouse = (h: string) => setHouses(prev => h === "全部" ? ["全部"] : prev.includes(h) ? (prev.filter(x => x !== h).length ? prev.filter(x => x !== h) : ["全部"]) : [...prev.filter(x => x !== "全部"), h]);
   useEffect(() => { if (!src) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [src]);
   const g = dataset.grades[score];
   if (!g) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>暫未有數據</section>;
@@ -69,7 +71,7 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
   const records = [...g.records].sort((a,b)=>b.date.localeCompare(a.date));
   const cutoffYear = new Date().getFullYear() - 2; const older = records.filter(r => parseInt(r.date.slice(0, 4), 10) < cutoffYear);
   const olderVisible = Math.ceil(older.length / 2);
-  const filtered = house === "全部" ? records : records.filter(r => r.house.includes(house));
+  const filtered = houses.includes("全部") ? records : records.filter(r => houses.some(h => r.house.includes(h)));
   const vals = filtered.map(r => r.hammer_hkd).filter((n): n is number => n != null).sort((a, b) => a - b);
   const median = vals.length ? (vals.length % 2 ? vals[(vals.length - 1) / 2] : Math.round((vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2)) : null;
   const high = vals.length ? vals[vals.length - 1] : null;
@@ -84,9 +86,9 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
         <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(low)}</div></div>
       </div>
       <div>
-      <div className="flex gap-1.5 overflow-x-auto pb-1 mb-2 -mx-1 px-1">
+      <div className="flex flex-wrap gap-1 mb-2">
         {HOUSES.map(h => (
-          <button key={h} type="button" onClick={() => setHouse(h)} className={`shrink-0 text-xs px-2.5 py-1 rounded-full border ${house === h ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{h}</button>
+          <button key={h} type="button" onClick={() => toggleHouse(h)} className={`text-[10px] px-2 py-0.5 rounded-full border ${houses.includes(h) ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{h}</button>
         ))}
       </div>
         <h3 className="font-bold text-gray-800 mb-2">成交明細（最近成交在上）</h3>
@@ -96,7 +98,7 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
             <div key={r.date + r.lot + i} className="relative border border-orange-100 rounded-xl px-3 py-2.5">
               <div className={locked ? "blur-sm select-none pointer-events-none" : ""} aria-hidden={locked}>
                 <div className="text-xs text-gray-500">{r.date} · {r.house}</div><div className="font-bold text-gray-800 mt-0.5">{(r.auction_name || r.auction || r.house) + " | " + (r.title_zh || r.title || "")}</div>{r.title_zh && <div className="text-xs text-gray-400 mt-0.5">{r.title}</div>}<div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
-                {!locked && <span className="inline-flex gap-3 mt-0.5">{r.excerpt ? <button type="button" onClick={() => setSrc(r)} className="text-xs text-orange-600 underline">來源連結</button> : <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
+                {!locked && <span className="inline-flex gap-3 mt-0.5">{r.excerpt && r.house.includes("泓盛") ? <button type="button" onClick={() => setSrc(r)} className="text-xs text-orange-600 underline">來源連結</button> : <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
               </div>
               {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 訂閱解鎖</div>}
             </div>); })}
@@ -159,6 +161,7 @@ export default function MarketIndex() {
   const [varieties, setVarieties] = useState<string[]>(["機制幣"]);
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
   const [scores, setScores] = useState<string[]>(["MS63"]);
+  const [openVarietySub, setOpenVarietySub] = useState<string | null>("袁大頭三年");
   const [year3Variety, setYear3Variety] = useState("普通版");
   const [subVarieties, setSubVarieties] = useState<string[]>(["袁大頭三年"]);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
@@ -186,17 +189,24 @@ export default function MarketIndex() {
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
         </div>
-      {subVarieties.includes("袁大頭三年") && (
-        <div className="bg-white rounded-2xl p-3 shadow-sm border border-orange-100">
-          <div className="text-xs font-bold text-gray-500 mb-1.5">版式</div>
-          <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
-            {YEAR3_VARIETIES.map(v => (
-              <button key={v} type="button" onClick={() => setYear3Variety(v)} className={`shrink-0 text-xs px-2.5 py-1 rounded-full border ${year3Variety === v ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{v}</button>
-            ))}
-          </div>
+      {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
+        <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>
+        <div className="flex flex-col gap-2">
+          {SUB_VARIETIES.map(o => (
+            <div key={o}>
+              <div className="flex items-center gap-1.5">
+                <button type="button" aria-pressed={subVarieties.includes(o)} onClick={() => setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>
+                {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && <button type="button" onClick={() => setOpenVarietySub(openVarietySub === o ? null : o)} className="text-[10px] text-orange-600 underline">{openVarietySub === o ? "收起版式" : "展開版式"}</button>}
+              </div>
+              {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && openVarietySub === o && (
+                <div className="flex flex-wrap gap-1 mt-1.5 pl-2">
+                  {VARIETIES_BY_SUB[o].map(v => <button key={v} type="button" onClick={() => setYear3Variety(v)} className={`text-[10px] px-2 py-0.5 rounded-full border ${year3Variety === v ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{v}</button>)}
+                </div>
+              )}
+            </div>
+          ))}
         </div>
-      )}
-        {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div><div className="flex flex-wrap gap-1.5">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVarieties.includes(o)} onClick={() => setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
+      </div>}
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
         <div className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">北京保利：暫未有數據</div>
         {noDataRatings.map(r => <div key={r} className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">{r}：暫未有數據</div>)}
