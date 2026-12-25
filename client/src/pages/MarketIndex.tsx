@@ -9,6 +9,7 @@ import rawYear8 from "@/data/marketIndexYear8.json";
 // @ts-ignore JSON data file
 import rawYear9 from "@/data/marketIndexYear9.json";
 // @ts-ignore JSON data file
+import rawYear3Varieties from "../data/marketIndexYear3Varieties.json";
 import rawYear10 from "@/data/marketIndexYear10.json";
 
 type Rec = { date: string; house: string; lot: string; variety: string; published_price: string; hammer_hkd: number; url: string; auction?: string; title?: string; auction_name?: string; title_zh?: string; excerpt?: string; };
@@ -36,14 +37,34 @@ function ChipGroup({ label, options, selected, onToggle, single }: { label: stri
   );
 }
 
+const YEAR3_VARIETIES = ["普通版", "三角圓", "O版", "淺O", "竹節花", "山東大扣", "新疆版", "湖南捲髮", "甘肅版", "甘肅加字版", "開口貝", "粗髮", "福建版", "雲南版", "武昌版", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋"];
+function year3Dataset(variety: string): DataSet {
+  const byGrade: Record<string, Rec[]> = {};
+  const add = (score: string, r: Rec) => { (byGrade[score] = byGrade[score] || []).push(r); };
+  if (variety === "普通版" || variety === "三角圓") {
+    for (const [score, g] of Object.entries(data.grades)) for (const r of g.records) if ((r.variety || "").includes("三角圓") === (variety === "三角圓")) add(score, r);
+  } else {
+    for (const r of (rawYear3Varieties as { records: (Rec & { grade?: string })[] }).records) {
+      if (r.variety !== variety) continue;
+      const m = (r.grade || "").match(/MS\d+/); if (m) add(m[0], r);
+    }
+  }
+  const grades: Record<string, Grade> = {};
+  for (const [score, records] of Object.entries(byGrade)) {
+    const vals = records.map(r => r.hammer_hkd).filter((n): n is number => n != null).sort((a, b) => a - b);
+    const median = vals.length ? (vals.length % 2 ? vals[(vals.length - 1) / 2] : Math.round((vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2)) : null;
+    grades[score] = { records, summary: { count: records.length, median_hkd: median, high_hkd: vals.length ? vals[vals.length - 1] : null, low_hkd: vals.length ? vals[0] : null, yearly_index: null }, note: "" };
+  }
+  return { item: "袁大頭三年", basis: data.basis, grades };
+}
 const HOUSES = ["全部", "Spink", "Stack's Bowers", "Heritage", "北京阿城哥", "上海泓盛", "中國嘉德", "北京誠軒", "北京保利"];
 function GradeSection({ score, free, dataset, label }: { score: string; free: boolean; dataset: DataSet; label: string }) {
   const [src, setSrc] = useState<Rec | null>(null);
   const [house, setHouse] = useState("全部");
   useEffect(() => { if (!src) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [src]);
   const g = dataset.grades[score];
-  if (!g) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>暫無數據</section>;
-  if (!g.records.length) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center"><h2 className="font-bold text-lg mb-2">{label} PCGS {score}</h2><p className="text-gray-600">{g.note || "暫無數據"}</p></section>;
+  if (!g) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>暫未有數據</section>;
+  if (!g.records.length) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center"><h2 className="font-bold text-lg mb-2">{label} PCGS {score}</h2><p className="text-gray-600">{g.note || "暫未有數據"}</p></section>;
   const allYears = g.summary.yearly_index ? Object.entries(g.summary.yearly_index).sort((a,b)=>a[0].localeCompare(b[0])) : []; const years = free ? allYears.filter(([y]) => parseInt(y,10) < new Date().getFullYear()-2) : allYears;
   const records = [...g.records].sort((a,b)=>b.date.localeCompare(a.date));
   const cutoffYear = new Date().getFullYear() - 2; const older = records.filter(r => parseInt(r.date.slice(0, 4), 10) < cutoffYear);
@@ -138,6 +159,7 @@ export default function MarketIndex() {
   const [varieties, setVarieties] = useState<string[]>(["機制幣"]);
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
   const [scores, setScores] = useState<string[]>(["MS63"]);
+  const [year3Variety, setYear3Variety] = useState("普通版");
   const [subVarieties, setSubVarieties] = useState<string[]>(["袁大頭三年"]);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
@@ -164,13 +186,23 @@ export default function MarketIndex() {
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
         </div>
+      {subVarieties.includes("袁大頭三年") && (
+        <div className="bg-white rounded-2xl p-3 shadow-sm border border-orange-100">
+          <div className="text-xs font-bold text-gray-500 mb-1.5">版式</div>
+          <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+            {YEAR3_VARIETIES.map(v => (
+              <button key={v} type="button" onClick={() => setYear3Variety(v)} className={`shrink-0 text-xs px-2.5 py-1 rounded-full border ${year3Variety === v ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{v}</button>
+            ))}
+          </div>
+        </div>
+      )}
         {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4"><div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div><div className="flex flex-wrap gap-1.5">{SUB_VARIETIES.map(o => <button key={o} type="button" aria-pressed={subVarieties.includes(o)} onClick={() => setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>)}</div></div>}<ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
         <div className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">北京保利：暫未有數據</div>
         {noDataRatings.map(r => <div key={r} className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">{r}：暫未有數據</div>)}
         {!supported || orderedScores.length === 0 || subVarieties.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-orange-100 p-10 text-center text-gray-500">暫無數據</div>
-        ) : SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} dataset={DATA_BY_SUB[sub]} label={sub} />))}
+          <div className="bg-white rounded-2xl border border-orange-100 p-10 text-center text-gray-500">暫未有數據</div>
+        ) : SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} dataset={sub === "袁大頭三年" ? year3Dataset(year3Variety) : DATA_BY_SUB[sub]} label={sub === "袁大頭三年" ? sub + " " + year3Variety : sub} />))}
         <p className="text-xs text-gray-400 text-center">註：全部以落槌價計算，不含佣金。數據來源見每單來源連結。</p>
         {mode === "sub" && plan === "pro" && (
           <section className="bg-white rounded-2xl border border-orange-200 shadow-sm p-4 space-y-3">
