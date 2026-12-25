@@ -1,0 +1,299 @@
+export const MARKET_INDEX_YEAR3_VARIETIES = [
+  "普通版", "三角圓", "O版", "淺O", "竹節花", "山東大扣", "新疆版", "湖南捲髮",
+  "甘肅版", "甘肅加字版", "開口貝", "粗髮", "福建版", "雲南版", "武昌版",
+  "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋",
+];
+
+export type MarketIndexFilters = {
+  categories: string[];
+  subVarieties: string[];
+  year3Varieties: string[];
+  ratings: string[];
+  scores: string[];
+};
+
+export type MarketIndexSnapshot = {
+  count: number;
+  latestDate: string | null;
+};
+
+export type MarketIndexTrendRecord = {
+  date?: string | null;
+  hammer_hkd?: number | null;
+};
+
+export type MarketIndexTrendPoint = {
+  x: number;
+  y: number;
+  date: string;
+  price: number;
+  key: string;
+};
+
+export type MarketIndexTrendModel = {
+  points: MarketIndexTrendPoint[];
+  medianY: number | null;
+  minPrice: number | null;
+  maxPrice: number | null;
+  firstDate: string | null;
+  lastDate: string | null;
+};
+
+export type MarketIndexFavorite = {
+  id: string;
+  label: string;
+  filters: MarketIndexFilters;
+  baseline: MarketIndexSnapshot;
+  createdAt: string;
+};
+
+export type MarketIndexFavoriteSummaryInput = Pick<MarketIndexFavorite, "id" | "filters">;
+
+const sortedUnique = (values: string[]) => Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, "zh-Hant"));
+
+export function normalizeMarketIndexFilters(filters: MarketIndexFilters): MarketIndexFilters {
+  return {
+    categories: sortedUnique(filters.categories),
+    subVarieties: sortedUnique(filters.subVarieties),
+    year3Varieties: filters.subVarieties.includes("袁大頭三年")
+      ? sortedUnique(filters.year3Varieties)
+      : [],
+    ratings: sortedUnique(filters.ratings),
+    scores: sortedUnique(filters.scores),
+  };
+}
+
+export function marketIndexFavoriteId(filters: MarketIndexFilters): string {
+  return JSON.stringify(normalizeMarketIndexFilters(filters));
+}
+
+export function createMarketIndexFavorite(
+  filters: MarketIndexFilters,
+  label: string,
+  baseline: MarketIndexSnapshot,
+  createdAt = new Date().toISOString(),
+): MarketIndexFavorite {
+  const normalizedFilters = normalizeMarketIndexFilters(filters);
+  return {
+    id: marketIndexFavoriteId(normalizedFilters),
+    label,
+    filters: normalizedFilters,
+    baseline: { count: Math.max(0, baseline.count), latestDate: baseline.latestDate || null },
+    createdAt,
+  };
+}
+
+export function addMarketIndexFavorite(
+  favorites: MarketIndexFavorite[],
+  favorite: MarketIndexFavorite,
+): MarketIndexFavorite[] {
+  return [favorite, ...favorites.filter((entry) => entry.id !== favorite.id)];
+}
+
+export function removeMarketIndexFavorite(
+  favorites: MarketIndexFavorite[],
+  favoriteId: string,
+): MarketIndexFavorite[] {
+  return favorites.filter((entry) => entry.id !== favoriteId);
+}
+
+export function hasNewMarketIndexDeals(
+  current: MarketIndexSnapshot | undefined,
+  baseline: MarketIndexSnapshot,
+): boolean {
+  if (!current) return false;
+  if (current.count > baseline.count) return true;
+  if (!current.latestDate || !baseline.latestDate) return false;
+  const currentTime = Date.parse(current.latestDate);
+  const baselineTime = Date.parse(baseline.latestDate);
+  return Number.isFinite(currentTime) && Number.isFinite(baselineTime) && currentTime > baselineTime;
+}
+
+export function buildMarketIndexTrend(
+  records: MarketIndexTrendRecord[],
+  median: number | null,
+): MarketIndexTrendModel {
+  const dated = records
+    .map((record, index) => {
+      const price = Number(record.hammer_hkd);
+      if (!Number.isFinite(price) || price < 0) return null;
+      const date = typeof record.date === "string" ? record.date.trim() : "";
+      const parsedDate = date ? Date.parse(date) : Number.NaN;
+      return { date, parsedDate, price, index };
+    })
+    .filter((record): record is NonNullable<typeof record> => record !== null)
+    .sort((a, b) => {
+      const aValid = Number.isFinite(a.parsedDate);
+      const bValid = Number.isFinite(b.parsedDate);
+      if (aValid && bValid && a.parsedDate !== b.parsedDate) return a.parsedDate - b.parsedDate;
+      if (aValid !== bValid) return aValid ? -1 : 1;
+      return a.index - b.index;
+    });
+
+  if (!dated.length) {
+    return { points: [], medianY: null, minPrice: null, maxPrice: null, firstDate: null, lastDate: null };
+  }
+
+  const prices = dated.map((record) => record.price);
+  const scaleValues = median != null && Number.isFinite(median) ? [...prices, median] : prices;
+  const rawMin = Math.min(...scaleValues);
+  const rawMax = Math.max(...scaleValues);
+  const pad = rawMin === rawMax ? Math.max(1, Math.abs(rawMin) * 0.08) : (rawMax - rawMin) * 0.1;
+  const minPrice = Math.max(0, rawMin - pad);
+  const maxPrice = rawMax + pad || 1;
+  const plotLeft = 72;
+  const plotRight = 694;
+  const plotTop = 26;
+  const plotBottom = 202;
+  const yFor = (price: number) => plotBottom - ((price - minPrice) / (maxPrice - minPrice)) * (plotBottom - plotTop);
+  const points = dated.map((record, index) => {
+    const x = dated.length === 1
+      ? (plotLeft + plotRight) / 2
+      : plotLeft + (index / (dated.length - 1)) * (plotRight - plotLeft);
+    return {
+      x,
+      y: yFor(record.price),
+      date: record.date || "日期未提供",
+      price: record.price,
+      key: `${record.date || "no-date"}-${record.index}`,
+    };
+  });
+  return {
+    points,
+    medianY: median != null && Number.isFinite(median) ? yFor(median) : null,
+    minPrice,
+    maxPrice,
+    firstDate: points[0]?.date ?? null,
+    lastDate: points[points.length - 1]?.date ?? null,
+  };
+}
+
+export function marketIndexFavoriteStorageKey(userId: string | number): string {
+  return `market-index-favorites:${String(userId)}`;
+}
+
+export function readMarketIndexFavorites(storageKey: string): MarketIndexFavorite[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is MarketIndexFavorite => {
+      if (!item || typeof item !== "object") return false;
+      const value = item as Partial<MarketIndexFavorite>;
+      return typeof value.id === "string"
+        && typeof value.label === "string"
+        && !!value.filters
+        && Array.isArray(value.filters.categories)
+        && Array.isArray(value.filters.subVarieties)
+        && Array.isArray(value.filters.year3Varieties)
+        && Array.isArray(value.filters.ratings)
+        && Array.isArray(value.filters.scores)
+        && !!value.baseline
+        && typeof value.baseline.count === "number";
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function writeMarketIndexFavorites(storageKey: string, favorites: MarketIndexFavorite[]): boolean {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(favorites));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type SearchParseResult =
+  | { ok: true; filters: MarketIndexFilters; label: string }
+  | { ok: false; reason: string };
+
+const YEAR_NAMES: Record<string, string> = {
+  "三": "袁大頭三年",
+  "八": "袁大頭八年",
+  "九": "袁大頭九年",
+  "十": "袁大頭十年",
+};
+
+export function parseMarketIndexSearch(
+  rawQuery: string,
+  current: MarketIndexFilters,
+): SearchParseResult {
+  const query = rawQuery.trim().replace(/\s+/g, " ");
+  if (!query) return { ok: false, reason: "請輸入品種、版式或評級，例如「大頭63」或「三角圓 MS63」。" };
+  if (/紙幣/.test(query)) {
+    return { ok: false, reason: "紙幣數據暫時未開放查詢；可以搜尋袁大頭、版式或評級。" };
+  }
+
+  const next = normalizeMarketIndexFilters(current);
+  let recognized = false;
+  let sub = "";
+
+  const yearMatch = query.match(/(?:袁大頭)?(三|八|九|十)年(?:大頭)?|(?:三|八|九|十)年袁大頭/);
+  if (yearMatch) {
+    const year = yearMatch[1] ?? query.match(/(三|八|九|十)年/)?.[1];
+    if (year) {
+      sub = YEAR_NAMES[year];
+      next.subVarieties = [sub];
+      recognized = true;
+    }
+  } else if (/袁大頭|大頭|袁頭/.test(query)) {
+    sub = "袁大頭三年";
+    next.subVarieties = [sub];
+    recognized = true;
+  }
+
+  const variety = MARKET_INDEX_YEAR3_VARIETIES.find((value) => query.includes(value));
+  let explicitYear3Variety = false;
+  if (variety) {
+    next.subVarieties = ["袁大頭三年"];
+    next.year3Varieties = [variety];
+    sub = "袁大頭三年";
+    explicitYear3Variety = true;
+    recognized = true;
+  } else if (/三角圆/.test(query)) {
+    next.subVarieties = ["袁大頭三年"];
+    next.year3Varieties = ["三角圓"];
+    sub = "袁大頭三年";
+    explicitYear3Variety = true;
+    recognized = true;
+  }
+  if (sub === "袁大頭三年" && !explicitYear3Variety) {
+    next.year3Varieties = ["普通版"];
+  }
+
+  const scoreMatch = query.match(/MS\s*(6[1-9]|70)(\+)?/i)
+    ?? query.match(/(?:^|\D)(6[1-9]|70)\s*分/)
+    ?? query.match(/大頭\s*(6[1-9]|70)(?!\d)/);
+  if (scoreMatch) {
+    const score = `MS${scoreMatch[1]}${scoreMatch[2] ? "+" : ""}`;
+    next.scores = [score];
+    recognized = true;
+  }
+
+  const ratings = ["PCGS", "NGC"].filter((rating) => new RegExp(rating, "i").test(query));
+  if (ratings.length) {
+    next.ratings = ratings;
+    recognized = true;
+  }
+  if (/機制幣|機制/.test(query)) {
+    next.categories = ["機制幣"];
+    recognized = true;
+  }
+
+  if (!recognized) {
+    return { ok: false, reason: "未能識別呢個查詢，試下「大頭63」、「八年 MS64」或「三角圓 PCGS」。" };
+  }
+  const normalized = normalizeMarketIndexFilters({ ...next, categories: ["機制幣"] });
+
+  const resolvedSub = sub || normalized.subVarieties[0] || "袁大頭三年";
+  const varietyLabel = resolvedSub === "袁大頭三年" ? (normalized.year3Varieties.join("、") || "普通版") : "";
+  const label = [
+    normalized.categories.join("、") || "機制幣",
+    resolvedSub,
+    varietyLabel,
+    normalized.ratings.join("、") || "PCGS",
+    normalized.scores.join("、") || "任何分數",
+  ].filter(Boolean).join(" · ");
+  return { ok: true, filters: normalized, label };
+}

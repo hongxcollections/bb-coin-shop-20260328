@@ -49,3 +49,64 @@ export async function queryMarketIndexRecords(input: { category: string; sub: st
   const yearly: Record<string, any> = {}; for (const y of years) { const avg = Math.round(byYear[y].reduce((a, b) => a + b, 0) / byYear[y].length); yearly[y] = { avg_hkd: avg, index: baseAvg ? Math.round(avg / baseAvg * 100) : 100, count: byYear[y].length }; }
   return { records: (rows as any[]).map((r) => (typeof r.data === "string" ? JSON.parse(r.data) : r.data)), tableTotal: Number(cnt[0]?.c ?? 0), yearly };
 }
+
+export type FavoriteSummaryQuery = {
+  id: string;
+  filters: {
+    categories: string[];
+    subVarieties: string[];
+    year3Varieties: string[];
+    ratings: string[];
+    scores: string[];
+  };
+};
+
+export async function queryMarketIndexFavoriteSummaries(queries: FavoriteSummaryQuery[]) {
+  if (!queries.length) return [];
+  const db: any = await getDb();
+  if (!db) throw new Error("資料庫未連接");
+  await ensureRecordsTable(db);
+
+  const summaries = [];
+  for (const query of queries) {
+    const { filters } = query;
+    const subFilters = filters.subVarieties.map((sub) => {
+      if (sub === "袁大頭三年") {
+        if (!filters.year3Varieties.length) return sql`1 = 0`;
+        return sql`(sub = ${sub} AND variety IN (${sql.join(filters.year3Varieties.map((value) => sql`${value}`), sql`, `)}))`;
+      }
+      return sql`(sub = ${sub} AND variety = '')`;
+    });
+    const categoryFilter = filters.categories.length
+      ? sql`category IN (${sql.join(filters.categories.map((value) => sql`${value}`), sql`, `)})`
+      : sql`1 = 0`;
+    const ratingFilter = filters.ratings.length
+      ? sql`rating IN (${sql.join(filters.ratings.map((value) => sql`${value}`), sql`, `)})`
+      : sql`1 = 0`;
+    const scoreFilter = filters.scores.length && !filters.scores.includes("任何分數")
+      ? sql`score IN (${sql.join(filters.scores.map((value) => sql`${value}`), sql`, `)})`
+      : sql`1 = 1`;
+    const subFilter = subFilters.length ? sql`(${sql.join(subFilters, sql` OR `)})` : sql`1 = 0`;
+    const [rows]: any = await db.execute(sql`
+      SELECT dedup_key, record_date
+      FROM market_index_records
+      WHERE ${categoryFilter} AND ${ratingFilter} AND ${scoreFilter} AND ${subFilter}
+      GROUP BY dedup_key, record_date
+    `);
+    const uniqueRows = new Map<string, string>();
+    for (const row of (rows ?? []) as Array<{ dedup_key: string; record_date: string | null }>) {
+      const key = String(row.dedup_key ?? "");
+      if (!key || uniqueRows.has(key)) continue;
+      uniqueRows.set(key, String(row.record_date ?? ""));
+    }
+    const validDates = Array.from(uniqueRows.values())
+      .filter((date) => date && Number.isFinite(Date.parse(date)))
+      .sort((a, b) => Date.parse(a) - Date.parse(b));
+    summaries.push({
+      id: query.id,
+      count: uniqueRows.size,
+      latestDate: validDates.at(-1) ?? null,
+    });
+  }
+  return summaries;
+}

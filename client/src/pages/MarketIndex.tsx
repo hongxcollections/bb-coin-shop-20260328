@@ -2,6 +2,27 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import Header from "@/components/Header";
+import MarketIndexPriceTrend from "@/components/MarketIndexPriceTrend";
+import { Link } from "wouter";
+import { toast } from "sonner";
+import { Bookmark, BookmarkCheck, Image as ImageIcon, Search, Trash2 } from "lucide-react";
+import {
+  addMarketIndexFavorite,
+  createMarketIndexFavorite,
+  hasNewMarketIndexDeals,
+  MARKET_INDEX_YEAR3_VARIETIES,
+  marketIndexFavoriteId,
+  marketIndexFavoriteStorageKey,
+  normalizeMarketIndexFilters,
+  parseMarketIndexSearch,
+  readMarketIndexFavorites,
+  removeMarketIndexFavorite,
+  writeMarketIndexFavorites,
+  type MarketIndexFavorite,
+  type MarketIndexFilters,
+  type MarketIndexSnapshot,
+} from "@/lib/marketIndexEnhancements";
+import { createMarketIndexShareImage } from "@/lib/marketIndexShareImage";
 // @ts-ignore JSON data file
 import rawData from "@/data/marketIndexData.json";
 // @ts-ignore JSON data file
@@ -37,9 +58,22 @@ function ChipGroup({ label, options, selected, onToggle, single }: { label: stri
   );
 }
 
-const YEAR3_VARIETIES = ["普通版", "三角圓", "O版", "淺O", "竹節花", "山東大扣", "新疆版", "湖南捲髮", "甘肅版", "甘肅加字版", "開口貝", "粗髮", "福建版", "雲南版", "武昌版", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋"];
+const YEAR3_VARIETIES = MARKET_INDEX_YEAR3_VARIETIES;
 const varietyLabel = (v: string) => (v === "竹節花" ? "竹節花/粗葉" : v);
 const VARIETIES_BY_SUB: Record<string, string[]> = { "袁大頭三年": YEAR3_VARIETIES };
+function describeMarketIndexFilters(filters: MarketIndexFilters): string {
+  const subLabel = filters.subVarieties.map((sub) => sub.replace("袁大頭", "")).join("、") || "袁大頭三年";
+  const year3Label = filters.subVarieties.includes("袁大頭三年")
+    ? filters.year3Varieties.map(varietyLabel).join("、") || "普通版"
+    : "";
+  return [
+    filters.categories.join("、") || "機制幣",
+    subLabel,
+    year3Label,
+    filters.ratings.join("、") || "PCGS",
+    filters.scores.join("、") || "任何分數",
+  ].filter(Boolean).join(" · ");
+}
 function year3Dataset(varieties: string[]): DataSet {
   const byGrade: Record<string, Rec[]> = {};
   const seen = new Set<string>();
@@ -88,8 +122,23 @@ function PhotoViewer({ rec, src, onClose }: { rec: Rec; src?: string; onClose: (
   );
 }
 
-function GradeSection({ score, free, sub, varieties, ratings, label }: { score: string; free: boolean; sub: string; varieties: string[]; ratings: string[]; label: string }) {
+function GradeSection({
+  score,
+  free,
+  sub,
+  varieties,
+  ratings,
+  label,
+}: {
+  score: string;
+  free: boolean;
+  sub: string;
+  varieties: string[];
+  ratings: string[];
+  label: string;
+}) {
   const [src, setSrc] = useState<Rec | null>(null); const [photo, setPhoto] = useState<{ rec: Rec; src: string } | null>(null);
+  const [sharingImage, setSharingImage] = useState(false);
   const [houses, setHouses] = useState<string[]>(["全部"]);
   const toggleHouse = (h: string) => setHouses(prev => h === "全部" ? ["全部"] : prev.includes(h) ? (prev.filter(x => x !== h).length ? prev.filter(x => x !== h) : ["全部"]) : [...prev.filter(x => x !== "全部"), h]);
   useEffect(() => { if (!src) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [src]);
@@ -99,7 +148,13 @@ function GradeSection({ score, free, sub, varieties, ratings, label }: { score: 
   if (q.isError) return (<section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2><p className="mb-3">數據載入失敗，請重試。</p><div className="flex flex-wrap justify-center gap-1 mb-3">{HOUSES.map((h) => (<button key={h} type="button" onClick={() => toggleHouse(h)} className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${houses.includes(h) ? "bg-orange-500 text-white" : "bg-white text-orange-600 border border-orange-300"}`}>{h}</button>))}</div><button type="button" onClick={() => q.refetch()} className="bg-orange-500 text-white rounded-full px-4 py-2 text-sm font-bold">重新載入</button></section>);
   if (q.isLoading) return (<section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>載入中...</section>);
   if (!g) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center text-gray-500"><h2 className="font-bold text-gray-800 mb-2">{score}</h2>暫未有數據</section>;
-  if (!g.records.length) return <section className="bg-white rounded-2xl border border-orange-100 p-6 text-center"><h2 className="font-bold text-lg mb-2">{label} PCGS {score}</h2><p className="text-gray-600">{g.note || "暫未有數據"}</p></section>;
+  if (!g.records.length) return (
+    <section className="bg-white rounded-2xl border border-orange-100 p-4 sm:p-6 space-y-3">
+      <h2 className="font-bold text-lg">{label} {ratings.join(" / ")} {score}</h2>
+      <MarketIndexPriceTrend records={[]} median={null} formatPrice={fmt} />
+      <p className="text-center text-gray-600">{g.note || "暫未有數據"}</p>
+    </section>
+  );
   const allYears = g.summary.yearly_index ? Object.entries(g.summary.yearly_index).sort((a,b)=>a[0].localeCompare(b[0])) : []; const years = free ? allYears.filter(([y]) => parseInt(y,10) < new Date().getFullYear()-2) : allYears;
   const records = [...g.records].sort((a,b)=>b.date.localeCompare(a.date));
   const cutoffYear = new Date().getFullYear() - 2; const older = records.filter(r => parseInt((r.date || "").slice(0, 4), 10) < cutoffYear);
@@ -109,14 +164,77 @@ function GradeSection({ score, free, sub, varieties, ratings, label }: { score: 
   const median = vals.length ? (vals.length % 2 ? vals[(vals.length - 1) / 2] : Math.round((vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2)) : null;
   const high = vals.length ? vals[vals.length - 1] : null;
   const low = vals.length ? vals[0] : null;
+  const handleShareImage = async () => {
+    setSharingImage(true);
+    try {
+      const title = `${label} ${ratings.join(" / ")} ${score}${free ? "（免費模式可見資料）" : ""}`;
+      const blob = await createMarketIndexShareImage({
+        title,
+        median,
+        high: free ? null : high,
+        low: free ? null : low,
+        count: filtered.length,
+        dates: chartRecords.map((record) => record.date),
+      });
+      const shareNavigator = navigator as Navigator & {
+        canShare?: (data: ShareData) => boolean;
+        share?: (data: ShareData) => Promise<void>;
+      };
+      const downloadImage = () => {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = "hongxcollections-market-index.png";
+        anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      };
+      if (typeof File !== "undefined" && shareNavigator.share) {
+        const file = new File([blob], "hongxcollections-market-index.png", { type: "image/png" });
+        const fileShareSupported = shareNavigator.canShare
+          ? shareNavigator.canShare({ files: [file] })
+          : true;
+        if (fileShareSupported) {
+          try {
+            await shareNavigator.share({ title: "市場行情指數", text: title, files: [file] });
+            return;
+          } catch (error) {
+            if (error instanceof DOMException && error.name === "AbortError") return;
+            downloadImage();
+            toast.success("分享功能未能使用，分享圖已下載");
+            return;
+          }
+        }
+      }
+      downloadImage();
+      toast.success("分享圖已下載");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "分享圖製作失敗，請再試");
+    } finally {
+      setSharingImage(false);
+    }
+  };
   const isLocked = (r: Rec) => { if (!free) return false; const y = parseInt((r.date || "").slice(0, 4), 10); if (y >= cutoffYear) return true; return older.indexOf(r) >= olderVisible; };
+  const chartRecords = free ? filtered.filter((record) => !isLocked(record)) : filtered;
   return (
     <section className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4 sm:p-6 space-y-5">
-      <h2 className="text-lg font-extrabold text-gray-900">{label} PCGS {score} <span className="text-sm font-normal text-gray-500">共 {filtered.length} 單成交</span></h2>
+      <h2 className="text-lg font-extrabold text-gray-900">{label} {ratings.join(" / ")} {score} <span className="text-sm font-normal text-gray-500">共 {filtered.length} 單成交</span></h2>
       <div className="grid grid-cols-3 gap-3 text-center">
         <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">中位價</div><div className="font-extrabold text-orange-600">{fmt(median)}</div></div>
         <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最高</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(high)}</div></div>
         <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(low)}</div></div>
+      </div>
+      <MarketIndexPriceTrend records={chartRecords} median={median} formatPrice={fmt} />
+      {free && <p className="text-[11px] text-gray-500">免費模式走勢圖只使用已公開的成交紀錄，不顯示鎖定紀錄。</p>}
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={handleShareImage}
+          disabled={sharingImage}
+          className="inline-flex items-center gap-2 rounded-full border border-orange-300 bg-orange-50 px-3 py-2 text-sm font-bold text-orange-700 hover:bg-orange-100 disabled:opacity-50"
+          data-testid={`button-share-chart-${sub}-${score}`}
+        >
+          <ImageIcon className="w-4 h-4" />{sharingImage ? "製作分享圖…" : "分享圖"}
+        </button>
       </div>
       <div>
       <div className="flex flex-wrap gap-1 mb-2">
@@ -180,6 +298,7 @@ export default function MarketIndex() {
   const [uploading, setUploading] = useState(false);
   const [msg, setMsg] = useState("");
   const { user } = useAuth();
+  const utils = trpc.useUtils();
   const statusQ = trpc.marketIndex.status.useQuery(undefined, { refetchOnWindowFocus: true });
   const createOrder = trpc.marketIndex.createOrder.useMutation();
   const submitProof = trpc.marketIndex.submitProof.useMutation();
@@ -203,6 +322,109 @@ export default function MarketIndex() {
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
   const noDataRatings = ratings.filter(r => r !== "PCGS");
   const orderedScores = useMemo(() => scores.includes("任何分數") ? SCORES : SCORES.filter(s => scores.includes(s)), [scores]);
+  const [searchInput, setSearchInput] = useState("");
+  const [searchFeedback, setSearchFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [favorites, setFavorites] = useState<MarketIndexFavorite[]>([]);
+  const [favoritesReadyFor, setFavoritesReadyFor] = useState<string | null>(null);
+  const userId = user?.id == null ? null : String(user.id);
+  const storageKey = userId ? marketIndexFavoriteStorageKey(userId) : null;
+  const currentFilters = useMemo(() => normalizeMarketIndexFilters({
+    categories: varieties,
+    subVarieties,
+    year3Varieties,
+    ratings,
+    scores,
+  }), [varieties, subVarieties, year3Varieties, ratings, scores]);
+  const currentFilterId = useMemo(() => marketIndexFavoriteId(currentFilters), [currentFilters]);
+  const currentFilterLabel = useMemo(() => describeMarketIndexFilters(currentFilters), [currentFilters]);
+  const savedFavorite = favorites.find((favorite) => favorite.id === currentFilterId);
+  const favoriteWatchInput = useMemo(
+    () => favorites.map(({ id, filters }) => ({ id, filters })),
+    [favorites],
+  );
+  const favoriteSummariesQ = trpc.marketIndex.favoriteSummaries.useQuery(favoriteWatchInput, {
+    enabled: !!userId && favoritesReadyFor === userId && favorites.length > 0,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+  });
+  useEffect(() => {
+    if (!userId) {
+      setFavorites([]);
+      setFavoritesReadyFor(null);
+      return;
+    }
+    const key = marketIndexFavoriteStorageKey(userId);
+    setFavorites(readMarketIndexFavorites(key));
+    setFavoritesReadyFor(userId);
+  }, [userId]);
+  useEffect(() => {
+    if (!storageKey || favoritesReadyFor !== userId) return;
+    if (!writeMarketIndexFavorites(storageKey, favorites)) {
+      toast.error("瀏覽器未能儲存收藏，請檢查本機儲存空間設定");
+    }
+  }, [storageKey, favorites, favoritesReadyFor, userId]);
+
+  const applyFilters = (filters: MarketIndexFilters) => {
+    setVarieties(filters.categories);
+    setSubVarieties(filters.subVarieties);
+    setYear3Varieties(filters.year3Varieties);
+    setRatings(filters.ratings);
+    setScores(filters.scores);
+    if (filters.subVarieties.includes("袁大頭三年")) setOpenVarietySub("袁大頭三年");
+  };
+  const handleKeywordSearch = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const result = parseMarketIndexSearch(searchInput, currentFilters);
+    if (!result.ok) {
+      setSearchFeedback({ kind: "error", text: result.reason });
+      return;
+    }
+    applyFilters(result.filters);
+    setSearchFeedback({ kind: "success", text: `已套用：${result.label}` });
+  };
+  const toggleCurrentFavorite = async () => {
+    if (!userId) return;
+    if (savedFavorite) {
+      setFavorites((current) => removeMarketIndexFavorite(current, savedFavorite.id));
+      return;
+    }
+    if (favorites.length >= 20) {
+      toast.info("最多可收藏 20 組行情查詢");
+      return;
+    }
+    try {
+      const savedSummary = (await utils.marketIndex.favoriteSummaries.fetch([{
+        id: currentFilterId,
+        filters: currentFilters,
+      }]))[0] as MarketIndexSnapshot | undefined;
+      if (!savedSummary) throw new Error("未能讀取此查詢的成交基準");
+      const snapshot = { count: savedSummary.count, latestDate: savedSummary.latestDate };
+      const favorite = createMarketIndexFavorite(currentFilters, currentFilterLabel, snapshot);
+      setFavorites((current) => addMarketIndexFavorite(current, favorite));
+    } catch {
+      toast.error("暫時未能讀取成交基準，收藏未有儲存，請再試");
+    }
+  };
+  const applySavedFavorite = async (favorite: MarketIndexFavorite) => {
+    applyFilters(favorite.filters);
+    setSearchInput(favorite.label);
+    setSearchFeedback({ kind: "success", text: `已套用收藏：${favorite.label}` });
+    try {
+      await utils.marketIndex.favoriteSummaries.invalidate();
+      const savedSummary = (await utils.marketIndex.favoriteSummaries.fetch([{
+        id: favorite.id,
+        filters: favorite.filters,
+      }]))[0] as MarketIndexSnapshot | undefined;
+      if (savedSummary) {
+        const snapshot = { count: savedSummary.count, latestDate: savedSummary.latestDate };
+        setFavorites((current) => current.map((entry) => entry.id === favorite.id
+          ? { ...entry, baseline: snapshot }
+          : entry));
+      }
+    } catch {
+      toast.info("查詢已套用；新成交標記稍後再更新");
+    }
+  };
   return (
     <div className="min-h-screen bg-[#fff8f1]">
       <Header />
@@ -219,6 +441,113 @@ export default function MarketIndex() {
             {mode === "free" ? <p className="text-[8px] leading-tight text-orange-600 mt-1">免費使用，某些功能受限制</p> : <p className="text-[8px] leading-tight text-green-600 mt-1">{plan === "pro" ? "進階版已開通：全部解鎖" : "基本版已開通：最近三年已解鎖"}</p>}
           </div>
         </div>
+        <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm space-y-3" data-testid="market-index-tools">
+          <form onSubmit={handleKeywordSearch} className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="例如：大頭63、八年 MS64、三角圓 PCGS"
+              aria-label="搜尋市場行情"
+              className="min-w-0 flex-1 px-3 py-2 text-sm outline-none"
+              style={{ border: "1px solid #fed7aa", borderRadius: "12px", background: "#fff" }}
+              data-testid="input-market-index-search"
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2 text-sm font-bold text-white hover:bg-orange-600"
+              data-testid="button-market-index-search"
+            >
+              <Search className="w-4 h-4" />搜尋
+            </button>
+            <Link
+              href="/launch-checklist"
+              className="inline-flex items-center justify-center rounded-xl border border-orange-200 px-3 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-50"
+              data-testid="link-market-index-checklist"
+            >
+              上線清單
+            </Link>
+          </form>
+          <p className="text-xs text-gray-600" data-testid="market-index-applied-filters">
+            目前篩選：{currentFilterLabel}
+          </p>
+          {searchFeedback && (
+            <p
+              role="status"
+              className={searchFeedback.kind === "error" ? "text-sm text-red-700" : "text-sm text-green-700"}
+              data-testid="market-index-search-feedback"
+            >
+              {searchFeedback.text}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-orange-50 pt-3">
+            {userId ? (
+              <button
+                type="button"
+                onClick={() => void toggleCurrentFavorite()}
+                disabled={favoritesReadyFor !== userId}
+                aria-pressed={!!savedFavorite}
+                className="inline-flex items-center gap-2 rounded-full border border-orange-200 px-3 py-2 text-sm font-bold text-orange-700 hover:bg-orange-50 disabled:opacity-50"
+                data-testid="button-toggle-market-index-favorite"
+              >
+                {savedFavorite ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
+                {savedFavorite ? "取消收藏此查詢" : "收藏目前查詢"}
+              </button>
+            ) : (
+              <Link
+                href="/login?from=%2Fmarket-index"
+                className="inline-flex items-center gap-2 rounded-full border border-orange-200 px-3 py-2 text-sm font-bold text-orange-700 hover:bg-orange-50"
+                data-testid="link-login-to-favorite"
+              >
+                登入後收藏目前查詢
+              </Link>
+            )}
+            <Link href="/launch-checklist" className="text-xs text-gray-500 underline" data-testid="link-market-index-checklist-secondary">
+              收款／條款／客服準備狀態
+            </Link>
+          </div>
+          {userId && (
+            <div className="space-y-2" data-testid="market-index-favorites">
+              <h2 className="text-sm font-bold text-gray-800">我的收藏查詢</h2>
+              {favoritesReadyFor !== userId ? (
+                <p className="text-xs text-gray-500">載入收藏中…</p>
+              ) : favorites.length === 0 ? (
+                <p className="text-xs text-gray-500">尚未收藏查詢。收藏只保存在此用戶 ID 的本機瀏覽器。</p>
+              ) : (
+                <ul className="space-y-2">
+                  {favorites.map((favorite) => {
+                    const latest = favoriteSummariesQ.data?.find((summary) => summary.id === favorite.id);
+                    const isNew = hasNewMarketIndexDeals(latest, favorite.baseline);
+                    return (
+                      <li key={favorite.id} className="flex items-center gap-2 rounded-xl border border-gray-100 bg-gray-50 p-2" data-testid={`favorite-row-${favorite.id}`}>
+                        <button
+                          type="button"
+                          onClick={() => void applySavedFavorite(favorite)}
+                          className="min-w-0 flex-1 text-left text-sm font-semibold text-gray-800 hover:text-orange-700"
+                          data-testid={`button-apply-favorite-${favorite.id}`}
+                        >
+                          <span className="block truncate">{favorite.label}</span>
+                          {isNew && <span className="mt-1 inline-flex rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700">新成交</span>}
+                          {favoriteSummariesQ.isError && <span className="mt-1 block text-[10px] font-normal text-amber-700">新成交狀態暫不可用</span>}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFavorites((current) => removeMarketIndexFavorite(current, favorite.id))}
+                          aria-label={`移除收藏 ${favorite.label}`}
+                          className="shrink-0 rounded-lg p-2 text-gray-500 hover:bg-red-50 hover:text-red-600"
+                          data-testid={`button-remove-favorite-${favorite.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {favoriteSummariesQ.isLoading && favorites.length > 0 && <p className="text-xs text-gray-500">更新新成交狀態中…</p>}
+            </div>
+          )}
+        </section>
         <div className="-mt-3 w-full"><p className="text-[13px] sm:text-sm text-gray-500 whitespace-nowrap">大拍成交紀錄 · 付費訂閱全面解鎖</p><p className="text-[11px] sm:text-xs text-gray-400 mt-0.5 whitespace-nowrap">全部成交拍賣以落槌價計算，不含佣金</p></div>{mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
           {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />

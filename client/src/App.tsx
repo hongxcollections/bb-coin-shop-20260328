@@ -91,6 +91,7 @@ const VirtualStore = lazy(() => import("./pages/VirtualStore"));
 const PublicItemView = lazy(() => import("./pages/PublicItemView"));
 const CoinAnalysis = lazy(() => import("./pages/CoinAnalysis"));
 const MarketIndex = lazy(() => import("./pages/MarketIndex"));
+const MarketIndexLaunchChecklist = lazy(() => import("./pages/MarketIndexLaunchChecklist"));
 const CardZzz = lazy(() => import("./pages/PokeLover"));
 const PokeCollection = lazy(() => import("./pages/PokeCollection"));
 const CardMarket = lazy(() => import("./pages/CardMarket"));
@@ -282,6 +283,7 @@ function Router() {
         <Route path={"/gallery/:id"} component={PublicGallery} />
         <Route path={"/coin-analysis"} component={CoinAnalysis} />
         <Route path={"/market-index"} component={MarketIndex} />
+        <Route path={"/launch-checklist"} component={MarketIndexLaunchChecklist} />
         <Route path={"/cardzx"} component={CardZzz} />
         <Route path={"/cardzx/collection"} component={PokeCollection} />
         <Route path={"/cardzx/market"} component={CardMarket} />

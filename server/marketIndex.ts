@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { queryMarketIndexRecords } from "./marketIndexRecords";
+import { queryMarketIndexFavoriteSummaries, queryMarketIndexRecords } from "./marketIndexRecords";
 import { sql } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { getDb, getSiteSetting, setSiteSetting } from "./db";
@@ -35,6 +35,18 @@ function mapOrder(o: any) { return o ? { ...o, amount: Number(o.amount), created
 
 export const marketIndexRouter = router({
   records: publicProcedure.input(z.object({ category: z.string(), sub: z.string(), varieties: z.array(z.string()), score: z.string(), ratings: z.array(z.string()), houses: z.array(z.string()) })).query(async ({ input }) => queryMarketIndexRecords(input)),
+  favoriteSummaries: protectedProcedure
+    .input(z.array(z.object({
+      id: z.string().max(500),
+      filters: z.object({
+        categories: z.array(z.string().max(32)).max(2),
+        subVarieties: z.array(z.string().max(64)).max(4),
+        year3Varieties: z.array(z.string().max(64)).max(20),
+        ratings: z.array(z.string().max(16)).max(4),
+        scores: z.array(z.string().max(16)).max(20),
+      }),
+    })).max(20))
+    .query(async ({ input }) => queryMarketIndexFavoriteSummaries(input)),
   adminExtendPreview: adminProcedure.input(z.object({ days: z.union([z.literal(7), z.literal(14), z.literal(21), z.literal(30)]), userId: z.number().optional() })).query(async ({ input }) => {
     const db: any = await getDb(); if (!db) throw new Error("資料庫未連接"); await ensureTable(db);
     const cond = input.userId ? sql` AND userId = ${input.userId}` : sql``;
@@ -59,6 +71,11 @@ export const marketIndexRouter = router({
     const act = await rows(db, sql`SELECT * FROM market_index_orders WHERE userId=${ctx.user.id} AND status='active' AND expiresAt > NOW() ORDER BY expiresAt DESC LIMIT 1`);
     const latest = await rows(db, sql`SELECT * FROM market_index_orders WHERE userId=${ctx.user.id} ORDER BY id DESC LIMIT 1`);
     return { loggedIn: true, active: act.length > 0, tier: act[0]?.tier === 'pro' ? 'pro' : 'basic', expiresAt: act[0] ? fmt(act[0].expiresAt) : null, order: mapOrder(latest[0]), fpsInfo, fpsQrUrl };
+  }),
+  paymentReadiness: publicProcedure.query(async () => {
+    const fpsInfo = (await getSiteSetting("marketIndex.fpsInfo")) || "";
+    const fpsQrUrl = (await getSiteSetting("marketIndex.fpsQrUrl")) || "";
+    return { fpsConfigured: Boolean(fpsInfo.trim() || fpsQrUrl.trim()) };
   }),
   createOrder: protectedProcedure.input(z.object({ plan: z.enum(["monthly", "yearly"]) })).mutation(async ({ ctx, input }) => {
     const db = await getDb(); if (!db) throw new Error("資料庫未連接");
