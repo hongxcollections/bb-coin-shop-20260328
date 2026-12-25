@@ -101,7 +101,7 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
             <div key={r.date + r.lot + i} className="relative border border-orange-100 rounded-xl px-3 py-2.5">
               <div className={locked ? "blur-sm select-none pointer-events-none" : ""} aria-hidden={locked}>
                 <div className="text-xs text-gray-500">{r.date} · {r.house}</div><div className="font-bold text-gray-800 mt-0.5">{(r.auction_name || r.auction || r.house) + " | " + (r.title_zh || r.title || "")}</div>{r.title_zh && <div className="text-xs text-gray-400 mt-0.5">{r.title}</div>}<div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
-                {!locked && <span className="inline-flex gap-3 mt-0.5">{r.excerpt && r.house.includes("泓盛") ? <button type="button" onClick={() => setSrc(r)} className="text-xs text-orange-600 underline">來源連結</button> : <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
+                {!locked && <span className="inline-flex gap-3 mt-0.5">{(r.house.includes("泓盛") || r.house.includes("阿城哥")) ? <button type="button" onClick={() => setSrc(r)} className="text-xs text-orange-600 underline">來源連結</button> : <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
               </div>
               {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 訂閱解鎖</div>}
             </div>); })}
@@ -124,8 +124,8 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
               <button type="button" aria-label="關閉" onClick={() => setSrc(null)} className="text-gray-400 text-xl leading-none shrink-0">×</button>
             </div>
             <p className="text-xs text-gray-500 mt-1">{src.house} · {src.date}{src.lot ? " · Lot " + src.lot : ""}</p>
-            <p className="text-sm text-gray-700 leading-relaxed mt-3">{src.excerpt}</p>
-            <a href={src.url.split("#")[0]} target="_blank" rel="noreferrer" className="inline-block mt-4 text-sm text-orange-600 underline">去首席收藏睇全文</a>
+            <p className="text-sm text-gray-700 leading-relaxed mt-3">{src.excerpt || ((src.title_zh || src.title || "拍品") + "，" + (src.published_price || "") + "。來源：" + src.house + "報道，原文為成篇報道，未能定位到指定紀錄位置，請按拍品名／價格喺原文搜尋。")}</p>
+            <a href={src.url.split("#")[0]} target="_blank" rel="noreferrer" className="inline-block mt-4 text-sm text-orange-600 underline">{src.url.includes("shouxi.com") ? "去首席收藏睇全文（成篇報道）" : "去原文睇全文（成篇報道）"}</a>
           </div>
         </div>
       )}
@@ -171,7 +171,7 @@ export default function MarketIndex() {
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
   const noDataRatings = ratings.filter(r => r !== "PCGS");
-  const orderedScores = useMemo(() => SCORES.filter(s => scores.includes(s)), [scores]);
+  const orderedScores = useMemo(() => scores.includes("任何分數") ? SCORES : SCORES.filter(s => scores.includes(s)), [scores]);
   return (
     <div className="min-h-screen bg-[#fff8f1]">
       <Header />
@@ -192,7 +192,7 @@ export default function MarketIndex() {
           {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
-      <ChipGroup label="分數" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
+      <ChipGroup label="分數" options={["任何分數", ...SCORES]} selected={scores} onToggle={v => setScores(prev => v === "任何分數" ? ["任何分數"] : prev.includes(v) ? (prev.filter(x => x !== v).length ? prev.filter(x => x !== v) : ["任何分數"]) : [...prev.filter(x => x !== "任何分數"), v])} />
         </div>
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
         <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>
