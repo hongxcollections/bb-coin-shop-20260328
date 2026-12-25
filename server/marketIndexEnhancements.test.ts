@@ -18,6 +18,7 @@ import {
   getMarketIndexShareFooterLines,
   getMarketIndexShareFooterLayout,
 } from "../client/src/lib/marketIndexShareImage";
+import year3VarietyData from "../client/src/data/marketIndexYear3Varieties.json";
 
 const defaultFilters: MarketIndexFilters = {
   categories: ["機制幣"],
@@ -43,6 +44,7 @@ describe("market index enhancement helpers", () => {
     expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅加字版")).toBe(
       MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅曲筆民") + 1,
     );
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("挑華");
     expect(MARKET_INDEX_YEAR3_VARIETIES).not.toContain("粗髮");
     expect(marketIndexYear3VarietyLabel("福建版")).toBe("福建 Fukien");
     expect(marketIndexYear3VarietyLabel("竹節花")).toBe("竹節花/粗葉");
@@ -50,6 +52,24 @@ describe("market index enhancement helpers", () => {
     expect(classifyYear3Variety({ variety: "甘肅版", title: "甘肃曲笔民版" })).toBe("甘肅曲筆民");
     expect(classifyYear3Variety({ variety: "甘肅版", title_zh: "甘肅版，直筆「民」" })).toBe("甘肅版");
     expect(classifyYear3Variety({ variety: "甘肅加字版", title: "甘肅曲筆民版" })).toBe("甘肅加字版");
+  });
+
+  it("loads and normalizes all three Tiaohua records into the searchable variety", () => {
+    const records = year3VarietyData.records.filter((record) =>
+      ["挑华", "挑華版"].includes(record.variety),
+    );
+
+    expect(records).toHaveLength(3);
+    expect(records.map((record) => classifyYear3Variety(record))).toEqual([
+      "挑華",
+      "挑華",
+      "挑華",
+    ]);
+    expect(records.map((record) => record.grade)).toEqual([
+      "PCGS MS63+",
+      "PCGS MS64",
+      "PCGS MS65+",
+    ]);
   });
 
   it("adds a favorite once and removes it by its stable filter key", () => {
