@@ -14,6 +14,12 @@ export function classifyYear3Variety(record: Record<string, unknown>): string {
   return /曲[笔筆]\s*[“”"'「『]?\s*民/.test(descriptiveText) ? "甘肅曲筆民" : "甘肅版";
 }
 
+export function marketIndexYear3VarietyLabel(variety: string): string {
+  if (variety === "福建版") return "福建 Fukien";
+  if (variety === "竹節花") return "竹節花/粗葉";
+  return variety;
+}
+
 export const MARKET_INDEX_TOOLS_DEFAULT_EXPANDED = false;
 
 export function marketIndexToolsToggleLabel(expanded: boolean): string {

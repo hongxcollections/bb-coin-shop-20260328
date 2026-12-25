@@ -8,6 +8,7 @@ import {
   MARKET_INDEX_YEAR3_VARIETIES,
   MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
   marketIndexToolsToggleLabel,
+  marketIndexYear3VarietyLabel,
   parseMarketIndexSearch,
   removeMarketIndexFavorite,
   type MarketIndexFilters,
@@ -43,6 +44,8 @@ describe("market index enhancement helpers", () => {
       MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅曲筆民") + 1,
     );
     expect(MARKET_INDEX_YEAR3_VARIETIES).not.toContain("粗髮");
+    expect(marketIndexYear3VarietyLabel("福建版")).toBe("福建 Fukien");
+    expect(marketIndexYear3VarietyLabel("竹節花")).toBe("竹節花/粗葉");
     expect(classifyYear3Variety({ variety: "甘肅版", title: "民国三年袁世凯像壹圆甘肃曲笔“民”版" })).toBe("甘肅曲筆民");
     expect(classifyYear3Variety({ variety: "甘肅版", title: "甘肃曲笔民版" })).toBe("甘肅曲筆民");
     expect(classifyYear3Variety({ variety: "甘肅版", title_zh: "甘肅版，直筆「民」" })).toBe("甘肅版");

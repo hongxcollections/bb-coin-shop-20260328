@@ -13,6 +13,7 @@ import {
   MARKET_INDEX_YEAR3_VARIETIES,
   marketIndexFavoriteId,
   marketIndexFavoriteStorageKey,
+  marketIndexYear3VarietyLabel,
   MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
   marketIndexToolsToggleLabel,
   normalizeMarketIndexFilters,
@@ -61,7 +62,7 @@ function ChipGroup({ label, options, selected, onToggle, single }: { label: stri
 }
 
 const YEAR3_VARIETIES = MARKET_INDEX_YEAR3_VARIETIES;
-const varietyLabel = (v: string) => (v === "竹節花" ? "竹節花/粗葉" : v);
+const varietyLabel = marketIndexYear3VarietyLabel;
 const VARIETIES_BY_SUB: Record<string, string[]> = { "袁大頭三年": YEAR3_VARIETIES };
 function describeMarketIndexFilters(filters: MarketIndexFilters): string {
   const subLabel = filters.subVarieties.map((sub) => sub.replace("袁大頭", "")).join("、") || "袁大頭三年";
