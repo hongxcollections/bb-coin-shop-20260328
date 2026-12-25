@@ -78,6 +78,22 @@ describe("market index enhancement helpers", () => {
     expect(classifyYear3Variety({ variety: "甘肅加字版", title: "甘肅曲筆民版" })).toBe("甘肅加字版");
   });
 
+  it("keeps the single Double O sale separate and between O and Weak O", () => {
+    const records = year3VarietyData.records.filter((record) => record.variety === "雙O版");
+
+    expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("雙O版")).toBe(
+      MARKET_INDEX_YEAR3_VARIETIES.indexOf("O版") + 1,
+    );
+    expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("淺O")).toBe(
+      MARKET_INDEX_YEAR3_VARIETIES.indexOf("雙O版") + 1,
+    );
+    expect(marketIndexYear3VarietyLabel("雙O版")).toBe("雙O版");
+    expect(records).toHaveLength(1);
+    expect(classifyYear3Variety(records[0])).toBe("雙O版");
+    expect(records[0].grade).toBe("PCGS MS64");
+    expect(records[0].hammer_hkd).toBe(87200);
+  });
+
   it("loads and normalizes all three Tiaohua records into the searchable variety", () => {
     const records = year3VarietyData.records.filter((record) =>
       ["挑华", "挑華版"].includes(record.variety),
