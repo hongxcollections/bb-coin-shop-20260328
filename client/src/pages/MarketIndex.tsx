@@ -39,15 +39,18 @@ function ChipGroup({ label, options, selected, onToggle, single }: { label: stri
 
 const YEAR3_VARIETIES = ["普通版", "三角圓", "O版", "淺O", "竹節花", "山東大扣", "新疆版", "湖南捲髮", "甘肅版", "甘肅加字版", "開口貝", "粗髮", "福建版", "雲南版", "武昌版", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋"];
 const VARIETIES_BY_SUB: Record<string, string[]> = { "袁大頭三年": YEAR3_VARIETIES };
-function year3Dataset(variety: string): DataSet {
+function year3Dataset(varieties: string[]): DataSet {
   const byGrade: Record<string, Rec[]> = {};
-  const add = (score: string, r: Rec) => { (byGrade[score] = byGrade[score] || []).push(r); };
-  if (variety === "普通版" || variety === "三角圓") {
-    for (const [score, g] of Object.entries(data.grades)) for (const r of g.records) if (/三角[圓圆]/.test((r.variety || "") + (r.title || "") + (r.title_zh || "")) === (variety === "三角圓")) add(score, r);
-  } else {
-    for (const r of (rawYear3Varieties as { records: (Rec & { grade?: string })[] }).records) {
-      if (r.variety !== variety) continue;
-      const m = (r.grade || "").match(/MS\d+/); if (m) add(m[0], r);
+  const seen = new Set<string>();
+  const add = (score: string, r: Rec) => { const k = [r.date, r.house, r.lot, r.published_price, r.url].join("|"); if (seen.has(k)) return; seen.add(k); (byGrade[score] = byGrade[score] || []).push(r); };
+  for (const variety of varieties) {
+    if (variety === "普通版" || variety === "三角圓") {
+      for (const [score, g] of Object.entries(data.grades)) for (const r of g.records) if (/三角[圓圆]/.test((r.variety || "") + (r.title || "") + (r.title_zh || "")) === (variety === "三角圓")) add(score, r);
+    } else {
+      for (const r of (rawYear3Varieties as { records: (Rec & { grade?: string })[] }).records) {
+        if (r.variety !== variety) continue;
+        const m = (r.grade || "").match(/MS\d+/); if (m) add(m[0], r);
+      }
     }
   }
   const grades: Record<string, Grade> = {};
@@ -162,7 +165,8 @@ export default function MarketIndex() {
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
   const [scores, setScores] = useState<string[]>(["MS63"]);
   const [openVarietySub, setOpenVarietySub] = useState<string | null>("袁大頭三年");
-  const [year3Variety, setYear3Variety] = useState("普通版");
+  const [year3Varieties, setYear3Varieties] = useState<string[]>(["普通版"]);
+  const toggleYear3Variety = (v: string) => setYear3Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const [subVarieties, setSubVarieties] = useState<string[]>(["袁大頭三年"]);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
@@ -192,16 +196,16 @@ export default function MarketIndex() {
         </div>
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
         <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-1.5 items-start">
           {SUB_VARIETIES.map(o => (
-            <div key={o}>
-              <div className="flex items-center gap-1.5">
+            <div key={o} className="contents">
+              <span className="inline-flex items-center gap-0.5">
                 <button type="button" aria-pressed={subVarieties.includes(o)} onClick={() => setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>
-                {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && <button type="button" onClick={() => setOpenVarietySub(openVarietySub === o ? null : o)} className="text-[10px] text-orange-600 underline">{openVarietySub === o ? "收起版式" : "展開版式"}</button>}
-              </div>
+                {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && <button type="button" aria-label={openVarietySub === o ? "收起版式" : "展開版式"} aria-expanded={openVarietySub === o} onClick={() => setOpenVarietySub(openVarietySub === o ? null : o)} className="text-[10px] leading-none text-orange-600 px-0.5">{openVarietySub === o ? "▲" : "▼"}</button>}
+              </span>
               {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && openVarietySub === o && (
-                <div className="flex flex-wrap gap-1 mt-1.5 pl-2">
-                  {VARIETIES_BY_SUB[o].map(v => <button key={v} type="button" onClick={() => setYear3Variety(v)} className={`text-[10px] px-2 py-0.5 rounded-full border ${year3Variety === v ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{v}</button>)}
+                <div className="w-full flex flex-wrap gap-1 pl-2">
+                  {VARIETIES_BY_SUB[o].map(v => <button key={v} type="button" aria-pressed={year3Varieties.includes(v)} onClick={() => toggleYear3Variety(v)} className={`text-[10px] px-2 py-0.5 rounded-full border ${year3Varieties.includes(v) ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{v}</button>)}
                 </div>
               )}
             </div>
@@ -213,7 +217,7 @@ export default function MarketIndex() {
         {noDataRatings.map(r => <div key={r} className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">{r}：暫未有數據</div>)}
         {!supported || orderedScores.length === 0 || subVarieties.length === 0 ? (
           <div className="bg-white rounded-2xl border border-orange-100 p-10 text-center text-gray-500">暫未有數據</div>
-        ) : SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} dataset={sub === "袁大頭三年" ? year3Dataset(year3Variety) : DATA_BY_SUB[sub]} label={sub === "袁大頭三年" ? sub + " " + year3Variety : sub} />))}
+        ) : SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} dataset={sub === "袁大頭三年" ? year3Dataset(year3Varieties) : DATA_BY_SUB[sub]} label={sub === "袁大頭三年" ? sub + " " + (year3Varieties.join("、") || "未選版式") : sub} />))}
         <p className="text-xs text-gray-400 text-center">註：全部以落槌價計算，不含佣金。數據來源見每單來源連結。</p>
         {mode === "sub" && plan === "pro" && (
           <section className="bg-white rounded-2xl border border-orange-200 shadow-sm p-4 space-y-3">
