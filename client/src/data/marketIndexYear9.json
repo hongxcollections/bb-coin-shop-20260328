@@ -663,7 +663,14 @@
           "published_price": "1.2万港币落槌",
           "hammer_hkd": 12000,
           "url": "http://coin.shouxi.com/news/market/2026/1015/13914.html",
-          "note": "首席收藏報道，lot號未有，標題為報道原文簡體"
+          "note": "首席收藏報道，lot號未有，標題為報道原文簡體",
+          "photos": [
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1348_1.jpg",
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1348_2.jpg",
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1348_3.jpg",
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1348_4.jpg"
+          ],
+          "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1348_1.jpg"
         },
         {
           "date": "2025-10-31",
@@ -950,7 +957,11 @@
           "published_price": "US$21,510 incl premium (PCGS Auction Prices)",
           "hammer_hkd": 139815,
           "url": "https://www.PCGSasia.com/valueview/auctiondetail/itemid/5350966558868814561",
-          "note": "21510/1.2x7.8；當年佣率或19.5%還原落槌US$18,000"
+          "note": "21510/1.2x7.8；當年佣率或19.5%還原落槌US$18,000",
+          "photos": [
+            "https://media.numisbids.com/sales/hosted/ponterio/196/image80059.jpg"
+          ],
+          "photo": "https://media.numisbids.com/sales/hosted/ponterio/196/image80059.jpg"
         },
         {
           "date": "2013-04-01",
@@ -963,7 +974,11 @@
           "published_price": "Realized US$17,925 incl premium",
           "hammer_hkd": 116513,
           "url": "https://stacksbowers.com/sbpressreleases/millions-sold-hong-kong/",
-          "note": "17925/1.2x7.8=116512.5；2020-2026普通版MS67未找到（HA 2024/阿城哥2026 MS67均精髮版已排除）"
+          "note": "17925/1.2x7.8=116512.5；2020-2026普通版MS67未找到（HA 2024/阿城哥2026 MS67均精髮版已排除）",
+          "photos": [
+            "https://media.numisbids.com/sales/hosted/ponterio/174/image21145.jpg"
+          ],
+          "photo": "https://media.numisbids.com/sales/hosted/ponterio/174/image21145.jpg"
         }
       ]
     },

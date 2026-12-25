@@ -1087,7 +1087,11 @@
           "url": "http://coin.shouxi.com/news/market/2024/1215/12162.html",
           "auction": "2024-12香港 Auction",
           "title": "民国三年袁世凯像壹圆三角元，PCGS-MS65，铸压有力，浅橙包浆",
-          "auction_name": "SBP2024年12月香港-中国及世界钱币"
+          "auction_name": "SBP2024年12月香港-中国及世界钱币",
+          "photos": [
+            "https://media.numisbids.com/sales/hosted/ponterio/cco_dec24/image42055.jpg"
+          ],
+          "photo": "https://media.numisbids.com/sales/hosted/ponterio/cco_dec24/image42055.jpg"
         },
         {
           "date": "2022-05",
@@ -1294,7 +1298,12 @@
           "auction": "Sale 3103",
           "title": "YR3(1914) CHINA L&M-63H TRIANGLE YUAN RECUT STAR",
           "auction_name": "2022 December HKINF World & Ancient Coins Signature Auction - Hong Kong",
-          "title_zh": "民國三年（1914）中國壹圓，L&M-63H，三角圓切割星"
+          "title_zh": "民國三年（1914）中國壹圓，L&M-63H，三角圓切割星",
+          "photos": [
+            "https://dyn1.heritagestatic.com/lf?set=path%5B2%2F6%2F9%2F6%2F2%2F26962714%5D%2Csizedata%5B900x2000%5D&call=url%5Bfile%3Aproduct.chain%5D",
+            "https://dyn1.heritagestatic.com/lf?set=path%5B2%2F6%2F9%2F6%2F2%2F26962723%5D%2Csizedata%5B900x2000%5D&call=url%5Bfile%3Aproduct.chain%5D"
+          ],
+          "photo": "https://dyn1.heritagestatic.com/lf?set=path%5B2%2F6%2F9%2F6%2F2%2F26962714%5D%2Csizedata%5B900x2000%5D&call=url%5Bfile%3Aproduct.chain%5D"
         },
         {
           "date": "2021-12",

@@ -500,13 +500,17 @@
       "house": "Stack's Bowers",
       "lot": "41080",
       "variety": "淺O",
-      "published_price": null,
-      "hammer_hkd": 7377.5,
+      "published_price": "US$2,200",
+      "hammer_hkd": 14300,
       "url": "https://www.pcgsasia.com/valueview/auctiondetail/itemid/7951910333301939489",
       "title": "(1914)三-O $1 LM-63C Weak O 圎 CN",
       "title_zh": "民國三年袁世凱像壹圓銀幣，淺O三角圓",
-      "grade": "MS64",
-      "auction_name": "August 2014 Hong Kong World Coins"
+      "grade": "PCGS MS64+",
+      "auction_name": "August 2014 Hong Kong World Coins",
+      "photos": [
+        "https://media.numisbids.com/sales/hosted/ponterio/186/image41080.jpg"
+      ],
+      "photo": "https://media.numisbids.com/sales/hosted/ponterio/186/image41080.jpg"
     },
     {
       "date": "2016-08",

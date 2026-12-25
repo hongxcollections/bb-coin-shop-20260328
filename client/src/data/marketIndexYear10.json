@@ -271,7 +271,14 @@
           "hammer_hkd": 3500,
           "url": "http://coin.shouxi.com/news/market/2025/0717/12887.html",
           "variety": "普通版 (no variety stated in report)",
-          "note": "Via 首席收藏网 report of Spink sale; exact lot not stated. Distinct from CSS117A Lot 198 T點年 HK$3,800 same day."
+          "note": "Via 首席收藏网 report of Spink sale; exact lot not stated. Distinct from CSS117A Lot 198 T點年 HK$3,800 same day.",
+          "photos": [
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS117A/CSS117A_199_1.jpg",
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS117A/CSS117A_199_2.jpg",
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS117A/CSS117A_199_3.jpg",
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS117A/CSS117A_199_4.jpg"
+          ],
+          "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS117A/CSS117A_199_1.jpg"
         },
         {
           "date": "2025-07-17",

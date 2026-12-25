@@ -38,6 +38,7 @@ function ChipGroup({ label, options, selected, onToggle, single }: { label: stri
 }
 
 const YEAR3_VARIETIES = ["普通版", "三角圓", "O版", "淺O", "竹節花", "山東大扣", "新疆版", "湖南捲髮", "甘肅版", "甘肅加字版", "開口貝", "粗髮", "福建版", "雲南版", "武昌版", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋"];
+const varietyLabel = (v: string) => (v === "竹節花" ? "竹節花/粗葉" : v);
 const VARIETIES_BY_SUB: Record<string, string[]> = { "袁大頭三年": YEAR3_VARIETIES };
 function year3Dataset(varieties: string[]): DataSet {
   const byGrade: Record<string, Rec[]> = {};
@@ -232,7 +233,7 @@ export default function MarketIndex() {
               </span>
               {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && openVarietySub === o && (
                 <div className="w-full flex flex-wrap gap-1 pl-2">
-                  {VARIETIES_BY_SUB[o].map(v => <button key={v} type="button" aria-pressed={year3Varieties.includes(v)} onClick={() => toggleYear3Variety(v)} className={`text-[10px] px-2 py-0.5 rounded-full border ${year3Varieties.includes(v) ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{v}</button>)}
+                  {VARIETIES_BY_SUB[o].map(v => <button key={v} type="button" aria-pressed={year3Varieties.includes(v)} onClick={() => toggleYear3Variety(v)} className={`text-[10px] px-2 py-0.5 rounded-full border ${year3Varieties.includes(v) ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{varietyLabel(v)}</button>)}
                 </div>
               )}
             </div>
@@ -247,7 +248,7 @@ export default function MarketIndex() {
         {noDataRatings.map(r => <div key={r} className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">{r}：暫未有數據</div>)}
         {!supported || orderedScores.length === 0 || subVarieties.length === 0 ? (
           <div className="bg-white rounded-2xl border border-orange-100 p-10 text-center text-gray-500">暫未有數據</div>
-        ) : SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={sub === "袁大頭三年" ? year3Varieties : []} ratings={ratings} label={sub === "袁大頭三年" ? sub + " " + (year3Varieties.join("、") || "未選版式") : sub} />))}
+        ) : SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={sub === "袁大頭三年" ? year3Varieties : []} ratings={ratings} label={sub === "袁大頭三年" ? sub + " " + (year3Varieties.map(varietyLabel).join("、") || "未選版式") : sub} />))}
         <p className="text-xs text-gray-400 text-center">註：全部以落槌價計算，不含佣金。數據來源見每單來源連結。</p>
         {mode === "sub" && plan === "pro" && (
           <section className="bg-white rounded-2xl border border-orange-200 shadow-sm p-4 space-y-3">

@@ -11,7 +11,7 @@ function seedRows(): Row[] {
   const rows: Row[] = [];
   const push = (sub: string, variety: string, score: string, r: Rec) => rows.push({ sub, variety, score, house: String(r.house || ""), date: String(r.date || ""), hammer: typeof r.hammer_hkd === "number" ? r.hammer_hkd : null, dedup: [r.date, r.house, r.lot, r.published_price, r.url].join("|"), data: r });
   for (const [score, g] of Object.entries((dataY3 as any).grades)) for (const r of (g as any).records) push("袁大頭三年", /三角[圓圆]/.test((r.variety || "") + "|" + (r.title || "") + "|" + (r.title_zh || "")) ? "三角圓" : "普通版", score, r);
-  for (const r of (dataVar as any).records) { const m = String(r.grade || "").match(/MS\d+/); if (m) push("袁大頭三年", String(r.variety || ""), m[0], r); }
+  for (const r of (dataVar as any).records) { const m = String(r.grade || "").match(/MS\d+\+?/); if (m) push("袁大頭三年", String(r.variety || ""), m[0], r); }
   const others: [string, any][] = [["袁大頭八年", dataY8], ["袁大頭九年", dataY9], ["袁大頭十年", dataY10]];
   for (const [sub, d] of others) for (const [score, g] of Object.entries(d.grades)) for (const r of (g as any).records) push(sub, "", score, r);
   return rows;
@@ -25,6 +25,8 @@ async function ensureRecordsTable(db: any) {
   const rows = seedRows();
   const values = rows.map((r) => sql`(${"機制幣"}, ${r.sub}, ${r.variety}, ${r.score}, ${"PCGS"}, ${r.house}, ${r.date}, ${r.hammer}, ${r.dedup}, ${JSON.stringify(r.data)})`);
   await db.execute(sql`INSERT INTO market_index_records (category, sub, variety, score, rating, house, record_date, hammer_hkd, dedup_key, data) VALUES ${sql.join(values, sql`, `)} ON DUPLICATE KEY UPDATE house = VALUES(house), record_date = VALUES(record_date), hammer_hkd = VALUES(hammer_hkd), data = VALUES(data)`);
+  const keys = rows.map((r) => sql`(${r.sub}, ${r.variety}, ${r.score}, ${r.dedup})`);
+  await db.execute(sql`DELETE FROM market_index_records WHERE (sub, variety, score, dedup_key) NOT IN (${sql.join(keys, sql`, `)})`);
   })();
   try { await ensuring; ensured = true; } finally { ensuring = null; }
 }
