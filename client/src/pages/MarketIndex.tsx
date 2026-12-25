@@ -32,6 +32,14 @@ import {
 } from "@/lib/marketIndexEnhancements";
 import { createMarketIndexShareImage } from "@/lib/marketIndexShareImage";
 import {
+  photoViewerDistance,
+  photoViewerImageSource,
+  photoViewerNextIndex,
+  photoViewerScale,
+  photoViewerSwipeDirection,
+  type PhotoViewerGesture,
+} from "@/lib/marketIndexPhotoViewer";
+import {
   hasPendingMarketIndexConfirmation,
   marketIndexSubscriptionEntryStep,
   pendingMarketIndexOrderToCancel,
@@ -112,25 +120,104 @@ function year3Dataset(varieties: string[]): DataSet {
 const HOUSES = ["全部", "Spink", "Stack's Bowers", "Heritage", "北京阿城哥", "上海泓盛", "中國嘉德", "北京誠軒", "北京保利"];
 function PhotoViewer({ rec, src, onClose }: { rec: Rec; src?: string; onClose: () => void }) {
   const [scale, setScale] = useState(1); const [tx, setTx] = useState(0); const [ty, setTy] = useState(0);
-  const photos = rec.photos?.length ? rec.photos : rec.photo ? [rec.photo] : []; const [idx, setIdx] = useState(() => Math.max(0, photos.indexOf(src || rec.photo || ""))); const go = (d: number) => { setIdx((i) => (i + d + photos.length) % photos.length); setScale(1); setTx(0); setTy(0); }; const last = useRef<{ d: number; x: number; y: number } | null>(null);
-  useEffect(() => { const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, []);
-  const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const photos = rec.photos?.length ? rec.photos : rec.photo ? [rec.photo] : [];
+  const [idx, setIdx] = useState(() => Math.max(0, photos.indexOf(src || rec.photo || "")));
+  const [imageFailed, setImageFailed] = useState(false);
+  const activePhotoSrc = photoViewerImageSource(photos, idx, src || rec.photo);
+  const go = useCallback((direction: number) => {
+    if (!photos.length) return;
+    setIdx((current) => photoViewerNextIndex(current, direction, photos.length));
+    setScale(1);
+    setTx(0);
+    setTy(0);
+  }, [photos.length]);
+  const last = useRef<PhotoViewerGesture | null>(null);
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      } else if (event.key === "ArrowRight" && photos.length > 1) {
+        event.preventDefault();
+        go(1);
+      } else if (event.key === "ArrowLeft" && photos.length > 1) {
+        event.preventDefault();
+        go(-1);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [go, onClose, photos.length]);
+  useEffect(() => setImageFailed(false), [activePhotoSrc]);
+  const handleBackdropClick = (event: React.MouseEvent<HTMLElement>) => {
+    if (event.target === event.currentTarget) onClose();
+  };
   return (
-    <div className="fixed inset-0 z-[90] bg-black/95 flex flex-col" role="dialog" aria-label="拍品相片">
-      <button type="button" aria-label="關閉相片" onClick={onClose} className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/15 text-white text-xl leading-none">✕</button>
+    <div data-testid="market-index-photo-viewer" className="fixed inset-0 z-[90] bg-black/95 flex flex-col" role="dialog" aria-modal="true" aria-label="拍品相片" onClick={handleBackdropClick}>
+      <button type="button" aria-label="關閉相片" onClick={(event) => { event.stopPropagation(); onClose(); }} className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/15 text-white text-xl leading-none">✕</button>
       <div className="flex-1 overflow-hidden flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
-        onTouchStart={(e) => { last.current = e.touches.length === 2 ? { d: dist(e.touches), x: 0, y: 0 } : { d: 0, x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
-        onTouchMove={(e) => { if (!last.current) return; if (e.touches.length === 2) { const d = dist(e.touches); if (last.current.d) setScale((s) => Math.min(5, Math.max(1, s * d / last.current!.d))); last.current = { d, x: 0, y: 0 }; } else if (e.touches.length === 1 && scale > 1) { setTx((v) => v + e.touches[0].clientX - last.current!.x); setTy((v) => v + e.touches[0].clientY - last.current!.y); last.current = { d: 0, x: e.touches[0].clientX, y: e.touches[0].clientY }; } }}
-        onTouchEnd={(e) => { const dx = last.current && scale <= 1 ? e.changedTouches[0].clientX - last.current.x : 0; last.current = null; if (scale <= 1) { setTx(0); setTy(0); if (Math.abs(dx) > 50 && photos.length > 1) go(dx < 0 ? 1 : -1); } }}
-        onMouseDown={(e) => { last.current = { d: 0, x: e.clientX, y: e.clientY }; }}
-        onMouseMove={(e) => { if (last.current && e.buttons === 1 && scale > 1) { setTx((v) => v + e.clientX - last.current!.x); setTy((v) => v + e.clientY - last.current!.y); last.current = { d: 0, x: e.clientX, y: e.clientY }; } }}
+        onClick={handleBackdropClick}
+        onTouchStart={(event) => {
+          const distance = photoViewerDistance(event.touches);
+          const firstTouch = event.touches[0];
+          last.current = distance != null
+            ? { kind: "pinch", distance }
+            : firstTouch
+              ? { kind: "swipe", x: firstTouch.clientX, y: firstTouch.clientY }
+              : null;
+        }}
+        onTouchMove={(event) => {
+          if (!last.current) return;
+          const distance = photoViewerDistance(event.touches);
+          if (distance != null) {
+            const previousDistance = last.current.kind === "pinch" ? last.current.distance : 0;
+            if (previousDistance > 0 && distance > 0) {
+              setScale((current) => photoViewerScale(current, distance / previousDistance));
+            }
+            last.current = { kind: "pinch", distance };
+            return;
+          }
+          const touch = event.touches[0];
+          if (touch && scale > 1 && (last.current.kind === "swipe" || last.current.kind === "pan")) {
+            const deltaX = touch.clientX - last.current.x;
+            const deltaY = touch.clientY - last.current.y;
+            setTx((current) => current + deltaX);
+            setTy((current) => current + deltaY);
+            last.current = { kind: "pan", x: touch.clientX, y: touch.clientY };
+          }
+        }}
+        onTouchEnd={(event) => {
+          const direction = photoViewerSwipeDirection(last.current, event.changedTouches, scale, photos.length);
+          last.current = null;
+          if (scale <= 1) { setTx(0); setTy(0); }
+          if (direction != null) go(direction);
+        }}
+        onTouchCancel={() => { last.current = null; }}
+        onMouseDown={(event) => { last.current = { kind: "mouse", x: event.clientX, y: event.clientY }; }}
+        onMouseMove={(event) => {
+          if (last.current?.kind === "mouse" && event.buttons === 1 && scale > 1) {
+            const deltaX = event.clientX - last.current.x;
+            const deltaY = event.clientY - last.current.y;
+            setTx((current) => current + deltaX);
+            setTy((current) => current + deltaY);
+            last.current = { kind: "mouse", x: event.clientX, y: event.clientY };
+          }
+        }}
         onMouseUp={() => { last.current = null; }}
-        onWheel={(e) => setScale((s) => Math.min(5, Math.max(1, s * (e.deltaY < 0 ? 1.1 : 0.9))))}
+        onMouseLeave={() => { last.current = null; }}
+        onWheel={(event) => setScale((current) => photoViewerScale(current, event.deltaY < 0 ? 1.1 : 0.9))}
         onDoubleClick={() => { if (scale > 1) { setScale(1); setTx(0); setTy(0); } else setScale(2); }}>
-        <img src={photos[idx] || src || rec.photo} alt={rec.title_zh || rec.title || "拍品相片"} draggable={false} className="max-w-full max-h-full object-contain select-none" style={{ transform: "translate(" + tx + "px," + ty + "px) scale(" + scale + ")" }} />
+        {activePhotoSrc && !imageFailed
+          ? <img data-testid="market-index-photo-image" src={activePhotoSrc} alt={rec.title_zh || rec.title || "拍品相片"} draggable={false} onError={() => setImageFailed(true)} className="max-w-full max-h-full object-contain select-none" style={{ transform: "translate(" + tx + "px," + ty + "px) scale(" + scale + ")" }} />
+          : <p role="status" data-testid="market-index-photo-error" className="px-6 text-center text-sm text-white/80">{activePhotoSrc ? "相片載入失敗，請切換其他相片或關閉視窗。" : "目前沒有可顯示的相片。"}</p>}
       </div>
-      {photos.length > 1 && (<><button type="button" aria-label="上一幅" onClick={() => go(-1)} className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/15 text-white text-2xl leading-none">‹</button><button type="button" aria-label="下一幅" onClick={() => go(1)} className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/15 text-white text-2xl leading-none">›</button></>)}
-      <p className="text-center text-white/80 text-sm pb-[calc(16px+env(safe-area-inset-bottom))] pt-2">來源：{rec.house}{photos.length > 1 ? `（${idx + 1}/${photos.length}，左右滑動睇其他相，雙指拉大縮小）` : "（雙指拉大縮小，拖動移動）"}</p>
+      {photos.length > 1 && (<><button type="button" aria-label="上一幅" onClick={(event) => { event.stopPropagation(); go(-1); }} className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/15 text-white text-2xl leading-none">‹</button><button type="button" aria-label="下一幅" onClick={(event) => { event.stopPropagation(); go(1); }} className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-white/15 text-white text-2xl leading-none">›</button></>)}
+      <p onClick={(event) => event.stopPropagation()} className="text-center text-white/80 text-sm pb-[calc(16px+env(safe-area-inset-bottom))] pt-2">來源：{rec.house}{photos.length > 1 ? `（${idx + 1}/${photos.length}，左右滑動睇其他相，雙指拉大縮小）` : "（雙指拉大縮小，拖動移動）"}</p>
     </div>
   );
 }
