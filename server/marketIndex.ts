@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { queryMarketIndexRecords } from "./marketIndexRecords";
 import { sql } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { getDb, getSiteSetting, setSiteSetting } from "./db";

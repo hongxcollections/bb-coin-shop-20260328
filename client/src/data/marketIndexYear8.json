@@ -76,7 +76,13 @@
           "hammer_hkd": 90000,
           "url": "https://spink.com/lot/CSS69A000585",
           "note": "Spink公布HK$當落槌（待確認是否含佣）；來源頁未顯示拍賣日期，故date=null，排序置末。",
-          "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_1.jpg"
+          "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_1.jpg",
+          "photos": [
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_1.jpg",
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_2.jpg",
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_3.jpg",
+            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_4.jpg"
+          ]
         },
         {
           "date": "2026-11-18",
@@ -117,7 +123,14 @@
           "hammer_hkd": 109200,
           "url": "https://www.pcgseurope.com/valueview/auctiondetail/itemid/3788176881642252015",
           "note": "PCGS Auction Prices；公布價含20%佣金，16,800/1.2×7.8。C.H. Fung Collection。",
-          "photo": "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/2.jpg"
+          "photo": "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/1.jpg",
+          "photos": [
+            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/1.jpg",
+            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/2.jpg",
+            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/3.jpg",
+            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/4.jpg",
+            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/5.jpg"
+          ]
         },
         {
           "date": "2022-05",
@@ -179,7 +192,10 @@
           "hammer_hkd": 117000,
           "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8780175&AucID=10496&Lot=43323&Val=bd3ce8615a63442799465175bfdd4196&Match=1",
           "note": "CoinArchives價已係落槌（不含買家佣金），唔除佣，只×7.8；CoinArchives頁面以Match 3列出此lot。",
-          "photo": "https://media.coinarchives.com/20e4b02bafdbcacb70c8d7b796f95926/img/ponterio/239/thumb40167.jpg"
+          "photo": "https://media.coinarchives.com/20e4b02bafdbcacb70c8d7b796f95926/img/ponterio/239/image40167.jpg",
+          "photos": [
+            "https://media.coinarchives.com/20e4b02bafdbcacb70c8d7b796f95926/img/ponterio/239/image40167.jpg"
+          ]
         },
         {
           "date": "2025-10-31",
@@ -220,7 +236,10 @@
           "hammer_hkd": 156000,
           "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-8-1919-ms63-pcgs-/a/3100-34135.s",
           "note": "HA頁未顯示成交價；落槌US$20,000取自NumisBids該場Prices Realized（明言不含買家佣金），故唔除1.2，只×7.8。",
-          "photo": "https://media.numisbids.com/sales/hosted/heritage/3100/image34135.jpg"
+          "photo": "https://media.numisbids.com/sales/hosted/heritage/3100/image34135.jpg",
+          "photos": [
+            "https://media.numisbids.com/sales/hosted/heritage/3100/image34135.jpg"
+          ]
         },
         {
           "date": "2020秋拍",
@@ -279,7 +298,10 @@
           "title_zh": "民國八年（1919）袁世凱像壹圓銀幣 MS64 PCGS",
           "url": "https://coins.HA.com/itm/china/republic-yuan-shih-kai-dollar-year-8-1919-ms64-pcgs-/a/3134-33085.s?ic16=ViewItem-BrowseTabs-Auction-Open-ThisAuction-120115&type=share_btn_pinterest",
           "variety": "普通版，年字不相連 (Nien not connected), KM-Y329.6, L&M-76, Kann-665, WS-0180-1",
-          "photo": "https://media.numisbids.com/sales/hosted/heritage/3134/image33085.jpg"
+          "photo": "https://media.numisbids.com/sales/hosted/heritage/3134/image33085.jpg",
+          "photos": [
+            "https://media.numisbids.com/sales/hosted/heritage/3134/image33085.jpg"
+          ]
         },
         {
           "auction_name": "2020 December 18 - 19 HKINF World Coins & Ancient Coins Signature Auction - Hong Kong #3087",
@@ -294,7 +316,10 @@
           "title_zh": "民國八年（1919）袁世凱像壹圓銀幣 MS64 PCGS",
           "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-8-1919-ms64-pcgs-/a/3087-30207.s",
           "variety": "普通版，年字帶點不相連 (Variety with dot in nien not connected), KM-Y329.6, L&M-76, Kann-665, WS-0180-1",
-          "photo": "https://media.numisbids.com/sales/hosted/heritage/3087/image30207.jpg"
+          "photo": "https://media.numisbids.com/sales/hosted/heritage/3087/image30207.jpg",
+          "photos": [
+            "https://media.numisbids.com/sales/hosted/heritage/3087/image30207.jpg"
+          ]
         },
         {
           "auction_name": "May 2020 Hong Kong World Coins Auction",
@@ -309,7 +334,10 @@
           "title_zh": "中國民國八年（1919）壹圓銀幣 PCGS MS-64",
           "url": "https://www.pcgs.com/auctionprices/item/china-dollar-year-8-1919-pcgs-ms-64-gold-shield-t/568446/7657808729579819345",
           "variety": "普通版 L&M-76 (PCGS #568446, cert #21939614; no sub-variety stated on PCGS Auction Prices page)",
-          "photo": "https://media.numisbids.com/sales/hosted/ponterio/212/image41507.jpg"
+          "photo": "https://media.numisbids.com/sales/hosted/ponterio/212/image41507.jpg",
+          "photos": [
+            "https://media.numisbids.com/sales/hosted/ponterio/212/image41507.jpg"
+          ]
         },
         {
           "date": "2019秋拍",

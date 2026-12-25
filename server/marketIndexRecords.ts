@@ -22,7 +22,7 @@ async function ensureRecordsTable(db: any) {
   await db.execute(sql`CREATE TABLE IF NOT EXISTS market_index_records (id INT AUTO_INCREMENT PRIMARY KEY, category VARCHAR(32) NOT NULL, sub VARCHAR(64) NOT NULL, variety VARCHAR(64) NOT NULL DEFAULT '', score VARCHAR(16) NOT NULL, rating VARCHAR(16) NOT NULL DEFAULT 'PCGS', house VARCHAR(128) NOT NULL, record_date VARCHAR(16) NOT NULL, hammer_hkd INT NULL, dedup_key VARCHAR(512) NOT NULL, data JSON NOT NULL, UNIQUE KEY uq_mir_seed (sub, variety, score, dedup_key), KEY idx_mir_query (category, sub, score, rating))`);
   const rows = seedRows();
   const values = rows.map((r) => sql`(${"機制幣"}, ${r.sub}, ${r.variety}, ${r.score}, ${"PCGS"}, ${r.house}, ${r.date}, ${r.hammer}, ${r.dedup}, ${JSON.stringify(r.data)})`);
-  await db.execute(sql`INSERT IGNORE INTO market_index_records (category, sub, variety, score, rating, house, record_date, hammer_hkd, dedup_key, data) VALUES ${sql.join(values, sql`, `)}`);
+  await db.execute(sql`INSERT INTO market_index_records (category, sub, variety, score, rating, house, record_date, hammer_hkd, dedup_key, data) VALUES ${sql.join(values, sql`, `)} ON DUPLICATE KEY UPDATE house = VALUES(house), record_date = VALUES(record_date), hammer_hkd = VALUES(hammer_hkd), data = VALUES(data)`);
   ensured = true;
 }
 export async function queryMarketIndexRecords(input: { category: string; sub: string; varieties: string[]; score: string; ratings: string[]; houses: string[] }) {
