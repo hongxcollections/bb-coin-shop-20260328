@@ -188,6 +188,7 @@ export default function MarketIndex() {
           {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
+      <ChipGroup label="分數（可多選）" options={SCORES} selected={scores} onToggle={toggle(setScores)} />
         </div>
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
         <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>
