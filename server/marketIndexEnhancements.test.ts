@@ -79,6 +79,12 @@ describe("market index enhancement helpers", () => {
     expect(marketIndexYear3VarietyLabel("湖南捲髮")).toBe("湖南版 Curly Hair/Hunan Long Denticle");
     expect(marketIndexYear3VarietyLabel("新疆版")).toBe("新疆版 SinKiang");
     expect(marketIndexYear3VarietyLabel("小嘉禾")).toBe("小嘉禾 Small Leaves");
+    expect(marketIndexYear3VarietyLabel("三角圓")).toBe("三角圓 圓CN");
+    expect(marketIndexYear3VarietyLabel("T字邊")).toBe("T字邊 T Edge");
+    expect(marketIndexYear3VarietyLabel("鷹洋邊")).toBe("鷹洋邊 8R Edge");
+    expect(marketIndexYear3VarietyLabel("簽字版樣幣")).toBe("簽字樣幣 L.Giorgi");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("七分臉 3/4 Facing Bust");
+    expect(marketIndexYear3VarietyLabel("七分臉 3/4 Facing Bust")).toBe("七分臉 3/4 Facing Bust");
     expect(marketIndexYear3VarietyLabel("山東大扣")).toBe("山東大扣 Big Button");
     expect(marketIndexYear3VarietyLabel("福建版")).toBe("福建 Fukien");
     expect(marketIndexYear3VarietyLabel("淺O")).toBe("淺O Weak O");

@@ -2,7 +2,7 @@ export const MARKET_INDEX_YEAR3_VARIETIES = [
   "普通版", "三角圓", "O版", "雙O版", "淺O", "竹節花", "山東大扣", "新疆版", "湖南捲髮",
   "甘肅版", "甘肅曲筆民", "甘肅加字版", "甘肃-落叶版 Extra Leaf", "軍阀 Military",
   "開口貝", "福建版", "挑华 Strg Col Wk Patch", "雲南版", "武昌版",
-  "燕子版 Bird Rev", "三年八背 Open Leaf Rev", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "蘇維埃加蓋",
+  "燕子版 Bird Rev", "三年八背 Open Leaf Rev", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "七分臉 3/4 Facing Bust", "蘇維埃加蓋",
 ];
 
 export function classifyYear3Variety(record: Record<string, unknown>): string {
@@ -28,6 +28,10 @@ export function marketIndexYear3VarietyLabel(variety: string): string {
     "福建版": "福建 Fukien",
     "雲南版": "雲南版 Lg Char",
     "小嘉禾": "小嘉禾 Small Leaves",
+    "三角圓": "三角圓 圓CN",
+    "T字邊": "T字邊 T Edge",
+    "鷹洋邊": "鷹洋邊 8R Edge",
+    "簽字版樣幣": "簽字樣幣 L.Giorgi",
   };
   return labels[variety] ?? variety;
 }
