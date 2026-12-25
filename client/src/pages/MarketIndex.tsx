@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import Header from "@/components/Header";
@@ -12,7 +12,7 @@ import rawYear9 from "@/data/marketIndexYear9.json";
 import rawYear3Varieties from "../data/marketIndexYear3Varieties.json";
 import rawYear10 from "@/data/marketIndexYear10.json";
 
-type Rec = { date: string; house: string; lot: string; variety: string; published_price: string; hammer_hkd: number; url: string; auction?: string; title?: string; auction_name?: string; title_zh?: string; excerpt?: string; };
+type Rec = { date: string; house: string; lot: string; variety: string; published_price: string; hammer_hkd: number; url: string; auction?: string; title?: string; auction_name?: string; title_zh?: string; excerpt?: string; photo?: string; };
 type Grade = { summary: { count: number; median_hkd: number | null; high_hkd: number | null; low_hkd: number | null; yearly_index: Record<string, { avg_hkd: number; index: number; count: number }> | null }; note: string; records: Rec[] };
 type DataSet = { item: string; basis: string; grades: Record<string, Grade> };
 const data = rawData as unknown as DataSet;
@@ -62,8 +62,32 @@ function year3Dataset(varieties: string[]): DataSet {
   return { item: "袁大頭三年", basis: data.basis, grades };
 }
 const HOUSES = ["全部", "Spink", "Stack's Bowers", "Heritage", "北京阿城哥", "上海泓盛", "中國嘉德", "北京誠軒", "北京保利"];
+function PhotoViewer({ rec, onClose }: { rec: Rec; onClose: () => void }) {
+  const [scale, setScale] = useState(1); const [tx, setTx] = useState(0); const [ty, setTy] = useState(0);
+  const last = useRef<{ d: number; x: number; y: number } | null>(null);
+  useEffect(() => { const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, []);
+  const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  return (
+    <div className="fixed inset-0 z-[90] bg-black/95 flex flex-col" role="dialog" aria-label="拍品相片">
+      <button type="button" aria-label="關閉相片" onClick={onClose} className="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/15 text-white text-xl leading-none">✕</button>
+      <div className="flex-1 overflow-hidden flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+        onTouchStart={(e) => { last.current = e.touches.length === 2 ? { d: dist(e.touches), x: 0, y: 0 } : { d: 0, x: e.touches[0].clientX, y: e.touches[0].clientY }; }}
+        onTouchMove={(e) => { if (!last.current) return; if (e.touches.length === 2) { const d = dist(e.touches); if (last.current.d) setScale((s) => Math.min(5, Math.max(1, s * d / last.current!.d))); last.current = { d, x: 0, y: 0 }; } else if (e.touches.length === 1 && scale > 1) { setTx((v) => v + e.touches[0].clientX - last.current!.x); setTy((v) => v + e.touches[0].clientY - last.current!.y); last.current = { d: 0, x: e.touches[0].clientX, y: e.touches[0].clientY }; } }}
+        onTouchEnd={() => { last.current = null; if (scale <= 1) { setTx(0); setTy(0); } }}
+        onMouseDown={(e) => { last.current = { d: 0, x: e.clientX, y: e.clientY }; }}
+        onMouseMove={(e) => { if (last.current && e.buttons === 1 && scale > 1) { setTx((v) => v + e.clientX - last.current!.x); setTy((v) => v + e.clientY - last.current!.y); last.current = { d: 0, x: e.clientX, y: e.clientY }; } }}
+        onMouseUp={() => { last.current = null; }}
+        onWheel={(e) => setScale((s) => Math.min(5, Math.max(1, s * (e.deltaY < 0 ? 1.1 : 0.9))))}
+        onDoubleClick={() => { if (scale > 1) { setScale(1); setTx(0); setTy(0); } else setScale(2); }}>
+        <img src={rec.photo} alt={rec.title_zh || rec.title || "拍品相片"} draggable={false} className="max-w-full max-h-full object-contain select-none" style={{ transform: "translate(" + tx + "px," + ty + "px) scale(" + scale + ")" }} />
+      </div>
+      <p className="text-center text-white/80 text-sm pb-[calc(16px+env(safe-area-inset-bottom))] pt-2">來源：{rec.house}（雙指拉大縮小，拖動移動）</p>
+    </div>
+  );
+}
+
 function GradeSection({ score, free, dataset, label }: { score: string; free: boolean; dataset: DataSet; label: string }) {
-  const [src, setSrc] = useState<Rec | null>(null);
+  const [src, setSrc] = useState<Rec | null>(null); const [photo, setPhoto] = useState<Rec | null>(null);
   const [houses, setHouses] = useState<string[]>(["全部"]);
   const toggleHouse = (h: string) => setHouses(prev => h === "全部" ? ["全部"] : prev.includes(h) ? (prev.filter(x => x !== h).length ? prev.filter(x => x !== h) : ["全部"]) : [...prev.filter(x => x !== "全部"), h]);
   useEffect(() => { if (!src) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [src]);
@@ -100,7 +124,7 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
           {filtered.map((r, i) => { const locked = isLocked(r); return (
             <div key={r.date + r.lot + i} className="relative border border-orange-100 rounded-xl px-3 py-2.5">
               <div className={locked ? "blur-sm select-none pointer-events-none" : ""} aria-hidden={locked}>
-                <div className="text-xs text-gray-500">{r.date} · {r.house}</div><div className="font-bold text-gray-800 mt-0.5">{r.excerpt || (r.title_zh && /MS\d|PF\d/.test(r.title_zh) ? r.title_zh : [r.title_zh || r.title, score, r.variety && !["普通", "普通版"].includes(r.variety) ? r.variety : "", r.published_price].filter(Boolean).join("，"))}</div><div className="text-xs text-gray-500 mt-0.5">{r.auction_name || r.auction || r.house}</div><div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
+                {r.photo && !locked && (<button type="button" aria-label="放大拍品相片" onClick={() => setPhoto(r)} className="float-left mr-3 mb-1 shrink-0"><img src={r.photo} alt={r.title_zh || r.title || "拍品相片"} loading="lazy" className="w-16 h-16 object-cover rounded-lg border" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} /></button>)}<div className="text-xs text-gray-500">{r.date} · {r.house}</div><div className="font-bold text-gray-800 mt-0.5">{r.excerpt || (r.title_zh && /MS\d|PF\d/.test(r.title_zh) ? r.title_zh : [r.title_zh || r.title, score, r.variety && !["普通", "普通版"].includes(r.variety) ? r.variety : "", r.published_price].filter(Boolean).join("，"))}</div><div className="text-xs text-gray-500 mt-0.5">{r.auction_name || r.auction || r.house}</div><div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
                 {!locked && <span className="inline-flex gap-3 mt-0.5">{(r.house.includes("泓盛") || r.house.includes("阿城哥")) ? <button type="button" onClick={() => setSrc(r)} className="text-xs text-orange-600 underline">來源連結</button> : <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
               </div>
               {locked && <div className="absolute inset-0 flex items-center justify-center text-sm font-bold text-orange-700">🔒 訂閱解鎖</div>}
@@ -116,6 +140,7 @@ function GradeSection({ score, free, dataset, label }: { score: string; free: bo
       </div>
       {filtered.length === 0 && <p className="text-sm text-gray-400">此拍賣行暫無成交明細</p>}
         {g.note && <p className="text-xs text-gray-400 mt-3">{g.note}</p>}
+      {photo && <PhotoViewer rec={photo} onClose={() => setPhoto(null)} />}
       {src && (
         <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setSrc(null)}>
           <div className="bg-white rounded-2xl p-5 w-full max-w-md max-h-full overflow-y-auto" onClick={e => e.stopPropagation()}>
