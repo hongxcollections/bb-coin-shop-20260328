@@ -15,6 +15,14 @@ export type MarketIndexShareImageData = {
 const SHARE_CHART_SOURCE = { left: 72, right: 694, top: 26, bottom: 202 };
 const SHARE_CHART = { left: 245, right: 988, top: 1070, bottom: 1158 };
 
+export function getMarketIndexShareFooterLines(): [string, string, string] {
+  return [
+    "全部成交拍賣以落槌價計算，不含佣金",
+    "數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利",
+    "hongxcollections.com® | 大BB錢幣店®",
+  ];
+}
+
 export function buildMarketIndexShareTrend(
   records: MarketIndexTrendRecord[],
   median: number | null,
@@ -87,6 +95,28 @@ function beginRoundedRectangle(
 
 function formatSharePrice(price: number | null): string {
   return price == null ? "—" : `HK$${price.toLocaleString("en-HK")}`;
+}
+
+function drawFittedFooterLine(
+  context: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  weight: number,
+  preferredSize: number,
+): void {
+  for (let size = preferredSize; size >= 14; size -= 1) {
+    context.font = `${weight} ${size}px system-ui, sans-serif`;
+    if (context.measureText(text).width <= maxWidth) {
+      context.fillText(text, x, y);
+      return;
+    }
+  }
+
+  // Keep the full source list visible even if a platform font renders wider than expected.
+  context.font = `${weight} 14px system-ui, sans-serif`;
+  context.fillText(text, x, y, maxWidth);
 }
 
 export async function createMarketIndexShareImage(data: MarketIndexShareImageData): Promise<Blob> {
@@ -258,10 +288,12 @@ export async function createMarketIndexShareImage(data: MarketIndexShareImageDat
     context.textAlign = "left";
   }
 
+  const [priceBasisLine, dataSourceLine, brandLine] = getMarketIndexShareFooterLines();
   context.fillStyle = "#7c2d12";
-  context.font = "600 25px system-ui, sans-serif";
-  context.fillText("來源：本頁目前篩選的成交紀錄；落槌價，不含佣金。", 78, 1240);
-  context.fillText("hongxcollections.com", 78, 1305);
+  context.textAlign = "left";
+  drawFittedFooterLine(context, priceBasisLine, 78, 1240, 924, 600, 25);
+  drawFittedFooterLine(context, dataSourceLine, 78, 1280, 924, 500, 23);
+  drawFittedFooterLine(context, brandLine, 78, 1320, 924, 600, 25);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

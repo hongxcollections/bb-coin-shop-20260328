@@ -8,7 +8,10 @@ import {
   removeMarketIndexFavorite,
   type MarketIndexFilters,
 } from "../client/src/lib/marketIndexEnhancements";
-import { buildMarketIndexShareTrend } from "../client/src/lib/marketIndexShareImage";
+import {
+  buildMarketIndexShareTrend,
+  getMarketIndexShareFooterLines,
+} from "../client/src/lib/marketIndexShareImage";
 
 const defaultFilters: MarketIndexFilters = {
   categories: ["機制幣"],
@@ -122,5 +125,13 @@ describe("market index enhancement helpers", () => {
     expect(multiple.points.every((point) => point.x >= 245 && point.x <= 988)).toBe(true);
     expect(multiple.points.every((point) => point.y >= 1070 && point.y <= 1158)).toBe(true);
     expect(multiple.medianY).not.toBeNull();
+  });
+
+  it("keeps the exact three share-image footer lines in the requested order", () => {
+    expect(getMarketIndexShareFooterLines()).toEqual([
+      "全部成交拍賣以落槌價計算，不含佣金",
+      "數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利",
+      "hongxcollections.com® | 大BB錢幣店®",
+    ]);
   });
 });
