@@ -33,6 +33,22 @@ const fmt = (d: any) => d ? new Date(d).toISOString() : null;
 function mapOrder(o: any) { return o ? { ...o, amount: Number(o.amount), createdAt: fmt(o.createdAt), confirmedAt: fmt(o.confirmedAt), expiresAt: fmt(o.expiresAt) } : null; }
 
 export const marketIndexRouter = router({
+  records: publicProcedure.input(z.object({ category: z.string(), sub: z.string(), varieties: z.array(z.string()), score: z.string(), ratings: z.array(z.string()), houses: z.array(z.string()) })).query(async ({ input }) => queryMarketIndexRecords(input)),
+  adminExtendPreview: adminProcedure.input(z.object({ days: z.union([z.literal(7), z.literal(14), z.literal(21), z.literal(30)]), userId: z.number().optional() })).query(async ({ input }) => {
+    const db: any = await getDb(); if (!db) throw new Error("資料庫未連接"); await ensureTable(db);
+    const cond = input.userId ? sql` AND userId = ${input.userId}` : sql``;
+    const found = await rows(db, sql`SELECT COUNT(DISTINCT userId) AS users, COUNT(*) AS orders, MIN(DATE_ADD(expiresAt, INTERVAL ${input.days} DAY)) AS minNew, MAX(DATE_ADD(expiresAt, INTERVAL ${input.days} DAY)) AS maxNew FROM market_index_orders WHERE status = 'active' AND expiresAt > NOW()${cond}`);
+    const r = found[0] || {};
+    return { users: Number(r.users ?? 0), orders: Number(r.orders ?? 0), minNewExpiry: fmt(r.minNew), maxNewExpiry: fmt(r.maxNew), days: input.days };
+  }),
+  adminExtendExpiry: adminProcedure.input(z.object({ days: z.union([z.literal(7), z.literal(14), z.literal(21), z.literal(30)]), userId: z.number().optional() })).mutation(async ({ input }) => {
+    const db: any = await getDb(); if (!db) throw new Error("資料庫未連接"); await ensureTable(db);
+    const cond = input.userId ? sql` AND userId = ${input.userId}` : sql``;
+    const before = await rows(db, sql`SELECT COUNT(DISTINCT userId) AS users FROM market_index_orders WHERE status = 'active' AND expiresAt > NOW()${cond}`);
+    await db.execute(sql`UPDATE market_index_orders SET expiresAt = DATE_ADD(expiresAt, INTERVAL ${input.days} DAY) WHERE status = 'active' AND expiresAt > NOW()${cond}`);
+    const after = await rows(db, sql`SELECT MIN(expiresAt) AS minNew, MAX(expiresAt) AS maxNew FROM market_index_orders WHERE status = 'active' AND expiresAt > NOW()${cond}`);
+    return { users: Number(before[0]?.users ?? 0), days: input.days, minNewExpiry: fmt(after[0]?.minNew), maxNewExpiry: fmt(after[0]?.maxNew) };
+  }),
   status: publicProcedure.query(async ({ ctx }) => {
     const fpsInfo = (await getSiteSetting("marketIndex.fpsInfo")) || "";
     const fpsQrUrl = (await getSiteSetting("marketIndex.fpsQrUrl")) || "";
