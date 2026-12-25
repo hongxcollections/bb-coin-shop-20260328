@@ -593,7 +593,6 @@ export default function MarketIndex() {
         </div>
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
         <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>
-        <div className="bg-white rounded-2xl border border-orange-100 p-4 text-center text-sm text-gray-500">北京保利：暫未有數據</div>
         {supported && orderedScores.length > 0 && subVarieties.length > 0
           ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={sub === "袁大頭三年" ? year3Varieties : []} ratings={ratings} label={sub === "袁大頭三年" ? sub + " " + (year3Varieties.map(varietyLabel).join("、") || "未選版式") : sub} />))
           : null}
