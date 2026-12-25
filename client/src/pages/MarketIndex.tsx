@@ -9,11 +9,13 @@ import { Bookmark, BookmarkCheck, Image as ImageIcon, Search, Trash2 } from "luc
 import {
   addMarketIndexFavorite,
   createMarketIndexFavorite,
+  formatMarketIndexTrialExpiry,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
   marketIndexSubscriptionClickAction,
+  marketIndexSubscriptionLoginHref,
   marketIndexFavoriteId,
   marketIndexFavoriteStorageKey,
   marketIndexYear3VarietyLabel,
@@ -304,14 +306,49 @@ export default function MarketIndex() {
   const [msg, setMsg] = useState("");
   const { user } = useAuth();
   const utils = trpc.useUtils();
-  const statusQ = trpc.marketIndex.status.useQuery(undefined, { refetchOnWindowFocus: true });
+  const statusQ = trpc.marketIndex.status.useQuery(undefined, { refetchOnWindowFocus: true, refetchInterval: 60_000 });
   const createOrder = trpc.marketIndex.createOrder.useMutation();
+  const claimBasicTrial = trpc.marketIndex.claimBasicTrial.useMutation({
+    onSuccess: async (result) => {
+      await statusQ.refetch();
+      if (result.status === "claimed") {
+        setMode("sub");
+        setPlan("basic");
+        setShowSub(false);
+        toast.success(`免費試用基本版已開通，免費試用至 ${formatMarketIndexTrialExpiry(result.expiresAt)}`);
+      } else if (result.status === "already-active") {
+        setMode("sub");
+        setPlan("basic");
+        setShowSub(false);
+        toast.info(`免費試用已生效，不會延長；到期日為 ${formatMarketIndexTrialExpiry(result.expiresAt)}`);
+      } else if (result.status === "already-used") {
+        setMsg("免費試用已使用過，請選擇基本版付費方案繼續。");
+      } else {
+        setShowSub(false);
+        setMode("sub");
+        toast.info("你已有有效訂閱，試用不會被消耗。");
+      }
+    },
+    onError: (error) => toast.error(error.message || "開通免費試用失敗，請稍後再試。"),
+  });
   const submitProof = trpc.marketIndex.submitProof.useMutation();
   const uploadImage = trpc.community.uploadImage.useMutation();
-  useEffect(() => { if (statusQ.data?.active) setMode("sub"); }, [statusQ.data?.active]);
+  const previousTrialStatus = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const currentTrialStatus = statusQ.data?.trial.status;
+    if (statusQ.data?.active) {
+      setMode("sub");
+      setPlan(statusQ.data.tier === "pro" ? "pro" : "basic");
+    } else if (previousTrialStatus.current === "active" && currentTrialStatus === "used") {
+      setMode("free");
+      setPlan(null);
+      toast.info("基本版免費試用已到期，已切回免費模式。");
+    }
+    previousTrialStatus.current = currentTrialStatus;
+  }, [statusQ.data?.active, statusQ.data?.tier, statusQ.data?.trial.status]);
   useEffect(() => { const q = new URLSearchParams(window.location.search); if (q.get("subscribe") === "1" && user && statusQ.data && !statusQ.data.active && !showSub) { window.history.replaceState(null, "", "/market-index"); openSub(); } }, [user, statusQ.data]);
   useEffect(() => { if (!showSub) return; const prevBody = document.body.style.overflow; const prevHtml = document.documentElement.style.overflow; document.body.style.overflow = "hidden"; document.documentElement.style.overflow = "hidden"; return () => { document.body.style.overflow = prevBody; document.documentElement.style.overflow = prevHtml; }; }, [showSub]);
-  const openSub = () => { setComingSoon(false); setMsg(""); if (statusQ.data?.active) { setMode("sub"); return; } const o = statusQ.data?.order; if (!user) setStep(1); else if (o && o.status === "pending_payment") { setOrder(o); setBilling(o.plan === "yearly" ? "yearly" : "monthly"); setStep(3); } else if (o && o.status === "pending_confirmation") { setOrder(o); setStep(4); } else setStep(2); setShowSub(true); };
+  const openSub = () => { setComingSoon(false); setMsg(""); if (!user) { window.location.href = marketIndexSubscriptionLoginHref(); return; } if (statusQ.data?.active) { setMode("sub"); return; } const o = statusQ.data?.order; if (o && o.status === "pending_payment") { setOrder(o); setBilling(o.plan === "yearly" ? "yearly" : "monthly"); setStep(3); } else if (o && o.status === "pending_confirmation") { setOrder(o); setStep(4); } else setStep(2); setShowSub(true); };
   const [step, setStep] = useState(1);
   const handleLockedSubscription = () => {
     const action = marketIndexSubscriptionClickAction(Boolean(user));
@@ -579,7 +616,8 @@ export default function MarketIndex() {
           )}
         </section>
         {mode === "sub" && plan === "basic" && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
-          {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
+          {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.isTrial ? "基本版免費試用中" : `${statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中`}</span><span>{statusQ.data.isTrial ? `免費試用至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}` : `有效期至 ${statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}`}</span></div>}
+          {statusQ.data?.trial.status === "used" && !statusQ.data.active && <p className="mt-2 text-xs font-semibold text-gray-500" data-testid="market-index-trial-used">免費試用已使用；重新開通基本版將按正常付費流程。</p>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
         <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>
@@ -652,6 +690,23 @@ export default function MarketIndex() {
                   <ul className="text-sm text-gray-600 mt-2 space-y-1">
                     <li>✓ 最近三年全部品種成交解鎖</li><li>✓ 升跌指數表完整版</li><li>✓ 中位/最高/最低統計</li><li>✓ 每月新增品種優先睇</li><li>✓ 成交紀錄一鍵分享</li>
                   </ul>
+                  {statusQ.data?.trial.status === "available" && (
+                    <div className="mt-3 rounded-xl border border-green-200 bg-green-50 p-3">
+                      <p className="text-sm font-bold text-green-800">已登入用戶可免費試用基本版 30 日</p>
+                      <p className="mt-1 text-xs text-green-700">不用付款；每個帳戶只可領取一次，試用到期後會自動切回免費模式。</p>
+                      <button
+                        type="button"
+                        disabled={claimBasicTrial.isPending}
+                        onClick={(event) => { event.stopPropagation(); setMsg(""); claimBasicTrial.mutate(); }}
+                        className="w-full mt-2 bg-green-600 disabled:opacity-50 text-white font-bold rounded-full py-2.5"
+                        data-testid="button-market-index-claim-basic-trial"
+                      >
+                        {claimBasicTrial.isPending ? "開通中…" : "免費試用基本版 30 日"}
+                      </button>
+                    </div>
+                  )}
+                  {statusQ.data?.trial.status === "used" && <p className="mt-2 text-xs font-semibold text-amber-700" data-testid="market-index-paid-flow-after-trial">免費試用已使用；可選下方付費方案重新開通。</p>}
+                  {statusQ.data?.trial.status === "unavailable" && <p className="mt-2 text-xs text-gray-500">試用狀態暫時無法讀取，請稍後再試。</p>}
                   <div className="flex gap-2 mt-3">
                     <button type="button" onClick={() => setBilling("monthly")} className={`flex-1 rounded-full py-2 text-sm font-bold ${billing === "monthly" ? "bg-orange-500 text-white" : "bg-orange-50 text-orange-600"}`}>月費 · 首月 HK$38</button>
                     <button type="button" onClick={() => setBilling("yearly")} className={`flex-1 rounded-full py-2 text-sm font-bold ${billing === "yearly" ? "bg-orange-500 text-white" : "bg-orange-50 text-orange-600"}`}>年費 HK$880</button>

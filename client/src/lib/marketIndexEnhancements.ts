@@ -61,6 +61,20 @@ export function marketIndexSubscriptionClickAction(isAuthenticated: boolean):
     : { type: "login", href: marketIndexSubscriptionLoginHref() };
 }
 
+export function formatMarketIndexTrialExpiry(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Hong_Kong",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 export type MarketIndexFilters = {
   categories: string[];
   subVarieties: string[];

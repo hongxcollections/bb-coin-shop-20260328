@@ -4,6 +4,7 @@ import {
   buildMarketIndexTrend,
   classifyYear3Variety,
   createMarketIndexFavorite,
+  formatMarketIndexTrialExpiry,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
@@ -55,6 +56,11 @@ describe("market index enhancement helpers", () => {
       href: "/login?from=%2Fmarket-index%3Fsubscribe%3D1",
     });
     expect(marketIndexSubscriptionClickAction(true)).toEqual({ type: "open-subscription" });
+  });
+
+  it("formats trial expiry dates in Hong Kong time", () => {
+    expect(formatMarketIndexTrialExpiry("2026-01-01T16:30:00.000Z")).toBe("2026-01-02");
+    expect(formatMarketIndexTrialExpiry(null)).toBeNull();
   });
 
   it("splits Gansu curved-stroke records from Gansu and removes the obsolete variety", () => {

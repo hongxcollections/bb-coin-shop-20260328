@@ -3,6 +3,11 @@ import { queryMarketIndexFavoriteSummaries, queryMarketIndexRecords } from "./ma
 import { sql } from "drizzle-orm";
 import { router, publicProcedure, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { getDb, getSiteSetting, setSiteSetting } from "./db";
+import {
+  claimMarketIndexTrial,
+  resolveMarketIndexAccess,
+  type MarketIndexTrialRecord,
+} from "./marketIndexTrial";
 
 let ensured = false;
 async function ensureTable(db: any) {
@@ -23,6 +28,14 @@ async function ensureTable(db: any) {
     INDEX idx_mio_status (status)
   )`));
   try { await db.execute(sql.raw(`ALTER TABLE market_index_orders ADD COLUMN tier varchar(16) NOT NULL DEFAULT 'basic'`)); } catch {}
+  await db.execute(sql.raw(`CREATE TABLE IF NOT EXISTS market_index_trials (
+    id int AUTO_INCREMENT PRIMARY KEY,
+    userId int NOT NULL,
+    startedAt timestamp NOT NULL,
+    expiresAt timestamp NOT NULL,
+    createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_mit_user (userId)
+  )`));
   ensured = true;
 }
 async function rows(db: any, q: any): Promise<any[]> {
@@ -65,12 +78,62 @@ export const marketIndexRouter = router({
   status: publicProcedure.query(async ({ ctx }) => {
     const fpsInfo = (await getSiteSetting("marketIndex.fpsInfo")) || "";
     const fpsQrUrl = (await getSiteSetting("marketIndex.fpsQrUrl")) || "";
-    if (!ctx.user) return { loggedIn: false, active: false, tier: 'basic', expiresAt: null as string | null, order: null as any, fpsInfo, fpsQrUrl };
-    const db = await getDb(); if (!db) return { loggedIn: true, active: false, tier: 'basic', expiresAt: null, order: null, fpsInfo, fpsQrUrl };
+    if (!ctx.user) return { loggedIn: false, active: false, tier: 'basic', expiresAt: null as string | null, order: null as any, trial: { status: 'unavailable' as const, startedAt: null, expiresAt: null }, fpsInfo, fpsQrUrl };
+    const db = await getDb(); if (!db) return { loggedIn: true, active: false, tier: 'basic', expiresAt: null, order: null, trial: { status: 'unavailable' as const, startedAt: null, expiresAt: null }, fpsInfo, fpsQrUrl };
     await ensureTable(db);
     const act = await rows(db, sql`SELECT * FROM market_index_orders WHERE userId=${ctx.user.id} AND status='active' AND expiresAt > NOW() ORDER BY expiresAt DESC LIMIT 1`);
     const latest = await rows(db, sql`SELECT * FROM market_index_orders WHERE userId=${ctx.user.id} ORDER BY id DESC LIMIT 1`);
-    return { loggedIn: true, active: act.length > 0, tier: act[0]?.tier === 'pro' ? 'pro' : 'basic', expiresAt: act[0] ? fmt(act[0].expiresAt) : null, order: mapOrder(latest[0]), fpsInfo, fpsQrUrl };
+    const trialRows = await rows(db, sql`SELECT startedAt, expiresAt FROM market_index_trials WHERE userId=${ctx.user.id} LIMIT 1`);
+    const trial = (trialRows[0] as MarketIndexTrialRecord | undefined) ?? null;
+    const access = resolveMarketIndexAccess(
+      act[0] ? { tier: act[0].tier === 'pro' ? 'pro' : 'basic', expiresAt: act[0].expiresAt } : null,
+      trial,
+    );
+    return {
+      loggedIn: true,
+      active: access.active,
+      isTrial: access.isTrial,
+      tier: access.tier,
+      expiresAt: access.expiresAt ? fmt(access.expiresAt) : null,
+      order: mapOrder(latest[0]),
+      trial: {
+        status: access.trialStatus,
+        startedAt: trial ? fmt(trial.startedAt) : null,
+        expiresAt: trial ? fmt(trial.expiresAt) : null,
+      },
+      fpsInfo,
+      fpsQrUrl,
+    };
+  }),
+  claimBasicTrial: protectedProcedure.mutation(async ({ ctx }) => {
+    const db = await getDb();
+    if (!db) throw new Error("資料庫未連接");
+    await ensureTable(db);
+    const result = await claimMarketIndexTrial({
+      getActivePaidAccess: async () => {
+        const active = await rows(db, sql`SELECT tier, expiresAt FROM market_index_orders WHERE userId=${ctx.user.id} AND status='active' AND expiresAt > NOW() ORDER BY expiresAt DESC LIMIT 1`);
+        if (!active[0]) return null;
+        return {
+          tier: active[0].tier === 'pro' ? 'pro' : 'basic',
+          expiresAt: active[0].expiresAt,
+        };
+      },
+      getTrial: async () => {
+        const existing = await rows(db, sql`SELECT startedAt, expiresAt FROM market_index_trials WHERE userId=${ctx.user.id} LIMIT 1`);
+        return (existing[0] as MarketIndexTrialRecord | undefined) ?? null;
+      },
+      createTrial: async (trial) => {
+        await db.execute(sql`INSERT INTO market_index_trials (userId, startedAt, expiresAt) VALUES (${ctx.user.id}, ${trial.startedAt}, ${trial.expiresAt})`);
+      },
+    });
+    if (result.status === "paid-active") {
+      return { status: result.status, expiresAt: fmt(result.expiresAt) };
+    }
+    return {
+      status: result.status,
+      startedAt: fmt(result.trial.startedAt),
+      expiresAt: fmt(result.trial.expiresAt),
+    };
   }),
   paymentReadiness: publicProcedure.query(async () => {
     const fpsInfo = (await getSiteSetting("marketIndex.fpsInfo")) || "";
