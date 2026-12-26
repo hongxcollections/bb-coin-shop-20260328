@@ -11,7 +11,7 @@ import dataY3 from "../client/src/data/marketIndexData.json";
 import dataY8 from "../client/src/data/marketIndexYear8.json";
 import dataY9 from "../client/src/data/marketIndexYear9.json";
 import dataY10 from "../client/src/data/marketIndexYear10.json";
-import dataVar from "../client/src/data/marketIndexYear3Varieties.json";
+import dataVar from "../client/src/data/marketIndexYear3Varieties.json"; import dataSun from "../client/src/data/marketIndexSun.json";
 type Rec = Record<string, any>;
 type Row = { sub: string; variety: string; score: string; house: string; date: string; hammer: number | null; dedup: string; data: Rec };
 
@@ -51,7 +51,7 @@ function seedRows(): Row[] {
   }
   for (const [score, g] of Object.entries((dataY9 as any).grades)) for (const r of (g as any).records) for (const variety of classifyYear9Varieties(r)) push("袁大頭九年", variety, score, r);  for (const [score, g] of Object.entries((dataY10 as any).grades)) for (const r of (g as any).records) for (const variety of classifyYear10Varieties(r)) push("袁大頭十年", variety, score, r); const others: [string, any][] = [];
   for (const [sub, d] of others) for (const [score, g] of Object.entries(d.grades)) for (const r of (g as any).records) push(sub, "", score, r);
-  return rows;
+  for (const [score, g] of Object.entries((dataSun as any).grades)) for (const r of (g as any).records) push("孫小頭", String(r.variety || "普通六角星"), score, r); return rows;
 }
 let ensured = false; let ensuring: Promise<void> | null = null;
 async function ensureRecordsTable(db: any) {
