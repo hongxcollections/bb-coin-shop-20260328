@@ -16,6 +16,14 @@ import {
   MARKET_INDEX_YEAR8_VARIETIES,
   MARKET_INDEX_YEAR8_SCORES,
   MARKET_INDEX_SCORE_OPTIONS,
+  MARKET_INDEX_SCORE_FILTER_OPTIONS,
+  MARKET_INDEX_ANY_AU_SCORE,
+  MARKET_INDEX_ANY_SCORE,
+  MARKET_INDEX_AU_SCORES,
+  MARKET_INDEX_XF_OR_BELOW,
+  MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN,
+  expandMarketIndexScoreSelections,
+  marketIndexScoreQueryPlan,
   classifyYear8Varieties,
   marketIndexRecordDedupKey,
   MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
@@ -79,22 +87,36 @@ describe("market index enhancement helpers", () => {
       "MS66", "MS67", "MS68", "MS69", "MS70",
     ]);
     expect(MARKET_INDEX_YEAR8_SCORES.every((score) => Object.hasOwn(year8Data.grades, score))).toBe(true);
+    expect(MARKET_INDEX_AU_SCORES.every((score) => !Object.hasOwn(year8Data.grades, score))).toBe(true);
+    expect(Object.hasOwn(year8Data.grades, "XF或以下")).toBe(false);
     expect(MARKET_INDEX_SCORE_OPTIONS).toEqual([
+      "XF或以下",
+      "AU50", "AU53", "AU55", "AU58",
       ...MARKET_INDEX_YEAR8_SCORES.slice(0, 3),
-      "MS63+",
-      "MS64",
-      "MS64+",
-      "MS65",
-      "MS65+",
-      "MS66",
-      "MS67",
-      "MS68",
-      "MS69",
-      "MS70",
-      "MS",
-      "PF",
-      "樣幣",
+      ...MARKET_INDEX_YEAR8_SCORES.slice(3),
+      "MS63+", "MS64+", "MS65+", "MS", "PF", "樣幣",
     ]);
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS.slice(0, 17)).toEqual([
+      "任何分數", "XF或以下", "任何AU分數", "AU50", "AU53", "AU55", "AU58",
+      "MS61", "MS62", "MS63", "MS64", "MS65", "MS66", "MS67", "MS68", "MS69", "MS70",
+    ]);
+  });
+
+  it("expands aggregate grade filters with OR semantics and keeps any-score unrestricted", () => {
+    expect(expandMarketIndexScoreSelections([MARKET_INDEX_ANY_AU_SCORE])).toEqual([
+      "AU50", "AU53", "AU55", "AU58",
+    ]);
+    expect(expandMarketIndexScoreSelections([MARKET_INDEX_ANY_AU_SCORE, "AU50", "MS61"])).toEqual([
+      "AU50", "AU53", "AU55", "AU58", "MS61",
+    ]);
+    expect(expandMarketIndexScoreSelections([MARKET_INDEX_XF_OR_BELOW, "MS61"])).toEqual([
+      "XF或以下", "MS61",
+    ]);
+    expect(marketIndexScoreQueryPlan([MARKET_INDEX_ANY_SCORE, "AU50"]).unrestricted).toBe(true);
+    expect(marketIndexScoreQueryPlan([MARKET_INDEX_XF_OR_BELOW, "AU50"]).includeXfOrBelow).toBe(true);
+    const xfOrBelow = new RegExp(MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN);
+    expect(["XF", "XF45", "VF35", "F12", "VG8", "G4", "AG3", "FR2", "PO1"].every((score) => xfOrBelow.test(score))).toBe(true);
+    expect(["AU50", "MS61"].some((score) => xfOrBelow.test(score))).toBe(false);
   });
 
   it("keeps all existing Year 8 JSON records once and does not add data", () => {

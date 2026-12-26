@@ -18,7 +18,8 @@ import {
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
-  MARKET_INDEX_SCORE_OPTIONS,
+  MARKET_INDEX_SCORE_FILTER_OPTIONS,
+  expandMarketIndexScoreSelections,
   marketIndexSubscriptionClickAction,
   marketIndexSubscriptionLoginHref,
   marketIndexFavoriteId,
@@ -73,7 +74,6 @@ const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭三年": data, "袁大�
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
-const SCORES = [...MARKET_INDEX_SCORE_OPTIONS];
 const MARKET_INDEX_CHANGELOG = [
   "2026-12-26 轉數快付款方式 — 付款頁新增兩個轉數快收款方式。",
   "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
@@ -615,7 +615,7 @@ export default function MarketIndex() {
   const [subVarieties, setSubVarieties] = useState<string[]>(["袁大頭三年"]);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
-  const orderedScores = useMemo(() => scores.includes("任何分數") ? SCORES : SCORES.filter(s => scores.includes(s)), [scores]);
+  const orderedScores = useMemo(() => expandMarketIndexScoreSelections(scores), [scores]);
   const [searchInput, setSearchInput] = useState("");
   const [searchFeedback, setSearchFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [favorites, setFavorites] = useState<MarketIndexFavorite[]>([]);
@@ -948,7 +948,7 @@ export default function MarketIndex() {
         </div>
       </div>}
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
-      <ChipGroup label="分數" options={["任何分數", ...SCORES]} selected={scores} onToggle={v => setScores(prev => v === "任何分數" ? ["任何分數"] : prev.includes(v) ? (prev.filter(x => x !== v).length ? prev.filter(x => x !== v) : ["任何分數"]) : [...prev.filter(x => x !== "任何分數"), v])} />
+      <ChipGroup label="分數" options={[...MARKET_INDEX_SCORE_FILTER_OPTIONS]} selected={scores} onToggle={v => setScores(prev => v === "任何分數" ? ["任何分數"] : prev.includes(v) ? (prev.filter(x => x !== v).length ? prev.filter(x => x !== v) : ["任何分數"]) : [...prev.filter(x => x !== "任何分數"), v])} />
         </div>
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
         <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>

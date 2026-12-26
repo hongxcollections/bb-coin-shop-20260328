@@ -3,7 +3,9 @@ import { getDb } from "./db";
 import {
   classifyYear3Variety,
   classifyYear8Varieties,
+  marketIndexScoreQueryPlan,
   marketIndexRecordDedupKey,
+  MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN,
 } from "../client/src/lib/marketIndexEnhancements";
 import dataY3 from "../client/src/data/marketIndexData.json";
 import dataY8 from "../client/src/data/marketIndexYear8.json";
@@ -12,6 +14,20 @@ import dataY10 from "../client/src/data/marketIndexYear10.json";
 import dataVar from "../client/src/data/marketIndexYear3Varieties.json";
 type Rec = Record<string, any>;
 type Row = { sub: string; variety: string; score: string; house: string; date: string; hammer: number | null; dedup: string; data: Rec };
+
+function scoreCondition(scores: string[]) {
+  const plan = marketIndexScoreQueryPlan(scores);
+  if (plan.unrestricted) return sql`1 = 1`;
+  const clauses = [];
+  if (plan.includeXfOrBelow) {
+    clauses.push(sql`score REGEXP ${MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN}`);
+  }
+  if (plan.exactScores.length) {
+    clauses.push(sql`score IN (${sql.join(plan.exactScores.map((score) => sql`${score}`), sql`, `)})`);
+  }
+  return clauses.length ? sql`(${sql.join(clauses, sql` OR `)})` : sql`1 = 0`;
+}
+
 function seedRows(): Row[] {
   const rows: Row[] = [];
   const push = (sub: string, variety: string, score: string, r: Rec) => rows.push({
@@ -54,7 +70,7 @@ async function ensureRecordsTable(db: any) {
 export async function queryMarketIndexRecords(input: { category: string; sub: string; varieties: string[]; score: string; ratings: string[]; houses: string[] }) {
   const db: any = await getDb(); if (!db) throw new Error("資料庫未連接");
   await ensureRecordsTable(db);
-  const conds: any[] = [sql`category = ${input.category}`, sql`sub = ${input.sub}`, sql`score = ${input.score}`];
+  const conds: any[] = [sql`category = ${input.category}`, sql`sub = ${input.sub}`, scoreCondition([input.score])];
   if (input.sub === "袁大頭三年" || input.sub === "袁大頭八年") {
     if (input.varieties.length) conds.push(sql`variety IN (${sql.join(input.varieties.map((v) => sql`${v}`), sql`, `)})`);
     else conds.push(sql`1 = 0`);
@@ -115,9 +131,7 @@ export async function queryMarketIndexFavoriteSummaries(queries: FavoriteSummary
     const ratingFilter = filters.ratings.length
       ? sql`rating IN (${sql.join(filters.ratings.map((value) => sql`${value}`), sql`, `)})`
       : sql`1 = 0`;
-    const scoreFilter = filters.scores.length && !filters.scores.includes("任何分數")
-      ? sql`score IN (${sql.join(filters.scores.map((value) => sql`${value}`), sql`, `)})`
-      : sql`1 = 1`;
+    const scoreFilter = scoreCondition(filters.scores);
     const subFilter = subFilters.length ? sql`(${sql.join(subFilters, sql` OR `)})` : sql`1 = 0`;
     const [rows]: any = await db.execute(sql`
       SELECT dedup_key, record_date

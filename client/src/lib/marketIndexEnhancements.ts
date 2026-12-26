@@ -19,13 +19,61 @@ export const MARKET_INDEX_YEAR8_VARIETIES = [
   "空心葉",
 ] as const;
 
+export const MARKET_INDEX_ANY_SCORE = "任何分數";
+export const MARKET_INDEX_XF_OR_BELOW = "XF或以下";
+export const MARKET_INDEX_ANY_AU_SCORE = "任何AU分數";
+export const MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN = "^(XF|VF|F|VG|G|AG|FR|PO)([0-9]+)?$";
+export const MARKET_INDEX_AU_SCORES = ["AU50", "AU53", "AU55", "AU58"] as const;
 export const MARKET_INDEX_SCORE_OPTIONS = [
-  "MS61", "MS62", "MS63", "MS63+", "MS64", "MS64+", "MS65", "MS65+",
-  "MS66", "MS67", "MS68", "MS69", "MS70", "MS", "PF", "樣幣",
+  MARKET_INDEX_XF_OR_BELOW,
+  ...MARKET_INDEX_AU_SCORES,
+  "MS61", "MS62", "MS63", "MS64", "MS65", "MS66", "MS67", "MS68", "MS69", "MS70",
+  "MS63+", "MS64+", "MS65+", "MS", "PF", "樣幣",
+] as const;
+export const MARKET_INDEX_SCORE_FILTER_OPTIONS = [
+  MARKET_INDEX_ANY_SCORE,
+  MARKET_INDEX_XF_OR_BELOW,
+  MARKET_INDEX_ANY_AU_SCORE,
+  ...MARKET_INDEX_AU_SCORES,
+  ...MARKET_INDEX_SCORE_OPTIONS.filter((score) => score !== MARKET_INDEX_XF_OR_BELOW
+    && !MARKET_INDEX_AU_SCORES.includes(score as typeof MARKET_INDEX_AU_SCORES[number])),
 ] as const;
 export const MARKET_INDEX_YEAR8_SCORES = MARKET_INDEX_SCORE_OPTIONS.filter((score) =>
   /^MS(?:6[1-9]|70)$/.test(score),
 );
+
+export type MarketIndexScoreQueryPlan = {
+  unrestricted: boolean;
+  includeXfOrBelow: boolean;
+  exactScores: string[];
+};
+
+export function marketIndexScoreQueryPlan(selectedScores: string[]): MarketIndexScoreQueryPlan {
+  if (!selectedScores.length || selectedScores.includes(MARKET_INDEX_ANY_SCORE)) {
+    return { unrestricted: true, includeXfOrBelow: false, exactScores: [] };
+  }
+  const exactScores = new Set<string>();
+  let includeXfOrBelow = false;
+  for (const score of selectedScores) {
+    if (score === MARKET_INDEX_XF_OR_BELOW) {
+      includeXfOrBelow = true;
+    } else if (score === MARKET_INDEX_ANY_AU_SCORE) {
+      MARKET_INDEX_AU_SCORES.forEach((auScore) => exactScores.add(auScore));
+    } else {
+      exactScores.add(score);
+    }
+  }
+  return { unrestricted: false, includeXfOrBelow, exactScores: Array.from(exactScores) };
+}
+
+export function expandMarketIndexScoreSelections(selectedScores: string[]): string[] {
+  const plan = marketIndexScoreQueryPlan(selectedScores);
+  if (plan.unrestricted) return [...MARKET_INDEX_SCORE_OPTIONS];
+  return [
+    ...(plan.includeXfOrBelow ? [MARKET_INDEX_XF_OR_BELOW] : []),
+    ...plan.exactScores,
+  ];
+}
 
 export function classifyYear8Varieties(record: {
   variety?: string | null;
