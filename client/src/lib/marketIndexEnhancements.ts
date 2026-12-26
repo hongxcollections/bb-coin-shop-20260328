@@ -22,6 +22,18 @@ export const MARKET_INDEX_YEAR8_VARIETIES = [
 export const MARKET_INDEX_ANY_SCORE = "任何分數";
 export const MARKET_INDEX_XF_OR_BELOW = "XF或以下";
 export const MARKET_INDEX_ANY_AU_SCORE = "任何AU分數";
+export function getDefaultMarketIndexVarietySelection(): {
+  subVarieties: string[];
+  year3Varieties: string[];
+  year8Varieties: string[];
+} {
+  return { subVarieties: [], year3Varieties: [], year8Varieties: [] };
+}
+
+export function hasSelectedMarketIndexSubVarieties(subVarieties: string[]): boolean {
+  return subVarieties.length > 0;
+}
+
 export function getDefaultMarketIndexScores(): string[] {
   return [MARKET_INDEX_ANY_SCORE];
 }

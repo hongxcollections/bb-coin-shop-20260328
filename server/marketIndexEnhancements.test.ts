@@ -7,10 +7,12 @@ import {
   dismissMarketIndexFavoriteDealUpdates,
   formatMarketIndexTrialExpiry,
   getDefaultMarketIndexScores,
+  getDefaultMarketIndexVarietySelection,
   getMarketIndexFavoriteDealUpdates,
   marketIndexTrialMessage,
   marketIndexTrialDaysRemaining,
   hasMarketIndexResults,
+  hasSelectedMarketIndexSubVarieties,
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
@@ -67,6 +69,18 @@ describe("market index enhancement helpers", () => {
     expect(initialScores).toEqual([MARKET_INDEX_ANY_SCORE]);
     expect(scoresAfterVarietyChange).toEqual([MARKET_INDEX_ANY_SCORE]);
     expect(scoresAfterVarietyChange).not.toBe(initialScores);
+  });
+
+  it("starts with every market-index subcategory and child variety unselected", () => {
+    const selection = getDefaultMarketIndexVarietySelection();
+
+    expect(selection).toEqual({
+      subVarieties: [],
+      year3Varieties: [],
+      year8Varieties: [],
+    });
+    expect(hasSelectedMarketIndexSubVarieties(selection.subVarieties)).toBe(false);
+    expect(hasSelectedMarketIndexSubVarieties(["袁大頭三年"])).toBe(true);
   });
 
   it("defines all Year 8 filters and classifies known variant text without inventing records", () => {

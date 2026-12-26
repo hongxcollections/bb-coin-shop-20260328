@@ -13,8 +13,10 @@ import {
   dismissMarketIndexFavoriteDealUpdates,
   formatMarketIndexTrialExpiry,
   getDefaultMarketIndexScores,
+  getDefaultMarketIndexVarietySelection,
   getMarketIndexFavoriteDealUpdates,
   marketIndexTrialMessage,
+  hasSelectedMarketIndexSubVarieties,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
@@ -608,9 +610,10 @@ export default function MarketIndex() {
   const [varieties, setVarieties] = useState<string[]>(["機制幣"]);
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
   const [scores, setScores] = useState<string[]>(getDefaultMarketIndexScores);
-  const [openVarietySub, setOpenVarietySub] = useState<string | null>("袁大頭三年");
-  const [year3Varieties, setYear3Varieties] = useState<string[]>(["普通版"]);
-  const [year8Varieties, setYear8Varieties] = useState<string[]>(["普通版"]);
+  const [defaultVarietySelection] = useState(getDefaultMarketIndexVarietySelection);
+  const [openVarietySub, setOpenVarietySub] = useState<string | null>(null);
+  const [year3Varieties, setYear3Varieties] = useState<string[]>(defaultVarietySelection.year3Varieties);
+  const [year8Varieties, setYear8Varieties] = useState<string[]>(defaultVarietySelection.year8Varieties);
   const toggleYear3Variety = (v: string) => {
     setYear3Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
     setScores(getDefaultMarketIndexScores());
@@ -619,7 +622,7 @@ export default function MarketIndex() {
     setYear8Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
     setScores(getDefaultMarketIndexScores());
   };
-  const [subVarieties, setSubVarieties] = useState<string[]>(["袁大頭三年"]);
+  const [subVarieties, setSubVarieties] = useState<string[]>(defaultVarietySelection.subVarieties);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
   const orderedScores = useMemo(() => expandMarketIndexScoreSelections(scores), [scores]);
@@ -966,8 +969,10 @@ export default function MarketIndex() {
       <ChipGroup label="分數" options={[...MARKET_INDEX_SCORE_FILTER_OPTIONS]} selected={scores} onToggle={v => setScores(prev => v === "任何分數" ? ["任何分數"] : prev.includes(v) ? (prev.filter(x => x !== v).length ? prev.filter(x => x !== v) : ["任何分數"]) : [...prev.filter(x => x !== "任何分數"), v])} />
         </div>
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
-        <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>
-        {supported && orderedScores.length > 0 && subVarieties.length > 0
+        {supported && !hasSelectedMarketIndexSubVarieties(subVarieties)
+          ? <p className="text-center text-sm font-semibold text-gray-600" data-testid="market-index-select-subvariety-hint">請先選擇品種細分以查看成交結果。</p>
+          : <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>}
+        {supported && orderedScores.length > 0 && hasSelectedMarketIndexSubVarieties(subVarieties)
           ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => {
             const selectedVarieties = sub === "袁大頭三年" ? year3Varieties : sub === "袁大頭八年" ? year8Varieties : [];
             const varietyNames = sub === "袁大頭三年" ? selectedVarieties.map(varietyLabel) : selectedVarieties;
