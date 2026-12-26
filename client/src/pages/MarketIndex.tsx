@@ -15,7 +15,7 @@ import {
   getDefaultMarketIndexScores,
   getDefaultMarketIndexVarietySelection,
   getMarketIndexFavoriteDealUpdates,
-  marketIndexTrialMessage,
+  marketIndexTrialMessage,  marketIndexTrialDaysRemaining,
   hasSelectedMarketIndexSubVarieties,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
@@ -77,7 +77,7 @@ const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭三年": data, "袁大�
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
-const MARKET_INDEX_CHANGELOG = ["2026-12-26 袁大頭三年版式 — 三角圓後加修肩 Recut、大星 Lg⛤、中星 Med☆，查八大拍賣行 PCGS 成交。","2026-12-26 袁大頭九年行情 — 開通九年查詢及10個版式（精髮 Fine Hair、九精三背、中髮、中髮(小嘉禾)、粗髮、海南版 Hainan、牛口造7點年、缺口造、大肩章、大耳版），加入八大拍賣行 PCGS 成交。",  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
+const MARKET_INDEX_CHANGELOG = ["2026-12-26 基本版訂閱訊息 — 訂閱中有效期與剩餘日數同步最新版式整行靠右顯示，UAT 與 production 一致。","2026-12-26 袁大頭三年版式 — 三角圓後加修肩 Recut、大星 Lg⛤、中星 Med☆，查八大拍賣行 PCGS 成交。","2026-12-26 袁大頭九年行情 — 開通九年查詢及10個版式（精髮 Fine Hair、九精三背、中髮、中髮(小嘉禾)、粗髮、海南版 Hainan、牛口造7點年、缺口造、大肩章、大耳版），加入八大拍賣行 PCGS 成交。",  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
   "2026-12-26 轉數快付款方式 — 付款頁新增兩個轉數快收款方式。",
   "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
   "2026-12-26 最高／最低價訂閱解鎖 — 免費版鎖定價位卡可點擊開啟訂閱流程。",
