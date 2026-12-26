@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { InterestCheckboxes } from "@/components/InterestPicker";
 import { Eye, EyeOff, Mail, Phone, Lock, User, ShieldCheck, ChevronDown, Bell, Bot, Shield, BadgeCheck, Clock, CheckCircle2, Lightbulb, X, ArrowRight } from "lucide-react";
 import ImageLightbox from "@/components/ImageLightbox";
 import Header from "@/components/Header";
@@ -194,6 +195,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [name, setName] = useState("");
+  const [interests, setInterests] = useState<string[]>([]);
   const [showPassword, setShowPassword] = useState(false);
   const [showSilverPerks, setShowSilverPerks] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -430,7 +432,7 @@ export default function Login() {
 
     setLoading(true);
     try {
-      const body: Record<string, string | boolean> = {
+      const body: Record<string, any> = { interests,
         password,
         name: name || (registerMethod === "email" ? email.split("@")[0] : phone),
       };
@@ -1207,7 +1209,8 @@ export default function Login() {
               </>
             )}
 
-            {/* LOGIN FIELDS */}
+            {mode === "register" && (<div className="space-y-2"><InterestCheckboxes value={interests} onChange={setInterests} /></div>)}
+              {/* LOGIN FIELDS */}
             {mode === "login" && (
               <>
                 {/* 登入方式切換 */}

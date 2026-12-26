@@ -19,6 +19,7 @@ import { serveStatic, setupVite } from "./vite";
 import { notifyEndingSoon } from "../auctions";
 import { getActiveAuctionsEndingSoon, getNotificationSettings } from "../db";
 import { ENV } from "./env";
+import { startNewListingPushScheduler } from "../newListingPush";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -2621,6 +2622,7 @@ Output ONLY the JSON, nothing else.`;
   }, 3_000); // 伺服器啟動 3 秒後執行
 
   // Ending-soon notification scheduler: poll every 5 minutes
+  startNewListingPushScheduler();
   setInterval(async () => {
     try {
       const settings = await getNotificationSettings();

@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { InterestSettingsSection } from "@/components/InterestPicker";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -181,6 +182,7 @@ export default function Profile() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
+      <InterestSettingsSection />
         <div className="text-center">
           <div className="text-4xl mb-4 animate-spin">💰</div>
           <p className="text-muted-foreground">載入中...</p>
