@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
-import { Users, Store, Clock } from "lucide-react";
+import { Store, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ShareMenu } from "@/components/ShareMenu";
 import { QuickBidPopover } from "@/components/QuickBidPopover";
@@ -216,12 +216,6 @@ export function AuctionCard({
               <span className="text-[10px] text-muted-foreground shrink-0">{priceLabel}</span>
               {belowReserve && !isDisplayOnly && <span className="text-[9px] bg-sky-500 text-white rounded px-1 font-semibold shrink-0">底價未達</span>}
               {renderBidderTag()}
-              {!isDisplayOnly && (bidCount ?? 0) > 0 && (
-                <div className="flex items-center gap-0.5 text-[10px] text-amber-700 bg-amber-50 border border-amber-100 px-1.5 py-0.5 rounded-full">
-                  <Users className="w-2.5 h-2.5" />
-                  <span className="font-semibold">{bidCount}</span>
-                </div>
-              )}
             </div>
 
             {/* 價錢 + 分享 + 閃出價 */}
@@ -272,7 +266,7 @@ export function AuctionCard({
             )}
           </div>
         </div>
-          {isDisplayOnly && (
+          {Boolean(isDisplayOnly) && (
           <div className="mt-1 text-sm text-gray-600">{endDateText}{" 結標"}</div>
         )}
         {isFbDisplay && (
