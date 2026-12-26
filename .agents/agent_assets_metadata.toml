@@ -1,0 +1,44 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "We7JSFm4dJIG9Kn5yt24x"
+uri = "file://research/notes.md"
+type = "text"
+title = "八年袁世凱成交研究筆記"
+description = "審核範圍與來源核查進度。"
+logical_id = "5af5947e-85f1-45b9-aa6c-8bc46c24ba67"
+content_hash = "sha256:e419624889b08b0a1511237e2efd3d386d7fe1a906e0505dba532cef112e78d6"
+size = 2831
+mtime_ms = 1798282278748
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:0ca01a62-8bac-4515-9160-9152dc6c43da/5af5947e-85f1-45b9-aa6c-8bc46c24ba67/ad97567e-a278-43f3-bf35-d973b7a0000e"
+storage_version_token = "1798282280894673"
+content_type = "text/markdown"
+
+[[outputs]]
+id = "wrWw7YKMr9kWgGASNG-O8"
+uri = "file://research/year8-distribution.csv"
+type = "table"
+title = "八家拍賣行 × 11版式 × MS61–MS70分佈"
+description = "完整880格筆數表，未核實的組合保留為0。"
+logical_id = "cdb8e2d7-d540-4ad1-a8bd-7e18d07da250"
+content_hash = "sha256:032eaf75cdc4877cc7a86896ec61b892a1d9021adf513b9aa5c22bbd5dbdad43"
+size = 37625
+mtime_ms = 1798285396480
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:0ca01a62-8bac-4515-9160-9152dc6c43da/cdb8e2d7-d540-4ad1-a8bd-7e18d07da250/f3c74782-d23a-4272-aeb6-5fc440d6f18a"
+storage_version_token = "1798285498446576"
+content_type = "text/csv"
+
+[[outputs]]
+id = "khB6pedzpm3e2VCaKuYzW"
+uri = "file://research/year8-audited-records.csv"
+type = "table"
+title = "袁大頭八年逐筆成交資料"
+description = "21筆有效成交，包含原幣、落槌、固定換算口徑與來源連結。"
+logical_id = "7ae56cac-2478-4dc0-9f4c-6ed7907a354a"
+content_hash = "sha256:9f90d6f057203ee2088c2bd3b4f9ba1bfcdf1f2b4e5434242449dfbd378a50f8"
+size = 10638
+mtime_ms = 1798285396100
+storage_uri = "gcs://replit-rams-assets-sisko/rams/assets/repl:0ca01a62-8bac-4515-9160-9152dc6c43da/7ae56cac-2478-4dc0-9f4c-6ed7907a354a/8ce73fff-45f6-4580-9967-effe7e56fc05"
+storage_version_token = "1798285497081132"
+content_type = "text/csv"

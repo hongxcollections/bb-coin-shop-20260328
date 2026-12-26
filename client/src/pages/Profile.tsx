@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { InterestSettingsSection } from "@/components/InterestPicker";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -353,6 +354,7 @@ export default function Profile() {
                     <div className={`flex items-center justify-between rounded-lg px-4 py-3 border transition-all ${
                       defaultAnonymous ? 'bg-slate-50 border-slate-300' : 'bg-white border-slate-100'
                     }`}>
+      <InterestSettingsSection />
                       <div className="flex items-center gap-3">
                         <EyeOff className={`w-5 h-5 ${defaultAnonymous ? 'text-slate-500' : 'text-muted-foreground'}`} />
                         <div>

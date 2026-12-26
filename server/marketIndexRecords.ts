@@ -1,6 +1,12 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "./db";
-import { classifyYear3Variety } from "../client/src/lib/marketIndexEnhancements";
+import {
+  classifyYear3Variety,
+  classifyYear8Varieties,
+  marketIndexScoreQueryPlan,
+  marketIndexRecordDedupKey,
+  MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN,
+} from "../client/src/lib/marketIndexEnhancements";
 import dataY3 from "../client/src/data/marketIndexData.json";
 import dataY8 from "../client/src/data/marketIndexYear8.json";
 import dataY9 from "../client/src/data/marketIndexYear9.json";
@@ -8,12 +14,42 @@ import dataY10 from "../client/src/data/marketIndexYear10.json";
 import dataVar from "../client/src/data/marketIndexYear3Varieties.json";
 type Rec = Record<string, any>;
 type Row = { sub: string; variety: string; score: string; house: string; date: string; hammer: number | null; dedup: string; data: Rec };
+
+function scoreCondition(scores: string[]) {
+  const plan = marketIndexScoreQueryPlan(scores);
+  if (plan.unrestricted) return sql`1 = 1`;
+  const clauses = [];
+  if (plan.includeXfOrBelow) {
+    clauses.push(sql`score REGEXP ${MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN}`);
+  }
+  if (plan.exactScores.length) {
+    clauses.push(sql`score IN (${sql.join(plan.exactScores.map((score) => sql`${score}`), sql`, `)})`);
+  }
+  return clauses.length ? sql`(${sql.join(clauses, sql` OR `)})` : sql`1 = 0`;
+}
+
 function seedRows(): Row[] {
   const rows: Row[] = [];
-  const push = (sub: string, variety: string, score: string, r: Rec) => rows.push({ sub, variety, score, house: String(r.house || ""), date: String(r.date || ""), hammer: typeof r.hammer_hkd === "number" ? r.hammer_hkd : null, dedup: [r.date, r.house, r.lot, r.published_price, r.url].join("|"), data: r });
+  const push = (sub: string, variety: string, score: string, r: Rec) => rows.push({
+    sub,
+    variety,
+    score,
+    house: String(r.house || ""),
+    date: String(r.date || ""),
+    hammer: typeof r.hammer_hkd === "number" ? r.hammer_hkd : null,
+    dedup: sub === "袁大頭八年"
+      ? marketIndexRecordDedupKey(sub, score, r)
+      : [r.date, r.house, r.lot, r.published_price, r.url].join("|"),
+    data: r,
+  });
   for (const [score, g] of Object.entries((dataY3 as any).grades)) for (const r of (g as any).records) push("袁大頭三年", /三角[圓圆]/.test((r.variety || "") + "|" + (r.title || "") + "|" + (r.title_zh || "")) ? "三角圓" : "普通版", score, r);
   for (const r of (dataVar as any).records) { const m = String(r.grade || "").match(/MS\d+\+?/); if (m) push("袁大頭三年", classifyYear3Variety(r), m[0], r); }
-  const others: [string, any][] = [["袁大頭八年", dataY8], ["袁大頭九年", dataY9], ["袁大頭十年", dataY10]];
+  for (const [score, g] of Object.entries((dataY8 as any).grades)) {
+    for (const r of (g as any).records) {
+      for (const variety of classifyYear8Varieties(r)) push("袁大頭八年", variety, score, r);
+    }
+  }
+  const others: [string, any][] = [["袁大頭九年", dataY9], ["袁大頭十年", dataY10]];
   for (const [sub, d] of others) for (const [score, g] of Object.entries(d.grades)) for (const r of (g as any).records) push(sub, "", score, r);
   return rows;
 }
@@ -34,8 +70,13 @@ async function ensureRecordsTable(db: any) {
 export async function queryMarketIndexRecords(input: { category: string; sub: string; varieties: string[]; score: string; ratings: string[]; houses: string[] }) {
   const db: any = await getDb(); if (!db) throw new Error("資料庫未連接");
   await ensureRecordsTable(db);
-  const conds: any[] = [sql`category = ${input.category}`, sql`sub = ${input.sub}`, sql`score = ${input.score}`];
-  if (input.varieties.length) conds.push(sql`variety IN (${sql.join(input.varieties.map((v) => sql`${v}`), sql`, `)})`);
+  const conds: any[] = [sql`category = ${input.category}`, sql`sub = ${input.sub}`, scoreCondition([input.score])];
+  if (input.sub === "袁大頭三年" || input.sub === "袁大頭八年") {
+    if (input.varieties.length) conds.push(sql`variety IN (${sql.join(input.varieties.map((v) => sql`${v}`), sql`, `)})`);
+    else conds.push(sql`1 = 0`);
+  } else if (input.varieties.length) {
+    conds.push(sql`variety IN (${sql.join(input.varieties.map((v) => sql`${v}`), sql`, `)})`);
+  }
   if (input.ratings.length) conds.push(sql`rating IN (${sql.join(input.ratings.map((v) => sql`${v}`), sql`, `)})`); else conds.push(sql`1 = 0`);
   const houses = input.houses.filter((h) => h !== "全部");
   if (houses.length) conds.push(sql`(${sql.join(houses.map((h) => sql`house LIKE ${"%" + h + "%"}`), sql` OR `)})`);
@@ -57,6 +98,7 @@ export type FavoriteSummaryQuery = {
     categories: string[];
     subVarieties: string[];
     year3Varieties: string[];
+    year8Varieties?: string[];
     ratings: string[];
     scores: string[];
   };
@@ -76,6 +118,11 @@ export async function queryMarketIndexFavoriteSummaries(queries: FavoriteSummary
         if (!filters.year3Varieties.length) return sql`1 = 0`;
         return sql`(sub = ${sub} AND variety IN (${sql.join(filters.year3Varieties.map((value) => sql`${value}`), sql`, `)}))`;
       }
+      if (sub === "袁大頭八年") {
+        const year8Varieties = filters.year8Varieties ?? [];
+        if (!year8Varieties.length) return sql`1 = 0`;
+        return sql`(sub = ${sub} AND variety IN (${sql.join(year8Varieties.map((value) => sql`${value}`), sql`, `)}))`;
+      }
       return sql`(sub = ${sub} AND variety = '')`;
     });
     const categoryFilter = filters.categories.length
@@ -84,9 +131,7 @@ export async function queryMarketIndexFavoriteSummaries(queries: FavoriteSummary
     const ratingFilter = filters.ratings.length
       ? sql`rating IN (${sql.join(filters.ratings.map((value) => sql`${value}`), sql`, `)})`
       : sql`1 = 0`;
-    const scoreFilter = filters.scores.length && !filters.scores.includes("任何分數")
-      ? sql`score IN (${sql.join(filters.scores.map((value) => sql`${value}`), sql`, `)})`
-      : sql`1 = 1`;
+    const scoreFilter = scoreCondition(filters.scores);
     const subFilter = subFilters.length ? sql`(${sql.join(subFilters, sql` OR `)})` : sql`1 = 0`;
     const [rows]: any = await db.execute(sql`
       SELECT dedup_key, record_date

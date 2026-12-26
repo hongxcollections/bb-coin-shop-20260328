@@ -1,4 +1,5 @@
 import bcrypt from "bcryptjs";
+import { queueNewListingPush, queueMerchantFeatured } from "./newListingPush";
 import { COOKIE_NAME } from "@shared/const";
 import { canManageKnowledgeBase } from "../shared/knowledgeBaseAccess";
 import { getSessionCookieOptions } from "./_core/cookies";
@@ -4528,6 +4529,7 @@ export const appRouter = router({
           allowOffers: input.allowOffers,
           privateNote: input.privateNote ?? null,
         });
+      void queueNewListingPush({ source: "merchant", sourceId: id, title: input.title, category: input.category, priceText: input.price ? `${input.currency ?? "HKD"} ${input.price}` : "查詢價", url: `/merchant-products/${id}`, featured: false, excludeUserId: ctx.user.id });
 
         // ── 扣減公佈額度（有限額時才扣） ────────────────────────────────────
         if (quotaInfo && !quotaInfo.unlimited) {
@@ -7093,7 +7095,8 @@ export const appRouter = router({
           input.tier,
         );
         if (!result.ok) throw new TRPCError({ code: 'BAD_REQUEST', message: result.error ?? '申請失敗' });
-        invalidate('featured:active');
+        void queueMerchantFeatured(input.productId);
+      invalidate('featured:active');
         return result; // { ok, queued, queuePosition, listing }
       }),
 

@@ -6,13 +6,30 @@ import {
   createMarketIndexFavorite,
   dismissMarketIndexFavoriteDealUpdates,
   formatMarketIndexTrialExpiry,
+  getDefaultMarketIndexScores,
+  getDefaultMarketIndexVarietySelection,
   getMarketIndexFavoriteDealUpdates,
   marketIndexTrialMessage,
   marketIndexTrialDaysRemaining,
   hasMarketIndexResults,
+  hasSelectedMarketIndexSubVarieties,
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
+  MARKET_INDEX_YEAR8_VARIETIES,
+  MARKET_INDEX_YEAR8_SCORES,
+  MARKET_INDEX_SCORE_OPTIONS,
+  MARKET_INDEX_SCORE_FILTER_OPTIONS,
+  MARKET_INDEX_ANY_AU_SCORE,
+  MARKET_INDEX_ANY_SCORE,
+  MARKET_INDEX_AU_SCORES,
+  MARKET_INDEX_MS_SCORE_FILTER_OPTIONS,
+  MARKET_INDEX_XF_OR_BELOW,
+  MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN,
+  expandMarketIndexScoreSelections,
+  marketIndexScoreQueryPlan,
+  classifyYear8Varieties,
+  marketIndexRecordDedupKey,
   MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
   MARKET_INDEX_SUBSCRIPTION_RETURN_PATH,
   marketIndexSubscriptionClickAction,
@@ -21,6 +38,7 @@ import {
   marketIndexYear3VarietyLabel,
   markMarketIndexFavoriteViewed,
   parseMarketIndexSearch,
+  normalizeMarketIndexFilters,
   removeMarketIndexFavorite,
   type MarketIndexFilters,
 } from "../client/src/lib/marketIndexEnhancements";
@@ -32,16 +50,297 @@ import {
   getMarketIndexShareQrUrl,
 } from "../client/src/lib/marketIndexShareImage";
 import year3VarietyData from "../client/src/data/marketIndexYear3Varieties.json";
+import year8Data from "../client/src/data/marketIndexYear8.json";
 
 const defaultFilters: MarketIndexFilters = {
   categories: ["機制幣"],
   subVarieties: ["袁大頭三年"],
   year3Varieties: ["普通版"],
+  year8Varieties: [],
   ratings: ["PCGS"],
-  scores: ["MS63"],
+  scores: ["任何分數"],
 };
 
 describe("market index enhancement helpers", () => {
+  it("returns an isolated any-score selection for initial load and variety changes", () => {
+    const initialScores = getDefaultMarketIndexScores();
+    const scoresAfterVarietyChange = getDefaultMarketIndexScores();
+
+    expect(initialScores).toEqual([MARKET_INDEX_ANY_SCORE]);
+    expect(scoresAfterVarietyChange).toEqual([MARKET_INDEX_ANY_SCORE]);
+    expect(scoresAfterVarietyChange).not.toBe(initialScores);
+  });
+
+  it("starts with every market-index subcategory and child variety unselected", () => {
+    const selection = getDefaultMarketIndexVarietySelection();
+
+    expect(selection).toEqual({
+      subVarieties: [],
+      year3Varieties: [],
+      year8Varieties: [],
+    });
+    expect(hasSelectedMarketIndexSubVarieties(selection.subVarieties)).toBe(false);
+    expect(hasSelectedMarketIndexSubVarieties(["袁大頭三年"])).toBe(true);
+  });
+
+  it("defines all Year 8 filters and classifies known variant text without inventing records", () => {
+    expect(MARKET_INDEX_YEAR8_VARIETIES).toEqual([
+      "普通版",
+      "牛口造",
+      "缺口造",
+      "缺口中(名譽版)",
+      "廠點年(田華、小扁口)",
+      "T點年",
+      "豎點年",
+      "下5珠 5Dots",
+      "結上點 Ribbon Dots",
+      "開口貝(實心葉)",
+      "空心葉",
+    ]);
+    expect(classifyYear8Varieties({ variety: "牛口造" })).toEqual(["牛口造"]);
+    expect(classifyYear8Varieties({ title: "缺口造版 PCGS MS63" })).toEqual(["缺口造"]);
+    expect(classifyYear8Varieties({ title: "缺口“造”版 PCGS MS64" })).toEqual(["缺口造"]);
+    expect(classifyYear8Varieties({ variety: "缺口中版" })).toEqual(["缺口中(名譽版)"]);
+    expect(classifyYear8Varieties({ title: "田華、空心葉版" })).toEqual([
+      "空心葉",
+      "廠點年(田華、小扁口)",
+    ]);
+    expect(classifyYear8Varieties({ variety: "連口造下五珠" })).toEqual(["下5珠 5Dots"]);
+    expect(classifyYear8Varieties({ title: "未標明子版" })).toEqual(["普通版"]);
+    expect(MARKET_INDEX_YEAR8_SCORES).toEqual([
+      "MS61", "MS62", "MS63", "MS64", "MS65",
+      "MS66", "MS67", "MS68", "MS69", "MS70",
+    ]);
+    expect(MARKET_INDEX_YEAR8_SCORES.every((score) => Object.hasOwn(year8Data.grades, score))).toBe(true);
+    expect(MARKET_INDEX_AU_SCORES.every((score) => !Object.hasOwn(year8Data.grades, score))).toBe(true);
+    expect(Object.hasOwn(year8Data.grades, "XF或以下")).toBe(false);
+    expect(MARKET_INDEX_SCORE_OPTIONS).toEqual([
+      "XF或以下",
+      "AU50", "AU53", "AU55", "AU58",
+      ...MARKET_INDEX_YEAR8_SCORES.slice(0, 3),
+      ...MARKET_INDEX_YEAR8_SCORES.slice(3),
+      "MS63+", "MS64+", "MS65+", "MS", "PF", "樣幣",
+    ]);
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS.slice(0, 13)).toEqual([
+      "任何分數", "XF或以下", "任何AU分數",
+      "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+",
+      "MS66/+", "MS67/+", "MS68/+", "MS69/+", "MS70",
+    ]);
+    expect(MARKET_INDEX_MS_SCORE_FILTER_OPTIONS).toEqual([
+      "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+",
+      "MS66/+", "MS67/+", "MS68/+", "MS69/+", "MS70",
+    ]);
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("MS63+");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("MS64+");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("MS65+");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("AU50");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("AU53");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("AU55");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("AU58");
+  });
+
+  it("expands aggregate grade filters with OR semantics and keeps any-score unrestricted", () => {
+    expect(expandMarketIndexScoreSelections([MARKET_INDEX_ANY_AU_SCORE])).toEqual([
+      "AU50", "AU53", "AU55", "AU58",
+    ]);
+    expect(expandMarketIndexScoreSelections([MARKET_INDEX_ANY_AU_SCORE, "AU50", "MS61"])).toEqual([
+      "AU50", "AU53", "AU55", "AU58", "MS61",
+    ]);
+    expect(expandMarketIndexScoreSelections([MARKET_INDEX_XF_OR_BELOW, "MS61"])).toEqual([
+      "XF或以下", "MS61",
+    ]);
+    expect(expandMarketIndexScoreSelections(["MS63/+"])).toEqual(["MS63", "MS63+"]);
+    expect(marketIndexScoreQueryPlan(["MS63/+"]).exactScores).toEqual(["MS63", "MS63+"]);
+    expect(marketIndexScoreQueryPlan(["MS61/+", "MS63/+", "AU50"]).exactScores).toEqual([
+      "MS61", "MS61+", "MS63", "MS63+", "AU50",
+    ]);
+    expect(marketIndexScoreQueryPlan([
+      MARKET_INDEX_ANY_AU_SCORE,
+      MARKET_INDEX_XF_OR_BELOW,
+      "MS63/+",
+      "MS70",
+    ])).toEqual({
+      unrestricted: false,
+      includeXfOrBelow: true,
+      exactScores: ["AU50", "AU53", "AU55", "AU58", "MS63", "MS63+", "MS70"],
+    });
+    for (let grade = 61; grade <= 69; grade += 1) {
+      expect(marketIndexScoreQueryPlan([`MS${grade}/+`]).exactScores).toEqual([
+        `MS${grade}`,
+        `MS${grade}+`,
+      ]);
+    }
+    expect(marketIndexScoreQueryPlan([MARKET_INDEX_ANY_SCORE, "AU50"]).unrestricted).toBe(true);
+    expect(marketIndexScoreQueryPlan([MARKET_INDEX_XF_OR_BELOW, "AU50"]).includeXfOrBelow).toBe(true);
+    const xfOrBelow = new RegExp(MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN);
+    expect(["XF", "XF45", "VF35", "F12", "VG8", "G4", "AG3", "FR2", "PO1"].every((score) => xfOrBelow.test(score))).toBe(true);
+    expect(["AU50", "MS61"].some((score) => xfOrBelow.test(score))).toBe(false);
+  });
+
+  it("keeps only audited Year 8 sales once and records source exclusions", () => {
+    let sourceCount = 0;
+    let dedupCount = 0;
+    for (const [score, grade] of Object.entries(year8Data.grades)) {
+      sourceCount += grade.records.length;
+      const seen = new Set<string>();
+      for (const record of grade.records) {
+        const key = marketIndexRecordDedupKey("袁大頭八年", score, record);
+        if (!seen.has(key)) {
+          seen.add(key);
+          dedupCount++;
+        }
+      }
+      expect(seen.size).toBe(grade.records.length);
+    }
+    expect(sourceCount).toBe(21);
+    expect(dedupCount).toBe(sourceCount);
+    expect(year8Data.excluded_record_count).toBe(9);
+    expect(
+      year8Data.audit_excluded.reduce(
+        (count, record) => count + (record.excluded_records ?? 1),
+        0,
+      ),
+    ).toBe(9);
+  });
+
+  it("reports audited Year 8 counts by grade and classified variety", () => {
+    const byGrade: Record<string, number> = {};
+    const byVariety: Record<string, number> = {};
+    for (const [score, grade] of Object.entries(year8Data.grades)) {
+      byGrade[score] = grade.records.length;
+      expect(grade.summary.count).toBe(grade.records.length);
+      for (const record of grade.records) {
+        for (const variety of classifyYear8Varieties(record)) {
+          byVariety[variety] = (byVariety[variety] ?? 0) + 1;
+        }
+      }
+    }
+    expect(byGrade).toEqual({
+      MS61: 2, MS62: 3, MS63: 8, MS64: 8, MS65: 0,
+      MS66: 0, MS67: 0, MS68: 0, MS69: 0, MS70: 0,
+    });
+    expect(byVariety).toEqual({
+      "下5珠 5Dots": 1,
+      "普通版": 18,
+      "豎點年": 1,
+      "空心葉": 1,
+    });
+  });
+
+  it("keeps Year 8 grade and yearly price summaries synchronized with records", () => {
+    for (const grade of Object.values(year8Data.grades)) {
+      const rows = grade.records as unknown as Array<{
+        date: string;
+        hammer_hkd: number;
+      }>;
+      const amounts = rows.map((record) => record.hammer_hkd).sort((a, b) => a - b);
+      const middle = Math.floor(amounts.length / 2);
+      const median =
+        amounts.length === 0
+          ? null
+          : amounts.length % 2 === 0
+            ? (amounts[middle - 1] + amounts[middle]) / 2
+            : amounts[middle];
+      expect(grade.summary.median_hkd).toBe(median);
+      expect(grade.summary.low_hkd).toBe(amounts[0] ?? null);
+      expect(grade.summary.high_hkd).toBe(amounts.at(-1) ?? null);
+
+      const grouped = new Map<string, number[]>();
+      for (const record of rows) {
+        const year = record.date.slice(0, 4);
+        grouped.set(year, [...(grouped.get(year) ?? []), record.hammer_hkd]);
+      }
+      const yearly = Object.fromEntries(
+        [...grouped.entries()].map(([year, values]) => [
+          year,
+          {
+            avg_hkd: Math.round(values.reduce((sum, value) => sum + value, 0) / values.length),
+            count: values.length,
+          },
+        ]),
+      );
+      if (!Object.keys(yearly).length) {
+        expect(grade.summary.yearly_index).toBeNull();
+      } else {
+        const base = Object.values(yearly)[0].avg_hkd;
+        expect(grade.summary.yearly_index).toEqual(
+          Object.fromEntries(
+            Object.entries(yearly).map(([year, value]) => [
+              year,
+              { ...value, index: Math.round((value.avg_hkd / base) * 100) },
+            ]),
+          ),
+        );
+      }
+    }
+  });
+
+  it("requires verifiable PCGS grade, hammer basis, source and correct HKD conversion", () => {
+    for (const [score, grade] of Object.entries(year8Data.grades)) {
+      for (const rawRecord of grade.records) {
+        const record = rawRecord as unknown as {
+          date?: string;
+          house?: string;
+          auction_name?: string;
+          rating?: string;
+          grade?: string;
+          original_currency?: string;
+          original_amount?: number;
+          original_price_basis?: string;
+          buyer_premium_rate?: number;
+          hammer_currency_amount?: number;
+          fx_rate_hkd?: number;
+          hammer_hkd?: number;
+          url?: string;
+          price_source_url?: string;
+        };
+        expect(record.date).toBeTruthy();
+        expect(record.house).toBeTruthy();
+        expect(record.auction_name).toBeTruthy();
+        expect(record.rating).toBe("PCGS");
+        expect(record.grade).toBe(score);
+        expect(["RMB", "USD"]).toContain(record.original_currency);
+        expect(record.original_amount).toBeGreaterThan(0);
+        expect(record.original_price_basis).toBeTruthy();
+        expect(record.buyer_premium_rate).toBeGreaterThanOrEqual(0);
+        expect(record.hammer_currency_amount).toBeGreaterThan(0);
+        expect(record.fx_rate_hkd).toBeGreaterThan(0);
+        expect(record.hammer_hkd).toBe(
+          Math.round(record.hammer_currency_amount! * record.fx_rate_hkd!),
+        );
+        expect(record.url).toMatch(/^https?:\/\//);
+        expect(record.price_source_url).toMatch(/^https?:\/\//);
+
+        const expectedHammerAmount =
+          record.original_price_basis === "hammer"
+            ? record.original_amount!
+            : record.original_amount! / (1 + record.buyer_premium_rate!);
+        expect(record.hammer_currency_amount).toBe(expectedHammerAmount);
+      }
+    }
+  });
+
+  it("parses Year 8 keyword searches into an enabled variety filter", () => {
+    const parsed = parseMarketIndexSearch("袁大頭八年 MS64", defaultFilters);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.filters.subVarieties).toEqual(["袁大頭八年"]);
+    expect(parsed.filters.year8Varieties).toEqual(["普通版"]);
+    expect(parsed.filters.scores).toEqual(["MS64"]);
+    expect(normalizeMarketIndexFilters(parsed.filters).year3Varieties).toEqual([]);
+  });
+
+  it("deduplicates repeat imports by auction lot and keeps distinct unticketed lots separate", () => {
+    const lotOne = { house: "Heritage", auction_name: "Sale A", lot: "100", title: "coin A" };
+    const sameLot = { ...lotOne, title: "coin A alternate text" };
+    const noLotOne = { house: "ACG", date: "2026-12-20", url: "report", title: "coin A" };
+    const noLotTwo = { house: "ACG", date: "2026-12-20", url: "report", title: "coin B" };
+    expect(marketIndexRecordDedupKey("袁大頭八年", "MS63", lotOne))
+      .toBe(marketIndexRecordDedupKey("袁大頭八年", "MS63", sameLot));
+    expect(marketIndexRecordDedupKey("袁大頭八年", "MS63", noLotOne))
+      .not.toBe(marketIndexRecordDedupKey("袁大頭八年", "MS63", noLotTwo));
+  });
+
   it("states that unpopulated filter combinations are omitted and hides empty result cards", () => {
     expect(MARKET_INDEX_EMPTY_RESULTS_HINT).toBe("* 已選擇的品種/分數 未有數據的不會顯示 *");
     expect(hasMarketIndexResults(0)).toBe(false);
@@ -291,6 +590,16 @@ describe("market index enhancement helpers", () => {
     expect(parsed.filters.scores).toEqual(["MS63"]);
     expect(parsed.label).toContain("MS63");
     expect(parseMarketIndexSearch("三年大頭", defaultFilters).ok).toBe(true);
+  });
+
+  it("parses slash-plus grade searches as base and plus-grade selections", () => {
+    const parsedWithPrefix = parseMarketIndexSearch("袁大頭八年 MS63/+", defaultFilters);
+    const parsedWithoutPrefix = parseMarketIndexSearch("63/+", defaultFilters);
+
+    expect(parsedWithPrefix.ok && parsedWithPrefix.filters.scores).toEqual(["MS63/+"]);
+    expect(parsedWithoutPrefix.ok && parsedWithoutPrefix.filters.scores).toEqual(["MS63/+"]);
+    expect(parsedWithPrefix.ok && expandMarketIndexScoreSelections(parsedWithPrefix.filters.scores))
+      .toEqual(["MS63", "MS63+"]);
   });
 
   it("parses year, variety, rating and score without guessing unsupported queries", () => {

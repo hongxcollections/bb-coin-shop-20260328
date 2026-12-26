@@ -1,4 +1,5 @@
 import { Toaster } from "@/components/ui/sonner";
+import { InterestPromptModal } from "@/components/InterestPicker";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConfirmProvider } from "@/components/ui/confirm-provider";
 import { Route, Switch, Link, useLocation } from "wouter";
@@ -337,7 +338,8 @@ function App() {
         <TooltipProvider>
           <ConfirmProvider>
           <ToastProvider>
-            <Toaster
+            <InterestPromptModal />
+      <Toaster
               position="top-center"
               duration={4000}
               toastOptions={{

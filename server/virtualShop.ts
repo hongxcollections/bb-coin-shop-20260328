@@ -1,4 +1,5 @@
 import { isTestItemName, guestLinkStatus, maskSecret, aggregateFunnel, normalizePriceUnit } from '@shared/virtualShop11';
+import { queueNewListingPush, queueVirtualFeatured } from "./newListingPush";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -6226,6 +6227,7 @@ export async function createVirtualShopCabinetDotItem(params: {
     }
   }
 
+  void queueNewListingPush({ source: "virtual", sourceId: itemId, title: cleanName, category, priceText: priceDisplay || "查詢價", url: `/virtual-store?item=${itemId}`, featured: false });
   return {
     ok: true,
     item: {
@@ -6585,6 +6587,7 @@ export async function updateTodayPickSettings(args: {
   }
   const settings: TodayPickSettings = { mode: args.mode, itemIds };
   await setSiteSetting(todayPickKey(args.merchantUserId), JSON.stringify(settings));
+  if (args.mode === "manual" && itemIds.length) void queueVirtualFeatured(itemIds);
   return settings;
 }
 

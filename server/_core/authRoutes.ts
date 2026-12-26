@@ -2,6 +2,7 @@ import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import type { Express, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import * as db from "../db";
+import { getUserInterests, setUserInterests, skipInterestPrompt } from "../newListingPush";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk } from "./sdk";
 import { users } from "../../drizzle/schema";
@@ -267,7 +268,7 @@ export function registerAuthRoutes(app: Express) {
   const EMAIL_REGISTER_ENABLED = false;
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     try {
-      const { email, phone, password, name, otpCode, emailFallback, fallbackEmail } = req.body;
+      const { email, phone, password, name, otpCode, emailFallback, fallbackEmail, interests } = req.body;
 
       // 電郵註冊暫時停用守衛
       if (!EMAIL_REGISTER_ENABLED && email && !phone) {
@@ -387,6 +388,7 @@ export function registerAuthRoutes(app: Express) {
         }
       }
 
+      try { const _u = await db.getUserByOpenId(openId); if (_u?.id) await setUserInterests(_u.id, interests ?? []); } catch (e) { console.warn("[Auth] save interests failed", e); }
       res.json({ success: true });
     } catch (error) {
       console.error("[Auth] Register failed:", error);
@@ -547,6 +549,9 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
+  app.get("/api/auth/interests", async (req: Request, res: Response) => { try { const user = await sdk.authenticateRequest(req); if (!user) return res.status(401).json({ error: "unauthorized" }); res.json(await getUserInterests(user.id)); } catch { res.status(401).json({ error: "unauthorized" }); } });
+  app.put("/api/auth/interests", async (req: Request, res: Response) => { try { const user = await sdk.authenticateRequest(req); if (!user) return res.status(401).json({ error: "unauthorized" }); const interests = await setUserInterests(user.id, req.body?.interests ?? []); res.json({ success: true, interests, needsPrompt: false }); } catch (e) { console.error("[Auth] interests", e); res.status(500).json({ error: "failed" }); } });
+  app.post("/api/auth/interests/skip", async (req: Request, res: Response) => { try { const user = await sdk.authenticateRequest(req); if (!user) return res.status(401).json({ error: "unauthorized" }); await skipInterestPrompt(user.id); res.json({ success: true, needsPrompt: false }); } catch { res.status(401).json({ error: "unauthorized" }); } });
   // POST /api/auth/login — 登入
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
