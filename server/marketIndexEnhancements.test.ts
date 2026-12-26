@@ -119,7 +119,7 @@ describe("market index enhancement helpers", () => {
     expect(["AU50", "MS61"].some((score) => xfOrBelow.test(score))).toBe(false);
   });
 
-  it("keeps all existing Year 8 JSON records once and does not add data", () => {
+  it("keeps only audited Year 8 sales once and records source exclusions", () => {
     let sourceCount = 0;
     let dedupCount = 0;
     for (const [score, grade] of Object.entries(year8Data.grades)) {
@@ -134,15 +134,23 @@ describe("market index enhancement helpers", () => {
       }
       expect(seen.size).toBe(grade.records.length);
     }
-    expect(sourceCount).toBe(17);
+    expect(sourceCount).toBe(13);
     expect(dedupCount).toBe(sourceCount);
+    expect(year8Data.excluded_record_count).toBe(9);
+    expect(
+      year8Data.audit_excluded.reduce(
+        (count, record) => count + (record.excluded_records ?? 1),
+        0,
+      ),
+    ).toBe(9);
   });
 
-  it("reports the existing Year 8 counts by grade and classified variety", () => {
+  it("reports audited Year 8 counts by grade and classified variety", () => {
     const byGrade: Record<string, number> = {};
     const byVariety: Record<string, number> = {};
     for (const [score, grade] of Object.entries(year8Data.grades)) {
       byGrade[score] = grade.records.length;
+      expect(grade.summary.count).toBe(grade.records.length);
       for (const record of grade.records) {
         for (const variety of classifyYear8Varieties(record)) {
           byVariety[variety] = (byVariety[variety] ?? 0) + 1;
@@ -150,16 +158,107 @@ describe("market index enhancement helpers", () => {
       }
     }
     expect(byGrade).toEqual({
-      MS61: 1, MS62: 5, MS63: 6, MS64: 5, MS65: 0,
+      MS61: 1, MS62: 2, MS63: 5, MS64: 5, MS65: 0,
       MS66: 0, MS67: 0, MS68: 0, MS69: 0, MS70: 0,
     });
     expect(byVariety).toEqual({
       "下5珠 5Dots": 1,
-      "普通版": 12,
-      "缺口造": 3,
-      "空心葉": 1,
-      "廠點年(田華、小扁口)": 1,
+      "普通版": 11,
+      "豎點年": 1,
     });
+  });
+
+  it("keeps Year 8 grade and yearly price summaries synchronized with records", () => {
+    for (const grade of Object.values(year8Data.grades)) {
+      const rows = grade.records as unknown as Array<{
+        date: string;
+        hammer_hkd: number;
+      }>;
+      const amounts = rows.map((record) => record.hammer_hkd).sort((a, b) => a - b);
+      const middle = Math.floor(amounts.length / 2);
+      const median =
+        amounts.length === 0
+          ? null
+          : amounts.length % 2 === 0
+            ? (amounts[middle - 1] + amounts[middle]) / 2
+            : amounts[middle];
+      expect(grade.summary.median_hkd).toBe(median);
+      expect(grade.summary.low_hkd).toBe(amounts[0] ?? null);
+      expect(grade.summary.high_hkd).toBe(amounts.at(-1) ?? null);
+
+      const grouped = new Map<string, number[]>();
+      for (const record of rows) {
+        const year = record.date.slice(0, 4);
+        grouped.set(year, [...(grouped.get(year) ?? []), record.hammer_hkd]);
+      }
+      const yearly = Object.fromEntries(
+        [...grouped.entries()].map(([year, values]) => [
+          year,
+          {
+            avg_hkd: Math.round(values.reduce((sum, value) => sum + value, 0) / values.length),
+            count: values.length,
+          },
+        ]),
+      );
+      if (!Object.keys(yearly).length) {
+        expect(grade.summary.yearly_index).toBeNull();
+      } else {
+        const base = Object.values(yearly)[0].avg_hkd;
+        expect(grade.summary.yearly_index).toEqual(
+          Object.fromEntries(
+            Object.entries(yearly).map(([year, value]) => [
+              year,
+              { ...value, index: Math.round((value.avg_hkd / base) * 100) },
+            ]),
+          ),
+        );
+      }
+    }
+  });
+
+  it("requires verifiable PCGS grade, hammer basis, source and correct HKD conversion", () => {
+    for (const [score, grade] of Object.entries(year8Data.grades)) {
+      for (const rawRecord of grade.records) {
+        const record = rawRecord as unknown as {
+          date?: string;
+          house?: string;
+          auction_name?: string;
+          rating?: string;
+          grade?: string;
+          original_currency?: string;
+          original_amount?: number;
+          original_price_basis?: string;
+          buyer_premium_rate?: number;
+          hammer_currency_amount?: number;
+          fx_rate_hkd?: number;
+          hammer_hkd?: number;
+          url?: string;
+          price_source_url?: string;
+        };
+        expect(record.date).toBeTruthy();
+        expect(record.house).toBeTruthy();
+        expect(record.auction_name).toBeTruthy();
+        expect(record.rating).toBe("PCGS");
+        expect(record.grade).toBe(score);
+        expect(["RMB", "USD"]).toContain(record.original_currency);
+        expect(record.original_amount).toBeGreaterThan(0);
+        expect(record.original_price_basis).toBeTruthy();
+        expect(record.buyer_premium_rate).toBeGreaterThanOrEqual(0);
+        expect(record.hammer_currency_amount).toBeGreaterThan(0);
+        expect(record.fx_rate_hkd).toBeGreaterThan(0);
+        expect(record.hammer_hkd).toBe(
+          Math.round(record.hammer_currency_amount! * record.fx_rate_hkd!),
+        );
+        expect(record.url).toMatch(/^https?:\/\//);
+        expect(record.price_source_url).toMatch(/^https?:\/\//);
+
+        const expectedHammerAmount =
+          record.original_price_basis === "hammer"
+            ? record.original_amount!
+            : record.original_amount! / (1 + record.buyer_premium_rate!);
+        expect(record.hammer_currency_amount).toBe(expectedHammerAmount);
+      }
+    }
   });
 
   it("parses Year 8 keyword searches into an enabled variety filter", () => {

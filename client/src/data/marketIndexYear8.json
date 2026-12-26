@@ -1,265 +1,261 @@
 {
   "item": "袁大頭八年 (1919 Yuan Shih-kai dollar Year 8) PCGS",
-  "basis": "落槌價HKD，不含佣金；HA/Stack's公佈含佣價除1.2（2026 HA佣金22%除1.22；CoinArchives/NumisBids已為落槌價者按紀錄note唔除）；Spink公佈價作落槌待確認；阿城哥RMB落槌x1.09；US$1=HK$7.8",
+  "basis": "只收可核實落槌（不含佣）；RMB落槌以固定匯率RMB1=HKD1.09換算，USD落槌以固定匯率USD1=HKD7.8換算；含佣總價只在佣金率及原價口徑可核實時反推落槌，逐筆保留原幣、金額、佣金率、匯率及來源；口徑不明、錯誤或缺少評級證據的記錄不進入grades。",
+  "audited_at": "2026-12-26",
+  "excluded_record_count": 9,
+  "audit_excluded": [
+    {"grade":"MS61","house":"中國嘉德","source":"https://blog.udn.com/99532b1a/180200462","reason":"二手彙編只列成交價RMB55,200，未能核實該場實際落槌/買方佣金口徑；未將推算值當落槌。"},
+    {"grade":"MS62","house":"Spink","lot":"585","source":"https://numisbids.com/sale/5014/lot/585","reason":"PCGS MS62與HK$90,000可見，但來源沒有說明90,000是否含佣，故不列為落槌。"},
+    {"grade":"MS62","house":"上海泓盛","source":"http://coin.shouxi.com/news/market/2026/1118/13987.html","reason":"原JSON引用的頁面沒有PCGS MS62/RMB42,000記錄；頁面所見Year 8成交為不同評級/版式。"},
+    {"grade":"MS62","house":"Stack's Bowers","lot":"54286","source":"https://media.stacksbowers.com/VirtualCatalogs/CatalogLibrary/SBP_MayHK2022_Coin_Catalog.pdf","reason":"官方圖錄記Lot 54286為PCGS MS61，與原JSON MS62不符；原JSON所列US$14,400沒有匹配的原始成交證據。"},
+    {"grade":"MS63","house":"Stack's Bowers","lot":"40167 / 43323","source":"https://www.coinarchives.com/w/lotviewer.php?LotID=8780175&AucID=10496&Lot=43323","reason":"原JSON拍賣編號40167與來源URL lot=43323不一致，未能證明是同一成交。"},
+    {"grade":"MS63","house":"北京誠軒","source":"https://www.henanjuyi.com/3a9ceba615b5088d/89fadb4ddd1f2465.html","excluded_records":2,"reason":"原JSON的兩筆2020記錄沒有可核對的PCGS/MS分數及逐筆落槌原價。"},
+    {"grade":"MS64","house":"北京誠軒","source":"https://www.henanjuyi.com/3a9ceba615b5088d/89fadb4ddd1f2465.html","excluded_records":2,"reason":"原JSON的兩筆2019記錄沒有可核對的PCGS/MS分數及逐筆落槌原價。"}
+  ],
   "population_note": "PCGS最高分MS65，僅1枚。核實編號與數量（PCGS Population Report $1 (1912-1934) MS表，2026-12-24查，欄序60/61/62/63/64/65/66/67/68/69/70，+為該分欄下小字）：主編號#116553 (1919)八 $1 Y-329.6 LM-76 年 NC：MS60=18、MS61=164、MS62=205（+14）、MS63=97（+6）、MS64=26（+6）、MS65=1、MS66-MS70全空白（0），總數8,697；#568446 (1919)八 $1 LM-76（通用標籤）：MS60=3、MS61=40、MS62=30（+2）、MS63=7、MS64=1、MS65-MS70全0，總數5,687。其餘八年子版編號最高均不逾MS64+：#524894 LM-76 WS0180-6 Rib. Dot MS64=3（+1）；#524909 WS0180-4 造 Missing Bar MS64=5；#508408 Y-329.6 LM-76 年 CN MS64=2；#509124 LM-76 5 Dots 造 CN MS64=1；#826516 DDO Char.最高MS63=1；#508479 DDR Leaves 年 NC最高MS63=2；#509512 LM-76A 年Vert Bar最高MS63=2；其餘#817594、#568909（Military Issue）、#611453、#935226、#521073、#523891、#594554、#521734、#931538、#515189、#729164等八年行MS64以上全0。合併所有八年行：MS65共1枚、MS66=0、MS67=0、MS68=0、MS69=0、MS70=0。旁證：Heritage 2020年MS64拍品（Lot 30207）述當時PCGS報告僅4枚MS64+及1枚MS65；Heritage 2024年NGC MS65+拍品（Lot 30092）述PCGS無MS65+（'No 65 pluses exist at PCGS'），與現表MS65僅1枚、無更高分吻合。來源URL：https://www.pcgs.com/pop/pcgsnolookup?s=116553 ；https://www.pcgs.com/valueview/1-1912-1934/1919-1-y-329-6-lm-76-nc/4207?sn=116553&h=pop ；旁證 https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-8-1919-ms64-pcgs-/a/3087-30207.s ；https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-8-1919-ms65-ngc-/a/3117-30092.s",
   "grades": {
     "MS61": {
       "summary": {
         "count": 1,
-        "median_hkd": 52320,
-        "high_hkd": 52320,
-        "low_hkd": 52320,
+        "median_hkd": 31610,
+        "high_hkd": 31610,
+        "low_hkd": 31610,
         "yearly_index": {
           "2023": {
-            "avg_hkd": 52320,
+            "avg_hkd": 31610,
             "index": 100,
             "count": 1
           }
         }
       },
-      "note": "指定來源（Spink、Heritage HA、Stack's Bowers經PCGS Auction Prices、北京阿城哥ACG經首席收藏網等報告）內未找到2020年後普通版PCGS MS61成交紀錄；搜到多為NGC MS61、金幣拾圓/貳拾圓或Details品，已排除。",
+      "note": "保留上海泓盛2023秋拍一筆PCGS MS61、RMB29,000明確落槌。來源沒有標示子版，按未標子版歸入普通版類別；中國嘉德成交價因佣金口徑未核實而排除。",
       "records": [
         {
-          "date": "2023-12-01",
-          "house": "中國嘉德",
-          "auction_name": "中國嘉德2023年秋拍（郵品錢幣專場）",
-          "title": "袁世凱像民國八年壹圓普通 PCGS MS 61",
-          "variety": "普通版",
-          "published_price": "成交價 RMB 55,200 (incl. 15% buyer's premium)",
-          "hammer_hkd": 52320,
-          "url": "https://blog.udn.com/99532b1a/180200462",
-          "note": "二手彙編（中國金銀幣日誌）列明日期/場次/分數/成交價；55,200=48,000x1.15吻合含佣口徑；lot號未公開查到"
+          "date": "2023-09-27",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2023秋拍-机制币(3)",
+          "title": "民国八年袁世凯像壹圆，PCGS-MS61",
+          "rating": "PCGS",
+          "grade": "MS61",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 29000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 29000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 29,000 落槌",
+          "hammer_hkd": 31610,
+          "url": "http://coin.shouxi.com/news/market/2023/0927/10501.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2023/0927/10501.html",
+          "note": "首席收藏網逐枚列明PCGS-MS61及2.9萬元落槌；原文未標子版，故只歸入未標子版/普通版類別，不推斷特殊版。"
         }
       ]
     },
     "MS62": {
       "summary": {
-        "count": 5,
-        "median_hkd": 90000,
+        "count": 2,
+        "median_hkd": 76400,
         "high_hkd": 109200,
         "low_hkd": 43600,
         "yearly_index": {
-          "2022": {
-            "avg_hkd": 93600,
-            "index": 100,
-            "count": 1
-          },
           "2023": {
             "avg_hkd": 109200,
-            "index": 117,
+            "index": 100,
             "count": 1
           },
           "2025": {
             "avg_hkd": 43600,
-            "index": 47,
-            "count": 1
-          },
-          "2026": {
-            "avg_hkd": 45780,
-            "index": 49,
+            "index": 40,
             "count": 1
           }
         }
       },
-      "note": "MS62共4單，其中1單（2022-05 Stack's）為二手彙整、1單Spink日期未明。",
+      "note": "保留兩筆：北京阿城哥PCGS MS62連口造下五珠明確落槌；Stack's Bowers Lot 40199官方圖錄確認PCGS MS62，PCGS公布總價含20%佣，按已核實費率反推落槌。Spink口徑不明、泓盛來源不符、Lot 54286評級被原JSON錯列，均排除。",
       "records": [
-        {
-          "date": null,
-          "house": "Spink",
-          "auction_name": "CSS69A - The Numismatic Collectors' Series sale",
-          "title": "China, Republic, silver $1, Year 8(1919), Yuan Shih Kai dollar, key date, (LM-76), PCGS MS62. #42376185",
-          "title_source": "verbatim",
-          "title_zh": "民國八年（1919）袁世凱像壹圓銀幣，重要年份（PCGS MS62）",
-          "lot": "585",
-          "variety": "LM-76 普通版（未標子版）",
-          "published_price": "HK$90,000",
-          "hammer_hkd": 90000,
-          "url": "https://spink.com/lot/CSS69A000585",
-          "note": "Spink公布HK$當落槌（待確認是否含佣）；來源頁未顯示拍賣日期，故date=null，排序置末。",
-          "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_1.jpg",
-          "photos": [
-            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_1.jpg",
-            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_2.jpg",
-            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_3.jpg",
-            "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS69A/CSS69A_585_4.jpg"
-          ]
-        },
-        {
-          "date": "2026-11-18",
-          "house": "上海泓盛",
-          "auction_name": "上海泓盛2026秋拍-机制币(1)/章/现代币",
-          "title": "民国八年袁世凯像壹圆",
-          "variety": "普通",
-          "published_price": "RMB 42,000 落槌",
-          "hammer_hkd": 45780,
-          "url": "http://coin.shouxi.com/news/market/2026/1118/13987.html#:~:text=%E6%B0%91%E5%9B%BD%E5%85%AB%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS62",
-          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number",
-          "excerpt": "民国八年袁世凯像壹圆，PCGS-MS62，酱灰包浆，线条明晰，4.2万元落槌"
-        },
         {
           "date": "2025-01-08",
           "house": "北京阿城哥ACG",
           "auction_name": "北京阿城哥2024秋拍-钱币专场",
-          "title": "民国八年袁世凯像壹圆连口造下五珠，PCGS-MS62",
-          "title_source": "verbatim（首席收藏網報告轉載）",
-          "title_zh": "民國八年（1919）袁世凱像壹圓，PCGS MS62",
-          "lot": null,
+          "title": "民國八年袁世凱像壹圓連口造下五珠，PCGS-MS62",
+          "rating": "PCGS",
+          "grade": "MS62",
           "variety": "连口造下五珠（連口造下五珠）",
+          "original_currency": "RMB",
+          "original_amount": 40000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 40000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
           "published_price": "RMB 40,000 落槌",
           "hammer_hkd": 43600,
           "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
-          "note": "人民幣落槌×1.09；報告未列lot號；拍賣名為2024秋拍，實際2025-01-08舉槌（首席收藏網預告核實日期）。"
+          "price_source_url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
+          "note": "公開結果逐枚列明PCGS-MS62及RMB40,000落槌；拍賣為2024秋拍，實際成交日按報道記錄為2025-01-08，版式明確含下五珠。"
         },
         {
-          "date": "2023-04",
+          "date": "2023-04-17",
           "house": "Stack's Bowers",
-          "auction_name": "April 2023 Hong Kong World Coins Auction",
+          "auction_name": "April 2023 Hong Kong Rarities Night",
           "title": "Near-Choice Year 8 Key Date Yuan Shih-kai Dollar (t) CHINA. Dollar, Year 8 (1919). PCGS MS-62.",
-          "title_source": "verbatim",
-          "title_zh": "近精選狀態八年關鍵年份袁世凱壹圓銀幣（民國八年造，PCGS MS62）",
+          "rating": "PCGS",
+          "grade": "MS62",
           "lot": "40199",
-          "variety": "WS-0180-1；PCGS#116553 年NC（年字不相連）",
-          "published_price": "US$16,800",
+          "variety": "未標子版（WS-0180-1）",
+          "original_currency": "USD",
+          "original_amount": 16800,
+          "original_price_basis": "buyer-inclusive total",
+          "buyer_premium_rate": 0.2,
+          "hammer_currency_amount": 14000,
+          "fx_rate_hkd": 7.8,
+          "fx_rate_basis": "固定換算USD1=HKD7.8",
+          "published_price": "US$16,800（含20%買家佣金；反推落槌US$14,000）",
           "hammer_hkd": 109200,
           "url": "https://www.pcgseurope.com/valueview/auctiondetail/itemid/3788176881642252015",
-          "note": "PCGS Auction Prices；公布價含20%佣金，16,800/1.2×7.8。C.H. Fung Collection。",
-          "photo": "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/1.jpg",
-          "photos": [
-            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/1.jpg",
-            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/2.jpg",
-            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/3.jpg",
-            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/4.jpg",
-            "https://d3847yva1jxxa4.cloudfront.net/auctions/-3200597079368993054/3788176881642252015/images/5.jpg"
-          ]
-        },
-        {
-          "date": "2022-05",
-          "house": "Stack's Bowers",
-          "auction_name": "May 2022 Hong Kong World Coins Auction",
-          "title": "CHINA. Dollar, Year 8 (1919). PCGS MS-62.",
-          "title_source": "constructed",
-          "title_zh": "民國八年（1919）袁世凱像壹圓銀幣（PCGS MS62）",
-          "lot": "54286",
-          "variety": null,
-          "published_price": "US$14,400",
-          "hammer_hkd": 93600,
-          "url": "https://hkancientcoin.com/en/blogs/coin-buyback-gu-jin-jian-bao/yuan-shikai-dollar-wreath-edge-weight-and-surface",
-          "note": "二手彙整表引PCGS紀錄，未能開到PCGS原頁核實variety/原標題，慎用；按含20%佣金14,400/1.2×7.8換算。",
-          "photos": [
-            "https://media.numisbids.com/sales/hosted/ponterio/220/image54286.jpg"
-          ],
-          "photo": "https://media.numisbids.com/sales/hosted/ponterio/220/image54286.jpg"
+          "price_source_url": "https://www.pcgseurope.com/valueview/auctiondetail/itemid/3788176881642252015",
+          "buyer_premium_source_url": "https://stacksbowers.com/wp-content/themes/stacksbowers/uploads/catalogs/SBP_AprHK2023_Rarities_Catalog-1.pdf",
+          "note": "Stack's官方圖錄確認Lot 40199為PCGS MS62且該場佣金20%；PCGS Auction Prices總價包含買家佣金。按16,800/1.20×7.8換算。"
         }
       ]
     },
     "MS63": {
       "summary": {
-        "count": 6,
-        "median_hkd": 109185,
-        "high_hkd": 156000,
-        "low_hkd": 92650,
+        "count": 5,
+        "median_hkd": 95920,
+        "high_hkd": 250700,
+        "low_hkd": 76300,
         "yearly_index": {
-          "2020": {
-            "avg_hkd": 126985,
-            "index": 100,
-            "count": 2
-          },
           "2022": {
             "avg_hkd": 156000,
-            "index": 123,
+            "index": 100,
+            "count": 1
+          },
+          "2023": {
+            "avg_hkd": 76300,
+            "index": 49,
             "count": 1
           },
           "2025": {
             "avg_hkd": 94285,
-            "index": 74,
+            "index": 60,
             "count": 2
           },
           "2026": {
-            "avg_hkd": 117000,
-            "index": 92,
+            "avg_hkd": 250700,
+            "index": 161,
             "count": 1
           }
         }
       },
-      "note": "MS63共3單。MS63+雙目版（2021 Stack's）因非MS63普通分已排除。",
+      "note": "保留5筆有PCGS評級、逐筆來源及落槌口徑的記錄。阿城哥2026年PCGS MS63豎點年明確歸入豎點年；其餘未標明子版的記錄不作特殊版推斷，歸入普通版類別。Stack's編號不符及誠軒資料缺評級/原價者排除。",
       "records": [
-        {
-          "date": "2026-10-19",
-          "house": "Stack's Bowers",
-          "auction_name": "October 2026 Hong Kong Auction",
-          "title": "Appealing Yuan Shih-kai Variant (t) CHINA. Dollar, Year 8 (1919). PCGS MS-63.",
-          "title_source": "verbatim",
-          "title_zh": "民國八年（1919）袁世凱像壹圓銀幣，缺口造版（PCGS MS63）",
-          "lot": "40167",
-          "variety": "WS-0180-4 missing bar in \"zao\"（缺口造）",
-          "published_price": "US$15,000",
-          "hammer_hkd": 117000,
-          "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8780175&AucID=10496&Lot=43323&Val=bd3ce8615a63442799465175bfdd4196&Match=1",
-          "note": "CoinArchives價已係落槌（不含買家佣金），唔除佣，只×7.8；CoinArchives頁面以Match 3列出此lot。",
-          "photo": "https://media.coinarchives.com/20e4b02bafdbcacb70c8d7b796f95926/img/ponterio/239/thumb40167.jpg",
-          "photos": [
-            "https://media.coinarchives.com/20e4b02bafdbcacb70c8d7b796f95926/img/ponterio/239/thumb40167.jpg"
-          ]
-        },
         {
           "date": "2025-10-31",
           "house": "上海泓盛",
           "auction_name": "上海泓盛2025秋拍-机制币(二)",
-          "title": "民国八年袁世凯像壹圆",
-          "variety": "普通",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS63",
+          "rating": "PCGS",
+          "grade": "MS63",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 85000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 85000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
           "published_price": "RMB 85,000 落槌",
           "hammer_hkd": 92650,
-          "url": "http://coin.shouxi.com/news/market/2025/1031/13084.html#:~:text=%E6%B0%91%E5%9B%BD%E5%85%AB%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS63",
-          "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number",
-          "excerpt": "民国八年袁世凯像壹圆，PCGS-MS63，亚军分数，十字转光，底板类镜，8.5万元落槌"
+          "url": "http://coin.shouxi.com/news/market/2025/1031/13084.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2025/1031/13084.html",
+          "note": "首席收藏網公開逐枚報道明確列PCGS-MS63及RMB85,000落槌；原文未標子版，歸入未標子版/普通版類別。"
         },
         {
           "date": "2025-01-08",
           "house": "北京阿城哥ACG",
           "auction_name": "北京阿城哥2024秋拍-钱币专场",
-          "title": "民国八年袁世凯像壹圆，PCGS-MS63",
-          "title_source": "verbatim（首席收藏網報告轉載）",
-          "title_zh": "民國八年（1919）袁世凱像壹圓，PCGS MS63",
-          "lot": null,
-          "variety": null,
+          "title": "民國八年袁世凱像壹圓，PCGS-MS63",
+          "rating": "PCGS",
+          "grade": "MS63",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 88000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 88000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
           "published_price": "RMB 88,000 落槌",
           "hammer_hkd": 95920,
           "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
-          "note": "人民幣落槌×1.09；報告未列lot號/variety；拍賣名為2024秋拍，實際2025-01-08舉槌。"
+          "price_source_url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
+          "note": "公開結果明確列PCGS-MS63及RMB88,000落槌；原文未列lot號/子版，按未標子版類別；報道記成交日2025-01-08。"
         },
         {
           "date": "2022-07-07",
-          "house": "Heritage HA",
-          "auction_name": "2022 July 7 - 9 HKINF World & Ancient Coins Platinum Session and Signature® Auction - Hong Kong #3100",
+          "house": "Heritage",
+          "auction_name": "Heritage Hong Kong Signature Sale 3100",
           "title": "China: Republic Yuan Shih-kai Dollar Year 8 (1919) MS63 PCGS",
-          "title_source": "verbatim",
-          "title_zh": "民國八年（1919）袁世凱像壹圓銀幣（PCGS MS63）",
+          "rating": "PCGS",
+          "grade": "MS63",
           "lot": "34135",
-          "variety": "WS-0180-1 Nien not connected（年字不相連）",
-          "published_price": "US$20,000 (hammer)",
+          "variety": "未標子版（WS-0180-1）",
+          "original_currency": "USD",
+          "original_amount": 20000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 20000,
+          "fx_rate_hkd": 7.8,
+          "fx_rate_basis": "固定換算USD1=HKD7.8",
+          "published_price": "US$20,000（NumisBids成交價，不含買家佣金）",
           "hammer_hkd": 156000,
           "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-8-1919-ms63-pcgs-/a/3100-34135.s",
-          "note": "HA頁未顯示成交價；落槌US$20,000取自NumisBids該場Prices Realized（明言不含買家佣金），故唔除1.2，只×7.8。",
-          "photo": "https://media.numisbids.com/sales/hosted/heritage/3100/image34135.jpg",
-          "photos": [
-            "https://media.numisbids.com/sales/hosted/heritage/3100/image34135.jpg"
-          ]
+          "price_source_url": "https://numisbids.com/pr/5834",
+          "note": "HA拍品頁核對年份與PCGS MS63；NumisBids該場成交頁列US$20,000並明示不含佣，按USD1=HKD7.8換算。"
         },
         {
-          "date": "2020秋拍",
-          "house": "北京誠軒拍賣",
-          "auction_name": "北京诚轩2020年秋拍-机制币",
-          "title": "民国八年袁世凯像壹圆银币一枚，Y-329.6/LM-76，田“华”、空心叶版",
-          "hammer_hkd": 152600,
-          "url": "https://www.henanjuyi.com/3a9ceba615b5088d/89fadb4ddd1f2465.html"
+          "date": "2023-09-27",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2023秋拍-机制币(3)",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS63",
+          "rating": "PCGS",
+          "grade": "MS63",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 70000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 70000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 70,000 落槌",
+          "hammer_hkd": 76300,
+          "url": "http://coin.shouxi.com/news/market/2023/0927/10501.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2023/0927/10501.html",
+          "note": "首席收藏網逐枚列明PCGS-MS63及RMB70,000落槌；原文未標子版，歸入未標子版/普通版類別。"
         },
         {
-          "date": "2020春拍",
-          "house": "北京誠軒拍賣",
-          "auction_name": "北京诚轩2020年春拍-机制币",
-          "title": "民国八年袁世凯像壹圆银币一枚，Y-329.6/LM-76，缺口“造”版",
-          "hammer_hkd": 101370,
-          "url": "https://www.henanjuyi.com/3a9ceba615b5088d/89fadb4ddd1f2465.html"
+          "date": "2026-12-20",
+          "house": "北京阿城哥ACG",
+          "auction_name": "北京阿城哥2026年秋拍",
+          "title": "民國八年袁世凱像壹圓豎點年，PCGS-MS63",
+          "rating": "PCGS",
+          "grade": "MS63",
+          "variety": "豎點年",
+          "original_currency": "RMB",
+          "original_amount": 230000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 230000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 230,000 落槌",
+          "hammer_hkd": 250700,
+          "url": "http://coin.shouxi.com/news/market/2026/1220/14082.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2026/1220/14082.html",
+          "note": "首席收藏網2026-12-20公開結果明確列PCGS-MS63豎點年及RMB230,000落槌。"
         }
       ]
     },
@@ -268,96 +264,135 @@
         "count": 5,
         "median_hkd": 171600,
         "high_hkd": 234000,
-        "low_hkd": 141700,
+        "low_hkd": 163500,
         "yearly_index": {
-          "2019": {
-            "avg_hkd": 141700,
+          "2020": {
+            "avg_hkd": 202800,
             "index": 100,
             "count": 2
           },
-          "2020": {
-            "avg_hkd": 202800,
-            "index": 143,
-            "count": 2
+          "2025": {
+            "avg_hkd": 163500,
+            "index": 81,
+            "count": 1
           },
           "2026": {
-            "avg_hkd": 171600,
-            "index": 121,
-            "count": 1
+            "avg_hkd": 167550,
+            "index": 83,
+            "count": 2
           }
         }
       },
-      "note": "Only 3 verified ordinary-variety PCGS MS64 sales found in the allowed sources (2020 onwards): Heritage HA x2, Stack's Bowers (via PCGS Auction Prices) x1. No Spink PCGS MS64 Year 8 sale found (highest Spink Year 8 PCGS found was MS62, CSS69A lot 585, HK$90,000) and no 北京阿城哥 PCGS MS64 Year 8 sale found in 首席收藏網 reports (highest found was PCGS-MS63, 2024秋拍 reported 2025-01-08, RMB 88,000 hammer). A 2019 Stack's Bowers MS64 result (US$45,600) is mentioned only in a non-allowed blog source and could not be verified on a PCGS/Stack's page, so it is excluded rather than guessed.",
+      "note": "保留5筆有PCGS MS64評級及可核對落槌口徑的成交：Heritage 2020/2026、Stack's Bowers 2020及阿城哥2025/2026；2019誠軒與2019 Stack's二手資料不符合來源/評級門檻，已排除。",
       "records": [
         {
-          "auction_name": "2026 June 17 - 19 HKINF World & Ancient Coins Platinum Session and Signature® Auction - Hong Kong #3134",
           "date": "2026-06-17",
-          "hammer_hkd": 171600,
-          "house": "Heritage HA",
+          "house": "Heritage",
+          "auction_name": "Heritage Hong Kong Signature Sale 3134",
+          "title": "Republic Yuan Shih-kai Dollar Year 8 (1919) MS64 PCGS",
+          "rating": "PCGS",
+          "grade": "MS64",
           "lot": "33085",
-          "note": "HA lot page states 22% buyer's premium for this 2026 sale, but the price source used here (NumisBids prices realized, like CoinArchives) is already hammer excluding premium, so NOT divided by 1.22: 22,000 x 7.8 = 171,600. Auction ran 2026-06-17 to 2026-06-19; date shown is first day.",
-          "published_price": "22,000 USD (NumisBids prices realized for Heritage Hong Kong Signature Sale 3134; buyer's premium not included)",
-          "title": "Republic Yuan Shih-kai Dollar Year 8 (1919) MS64 PCGS",
-          "title_source": "verbatim",
-          "title_zh": "民國八年（1919）袁世凱像壹圓銀幣 MS64 PCGS",
-          "url": "https://coins.HA.com/itm/china/republic-yuan-shih-kai-dollar-year-8-1919-ms64-pcgs-/a/3134-33085.s?ic16=ViewItem-BrowseTabs-Auction-Open-ThisAuction-120115&type=share_btn_pinterest",
-          "variety": "普通版，年字不相連 (Nien not connected), KM-Y329.6, L&M-76, Kann-665, WS-0180-1",
-          "photo": "https://media.numisbids.com/sales/hosted/heritage/3134/image33085.jpg",
-          "photos": [
-            "https://media.numisbids.com/sales/hosted/heritage/3134/image33085.jpg"
-          ]
-        },
-        {
-          "auction_name": "2020 December 18 - 19 HKINF World Coins & Ancient Coins Signature Auction - Hong Kong #3087",
-          "date": "2020-12-18",
-          "hammer_hkd": 234000,
-          "house": "Heritage HA",
-          "lot": "30207",
-          "note": "Price source is already hammer excluding premium (like CoinArchives), so NOT divided by 1.2: 30,000 x 7.8 = 234,000. HA description notes PCGS population then recorded only 4 pieces in MS64+ and one in MS65 out of 2,840 certified. Auction ran 2020-12-18 to 2020-12-19; date shown is first day.",
-          "published_price": "30,000 USD (NumisBids prices realized for Heritage Hong Kong Signature Sale 3087; buyer's premium not included)",
-          "title": "Republic Yuan Shih-kai Dollar Year 8 (1919) MS64 PCGS",
-          "title_source": "verbatim",
-          "title_zh": "民國八年（1919）袁世凱像壹圓銀幣 MS64 PCGS",
-          "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-8-1919-ms64-pcgs-/a/3087-30207.s",
-          "variety": "普通版，年字帶點不相連 (Variety with dot in nien not connected), KM-Y329.6, L&M-76, Kann-665, WS-0180-1",
-          "photo": "https://media.numisbids.com/sales/hosted/heritage/3087/image30207.jpg",
-          "photos": [
-            "https://media.numisbids.com/sales/hosted/heritage/3087/image30207.jpg"
-          ]
-        },
-        {
-          "auction_name": "May 2020 Hong Kong World Coins Auction",
-          "date": "2020-05",
+          "variety": "未標子版（WS-0180-1）",
+          "original_currency": "USD",
+          "original_amount": 22000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 22000,
+          "fx_rate_hkd": 7.8,
+          "fx_rate_basis": "固定換算USD1=HKD7.8",
+          "published_price": "US$22,000（NumisBids成交價，不含買家佣金）",
           "hammer_hkd": 171600,
-          "house": "Stack's Bowers (via PCGS Auction Prices)",
+          "url": "https://coins.ha.com/itm/china/republic-yuan-shih-kai-dollar-year-8-1919-ms64-pcgs-/a/3134-33085.s",
+          "price_source_url": "https://numisbids.com/pr/10753",
+          "note": "HA拍品頁核對民國八年PCGS MS64；NumisBids該場成交頁明示價格不含買家佣金，US$22,000直接作落槌。"
+        },
+        {
+          "date": "2020-12-18",
+          "house": "Heritage",
+          "auction_name": "Heritage Hong Kong Signature Sale 3087",
+          "title": "Republic Yuan Shih-kai Dollar Year 8 (1919) MS64 PCGS",
+          "rating": "PCGS",
+          "grade": "MS64",
+          "lot": "30207",
+          "variety": "未標子版（WS-0180-1）",
+          "original_currency": "USD",
+          "original_amount": 30000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 30000,
+          "fx_rate_hkd": 7.8,
+          "fx_rate_basis": "固定換算USD1=HKD7.8",
+          "published_price": "US$30,000（NumisBids成交價，不含買家佣金）",
+          "hammer_hkd": 234000,
+          "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-8-1919-ms64-pcgs-/a/3087-30207.s",
+          "price_source_url": "https://numisbids.com/pr/4343",
+          "note": "HA與NumisBids lot 30207頁核對Year 8、PCGS MS64及US$30,000；NumisBids Prices Realized明示不含買家佣金，故直接作落槌。"
+        },
+        {
+          "date": "2020-05-07",
+          "house": "Stack's Bowers",
+          "auction_name": "May 2020 Hong Kong World Coins Auction",
+          "title": "CHINA. Dollar, Year 8 (1919). PCGS MS-64 Gold Shield.",
+          "rating": "PCGS",
+          "grade": "MS64",
           "lot": "41507",
-          "note": "26,400 / 1.2 x 7.8 = 171,600. PCGS ValueView lists this as the auction record dated 5-7-2020; PCGS Auction Prices dates the sale May-2020. PCGS Pop 1, Pop Higher 0 for PCGS #568446 on that page.",
-          "published_price": "$26,400.00 (PCGS Auction Prices Sale Price, incl. 20% premium per brief)",
-          "title": "CHINA. Dollar, Year 8 (1919). PCGS MS-64 Gold Shield. (t)",
-          "title_source": "verbatim",
-          "title_zh": "中國民國八年（1919）壹圓銀幣 PCGS MS-64",
+          "variety": "未標子版（PCGS #568446）",
+          "original_currency": "USD",
+          "original_amount": 26400,
+          "original_price_basis": "buyer-inclusive total",
+          "buyer_premium_rate": 0.2,
+          "hammer_currency_amount": 22000,
+          "fx_rate_hkd": 7.8,
+          "fx_rate_basis": "固定換算USD1=HKD7.8",
+          "published_price": "US$26,400（含20%買家佣金；反推落槌US$22,000）",
+          "hammer_hkd": 171600,
           "url": "https://www.pcgs.com/auctionprices/item/china-dollar-year-8-1919-pcgs-ms-64-gold-shield-t/568446/7657808729579819345",
-          "variety": "普通版 L&M-76 (PCGS #568446, cert #21939614; no sub-variety stated on PCGS Auction Prices page)",
-          "photo": "https://media.numisbids.com/sales/hosted/ponterio/212/image41507.jpg",
-          "photos": [
-            "https://media.numisbids.com/sales/hosted/ponterio/212/image41507.jpg"
-          ]
+          "price_source_url": "https://www.pcgs.com/auctionprices/item/china-dollar-year-8-1919-pcgs-ms-64-gold-shield-t/568446/7657808729579819345",
+          "buyer_premium_source_url": "https://media.stacksbowers.com/VirtualCatalogs/CatalogLibrary/SBP_May2020_HK_Coin_Catalog.pdf",
+          "note": "PCGS Auction Prices列出Stack's Bowers該成交US$26,400；PCGS政策說公布價含買家佣，Stack's官方圖錄列該場佣金20%，因此26,400/1.20=22,000落槌，再按USD1=HKD7.8換算。"
         },
         {
-          "date": "2019秋拍",
-          "house": "北京誠軒拍賣",
-          "auction_name": "北京诚轩2019年秋拍-机制币",
-          "title": "民国八年袁世凯像壹圆银币一枚，Y-329.6/LM-76",
-          "hammer_hkd": 141700,
-          "url": "https://www.henanjuyi.com/3a9ceba615b5088d/89fadb4ddd1f2465.html"
+          "date": "2025-05-25",
+          "house": "北京阿城哥ACG",
+          "auction_name": "北京阿城哥2025春拍-钱币专场",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS64",
+          "rating": "PCGS",
+          "grade": "MS64",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 150000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 150000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 150,000 落槌",
+          "hammer_hkd": 163500,
+          "url": "http://coin.shouxi.com/news/market/2025/0525/12700.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2025/0525/12700.html",
+          "note": "首席收藏網公開結果明確列Year 8、PCGS-MS64及RMB150,000落槌；原文未標子版。"
         },
         {
-          "date": "2019春拍",
-          "house": "北京誠軒拍賣",
-          "auction_name": "北京诚轩2019年春拍-机制币",
-          "title": "民国八年袁世凯像壹圆银币一枚，Y-329.6/LM-76，缺口“造”版",
-          "hammer_hkd": 141700,
-          "url": "https://www.henanjuyi.com/3a9ceba615b5088d/89fadb4ddd1f2465.html"
+          "date": "2026-12-20",
+          "house": "北京阿城哥ACG",
+          "auction_name": "北京阿城哥2026年秋拍",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS64",
+          "rating": "PCGS",
+          "grade": "MS64",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 150000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 150000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 150,000 落槌",
+          "hammer_hkd": 163500,
+          "url": "http://coin.shouxi.com/news/market/2026/1220/14082.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2026/1220/14082.html",
+          "note": "首席收藏網2026-12-20公開結果明確列Year 8、PCGS-MS64及RMB150,000落槌；原文未標子版。"
         }
       ]
     },
