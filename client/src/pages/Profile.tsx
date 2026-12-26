@@ -182,7 +182,6 @@ export default function Profile() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-      <InterestSettingsSection />
         <div className="text-center">
           <div className="text-4xl mb-4 animate-spin">💰</div>
           <p className="text-muted-foreground">載入中...</p>
@@ -355,6 +354,7 @@ export default function Profile() {
                     <div className={`flex items-center justify-between rounded-lg px-4 py-3 border transition-all ${
                       defaultAnonymous ? 'bg-slate-50 border-slate-300' : 'bg-white border-slate-100'
                     }`}>
+      <InterestSettingsSection />
                       <div className="flex items-center gap-3">
                         <EyeOff className={`w-5 h-5 ${defaultAnonymous ? 'text-slate-500' : 'text-muted-foreground'}`} />
                         <div>
