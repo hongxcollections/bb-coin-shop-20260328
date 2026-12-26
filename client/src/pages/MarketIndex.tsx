@@ -432,7 +432,7 @@ function GradeSection({
               {locked && <button type="button" onClick={onSubscribe} aria-label="訂閱解鎖" data-testid="button-market-index-subscribe-unlock" className="absolute inset-0 flex h-full w-full cursor-pointer items-center justify-center border-0 bg-transparent text-sm font-bold text-orange-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">🔒訂閱解鎖</button>}
             </div>); })}
         </div>
-      <div>
+      <div className="mt-5">
         <h3 className="font-bold text-gray-800 mb-2">升跌指數表（年度指數）{free ? " · 免費版只顯示舊年份" : " · 完整版"}</h3>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr className="text-left text-gray-500 border-b"><th className="py-2 pr-2">年份</th><th className="py-2 pr-2">平均落槌價</th><th className="py-2 pr-2">指數</th><th className="py-2 pr-2">升跌</th><th className="py-2">單數</th></tr></thead>
