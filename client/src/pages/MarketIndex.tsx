@@ -77,7 +77,7 @@ const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭三年": data, "袁大�
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
-const MARKET_INDEX_CHANGELOG = ["2026-12-26 基本版訂閱訊息 — 訂閱中有效期與剩餘日數同步最新版式整行靠右顯示，UAT 與 production 一致。","2026-12-26 袁大頭三年版式 — 三角圓後加修肩 Recut、大星 Lg⛤、中星 Med☆，查八大拍賣行 PCGS 成交。","2026-12-26 袁大頭九年行情 — 開通九年查詢及10個版式（精髮 Fine Hair、九精三背、中髮、中髮(小嘉禾)、粗髮、海南版 Hainan、牛口造7點年、缺口造、大肩章、大耳版），加入八大拍賣行 PCGS 成交。",  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
+const MARKET_INDEX_CHANGELOG = ["2026-12-26 基本版訊息格式 — 改為基本版免費試用至到期日加剩餘日數，整行靠右，剩餘日數閃亮顯示，UAT 與 production 同步。","2026-12-26 基本版訂閱訊息 — 訂閱中有效期與剩餘日數同步最新版式整行靠右顯示，UAT 與 production 一致。","2026-12-26 袁大頭三年版式 — 三角圓後加修肩 Recut、大星 Lg⛤、中星 Med☆，查八大拍賣行 PCGS 成交。","2026-12-26 袁大頭九年行情 — 開通九年查詢及10個版式（精髮 Fine Hair、九精三背、中髮、中髮(小嘉禾)、粗髮、海南版 Hainan、牛口造7點年、缺口造、大肩章、大耳版），加入八大拍賣行 PCGS 成交。",  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
   "2026-12-26 轉數快付款方式 — 付款頁新增兩個轉數快收款方式。",
   "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
   "2026-12-26 最高／最低價訂閱解鎖 — 免費版鎖定價位卡可點擊開啟訂閱流程。",
@@ -923,8 +923,8 @@ export default function MarketIndex() {
           )}
         </section>
         {basicPlanNoticeEligible && showBasicPlanNotice && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
-          {statusQ.data?.active && statusQ.data.isTrial && <MarketIndexTrialMessage expiresAt={statusQ.data.trial.expiresAt} />}
-          {statusQ.data?.active && !statusQ.data.isTrial && <div className="mt-2 inline-flex w-fit h-fit ml-auto justify-end items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
+          {statusQ.data?.active && <MarketIndexTrialMessage expiresAt={statusQ.data.trial.expiresAt} />}
+          {false && <div className="mt-2 inline-flex w-fit h-fit ml-auto justify-end items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
           {statusQ.data?.trial.status === "used" && !statusQ.data.active && <p className="mt-2 text-xs font-semibold text-gray-500" data-testid="market-index-trial-used">{statusQ.data.trial.expiresAt ? `免費試用已到期（至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}）；` : "免費試用已使用；"}重新開通基本版將按正常付費流程。</p>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => {
           if (v === "紙幣") {
