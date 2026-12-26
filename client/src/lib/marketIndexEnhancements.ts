@@ -39,7 +39,7 @@ export function getDefaultMarketIndexScores(): string[] {
 }
 
 export const MARKET_INDEX_YEAR10_VARIETIES = ["標準版","7點/T點年","豎點年 Vertical 年 CN(名譽品)","六角星 6 Star","方肩章","開口中 Open 中","缺口造 造 Missing Bars","10年8背 Reverse of 1919","10年9像 Type of 1920","(P)八九不離十 5 Dots Type of 1920","(N)八九不離十 BUST OF 1920 REVERSE OF 1919","軍閥 Military Issue"] as const; export const MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN = "^(XF|VF|F|VG|G|AG|FR|PO)([0-9]+)?$";
-export const MARKET_INDEX_ANY_SCORE = "任何分數";export const MARKET_INDEX_XF_OR_BELOW = "XF或以下";export const MARKET_INDEX_AU_SCORES = ["AU50", "AU53", "AU55", "AU58"] as const;
+export const MARKET_INDEX_AU_SCORES = ["AU50", "AU53", "AU55", "AU58"] as const;
 export const MARKET_INDEX_MS_SCORE_FILTER_OPTIONS = [
   "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+",
   "MS66/+", "MS67/+", "MS68/+", "MS69/+", "MS70",
