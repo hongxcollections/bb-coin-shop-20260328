@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "./db";
 import {
   classifyYear3Variety,
-  classifyYear8Varieties,  classifyYear9Varieties,
+  classifyYear8Varieties,  classifyYear9Varieties, classifyYear10Varieties,
   marketIndexScoreQueryPlan,
   marketIndexRecordDedupKey,
   MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN,
@@ -49,7 +49,7 @@ function seedRows(): Row[] {
       for (const variety of classifyYear8Varieties(r)) push("袁大頭八年", variety, score, r);
     }
   }
-  for (const [score, g] of Object.entries((dataY9 as any).grades)) for (const r of (g as any).records) for (const variety of classifyYear9Varieties(r)) push("袁大頭九年", variety, score, r);  const others: [string, any][] = [["袁大頭十年", dataY10]];
+  for (const [score, g] of Object.entries((dataY9 as any).grades)) for (const r of (g as any).records) for (const variety of classifyYear9Varieties(r)) push("袁大頭九年", variety, score, r);  for (const [score, g] of Object.entries((dataY10 as any).grades)) for (const r of (g as any).records) for (const variety of classifyYear10Varieties(r)) push("袁大頭十年", variety, score, r); const others: [string, any][] = [];
   for (const [sub, d] of others) for (const [score, g] of Object.entries(d.grades)) for (const r of (g as any).records) push(sub, "", score, r);
   return rows;
 }
