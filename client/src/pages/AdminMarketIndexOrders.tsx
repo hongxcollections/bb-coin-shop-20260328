@@ -21,7 +21,7 @@ export default function AdminMarketIndexOrders() {
   const [extendDays, setExtendDays] = useState<0 | 7 | 14 | 21 | 30>(7);
   const [extendTarget, setExtendTarget] = useState<"all" | "user" | null>(null);
   const extendPreview = trpc.marketIndex.adminExtendPreview.useQuery({ days: extendDays, userId: extendTarget === "user" ? selectedUser?.id : undefined }, { enabled: extendTarget !== null && (extendTarget === "all" || !!selectedUser) });
-  const extendExpiry = trpc.marketIndex.adminExtendExpiry.useMutation({ onSuccess: (r: any) => { setNotice(`已延續 ${r.users} 位用戶到期日 ${r.days} 日，新到期日 ${String(r.minNewExpiry || "").slice(0, 10)} 至 ${String(r.maxNewExpiry || "").slice(0, 10)}`); setExtendTarget(null); q.refetch(); usersQ.refetch(); } });
+  const extendExpiry = trpc.marketIndex.adminExtendExpiry.useMutation({ onSuccess: (r: any) => { setNotice(`已延續 ${r.users} 位用戶${r.days === 0 ? "永久使用" : `到期日 ${r.days} 日`}，新到期日 ${String(r.minNewExpiry || "").slice(0, 10)} 至 ${String(r.maxNewExpiry || "").slice(0, 10)}`); setExtendTarget(null); q.refetch(); usersQ.refetch(); } });
   const [confirmDisable, setConfirmDisable] = useState<{ label: string; action: () => void } | null>(null);
   const usersQ = trpc.marketIndex.adminSearchUsers.useQuery({ q: search }, { enabled: true });
   const grant = trpc.marketIndex.adminGrant.useMutation({ onSuccess: (r: any) => { setNotice(`已開通，到期日 ${String(r.expiresAt).slice(0, 10)}`); q.refetch(); usersQ.refetch(); } });
