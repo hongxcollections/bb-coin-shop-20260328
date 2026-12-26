@@ -18,10 +18,10 @@ export default function AdminMarketIndexOrders() {
   const [grantTier, setGrantTier] = useState<"basic" | "pro">("basic");
   const [grantMonths, setGrantMonths] = useState(1);
   const [notice, setNotice] = useState("");
-  const [extendDays, setExtendDays] = useState<7 | 14 | 21 | 30>(7);
+  const [extendDays, setExtendDays] = useState<0 | 7 | 14 | 21 | 30>(7);
   const [extendTarget, setExtendTarget] = useState<"all" | "user" | null>(null);
   const extendPreview = trpc.marketIndex.adminExtendPreview.useQuery({ days: extendDays, userId: extendTarget === "user" ? selectedUser?.id : undefined }, { enabled: extendTarget !== null && (extendTarget === "all" || !!selectedUser) });
-  const extendExpiry = trpc.marketIndex.adminExtendExpiry.useMutation({ onSuccess: (r: any) => { setNotice(`已延續 ${r.users} 位用戶到期日 ${r.days} 日，新到期日 ${String(r.minNewExpiry || "").slice(0, 10)} 至 ${String(r.maxNewExpiry || "").slice(0, 10)}`); setExtendTarget(null); q.refetch(); usersQ.refetch(); } });
+  const extendExpiry = trpc.marketIndex.adminExtendExpiry.useMutation({ onSuccess: (r: any) => { setNotice(`已延續 ${r.users} 位用戶${r.days === 0 ? "永久使用" : `到期日 ${r.days} 日`}，新到期日 ${String(r.minNewExpiry || "").slice(0, 10)} 至 ${String(r.maxNewExpiry || "").slice(0, 10)}`); setExtendTarget(null); q.refetch(); usersQ.refetch(); } });
   const [confirmDisable, setConfirmDisable] = useState<{ label: string; action: () => void } | null>(null);
   const usersQ = trpc.marketIndex.adminSearchUsers.useQuery({ q: search }, { enabled: true });
   const grant = trpc.marketIndex.adminGrant.useMutation({ onSuccess: (r: any) => { setNotice(`已開通，到期日 ${String(r.expiresAt).slice(0, 10)}`); q.refetch(); usersQ.refetch(); } });
@@ -65,7 +65,7 @@ export default function AdminMarketIndexOrders() {
       <section className="bg-white rounded-2xl border p-4 space-y-3">
         <h2 className="font-bold">延續到期日</h2>
         <div className="flex flex-wrap gap-2 items-center text-sm">
-          {([7, 14, 21, 30] as const).map((d) => (<button key={d} type="button" onClick={() => setExtendDays(d)} className={`rounded-full px-4 py-2 font-bold ${extendDays === d ? "bg-orange-500 text-white" : "bg-white text-orange-600 border border-orange-300"}`}>{d === 30 ? "一個月" : `${d / 7} 個星期`}</button>))}
+          {([7, 14, 21, 30, 0] as const).map((d) => (<button key={d} type="button" onClick={() => setExtendDays(d)} className={`rounded-full px-4 py-2 font-bold ${extendDays === d ? "bg-orange-500 text-white" : "bg-white text-orange-600 border border-orange-300"}`}>{d === 0 ? "永久使用" : d === 30 ? "一個月" : `${d / 7} 個星期`}</button>))}
         </div>
         <div className="flex flex-wrap gap-2 text-sm">
           <button type="button" onClick={() => setExtendTarget("all")} className="bg-orange-500 text-white rounded-full px-4 py-2 font-bold">一鍵延續所有訂閱用戶</button>
@@ -111,7 +111,7 @@ export default function AdminMarketIndexOrders() {
             <h3 className="font-bold text-base">確認延續到期日</h3>
             {extendPreview.isLoading ? <p>載入中...</p> : extendPreview.data ? (<>
               <p>影響用戶數：<b>{extendPreview.data.users}</b> 位（{extendPreview.data.orders} 張有效訂閱）</p>
-              <p>延續日數：<b>{extendDays === 30 ? "一個月（30 日）" : `${extendDays / 7} 個星期（${extendDays} 日）`}</b></p>
+              <p>延續日數：<b>{extendDays === 0 ? "永久使用" : extendDays === 30 ? "一個月（30 日）" : `${extendDays / 7} 個星期（${extendDays} 日）`}</b></p>
               <p>新到期日：<b>{String(extendPreview.data.minNewExpiry || "").slice(0, 10)}{extendPreview.data.minNewExpiry !== extendPreview.data.maxNewExpiry ? ` 至 ${String(extendPreview.data.maxNewExpiry || "").slice(0, 10)}` : ""}</b></p>
             </>) : <p className="text-red-600">未能載入預覽，請取消再試。</p>}
             <div className="flex gap-2 justify-end">
