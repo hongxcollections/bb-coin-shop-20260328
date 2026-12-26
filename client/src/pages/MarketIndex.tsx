@@ -73,6 +73,7 @@ const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
 const SCORES = ["MS61","MS62","MS63","MS63+","MS64","MS64+","MS65","MS65+","MS66","MS67","MS68","MS69","MS70","MS","PF","樣幣"];
 const MARKET_INDEX_CHANGELOG = [
+  "2026-12-26 轉數快付款方式 — 付款頁新增兩個轉數快收款方式。",
   "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
   "2026-12-26 最高／最低價訂閱解鎖 — 免費版鎖定價位卡可點擊開啟訂閱流程。",
   "2026-12-26 免費版紀錄遮掩 — 鎖定成交不渲染真實標題或價錢，亦不依賴模糊效果。",
@@ -1108,7 +1109,17 @@ export default function MarketIndex() {
                 </div>
                 <h3 className="font-bold">FPS 轉數快付款</h3>
                 {statusQ.data?.fpsQrUrl ? <img src={statusQ.data.fpsQrUrl} alt="FPS 收款碼" className="w-44 h-44 object-contain mx-auto border rounded-xl" /> : null}
-                {statusQ.data?.fpsInfo ? <p className="whitespace-pre-wrap bg-gray-50 rounded-xl p-3">{statusQ.data.fpsInfo}</p> : <p className="bg-gray-50 rounded-xl p-3 text-gray-500">收款資料待商戶設定，請聯絡商戶取得 FPS 收款資料後再付款。</p>}
+                {statusQ.data?.fpsInfo ? <p className="whitespace-pre-wrap bg-gray-50 rounded-xl p-3">{statusQ.data.fpsInfo}</p> : <p className="bg-gray-50 rounded-xl p-3 text-gray-500">其他收款資料待商戶設定；亦可使用以下轉數快收款方式。</p>}
+                <div className="space-y-2" data-testid="market-index-fps-payment-methods">
+                  <div className="rounded-xl border border-orange-100 bg-gray-50 p-3">
+                    <p className="font-semibold">轉數快電話號碼：97927793</p>
+                    <p className="mt-1 text-xs text-gray-600">收款人姓名：YEE W** K****</p>
+                  </div>
+                  <div className="rounded-xl border border-orange-100 bg-gray-50 p-3">
+                    <p className="font-semibold">轉數快識別碼：118018621</p>
+                    <p className="mt-1 text-xs text-gray-600">收款人姓名：YEE W** K****</p>
+                  </div>
+                </div>
                 <p>付款備註請填訂單編號：<b>{order.orderNo}</b></p>
                 <label className="block cursor-pointer">
                   <span className="flex items-center justify-center gap-2 w-full border-2 border-dashed border-orange-400 bg-orange-50 text-orange-600 font-bold text-base rounded-2xl py-5">📷 {proofUrl ? "重新揀選付款截圖" : "上載付款截圖"}</span>
