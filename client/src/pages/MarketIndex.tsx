@@ -18,11 +18,13 @@ import {
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
+  MARKET_INDEX_SCORE_OPTIONS,
   marketIndexSubscriptionClickAction,
   marketIndexSubscriptionLoginHref,
   marketIndexFavoriteId,
   marketIndexFavoriteStorageKey,
   marketIndexYear3VarietyLabel,
+  MARKET_INDEX_YEAR8_VARIETIES,
   MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
   marketIndexToolsToggleLabel,
   normalizeMarketIndexFilters,
@@ -71,7 +73,7 @@ const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭三年": data, "袁大�
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
-const SCORES = ["MS61","MS62","MS63","MS63+","MS64","MS64+","MS65","MS65+","MS66","MS67","MS68","MS69","MS70","MS","PF","樣幣"];
+const SCORES = [...MARKET_INDEX_SCORE_OPTIONS];
 const MARKET_INDEX_CHANGELOG = [
   "2026-12-26 轉數快付款方式 — 付款頁新增兩個轉數快收款方式。",
   "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
@@ -122,16 +124,24 @@ function ChipGroup({ label, options, selected, onToggle, single }: { label: stri
 
 const YEAR3_VARIETIES = MARKET_INDEX_YEAR3_VARIETIES;
 const varietyLabel = marketIndexYear3VarietyLabel;
-const VARIETIES_BY_SUB: Record<string, string[]> = { "袁大頭三年": YEAR3_VARIETIES };
+const YEAR8_VARIETIES = [...MARKET_INDEX_YEAR8_VARIETIES];
+const VARIETIES_BY_SUB: Record<string, string[]> = {
+  "袁大頭三年": YEAR3_VARIETIES,
+  "袁大頭八年": YEAR8_VARIETIES,
+};
 function describeMarketIndexFilters(filters: MarketIndexFilters): string {
   const subLabel = filters.subVarieties.map((sub) => sub.replace("袁大頭", "")).join("、") || "袁大頭三年";
   const year3Label = filters.subVarieties.includes("袁大頭三年")
     ? filters.year3Varieties.map(varietyLabel).join("、") || "普通版"
     : "";
+  const year8Label = filters.subVarieties.includes("袁大頭八年")
+    ? filters.year8Varieties?.join("、") || "未選版式"
+    : "";
   return [
     filters.categories.join("、") || "機制幣",
     subLabel,
     year3Label,
+    year8Label,
     filters.ratings.join("、") || "PCGS",
     filters.scores.join("、") || "任何分數",
   ].filter(Boolean).join(" · ");
@@ -599,7 +609,9 @@ export default function MarketIndex() {
   const [scores, setScores] = useState<string[]>(["MS63"]);
   const [openVarietySub, setOpenVarietySub] = useState<string | null>("袁大頭三年");
   const [year3Varieties, setYear3Varieties] = useState<string[]>(["普通版"]);
+  const [year8Varieties, setYear8Varieties] = useState<string[]>(["普通版"]);
   const toggleYear3Variety = (v: string) => setYear3Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
+  const toggleYear8Variety = (v: string) => setYear8Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const [subVarieties, setSubVarieties] = useState<string[]>(["袁大頭三年"]);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
@@ -615,9 +627,10 @@ export default function MarketIndex() {
     categories: varieties,
     subVarieties,
     year3Varieties,
+    year8Varieties,
     ratings,
     scores,
-  }), [varieties, subVarieties, year3Varieties, ratings, scores]);
+  }), [varieties, subVarieties, year3Varieties, year8Varieties, ratings, scores]);
   const currentFilterId = useMemo(() => marketIndexFavoriteId(currentFilters), [currentFilters]);
   const currentFilterLabel = useMemo(() => describeMarketIndexFilters(currentFilters), [currentFilters]);
   const savedFavorite = favorites.find((favorite) => favorite.id === currentFilterId);
@@ -669,9 +682,11 @@ export default function MarketIndex() {
     setVarieties(filters.categories);
     setSubVarieties(filters.subVarieties);
     setYear3Varieties(filters.year3Varieties);
+    setYear8Varieties(filters.year8Varieties ?? []);
     setRatings(filters.ratings);
     setScores(filters.scores);
-    if (filters.subVarieties.includes("袁大頭三年")) setOpenVarietySub("袁大頭三年");
+    const varietySub = filters.subVarieties.find((sub) => VARIETIES_BY_SUB[sub]);
+    if (varietySub) setOpenVarietySub(varietySub);
   };
   const handleKeywordSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -908,12 +923,24 @@ export default function MarketIndex() {
           {SUB_VARIETIES.map(o => (
             <div key={o} className="contents">
               <span className="inline-flex items-center gap-0.5">
-                <button type="button" aria-pressed={subVarieties.includes(o)} onClick={() => o === "袁大頭三年" ? setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o]) : setPaperMsg(true)} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>
+                <button type="button" aria-pressed={subVarieties.includes(o)} onClick={() => {
+                  if (!VARIETIES_BY_SUB[o]) {
+                    setPaperMsg(true);
+                    return;
+                  }
+                  setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o]);
+                  if (!subVarieties.includes(o)) setOpenVarietySub(o);
+                }} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>
                 {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && <button type="button" aria-label={openVarietySub === o ? "收起版式" : "展開版式"} aria-expanded={openVarietySub === o} onClick={() => setOpenVarietySub(openVarietySub === o ? null : o)} className="text-[10px] leading-none text-orange-600 px-0.5">{openVarietySub === o ? "▲" : "▼"}</button>}
               </span>
               {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && openVarietySub === o && (
                 <div className="w-full flex flex-wrap gap-1 pl-2">
-                  {VARIETIES_BY_SUB[o].map(v => <button key={v} type="button" aria-pressed={year3Varieties.includes(v)} onClick={() => toggleYear3Variety(v)} className={`text-[10px] px-2 py-0.5 rounded-full border ${year3Varieties.includes(v) ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{varietyLabel(v)}</button>)}
+                  {VARIETIES_BY_SUB[o].map(v => {
+                    const selectedVarieties = o === "袁大頭三年" ? year3Varieties : year8Varieties;
+                    const toggleVariety = o === "袁大頭三年" ? toggleYear3Variety : toggleYear8Variety;
+                    const label = o === "袁大頭三年" ? varietyLabel(v) : v;
+                    return <button key={v} type="button" aria-pressed={selectedVarieties.includes(v)} onClick={() => toggleVariety(v)} className={`text-[10px] px-2 py-0.5 rounded-full border ${selectedVarieties.includes(v) ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{label}</button>;
+                  })}
                 </div>
               )}
             </div>
@@ -926,7 +953,11 @@ export default function MarketIndex() {
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
         <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>
         {supported && orderedScores.length > 0 && subVarieties.length > 0
-          ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={sub === "袁大頭三年" ? year3Varieties : []} ratings={ratings} label={sub === "袁大頭三年" ? sub + " " + (year3Varieties.map(varietyLabel).join("、") || "未選版式") : sub} onSubscribe={handleLockedSubscription} />))
+          ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => {
+            const selectedVarieties = sub === "袁大頭三年" ? year3Varieties : sub === "袁大頭八年" ? year8Varieties : [];
+            const varietyNames = sub === "袁大頭三年" ? selectedVarieties.map(varietyLabel) : selectedVarieties;
+            return <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={selectedVarieties} ratings={ratings} label={sub === "袁大頭三年" || sub === "袁大頭八年" ? sub + " " + (varietyNames.join("、") || "未選版式") : sub} onSubscribe={handleLockedSubscription} />;
+          }))
           : null}
         <p className="text-xs text-gray-400 text-center">註：全部以落槌價計算，不含佣金。數據來源見每單來源連結。</p>
         {mode === "sub" && plan === "pro" && (

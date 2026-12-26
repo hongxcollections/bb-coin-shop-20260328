@@ -56,6 +56,7 @@ export const marketIndexRouter = router({
         categories: z.array(z.string().max(32)).max(2),
         subVarieties: z.array(z.string().max(64)).max(4),
         year3Varieties: z.array(z.string().max(64)).max(20),
+        year8Varieties: z.array(z.string().max(64)).max(20).optional(),
         ratings: z.array(z.string().max(16)).max(4),
         scores: z.array(z.string().max(16)).max(20),
       }),

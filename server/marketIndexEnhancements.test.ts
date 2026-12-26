@@ -13,6 +13,11 @@ import {
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
   MARKET_INDEX_YEAR3_VARIETIES,
+  MARKET_INDEX_YEAR8_VARIETIES,
+  MARKET_INDEX_YEAR8_SCORES,
+  MARKET_INDEX_SCORE_OPTIONS,
+  classifyYear8Varieties,
+  marketIndexRecordDedupKey,
   MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
   MARKET_INDEX_SUBSCRIPTION_RETURN_PATH,
   marketIndexSubscriptionClickAction,
@@ -21,6 +26,7 @@ import {
   marketIndexYear3VarietyLabel,
   markMarketIndexFavoriteViewed,
   parseMarketIndexSearch,
+  normalizeMarketIndexFilters,
   removeMarketIndexFavorite,
   type MarketIndexFilters,
 } from "../client/src/lib/marketIndexEnhancements";
@@ -32,16 +38,129 @@ import {
   getMarketIndexShareQrUrl,
 } from "../client/src/lib/marketIndexShareImage";
 import year3VarietyData from "../client/src/data/marketIndexYear3Varieties.json";
+import year8Data from "../client/src/data/marketIndexYear8.json";
 
 const defaultFilters: MarketIndexFilters = {
   categories: ["機制幣"],
   subVarieties: ["袁大頭三年"],
   year3Varieties: ["普通版"],
+  year8Varieties: [],
   ratings: ["PCGS"],
   scores: ["MS63"],
 };
 
 describe("market index enhancement helpers", () => {
+  it("defines all Year 8 filters and classifies known variant text without inventing records", () => {
+    expect(MARKET_INDEX_YEAR8_VARIETIES).toEqual([
+      "普通版",
+      "牛口造",
+      "缺口造",
+      "缺口中(名譽版)",
+      "廠點年(田華、小扁口)",
+      "T點年",
+      "豎點年",
+      "下5珠 5Dots",
+      "結上點 Ribbon Dots",
+      "開口貝(實心葉)",
+      "空心葉",
+    ]);
+    expect(classifyYear8Varieties({ variety: "牛口造" })).toEqual(["牛口造"]);
+    expect(classifyYear8Varieties({ title: "缺口造版 PCGS MS63" })).toEqual(["缺口造"]);
+    expect(classifyYear8Varieties({ title: "缺口“造”版 PCGS MS64" })).toEqual(["缺口造"]);
+    expect(classifyYear8Varieties({ variety: "缺口中版" })).toEqual(["缺口中(名譽版)"]);
+    expect(classifyYear8Varieties({ title: "田華、空心葉版" })).toEqual([
+      "空心葉",
+      "廠點年(田華、小扁口)",
+    ]);
+    expect(classifyYear8Varieties({ variety: "連口造下五珠" })).toEqual(["下5珠 5Dots"]);
+    expect(classifyYear8Varieties({ title: "未標明子版" })).toEqual(["普通版"]);
+    expect(MARKET_INDEX_YEAR8_SCORES).toEqual([
+      "MS61", "MS62", "MS63", "MS64", "MS65",
+      "MS66", "MS67", "MS68", "MS69", "MS70",
+    ]);
+    expect(MARKET_INDEX_YEAR8_SCORES.every((score) => Object.hasOwn(year8Data.grades, score))).toBe(true);
+    expect(MARKET_INDEX_SCORE_OPTIONS).toEqual([
+      ...MARKET_INDEX_YEAR8_SCORES.slice(0, 3),
+      "MS63+",
+      "MS64",
+      "MS64+",
+      "MS65",
+      "MS65+",
+      "MS66",
+      "MS67",
+      "MS68",
+      "MS69",
+      "MS70",
+      "MS",
+      "PF",
+      "樣幣",
+    ]);
+  });
+
+  it("keeps all existing Year 8 JSON records once and does not add data", () => {
+    let sourceCount = 0;
+    let dedupCount = 0;
+    for (const [score, grade] of Object.entries(year8Data.grades)) {
+      sourceCount += grade.records.length;
+      const seen = new Set<string>();
+      for (const record of grade.records) {
+        const key = marketIndexRecordDedupKey("袁大頭八年", score, record);
+        if (!seen.has(key)) {
+          seen.add(key);
+          dedupCount++;
+        }
+      }
+      expect(seen.size).toBe(grade.records.length);
+    }
+    expect(sourceCount).toBe(17);
+    expect(dedupCount).toBe(sourceCount);
+  });
+
+  it("reports the existing Year 8 counts by grade and classified variety", () => {
+    const byGrade: Record<string, number> = {};
+    const byVariety: Record<string, number> = {};
+    for (const [score, grade] of Object.entries(year8Data.grades)) {
+      byGrade[score] = grade.records.length;
+      for (const record of grade.records) {
+        for (const variety of classifyYear8Varieties(record)) {
+          byVariety[variety] = (byVariety[variety] ?? 0) + 1;
+        }
+      }
+    }
+    expect(byGrade).toEqual({
+      MS61: 1, MS62: 5, MS63: 6, MS64: 5, MS65: 0,
+      MS66: 0, MS67: 0, MS68: 0, MS69: 0, MS70: 0,
+    });
+    expect(byVariety).toEqual({
+      "下5珠 5Dots": 1,
+      "普通版": 12,
+      "缺口造": 3,
+      "空心葉": 1,
+      "廠點年(田華、小扁口)": 1,
+    });
+  });
+
+  it("parses Year 8 keyword searches into an enabled variety filter", () => {
+    const parsed = parseMarketIndexSearch("袁大頭八年 MS64", defaultFilters);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.filters.subVarieties).toEqual(["袁大頭八年"]);
+    expect(parsed.filters.year8Varieties).toEqual(["普通版"]);
+    expect(parsed.filters.scores).toEqual(["MS64"]);
+    expect(normalizeMarketIndexFilters(parsed.filters).year3Varieties).toEqual([]);
+  });
+
+  it("deduplicates repeat imports by auction lot and keeps distinct unticketed lots separate", () => {
+    const lotOne = { house: "Heritage", auction_name: "Sale A", lot: "100", title: "coin A" };
+    const sameLot = { ...lotOne, title: "coin A alternate text" };
+    const noLotOne = { house: "ACG", date: "2026-12-20", url: "report", title: "coin A" };
+    const noLotTwo = { house: "ACG", date: "2026-12-20", url: "report", title: "coin B" };
+    expect(marketIndexRecordDedupKey("袁大頭八年", "MS63", lotOne))
+      .toBe(marketIndexRecordDedupKey("袁大頭八年", "MS63", sameLot));
+    expect(marketIndexRecordDedupKey("袁大頭八年", "MS63", noLotOne))
+      .not.toBe(marketIndexRecordDedupKey("袁大頭八年", "MS63", noLotTwo));
+  });
+
   it("states that unpopulated filter combinations are omitted and hides empty result cards", () => {
     expect(MARKET_INDEX_EMPTY_RESULTS_HINT).toBe("* 已選擇的品種/分數 未有數據的不會顯示 *");
     expect(hasMarketIndexResults(0)).toBe(false);

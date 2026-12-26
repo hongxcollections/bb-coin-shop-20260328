@@ -5,6 +5,99 @@ export const MARKET_INDEX_YEAR3_VARIETIES = [
   "燕子版 Bird Rev", "三年八背 Open Leaf Rev", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "七分臉 3/4 Facing Bust", "蘇維埃加蓋",
 ];
 
+export const MARKET_INDEX_YEAR8_VARIETIES = [
+  "普通版",
+  "牛口造",
+  "缺口造",
+  "缺口中(名譽版)",
+  "廠點年(田華、小扁口)",
+  "T點年",
+  "豎點年",
+  "下5珠 5Dots",
+  "結上點 Ribbon Dots",
+  "開口貝(實心葉)",
+  "空心葉",
+] as const;
+
+export const MARKET_INDEX_SCORE_OPTIONS = [
+  "MS61", "MS62", "MS63", "MS63+", "MS64", "MS64+", "MS65", "MS65+",
+  "MS66", "MS67", "MS68", "MS69", "MS70", "MS", "PF", "樣幣",
+] as const;
+export const MARKET_INDEX_YEAR8_SCORES = MARKET_INDEX_SCORE_OPTIONS.filter((score) =>
+  /^MS(?:6[1-9]|70)$/.test(score),
+);
+
+export function classifyYear8Varieties(record: {
+  variety?: string | null;
+  title?: string | null;
+  title_zh?: string | null;
+  excerpt?: string | null;
+}): string[] {
+  const text = [
+    record.variety,
+    record.title,
+    record.title_zh,
+    record.excerpt,
+  ].filter(Boolean).join(" ").toLowerCase();
+  const found: string[] = [];
+
+  if (/缺口中|缺中/.test(text)) found.push("缺口中(名譽版)");
+  if (/牛口造|牛造/.test(text)) found.push("牛口造");
+  if (/缺口[“"'「『]?造|missing bar in ["“]?zao/.test(text)) found.push("缺口造");
+  if (/廠點年|厂点年|田華|田[“"'「『]?\s*华|小扁口|factory dot nien/.test(text)) {
+    found.push("廠點年(田華、小扁口)");
+  }
+  if (/\bt[\s-]*dot[\s-]*nien\b|t點年|t点年/.test(text)) found.push("T點年");
+  if (/豎點年|竖点年|vertical dot (?:in )?nien/.test(text)) found.push("豎點年");
+  if (/下\s*5\s*珠|下五珠|5\s*dots|five dots/.test(text)) found.push("下5珠 5Dots");
+  if (/結上點|结上点|ribbon dots?|back ribbon with dot/.test(text)) {
+    found.push("結上點 Ribbon Dots");
+  }
+  if (/開口貝|开口贝/.test(text) && /實心葉|实心叶|solid leaf/.test(text)) {
+    found.push("開口貝(實心葉)");
+  }
+  if (/空心葉|空心叶|hollow leaf/.test(text)) found.push("空心葉");
+
+  return found.length ? Array.from(new Set(found)).sort((a, b) => a.localeCompare(b, "zh-Hant")) : ["普通版"];
+}
+
+export function marketIndexRecordDedupKey(
+  sub: string,
+  score: string,
+  record: {
+    date?: string | null;
+    house?: string | null;
+    lot?: string | number | null;
+    auction?: string | null;
+    auction_name?: string | null;
+    published_price?: string | null;
+    url?: string | null;
+    title?: string | null;
+    title_zh?: string | null;
+  },
+): string {
+  const auction = record.auction_name || record.auction || "";
+  if (record.lot != null && String(record.lot).trim()) {
+    return [
+      sub,
+      score,
+      record.house || "",
+      auction,
+      String(record.lot).trim(),
+    ].join("|");
+  }
+  return [
+    sub,
+    score,
+    record.date || "",
+    record.house || "",
+    auction,
+    record.published_price || "",
+    record.url || "",
+    record.title || record.title_zh || "",
+  ].join("|");
+}
+
 export function classifyYear3Variety(record: Record<string, unknown>): string {
   const variety = typeof record.variety === "string" ? record.variety : "";
   if (/^挑[華华](?:版)?$/.test(variety)) return "挑华 Strg Col Wk Patch";
@@ -115,6 +208,7 @@ export type MarketIndexFilters = {
   categories: string[];
   subVarieties: string[];
   year3Varieties: string[];
+  year8Varieties?: string[];
   ratings: string[];
   scores: string[];
 };
@@ -161,7 +255,7 @@ export type MarketIndexFavoriteSummary = { id: string } & MarketIndexSnapshot;
 const sortedUnique = (values: string[]) => Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, "zh-Hant"));
 
 export function normalizeMarketIndexFilters(filters: MarketIndexFilters): MarketIndexFilters {
-  return {
+  const normalized: MarketIndexFilters = {
     categories: sortedUnique(filters.categories),
     subVarieties: sortedUnique(filters.subVarieties),
     year3Varieties: filters.subVarieties.includes("袁大頭三年")
@@ -170,6 +264,11 @@ export function normalizeMarketIndexFilters(filters: MarketIndexFilters): Market
     ratings: sortedUnique(filters.ratings),
     scores: sortedUnique(filters.scores),
   };
+  // Keep the serialized shape (and stable IDs) of existing Year 3 favorites.
+  if (normalized.subVarieties.includes("袁大頭八年")) {
+    normalized.year8Varieties = sortedUnique(filters.year8Varieties ?? []);
+  }
+  return normalized;
 }
 
 export function marketIndexFavoriteId(filters: MarketIndexFilters): string {
@@ -363,6 +462,7 @@ export function readMarketIndexFavorites(storageKey: string): MarketIndexFavorit
         && Array.isArray(value.filters.categories)
         && Array.isArray(value.filters.subVarieties)
         && Array.isArray(value.filters.year3Varieties)
+        && (value.filters.year8Varieties === undefined || Array.isArray(value.filters.year8Varieties))
         && Array.isArray(value.filters.ratings)
         && Array.isArray(value.filters.scores)
         && !!value.baseline
@@ -413,6 +513,7 @@ export function parseMarketIndexSearch(
     if (year) {
       sub = YEAR_NAMES[year];
       next.subVarieties = [sub];
+      if (sub === "袁大頭八年") next.year8Varieties = ["普通版"];
       recognized = true;
     }
   } else if (/袁大頭|大頭|袁頭/.test(query)) {
