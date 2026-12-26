@@ -345,8 +345,34 @@ function GradeSection({
       <h2 className="text-lg font-extrabold text-gray-900">{label} {ratings.join(" / ")} {score} <span className="text-sm font-normal text-gray-500">共 {filtered.length} 單成交</span></h2>
       <div className="grid grid-cols-3 gap-3 text-center">
         <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">中位價</div><div className="font-extrabold text-orange-600">{fmt(median)}</div></div>
-        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最高</div><div className={free ? "font-extrabold text-orange-600 select-none" : "font-extrabold text-orange-600"}>{free ? "🔒••••" : fmt(high)}</div></div>
-        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className={free ? "font-extrabold text-orange-600 select-none" : "font-extrabold text-orange-600"}>{free ? "🔒••••" : fmt(low)}</div></div>
+        {free ? (
+          <button
+            type="button"
+            onClick={onSubscribe}
+            aria-label="最高價已鎖定，訂閱解鎖"
+            data-testid="market-index-highest-locked"
+            className="bg-orange-50 rounded-xl p-3 w-full text-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500"
+          >
+            <span className="block text-xs text-gray-500">最高</span>
+            <span className="block font-extrabold text-orange-600 select-none">🔒••••</span>
+          </button>
+        ) : (
+          <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最高</div><div className="font-extrabold text-orange-600">{fmt(high)}</div></div>
+        )}
+        {free ? (
+          <button
+            type="button"
+            onClick={onSubscribe}
+            aria-label="最低價已鎖定，訂閱解鎖"
+            data-testid="market-index-lowest-locked"
+            className="bg-orange-50 rounded-xl p-3 w-full text-center cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500"
+          >
+            <span className="block text-xs text-gray-500">最低</span>
+            <span className="block font-extrabold text-orange-600 select-none">🔒••••</span>
+          </button>
+        ) : (
+          <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className="font-extrabold text-orange-600">{fmt(low)}</div></div>
+        )}
       </div>
       <MarketIndexPriceTrend records={chartRecords} median={median} formatPrice={fmt} />
       {free && <p className="text-[11px] text-gray-500">免費模式走勢圖只使用已公開的成交紀錄，不顯示鎖定紀錄。</p>}
