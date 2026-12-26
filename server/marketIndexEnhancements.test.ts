@@ -375,15 +375,18 @@ describe("market index enhancement helpers", () => {
     expect(layout.minCanvasHeight - (layout.brandBaseline + 4)).toBeGreaterThanOrEqual(30);
   });
 
-  it("encodes the current site market page and places the QR below all footer content", () => {
+  it("encodes the current site market page and places the QR card at the upper right", () => {
     expect(getMarketIndexShareQrUrl("https://uat.hongxcollections.com")).toBe(
       "https://uat.hongxcollections.com/market-index",
     );
-    const footer = getMarketIndexShareFooterLayout(1280, 4, 14, 4);
-    const qr = getMarketIndexShareQrLayout(footer.minCanvasHeight);
-    expect(qr.top).toBeGreaterThanOrEqual(footer.minCanvasHeight);
-    expect(qr.canvasHeight).toBeGreaterThan(qr.labelBaseline);
-    expect(qr.x).toBeGreaterThan(0);
-    expect(qr.x + qr.size).toBeLessThan(1080);
+    const qr = getMarketIndexShareQrLayout();
+    expect(qr.card.x).toBeGreaterThan(800);
+    expect(qr.card.top).toBeLessThan(60);
+    expect(qr.x).toBeGreaterThan(qr.card.x);
+    expect(qr.x + qr.size).toBeLessThan(qr.card.x + qr.card.width);
+    expect(qr.labelX).toBe(qr.card.x + qr.card.width / 2);
+    expect(qr.labelBaseline).toBeLessThan(230);
+    expect(qr.card.top + qr.card.height).toBeLessThan(240);
+    expect(qr.canvasHeight).toBe(1350);
   });
 });

@@ -17,6 +17,7 @@ const SHARE_CHART = { left: 245, right: 988, top: 1070, bottom: 1158 };
 const SHARE_IMAGE_WIDTH = 1080;
 const SHARE_IMAGE_HEIGHT = 1350;
 const SHARE_QR_SIZE = 128;
+const SHARE_QR_CARD = { x: 838, top: 30, width: 204, height: 196 };
 
 export function getMarketIndexShareFooterLines(): [string, string, string] {
   return [
@@ -47,15 +48,17 @@ export function getMarketIndexShareQrUrl(origin: string): string {
   return new URL("/market-index", origin).toString();
 }
 
-export function getMarketIndexShareQrLayout(footerBottom: number) {
-  const top = footerBottom + 16;
-  const labelBaseline = top + SHARE_QR_SIZE + 26;
+export function getMarketIndexShareQrLayout() {
+  const top = SHARE_QR_CARD.top + 12;
+  const labelBaseline = top + SHARE_QR_SIZE + 25;
   return {
-    x: (SHARE_IMAGE_WIDTH - SHARE_QR_SIZE) / 2,
+    x: SHARE_QR_CARD.x + (SHARE_QR_CARD.width - SHARE_QR_SIZE) / 2,
     top,
     size: SHARE_QR_SIZE,
+    card: SHARE_QR_CARD,
+    labelX: SHARE_QR_CARD.x + SHARE_QR_CARD.width / 2,
     labelBaseline,
-    canvasHeight: labelBaseline + 30,
+    canvasHeight: SHARE_IMAGE_HEIGHT,
   };
 }
 
@@ -190,8 +193,8 @@ export async function createMarketIndexShareImage(
     brandAscent,
     brandDescent,
   );
-  const qrLayout = getMarketIndexShareQrLayout(footerLayout.minCanvasHeight);
-  canvas.height = Math.max(SHARE_IMAGE_HEIGHT, qrLayout.canvasHeight);
+  const qrLayout = getMarketIndexShareQrLayout();
+  canvas.height = Math.max(SHARE_IMAGE_HEIGHT, footerLayout.minCanvasHeight, qrLayout.canvasHeight);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("瀏覽器未能建立分享圖片畫布");
 
@@ -388,7 +391,18 @@ export async function createMarketIndexShareImage(
       image.src = qrImageUrl;
     });
     context.fillStyle = "#ffffff";
-    context.fillRect(qrLayout.x - 8, qrLayout.top - 8, qrLayout.size + 16, qrLayout.size + 16);
+    beginRoundedRectangle(
+      context,
+      qrLayout.card.x,
+      qrLayout.card.top,
+      qrLayout.card.width,
+      qrLayout.card.height,
+      18,
+    );
+    context.fill();
+    context.strokeStyle = "#fed7aa";
+    context.lineWidth = 2;
+    context.stroke();
     context.drawImage(qrImage, qrLayout.x, qrLayout.top, qrLayout.size, qrLayout.size);
   } finally {
     URL.revokeObjectURL(qrImageUrl);
@@ -396,7 +410,8 @@ export async function createMarketIndexShareImage(
   context.fillStyle = "#7c2d12";
   context.font = "600 22px system-ui, sans-serif";
   context.textAlign = "center";
-  context.fillText("掃碼查看市場行情", SHARE_IMAGE_WIDTH / 2, qrLayout.labelBaseline);
+  context.font = "600 18px system-ui, sans-serif";
+  context.fillText("掃碼查看市場行情", qrLayout.labelX, qrLayout.labelBaseline);
   context.textAlign = "left";
 
   return new Promise((resolve, reject) => {

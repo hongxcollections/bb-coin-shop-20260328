@@ -78,7 +78,7 @@ function MarketIndexTrialMessage({ expiresAt }: { expiresAt: Date | string | nul
   if (!message) return null;
   return (
     <span
-      className="mt-2 inline-flex max-w-full flex-nowrap items-center gap-1 whitespace-nowrap rounded-full border border-green-200 bg-green-50 px-2 py-1 text-[9px] leading-tight font-bold text-green-700 sm:px-3 sm:text-xs"
+      className="mt-2 inline-flex w-full max-w-full flex-nowrap items-center justify-between gap-1 whitespace-nowrap rounded-full border border-green-200 bg-green-50 px-2 py-1 text-[9px] leading-tight font-bold text-green-700 sm:px-3 sm:text-xs"
       aria-label={message.text}
       data-testid="market-index-trial-countdown"
     >
