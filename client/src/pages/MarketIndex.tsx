@@ -923,7 +923,7 @@ export default function MarketIndex() {
           )}
         </section>
         {basicPlanNoticeEligible && showBasicPlanNotice && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
-          {statusQ.data?.active && <MarketIndexTrialMessage expiresAt={statusQ.data.trial.expiresAt} />}
+          {statusQ.data?.active && <MarketIndexTrialMessage expiresAt={statusQ.data.trial.expiresAt ?? statusQ.data.expiresAt} />}
           {false && <div className="mt-2 inline-flex w-fit h-fit ml-auto justify-end items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
           {statusQ.data?.trial.status === "used" && !statusQ.data.active && <p className="mt-2 text-xs font-semibold text-gray-500" data-testid="market-index-trial-used">{statusQ.data.trial.expiresAt ? `免費試用已到期（至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}）；` : "免費試用已使用；"}重新開通基本版將按正常付費流程。</p>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => {
