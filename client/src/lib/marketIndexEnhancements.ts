@@ -1,6 +1,6 @@
 export const MARKET_INDEX_YEAR3_VARIETIES = [
   "普通版", "三角圓", "修肩 Recut", "大星 Lg⛤", "中星 Med☆", "O版", "雙O版", "淺O", "竹節花", "山東大扣", "新疆版", "大耳版 Large Ear", "湖南捲髮",
-  "甘肅版", "甘肅曲筆民", "甘肅加字版", "甘肃-落叶版 Extra Leaf", "軍阀 Military",
+  "甘肅版", "甘肅曲筆民", "甘肅加字版", "甘肃-落叶版 Extra Leaf", "軍閥 Military Issue",
   "開口貝", "福建版", "挑华 Strg Col Wk Patch", "雲南版", "武昌版",
   "燕子版 Bird Rev", "三年八背 Open Leaf Rev", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "七分臉 3/4 Facing Bust", "蘇維埃加蓋",
 ];
@@ -16,12 +16,12 @@ export const MARKET_INDEX_YEAR8_VARIETIES = [
   "下5珠 5Dots",
   "結上點 Ribbon Dots",
   "開口貝(實心葉)",
-  "空心葉",
+  "空心葉", "軍閥 Military Issue",
 ] as const;
 
-export const MARKET_INDEX_YEAR9_VARIETIES = ["精髮 Fine Hair","九精三背","中髮","中髮(小嘉禾)","粗髮","海南版 Hainan","牛口造7點年","缺口造","大肩章","大耳版 Large Ear"] as const;export const MARKET_INDEX_ANY_SCORE = "任何分數";
+export const MARKET_INDEX_YEAR9_VARIETIES = ["精髮 Fine Hair","九精三背","中髮","中髮(小嘉禾)","粗髮","海南版 Hainan","牛口造7點年","缺口造","大肩章","大耳版 Large Ear","軍閥 Military Issue"] as const;export const MARKET_INDEX_ANY_SCORE = "任何分數";
 export const MARKET_INDEX_XF_OR_BELOW = "XF或以下";
-export const MARKET_INDEX_YEAR10_VARIETIES = ["標準版","7點/T點年","豎點年 Vertical 年 CN(名譽品)","六角星 6 Star","方肩章","開口中 Open 中","缺口造 造 Missing Bars","10年8背 Reverse of 1919","10年9像 Type of 1920","(P)八九不離十 5 Dots Type of 1920","(N)八九不離十 BUST OF 1920 REVERSE OF 1919"] as const; export const MARKET_INDEX_ANY_AU_SCORE = "任何AU分數";
+export const MARKET_INDEX_YEAR10_VARIETIES = ["標準版","7點/T點年","豎點年 Vertical 年 CN(名譽品)","六角星 6 Star","方肩章","開口中 Open 中","缺口造 造 Missing Bars","10年8背 Reverse of 1919","10年9像 Type of 1920","(P)八九不離十 5 Dots Type of 1920","(N)八九不離十 BUST OF 1920 REVERSE OF 1919","軍閥 Military Issue"] as const; export const MARKET_INDEX_ANY_AU_SCORE = "任何AU分數";
 export function getDefaultMarketIndexVarietySelection(): {
   subVarieties: string[];
   year3Varieties: string[];
@@ -39,7 +39,7 @@ export function getDefaultMarketIndexScores(): string[] {
 }
 
 export const MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN = "^(XF|VF|F|VG|G|AG|FR|PO)([0-9]+)?$";
-export const MARKET_INDEX_AU_SCORES = ["AU50", "AU53", "AU55", "AU58"] as const;
+export const MARKET_INDEX_ANY_SCORE = "任何分數"; export const MARKET_INDEX_ANY_AU_SCORE = "任何AU分數"; export const MARKET_INDEX_AU_SCORES = ["AU50", "AU53", "AU55", "AU58"] as const;
 export const MARKET_INDEX_MS_SCORE_FILTER_OPTIONS = [
   "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+",
   "MS66/+", "MS67/+", "MS68/+", "MS69/+", "MS70",
@@ -100,7 +100,7 @@ export function expandMarketIndexScoreSelections(selectedScores: string[]): stri
   ];
 }
 
-export function classifyYear9Varieties(record: { variety?: string | null; title?: string | null; title_zh?: string | null; excerpt?: string | null }): string[] { const text = [record.variety, record.title, record.title_zh, record.excerpt].filter(Boolean).join(" ").toLowerCase(); const found: string[] = []; if (/九精三背/.test(text)) found.push("九精三背"); else if (/精髮|精发|fine hair/.test(text)) found.push("精髮 Fine Hair"); if (/中髮.*小嘉禾|中发.*小嘉禾/.test(text)) found.push("中髮(小嘉禾)"); else if (/中髮|中发|medium hair/.test(text)) found.push("中髮"); if (/粗髮|粗发|coarse hair/.test(text)) found.push("粗髮"); if (/海南|hainan/.test(text)) found.push("海南版 Hainan"); if (/牛口造.*7|7點年|7点年/.test(text)) found.push("牛口造7點年"); if (/缺口造|missing bar/.test(text)) found.push("缺口造"); if (/大肩章/.test(text)) found.push("大肩章"); if (/大耳|large ear/.test(text)) found.push("大耳版 Large Ear"); return found; } export function classifyYear10Varieties(record: { variety?: string | null; title?: string | null; title_zh?: string | null; excerpt?: string | null }): string[] { const text = [record.variety, record.title, record.title_zh, record.excerpt].filter(Boolean).join(" ").toLowerCase(); const found: string[] = []; if (/八九不離十|八九不离十/.test(text) && /\(n\)|bust/.test(text)) found.push("(N)八九不離十 BUST OF 1920 REVERSE OF 1919"); else if (/八九不離十|八九不离十|5 dots|五點|五点/.test(text)) found.push("(P)八九不離十 5 Dots Type of 1920"); else if (/10年8背|reverse of 1919/.test(text)) found.push("10年8背 Reverse of 1919"); else if (/10年9像|type of 1920/.test(text)) found.push("10年9像 Type of 1920"); if (/六角星|6 star/.test(text)) found.push("六角星 6 Star"); if (/方肩章/.test(text)) found.push("方肩章"); if (/開口中|开口中|open 中/.test(text)) found.push("開口中 Open 中"); if (/缺口造|missing bars/.test(text)) found.push("缺口造 造 Missing Bars"); if (/豎點|竖点|vertical|年字不相連|年字不相连/.test(text)) found.push("豎點年 Vertical 年 CN(名譽品)"); if (/t點|t点|7點|7点/.test(text)) found.push("7點/T點年"); if (found.length === 0 && /普通|標準|标准/.test(text)) found.push("標準版"); return found; } export function classifyYear8Varieties(record: {
+export function classifyYear9Varieties(record: { variety?: string | null; title?: string | null; title_zh?: string | null; excerpt?: string | null }): string[] { const text = [record.variety, record.title, record.title_zh, record.excerpt].filter(Boolean).join(" ").toLowerCase(); const found: string[] = []; if (/軍閥|军阀|military/i.test(text)) found.push("軍閥 Military Issue"); if (/九精三背/.test(text)) found.push("九精三背"); else if (/精髮|精发|fine hair/.test(text)) found.push("精髮 Fine Hair"); if (/中髮.*小嘉禾|中发.*小嘉禾/.test(text)) found.push("中髮(小嘉禾)"); else if (/中髮|中发|medium hair/.test(text)) found.push("中髮"); if (/粗髮|粗发|coarse hair/.test(text)) found.push("粗髮"); if (/海南|hainan/.test(text)) found.push("海南版 Hainan"); if (/牛口造.*7|7點年|7点年/.test(text)) found.push("牛口造7點年"); if (/缺口造|missing bar/.test(text)) found.push("缺口造"); if (/大肩章/.test(text)) found.push("大肩章"); if (/大耳|large ear/.test(text)) found.push("大耳版 Large Ear"); return found; } export function classifyYear10Varieties(record: { variety?: string | null; title?: string | null; title_zh?: string | null; excerpt?: string | null }): string[] { const text = [record.variety, record.title, record.title_zh, record.excerpt].filter(Boolean).join(" ").toLowerCase(); const found: string[] = []; if (/軍閥|军阀|military/i.test(text)) found.push("軍閥 Military Issue"); if (/八九不離十|八九不离十/.test(text) && /\(n\)|bust/.test(text)) found.push("(N)八九不離十 BUST OF 1920 REVERSE OF 1919"); else if (/八九不離十|八九不离十|5 dots|五點|五点/.test(text)) found.push("(P)八九不離十 5 Dots Type of 1920"); else if (/10年8背|reverse of 1919/.test(text)) found.push("10年8背 Reverse of 1919"); else if (/10年9像|type of 1920/.test(text)) found.push("10年9像 Type of 1920"); if (/六角星|6 star/.test(text)) found.push("六角星 6 Star"); if (/方肩章/.test(text)) found.push("方肩章"); if (/開口中|开口中|open 中/.test(text)) found.push("開口中 Open 中"); if (/缺口造|missing bars/.test(text)) found.push("缺口造 造 Missing Bars"); if (/豎點|竖点|vertical|年字不相連|年字不相连/.test(text)) found.push("豎點年 Vertical 年 CN(名譽品)"); if (/t點|t点|7點|7点/.test(text)) found.push("7點/T點年"); if (found.length === 0 && /普通|標準|标准/.test(text)) found.push("標準版"); return found; } export function classifyYear8Varieties(record: {
   variety?: string | null;
   title?: string | null;
   title_zh?: string | null;
@@ -112,7 +112,7 @@ export function classifyYear9Varieties(record: { variety?: string | null; title?
     record.title_zh,
     record.excerpt,
   ].filter(Boolean).join(" ").toLowerCase();
-  const found: string[] = [];
+  const found: string[] = []; if (/軍閥|军阀|military/i.test(text)) found.push("軍閥 Military Issue");
 
   if (/缺口中|缺中/.test(text)) found.push("缺口中(名譽版)");
   if (/牛口造|牛造/.test(text)) found.push("牛口造");
