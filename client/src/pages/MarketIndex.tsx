@@ -10,7 +10,9 @@ import { QRCodeSVG } from "qrcode.react";
 import {
   addMarketIndexFavorite,
   createMarketIndexFavorite,
+  dismissMarketIndexFavoriteDealUpdates,
   formatMarketIndexTrialExpiry,
+  getMarketIndexFavoriteDealUpdates,
   marketIndexTrialDaysRemaining,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
@@ -27,6 +29,7 @@ import {
   parseMarketIndexSearch,
   readMarketIndexFavorites,
   removeMarketIndexFavorite,
+  markMarketIndexFavoriteViewed,
   writeMarketIndexFavorites,
   type MarketIndexFavorite,
   type MarketIndexFilters,
@@ -545,6 +548,7 @@ export default function MarketIndex() {
   const [searchFeedback, setSearchFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [favorites, setFavorites] = useState<MarketIndexFavorite[]>([]);
   const [favoritesReadyFor, setFavoritesReadyFor] = useState<string | null>(null);
+  const [showNewDealsNotice, setShowNewDealsNotice] = useState(false);
   const userId = user?.id == null ? null : String(user.id);
   const storageKey = userId ? marketIndexFavoriteStorageKey(userId) : null;
   const currentFilters = useMemo(() => normalizeMarketIndexFilters({
@@ -566,6 +570,24 @@ export default function MarketIndex() {
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
+  const favoriteDealUpdates = useMemo(
+    () => getMarketIndexFavoriteDealUpdates(favorites, favoriteSummariesQ.data),
+    [favorites, favoriteSummariesQ.data],
+  );
+  const totalFavoriteNewDeals = useMemo(
+    () => favoriteDealUpdates.reduce((total, update) => total + update.newDeals, 0),
+    [favoriteDealUpdates],
+  );
+  useEffect(() => {
+    setShowNewDealsNotice(Boolean(
+      userId
+      && favoritesReadyFor === userId
+      && favorites.length > 0
+      && !favoriteSummariesQ.isLoading
+      && !favoriteSummariesQ.isError
+      && favoriteDealUpdates.length > 0,
+    ));
+  }, [userId, favoritesReadyFor, favorites.length, favoriteSummariesQ.isLoading, favoriteSummariesQ.isError, favoriteDealUpdates]);
   useEffect(() => {
     if (!userId) {
       setFavorites([]);
@@ -636,14 +658,44 @@ export default function MarketIndex() {
       }]))[0] as MarketIndexSnapshot | undefined;
       if (savedSummary) {
         const snapshot = { count: savedSummary.count, latestDate: savedSummary.latestDate };
-        setFavorites((current) => current.map((entry) => entry.id === favorite.id
-          ? { ...entry, baseline: snapshot }
-          : entry));
+        setFavorites((current) => markMarketIndexFavoriteViewed(current, favorite.id, snapshot));
       }
     } catch {
       toast.info("查詢已套用；新成交標記稍後再更新");
     }
   };
+  const viewFavoriteNewDeals = (favoriteId: string) => {
+    const update = favoriteDealUpdates.find((entry) => entry.favoriteId === favoriteId);
+    if (!update) return;
+    const favorite = favorites.find((entry) => entry.id === favoriteId);
+    if (!favorite) return;
+    applyFilters(favorite.filters);
+    setSearchInput(favorite.label);
+    setSearchFeedback({ kind: "success", text: `已套用收藏：${favorite.label}（${update.newDeals} 單新成交）` });
+    setFavorites((current) => dismissMarketIndexFavoriteDealUpdates(
+      markMarketIndexFavoriteViewed(current, favoriteId, update.snapshot),
+      favoriteSummariesQ.data,
+    ));
+    setShowNewDealsNotice(false);
+  };
+  const dismissFavoriteNewDealsNotice = () => {
+    setFavorites((current) => dismissMarketIndexFavoriteDealUpdates(current, favoriteSummariesQ.data));
+    setShowNewDealsNotice(false);
+  };
+  useEffect(() => {
+    if (!showNewDealsNotice) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismissFavoriteNewDealsNotice();
+    };
+    window.addEventListener("keydown", handleEscape);
+    return () => window.removeEventListener("keydown", handleEscape);
+  }, [showNewDealsNotice, favoriteSummariesQ.data]);
+  useEffect(() => {
+    if (!showNewDealsNotice) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previousOverflow; };
+  }, [showNewDealsNotice]);
   return (
     <div className="min-h-screen bg-[#fff8f1]">
       <Header />
@@ -830,6 +882,61 @@ export default function MarketIndex() {
           </section>
         )}
       </main>
+      {showNewDealsNotice && favoriteDealUpdates.length > 0 && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 px-4 py-6"
+          onClick={dismissFavoriteNewDealsNotice}
+          data-testid="market-index-new-deals-overlay"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="market-index-new-deals-title"
+            className="max-h-[min(80dvh,680px)] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+            data-testid="market-index-new-deals-dialog"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="market-index-new-deals-title" className="text-lg font-extrabold text-orange-700">收藏組合有新成交</h2>
+                <p className="mt-1 text-sm text-gray-600">共新增 {totalFavoriteNewDeals} 單；選擇組合即可查看成交資料。</p>
+              </div>
+              <button
+                type="button"
+                aria-label="關閉新成交提示"
+                onClick={dismissFavoriteNewDealsNotice}
+                className="shrink-0 rounded-full px-2 text-2xl leading-none text-gray-400 hover:bg-gray-100"
+                data-testid="button-close-market-index-new-deals"
+              >
+                ×
+              </button>
+            </div>
+            <ul className="mt-4 space-y-2">
+              {favoriteDealUpdates.map((update) => (
+                <li key={update.favoriteId}>
+                  <button
+                    type="button"
+                    onClick={() => viewFavoriteNewDeals(update.favoriteId)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 px-3 py-3 text-left hover:bg-orange-100"
+                    data-testid={`button-view-favorite-new-deals-${update.favoriteId}`}
+                  >
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-800">{update.label}</span>
+                    <span className="shrink-0 rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">+{update.newDeals} 單新成交</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={dismissFavoriteNewDealsNotice}
+              className="mt-4 w-full rounded-full border border-gray-200 py-2.5 text-sm font-bold text-gray-600 hover:bg-gray-50"
+              data-testid="button-dismiss-market-index-new-deals"
+            >
+              稍後再看
+            </button>
+          </section>
+        </div>
+      )}
             {paperMsg && (<div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 px-6 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={() => setPaperMsg(false)}><div className="bg-white rounded-2xl px-8 py-6 text-center shadow-xl max-h-full overflow-y-auto" onClick={e => e.stopPropagation()}><p className="font-bold text-orange-600 text-lg">數據更新中。。。</p><button type="button" onClick={() => setPaperMsg(false)} className="mt-4 bg-orange-500 text-white font-bold rounded-full px-8 py-2">知道了</button></div></div>)}
       {showSub && (
         <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={closeSubscriptionFlow}>

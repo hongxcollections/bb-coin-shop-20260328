@@ -4,7 +4,9 @@ import {
   buildMarketIndexTrend,
   classifyYear3Variety,
   createMarketIndexFavorite,
+  dismissMarketIndexFavoriteDealUpdates,
   formatMarketIndexTrialExpiry,
+  getMarketIndexFavoriteDealUpdates,
   marketIndexTrialDaysRemaining,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
@@ -16,6 +18,7 @@ import {
   marketIndexSubscriptionLoginHref,
   marketIndexToolsToggleLabel,
   marketIndexYear3VarietyLabel,
+  markMarketIndexFavoriteViewed,
   parseMarketIndexSearch,
   removeMarketIndexFavorite,
   type MarketIndexFilters,
@@ -180,6 +183,68 @@ describe("market index enhancement helpers", () => {
     expect(hasNewMarketIndexDeals({ count: 7, latestDate: "2026-03-01" }, baseline)).toBe(true);
     expect(hasNewMarketIndexDeals({ count: 7, latestDate: "2026-02-01" }, baseline)).toBe(false);
     expect(hasNewMarketIndexDeals(undefined, baseline)).toBe(false);
+  });
+
+  it("calculates separate and aggregate new-sale counts for multiple favorites", () => {
+    const first = createMarketIndexFavorite(defaultFilters, "MS63", {
+      count: 7,
+      latestDate: "2026-01-01",
+    });
+    const secondFilters = { ...defaultFilters, scores: ["MS64"] };
+    const second = createMarketIndexFavorite(secondFilters, "MS64", {
+      count: 3,
+      latestDate: "2026-01-02",
+    });
+    const updates = getMarketIndexFavoriteDealUpdates([first, second], [
+      { id: first.id, count: 9, latestDate: "2026-03-01" },
+      { id: second.id, count: 5, latestDate: "2026-03-02" },
+    ]);
+
+    expect(updates.map(({ favoriteId, newDeals }) => [favoriteId, newDeals])).toEqual([
+      [first.id, 2],
+      [second.id, 2],
+    ]);
+    expect(updates.reduce((total, update) => total + update.newDeals, 0)).toBe(4);
+  });
+
+  it("does not notify for unchanged or decreased counts and ignores unowned summaries", () => {
+    const favorite = createMarketIndexFavorite(defaultFilters, "MS63", {
+      count: 7,
+      latestDate: "2026-01-01",
+    });
+    expect(getMarketIndexFavoriteDealUpdates([favorite], [
+      { id: favorite.id, count: 7, latestDate: "2026-03-01" },
+    ])).toEqual([]);
+    expect(getMarketIndexFavoriteDealUpdates([favorite], [
+      { id: favorite.id, count: 6, latestDate: "2025-12-01" },
+    ])).toEqual([]);
+    expect(getMarketIndexFavoriteDealUpdates([favorite], [
+      { id: "another-user-favorite", count: 9, latestDate: "2026-03-01" },
+    ])).toEqual([]);
+    expect(getMarketIndexFavoriteDealUpdates([], [
+      { id: favorite.id, count: 9, latestDate: "2026-03-01" },
+    ])).toEqual([]);
+  });
+
+  it("persists dismissed counts to avoid repeat popups and advances the viewed baseline", () => {
+    const favorite = createMarketIndexFavorite(defaultFilters, "MS63", {
+      count: 7,
+      latestDate: "2026-01-01",
+    });
+    const current = [{ id: favorite.id, count: 9, latestDate: "2026-03-01" }];
+    const dismissed = dismissMarketIndexFavoriteDealUpdates([favorite], current);
+
+    expect(dismissed[0].baseline.count).toBe(7);
+    expect(dismissed[0].dismissedCount).toBe(9);
+    expect(getMarketIndexFavoriteDealUpdates(dismissed, current)).toEqual([]);
+    expect(getMarketIndexFavoriteDealUpdates(dismissed, [
+      { id: favorite.id, count: 10, latestDate: "2026-04-01" },
+    ])[0].newDeals).toBe(1);
+
+    const viewed = markMarketIndexFavoriteViewed(dismissed, favorite.id, current[0]);
+    expect(viewed[0].baseline).toEqual({ count: 9, latestDate: "2026-03-01" });
+    expect(viewed[0].dismissedCount).toBe(9);
+    expect(getMarketIndexFavoriteDealUpdates(viewed, current)).toEqual([]);
   });
 
   it("parses 大頭63 as Yuan Datou year-three PCGS MS63", () => {

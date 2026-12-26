@@ -132,9 +132,11 @@ export type MarketIndexFavorite = {
   filters: MarketIndexFilters;
   baseline: MarketIndexSnapshot;
   createdAt: string;
+  dismissedCount?: number;
 };
 
 export type MarketIndexFavoriteSummaryInput = Pick<MarketIndexFavorite, "id" | "filters">;
+export type MarketIndexFavoriteSummary = { id: string } & MarketIndexSnapshot;
 
 const sortedUnique = (values: string[]) => Array.from(new Set(values)).sort((a, b) => a.localeCompare(b, "zh-Hant"));
 
@@ -167,6 +169,7 @@ export function createMarketIndexFavorite(
     filters: normalizedFilters,
     baseline: { count: Math.max(0, baseline.count), latestDate: baseline.latestDate || null },
     createdAt,
+    dismissedCount: Math.max(0, baseline.count),
   };
 }
 
@@ -194,6 +197,74 @@ export function hasNewMarketIndexDeals(
   const currentTime = Date.parse(current.latestDate);
   const baselineTime = Date.parse(baseline.latestDate);
   return Number.isFinite(currentTime) && Number.isFinite(baselineTime) && currentTime > baselineTime;
+}
+
+export type MarketIndexFavoriteDealUpdate = {
+  favoriteId: string;
+  label: string;
+  newDeals: number;
+  snapshot: MarketIndexSnapshot;
+};
+
+export function getMarketIndexFavoriteDealUpdates(
+  favorites: MarketIndexFavorite[],
+  summaries: MarketIndexFavoriteSummary[] | undefined,
+): MarketIndexFavoriteDealUpdate[] {
+  if (!summaries?.length) return [];
+  const summaryById = new Map(summaries.map((summary) => [summary.id, summary]));
+  return favorites.flatMap((favorite) => {
+    const summary = summaryById.get(favorite.id);
+    if (!summary || !Number.isFinite(summary.count)) return [];
+    const baselineCount = Number.isFinite(favorite.baseline.count)
+      ? Math.max(0, favorite.baseline.count)
+      : 0;
+    const dismissedCount = Number.isFinite(favorite.dismissedCount)
+      ? Math.max(baselineCount, favorite.dismissedCount as number)
+      : baselineCount;
+    const newDeals = Math.max(0, summary.count - dismissedCount);
+    return newDeals > 0
+      ? [{
+          favoriteId: favorite.id,
+          label: favorite.label,
+          newDeals,
+          snapshot: { count: summary.count, latestDate: summary.latestDate || null },
+        }]
+      : [];
+  });
+}
+
+export function markMarketIndexFavoriteViewed(
+  favorites: MarketIndexFavorite[],
+  favoriteId: string,
+  snapshot: MarketIndexSnapshot,
+): MarketIndexFavorite[] {
+  return favorites.map((favorite) => favorite.id === favoriteId
+    ? {
+        ...favorite,
+        baseline: { count: Math.max(0, snapshot.count), latestDate: snapshot.latestDate || null },
+        dismissedCount: Math.max(0, snapshot.count),
+      }
+    : favorite);
+}
+
+export function dismissMarketIndexFavoriteDealUpdates(
+  favorites: MarketIndexFavorite[],
+  summaries: MarketIndexFavoriteSummary[] | undefined,
+): MarketIndexFavorite[] {
+  if (!summaries?.length) return favorites;
+  const summaryById = new Map(summaries.map((summary) => [summary.id, summary]));
+  return favorites.map((favorite) => {
+    const summary = summaryById.get(favorite.id);
+    if (!summary || !Number.isFinite(summary.count)) return favorite;
+    return {
+      ...favorite,
+      dismissedCount: Math.max(
+        favorite.baseline.count,
+        Number.isFinite(favorite.dismissedCount) ? favorite.dismissedCount as number : favorite.baseline.count,
+        summary.count,
+      ),
+    };
+  });
 }
 
 export function buildMarketIndexTrend(
