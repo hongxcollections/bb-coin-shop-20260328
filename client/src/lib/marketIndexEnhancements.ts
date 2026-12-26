@@ -21,6 +21,7 @@ export function marketIndexYear3VarietyLabel(variety: string): string {
     "淺O": "淺O Weak O",
     "竹節花": "竹節花 Bold Leaves / 粗葉",
     "甘肅版": "甘肅版 Kansu",
+    "開口貝": "甘肅版(開口貝)",
     "甘肅曲筆民": "甘肅曲筆民 Kansu Curved",
     "湖南捲髮": "湖南版 Curly Hair/Hunan Long Denticle",
     "新疆版": "新疆版 SinKiang",
