@@ -77,7 +77,7 @@ const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭三年": data, "袁大�
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
-const MARKET_INDEX_CHANGELOG = ["2026-12-27 細分選擇 — 品種細分免費版／基本版只可選一個，進階版可多選。","2026-12-27 十年大耳版 — 袁大頭十年 10年9像後加版式大耳版 Large Ear。","2026-12-26 軍閥版式 — 袁大頭三年軍阀 Military 改為軍閥 Military Issue；袁大頭八年、九年、十年加版式軍閥 Military Issue。","2026-12-26 大耳版 — 袁大頭三年新疆版後加版式大耳版 Large Ear；袁大頭九年大耳版改為大耳版 Large Ear。", "2026-12-26 袁大頭十年行情 — 開通十年查詢及11個版式（標準版、7點/T點年、豎點年 Vertical 年 CN(名譽品)、六角星 6 Star、方肩章、開口中 Open 中、缺口造 造 Missing Bars、10年8背 Reverse of 1919、10年9像 Type of 1920、(P)八九不離十 5 Dots Type of 1920、(N)八九不離十 BUST OF 1920 REVERSE OF 1919），加入八大拍賣行 PCGS 成交。","2026-12-26 基本版訊息格式 — 改為基本版免費試用至到期日加剩餘日數，整行靠右，剩餘日數閃亮顯示，UAT 與 production 同步。","2026-12-26 基本版訂閱訊息 — 訂閱中有效期與剩餘日數同步最新版式整行靠右顯示，UAT 與 production 一致。","2026-12-26 袁大頭三年版式 — 三角圓後加修肩 Recut、大星 Lg⛤、中星 Med☆，查八大拍賣行 PCGS 成交。","2026-12-26 袁大頭九年行情 — 開通九年查詢及10個版式（精髮 Fine Hair、九精三背、中髮、中髮(小嘉禾)、粗髮、海南版 Hainan、牛口造7點年、缺口造、大肩章、大耳版），加入八大拍賣行 PCGS 成交。",  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
+const MARKET_INDEX_CHANGELOG = ["2026-12-27 品種、細分及分數選擇 — 品種、品種細分同分數免費版／基本版只可選一個，進階版可多選。","2026-12-27 十年大耳版 — 袁大頭十年 10年9像後加版式大耳版 Large Ear。","2026-12-26 軍閥版式 — 袁大頭三年軍阀 Military 改為軍閥 Military Issue；袁大頭八年、九年、十年加版式軍閥 Military Issue。","2026-12-26 大耳版 — 袁大頭三年新疆版後加版式大耳版 Large Ear；袁大頭九年大耳版改為大耳版 Large Ear。", "2026-12-26 袁大頭十年行情 — 開通十年查詢及11個版式（標準版、7點/T點年、豎點年 Vertical 年 CN(名譽品)、六角星 6 Star、方肩章、開口中 Open 中、缺口造 造 Missing Bars、10年8背 Reverse of 1919、10年9像 Type of 1920、(P)八九不離十 5 Dots Type of 1920、(N)八九不離十 BUST OF 1920 REVERSE OF 1919），加入八大拍賣行 PCGS 成交。","2026-12-26 基本版訊息格式 — 改為基本版免費試用至到期日加剩餘日數，整行靠右，剩餘日數閃亮顯示，UAT 與 production 同步。","2026-12-26 基本版訂閱訊息 — 訂閱中有效期與剩餘日數同步最新版式整行靠右顯示，UAT 與 production 一致。","2026-12-26 袁大頭三年版式 — 三角圓後加修肩 Recut、大星 Lg⛤、中星 Med☆，查八大拍賣行 PCGS 成交。","2026-12-26 袁大頭九年行情 — 開通九年查詢及10個版式（精髮 Fine Hair、九精三背、中髮、中髮(小嘉禾)、粗髮、海南版 Hainan、牛口造7點年、缺口造、大肩章、大耳版），加入八大拍賣行 PCGS 成交。",  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
   "2026-12-26 轉數快付款方式 — 付款頁新增兩個轉數快收款方式。",
   "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
   "2026-12-26 最高／最低價訂閱解鎖 — 免費版鎖定價位卡可點擊開啟訂閱流程。",
@@ -694,7 +694,7 @@ export default function MarketIndex() {
     setYear3Varieties(filters.year3Varieties);
     setYear8Varieties(filters.year8Varieties ?? []);    setYear9Varieties(filters.year9Varieties ?? []); setYear10Varieties(filters.year10Varieties ?? []);
     setRatings(filters.ratings);
-    setScores(filters.scores);
+    setScores(plan === "pro" ? filters.scores : filters.scores.slice(0, 1));
     const varietySub = filters.subVarieties.find((sub) => VARIETIES_BY_SUB[sub]);
     if (varietySub) setOpenVarietySub(varietySub);
   };
@@ -926,12 +926,12 @@ export default function MarketIndex() {
           {statusQ.data?.active && <MarketIndexTrialMessage expiresAt={statusQ.data.trial.expiresAt ?? statusQ.data.expiresAt} />}
           {false && <div className="mt-2 inline-flex w-fit h-fit ml-auto justify-end items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
           {statusQ.data?.trial.status === "used" && !statusQ.data.active && <p className="mt-2 text-xs font-semibold text-gray-500" data-testid="market-index-trial-used">{statusQ.data.trial.expiresAt ? `免費試用已到期（至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}）；` : "免費試用已使用；"}重新開通基本版將按正常付費流程。</p>}
-        <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => {
-          if (v === "紙幣") {
+        <ChipGroup label="品種" single={plan !== "pro"} options={VARIETIES} selected={varieties} onToggle={v => {
+          if (v === "紙幣" && plan !== "pro") {
             setPaperMsg(true);
             return;
           }
-          setVarieties([v]);
+          setVarieties(prev => plan === "pro" ? (prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]) : [v]);
           /* 分數選項維持用戶之前選擇，轉品種/細分唔重置 */
         }} />
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
@@ -966,7 +966,7 @@ export default function MarketIndex() {
         </div>
       </div>}
           <ChipGroup label="評級" options={RATINGS} selected={ratings} onToggle={toggle(setRatings)} />
-      <ChipGroup label="分數" options={[...MARKET_INDEX_SCORE_FILTER_OPTIONS]} selected={scores} onToggle={v => setScores(prev => v === "任何分數" ? ["任何分數"] : prev.includes(v) ? (prev.filter(x => x !== v).length ? prev.filter(x => x !== v) : ["任何分數"]) : [...prev.filter(x => x !== "任何分數"), v])} />
+      <ChipGroup label="分數" single={plan !== "pro"} options={[...MARKET_INDEX_SCORE_FILTER_OPTIONS]} selected={scores} onToggle={v => setScores(prev => plan !== "pro" ? [v] : v === "任何分數" ? ["任何分數"] : prev.includes(v) ? (prev.filter(x => x !== v).length ? prev.filter(x => x !== v) : ["任何分數"]) : [...prev.filter(x => x !== "任何分數"), v])} />
         </div>
         <div className="bg-white rounded-2xl border border-orange-100 p-3 text-xs text-gray-500">數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利</div>
         {supported && !hasSelectedMarketIndexSubVarieties(subVarieties)
