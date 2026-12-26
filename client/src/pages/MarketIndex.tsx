@@ -72,12 +72,12 @@ type Rec = { date: string; house: string; lot: string; variety: string; publishe
 type Grade = { summary: { count: number; median_hkd: number | null; high_hkd: number | null; low_hkd: number | null; yearly_index: Record<string, { avg_hkd: number; index: number; count: number }> | null }; note: string; records: Rec[] };
 type DataSet = { item: string; basis: string; grades: Record<string, Grade> };
 const data = rawData as unknown as DataSet;
-const SUB_VARIETIES = ["袁大頭三年","袁大頭八年","袁大頭九年","袁大頭十年","孫小頭","帆船21年","帆船22年","帆船23年"];
-const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭三年": data, "袁大頭八年": rawYear8 as unknown as DataSet, "袁大頭九年": rawYear9 as unknown as DataSet, "袁大頭十年": rawYear10 as unknown as DataSet, "孫小頭": rawSun as unknown as DataSet, "帆船21年": {grades:{}} as unknown as DataSet, "帆船22年": {grades:{}} as unknown as DataSet, "帆船23年": {grades:{}} as unknown as DataSet };
+const SUB_VARIETIES = ["袁大頭3年","袁大頭8年","袁大頭9年","袁大頭10年","孫小頭","帆船21年","帆船22年","帆船23年"];
+const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭3年": data, "袁大頭8年": rawYear8 as unknown as DataSet, "袁大頭9年": rawYear9 as unknown as DataSet, "袁大頭10年": rawYear10 as unknown as DataSet, "孫小頭": rawSun as unknown as DataSet, "帆船21年": {grades:{}} as unknown as DataSet, "帆船22年": {grades:{}} as unknown as DataSet, "帆船23年": {grades:{}} as unknown as DataSet };
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
-const MARKET_INDEX_CHANGELOG = ["2026-12-27 孫小頭擴大成交 — 擴大年份來源再查八大成交，孫小頭由27單擴大至271單（2011–2023，普通六角星為主、上五星1單；Stack's Bowers同Heritage公開成交表），含佣價按年代佣金率（20%／19.5%）反推落槌換港幣。全部類別以查過去20年成交為準則。","2026-12-27 孫小頭成交 — 再查八大拍賣行孫小頭（孫中山一元銀幣 Memento Dollar）PCGS 成交，入庫 27 筆（普通六角星 26 筆、上五星 High ★s 1 筆；Stack's Bowers 23 筆、Heritage 4 筆），含佣價按佣金率（20%／19.5%）反推落槌價再換算港幣（USD1=HKD7.8）。","2026-12-27 孫小頭帆船 — 加品種孫小頭（普通六角星、出頭圓、右三花 3Lvs RT、左右三花 3Lvs L/R、日字花/三大O、單日/雙日開 Var Single/Double 日、海南版、八字貝(南京初版)、軍閥 Military Issue、上五星 High ★s、下五星 Low ★s）同帆船21年、帆船22年、帆船23年，品種未有版式按鈕一律顯示數據更新中；查八大拍賣行 PCGS 成交，暫時未有公開可核實落槌價，顯示冇數據。","2026-12-27 Admin 永久使用 — 市場行情訂閱延續到期日加永久使用選項。","2026-12-27 類別、品種/版式及分數選擇 — 類別、品種/版式同分數免費版／基本版只可選一個，進階版可多選；版式點選淺藍底黑字，年份及其他按鈕維持原用顏色；類別、品種/版式、評級、分數四個標籤按免費／基本／進階版自動顯示單選/多選。","2026-12-27 十年大耳版 — 袁大頭十年 10年9像後加版式大耳版 Large Ear。","2026-12-26 軍閥版式 — 袁大頭三年軍阀 Military 改為軍閥 Military Issue；袁大頭八年、九年、十年加版式軍閥 Military Issue。","2026-12-26 大耳版 — 袁大頭三年新疆版後加版式大耳版 Large Ear；袁大頭九年大耳版改為大耳版 Large Ear。","2026-12-26 袁大頭十年行情 — 開通十年查詢及11個版式（標準版、7點/T點年、豎點年 Vertical 年 CN(名譽品)、六角星 6 Star、方肩章、開口中 Open 中、缺口造 造 Missing Bars、10年8背 Reverse of 1919、10年9像 Type of 1920、(P)八九不離十 5 Dots Type of 1920、(N)八九不離十 BUST OF 1920 REVERSE OF 1919），加入八大拍賣行 PCGS 成交。","2026-12-26 基本版訊息格式 — 改為基本版免費試用至到期日加剩餘日數，整行靠右，剩餘日數閃亮顯示，UAT 與 production 同步。","2026-12-26 基本版訂閱訊息 — 訂閱中有效期與剩餘日數同步最新版式整行靠右顯示，UAT 與 production 一致。","2026-12-26 袁大頭三年版式 — 三角圓後加修肩 Recut、大星 Lg⛤、中星 Med☆，查八大拍賣行 PCGS 成交。","2026-12-26 袁大頭九年行情 — 開通九年查詢及10個版式（精髮 Fine Hair、九精三背、中髮、中髮(小嘉禾)、粗髮、海南版 Hainan、牛口造7點年、缺口造、大肩章、大耳版），加入八大拍賣行 PCGS 成交。",  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
+const MARKET_INDEX_CHANGELOG = ["2026-12-27 品種改名 — 袁大頭品種改名為袁大頭3年、袁大頭8年、袁大頭9年、袁大頭10年。","2026-12-27 孫小頭擴大成交 — 擴大年份來源再查八大成交，孫小頭由27單擴大至271單（2011–2023，普通六角星為主、上五星1單；Stack's Bowers同Heritage公開成交表），含佣價按年代佣金率（20%／19.5%）反推落槌換港幣。全部類別以查過去20年成交為準則。","2026-12-27 孫小頭成交 — 再查八大拍賣行孫小頭（孫中山一元銀幣 Memento Dollar）PCGS 成交，入庫 27 筆（普通六角星 26 筆、上五星 High ★s 1 筆；Stack's Bowers 23 筆、Heritage 4 筆），含佣價按佣金率（20%／19.5%）反推落槌價再換算港幣（USD1=HKD7.8）。","2026-12-27 孫小頭帆船 — 加品種孫小頭（普通六角星、出頭圓、右三花 3Lvs RT、左右三花 3Lvs L/R、日字花/三大O、單日/雙日開 Var Single/Double 日、海南版、八字貝(南京初版)、軍閥 Military Issue、上五星 High ★s、下五星 Low ★s）同帆船21年、帆船22年、帆船23年，品種未有版式按鈕一律顯示數據更新中；查八大拍賣行 PCGS 成交，暫時未有公開可核實落槌價，顯示冇數據。","2026-12-27 Admin 永久使用 — 市場行情訂閱延續到期日加永久使用選項。","2026-12-27 類別、品種/版式及分數選擇 — 類別、品種/版式同分數免費版／基本版只可選一個，進階版可多選；版式點選淺藍底黑字，年份及其他按鈕維持原用顏色；類別、品種/版式、評級、分數四個標籤按免費／基本／進階版自動顯示單選/多選。","2026-12-27 十年大耳版 — 袁大頭10年 10年9像後加版式大耳版 Large Ear。","2026-12-26 軍閥版式 — 袁大頭3年軍阀 Military 改為軍閥 Military Issue；袁大頭8年、九年、十年加版式軍閥 Military Issue。","2026-12-26 大耳版 — 袁大頭3年新疆版後加版式大耳版 Large Ear；袁大頭9年大耳版改為大耳版 Large Ear。","2026-12-26 袁大頭10年行情 — 開通十年查詢及11個版式（標準版、7點/T點年、豎點年 Vertical 年 CN(名譽品)、六角星 6 Star、方肩章、開口中 Open 中、缺口造 造 Missing Bars、10年8背 Reverse of 1919、10年9像 Type of 1920、(P)八九不離十 5 Dots Type of 1920、(N)八九不離十 BUST OF 1920 REVERSE OF 1919），加入八大拍賣行 PCGS 成交。","2026-12-26 基本版訊息格式 — 改為基本版免費試用至到期日加剩餘日數，整行靠右，剩餘日數閃亮顯示，UAT 與 production 同步。","2026-12-26 基本版訂閱訊息 — 訂閱中有效期與剩餘日數同步最新版式整行靠右顯示，UAT 與 production 一致。","2026-12-26 袁大頭3年版式 — 三角圓後加修肩 Recut、大星 Lg⛤、中星 Med☆，查八大拍賣行 PCGS 成交。","2026-12-26 袁大頭9年行情 — 開通九年查詢及10個版式（精髮 Fine Hair、九精三背、中髮、中髮(小嘉禾)、粗髮、海南版 Hainan、牛口造7點年、缺口造、大肩章、大耳版），加入八大拍賣行 PCGS 成交。",  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭8年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
   "2026-12-26 轉數快付款方式 — 付款頁新增兩個轉數快收款方式。",
   "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
   "2026-12-26 最高／最低價訂閱解鎖 — 免費版鎖定價位卡可點擊開啟訂閱流程。",
@@ -129,15 +129,15 @@ const YEAR3_VARIETIES = MARKET_INDEX_YEAR3_VARIETIES;
 const varietyLabel = marketIndexYear3VarietyLabel;
 const YEAR8_VARIETIES = [...MARKET_INDEX_YEAR8_VARIETIES];const YEAR9_VARIETIES = [...MARKET_INDEX_YEAR9_VARIETIES]; const YEAR10_VARIETIES = [...MARKET_INDEX_YEAR10_VARIETIES]; const SUN_VARIETIES = [...MARKET_INDEX_SUN_VARIETIES]; const JUNK21_VARIETIES = [...MARKET_INDEX_JUNK21_VARIETIES]; const JUNK22_VARIETIES = [...MARKET_INDEX_JUNK22_VARIETIES]; const JUNK23_VARIETIES = [...MARKET_INDEX_JUNK23_VARIETIES];
 const VARIETIES_BY_SUB: Record<string, string[]> = {
-  "袁大頭三年": YEAR3_VARIETIES,
-  "袁大頭八年": YEAR8_VARIETIES,  "袁大頭九年": YEAR9_VARIETIES, "袁大頭十年": YEAR10_VARIETIES, "孫小頭": SUN_VARIETIES, "帆船21年": JUNK21_VARIETIES, "帆船22年": JUNK22_VARIETIES, "帆船23年": JUNK23_VARIETIES,
+  "袁大頭3年": YEAR3_VARIETIES,
+  "袁大頭8年": YEAR8_VARIETIES,  "袁大頭9年": YEAR9_VARIETIES, "袁大頭10年": YEAR10_VARIETIES, "孫小頭": SUN_VARIETIES, "帆船21年": JUNK21_VARIETIES, "帆船22年": JUNK22_VARIETIES, "帆船23年": JUNK23_VARIETIES,
 };
 function describeMarketIndexFilters(filters: MarketIndexFilters): string {
-  const subLabel = filters.subVarieties.map((sub) => sub.replace("袁大頭", "")).join("、") || "袁大頭三年";
-  const year3Label = filters.subVarieties.includes("袁大頭三年")
+  const subLabel = filters.subVarieties.map((sub) => sub.replace("袁大頭", "")).join("、") || "袁大頭3年";
+  const year3Label = filters.subVarieties.includes("袁大頭3年")
     ? filters.year3Varieties.map(varietyLabel).join("、") || "普通版"
     : "";
-  const year8Label = filters.subVarieties.includes("袁大頭八年")
+  const year8Label = filters.subVarieties.includes("袁大頭8年")
     ? filters.year8Varieties?.join("、") || "未選版式"
     : "";
   return [
@@ -169,7 +169,7 @@ function year3Dataset(varieties: string[]): DataSet {
     const median = vals.length ? (vals.length % 2 ? vals[(vals.length - 1) / 2] : Math.round((vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2)) : null;
     grades[score] = { records, summary: { count: records.length, median_hkd: median, high_hkd: vals.length ? vals[vals.length - 1] : null, low_hkd: vals.length ? vals[0] : null, yearly_index: null }, note: "" };
   }
-  return { item: "袁大頭三年", basis: data.basis, grades };
+  return { item: "袁大頭3年", basis: data.basis, grades };
 }
 const HOUSES = ["全部", "Spink", "Stack's Bowers", "Heritage", "北京阿城哥", "上海泓盛", "中國嘉德", "北京誠軒", "北京保利"];
 function PhotoViewer({ rec, src, onClose }: { rec: Rec; src?: string; onClose: () => void }) {
@@ -954,9 +954,9 @@ export default function MarketIndex() {
               {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && openVarietySub === o && (
                 <div className="w-full flex flex-wrap gap-1 pl-2">
                   {VARIETIES_BY_SUB[o].map(v => {
-                    const selectedVarieties = o === "袁大頭三年" ? year3Varieties : o === "袁大頭九年" ? year9Varieties : o === "袁大頭十年" ? year10Varieties : o === "孫小頭" ? sunVarieties : o.startsWith("帆船") ? junkVarieties : year8Varieties;
-                    const toggleVariety = o === "袁大頭三年" ? toggleYear3Variety : o === "袁大頭九年" ? toggleYear9Variety : o === "袁大頭十年" ? toggleYear10Variety : o === "孫小頭" ? toggleSunVariety : o.startsWith("帆船") ? toggleJunkVariety : toggleYear8Variety;
-                    const label = o === "袁大頭三年" ? varietyLabel(v) : v;
+                    const selectedVarieties = o === "袁大頭3年" ? year3Varieties : o === "袁大頭9年" ? year9Varieties : o === "袁大頭10年" ? year10Varieties : o === "孫小頭" ? sunVarieties : o.startsWith("帆船") ? junkVarieties : year8Varieties;
+                    const toggleVariety = o === "袁大頭3年" ? toggleYear3Variety : o === "袁大頭9年" ? toggleYear9Variety : o === "袁大頭10年" ? toggleYear10Variety : o === "孫小頭" ? toggleSunVariety : o.startsWith("帆船") ? toggleJunkVariety : toggleYear8Variety;
+                    const label = o === "袁大頭3年" ? varietyLabel(v) : v;
                     return <button key={v} type="button" aria-pressed={selectedVarieties.includes(v)} onClick={() => toggleVariety(v)} className={`text-[10px] px-2 py-0.5 rounded-full border ${selectedVarieties.includes(v) ? "bg-sky-200 text-black border-sky-300" : "bg-white text-gray-600 border-orange-200"}`}>{label}</button>;
                   })}
                 </div>
@@ -974,9 +974,9 @@ export default function MarketIndex() {
           : <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>}
         {supported && orderedScores.length > 0 && hasSelectedMarketIndexSubVarieties(subVarieties)
           ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => {
-            const selectedVarieties = sub === "袁大頭三年" ? year3Varieties : sub === "袁大頭八年" ? year8Varieties : sub === "袁大頭九年" ? year9Varieties : sub === "袁大頭十年" ? year10Varieties : [];
-            const varietyNames = sub === "袁大頭三年" ? selectedVarieties.map(varietyLabel) : selectedVarieties;
-            return <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={selectedVarieties} ratings={ratings} label={sub === "袁大頭三年" || sub === "袁大頭八年" ? sub + " " + (varietyNames.join("、") || "未選版式") : sub} onSubscribe={handleLockedSubscription} />;
+            const selectedVarieties = sub === "袁大頭3年" ? year3Varieties : sub === "袁大頭8年" ? year8Varieties : sub === "袁大頭9年" ? year9Varieties : sub === "袁大頭10年" ? year10Varieties : [];
+            const varietyNames = sub === "袁大頭3年" ? selectedVarieties.map(varietyLabel) : selectedVarieties;
+            return <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={selectedVarieties} ratings={ratings} label={sub === "袁大頭3年" || sub === "袁大頭8年" ? sub + " " + (varietyNames.join("、") || "未選版式") : sub} onSubscribe={handleLockedSubscription} />;
           }))
           : null}
         <p className="text-xs text-gray-400 text-center">註：全部以落槌價計算，不含佣金。數據來源見每單來源連結。</p>
