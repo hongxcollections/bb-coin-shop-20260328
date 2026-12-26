@@ -97,9 +97,10 @@ describe("market index enhancement helpers", () => {
       ...MARKET_INDEX_YEAR8_SCORES.slice(3),
       "MS63+", "MS64+", "MS65+", "MS", "PF", "樣幣",
     ]);
-    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS.slice(0, 17)).toEqual([
-      "任何分數", "XF或以下", "任何AU分數", "AU50", "AU53", "AU55", "AU58",
-      "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+", "MS66/+", "MS67/+", "MS68/+", "MS69/+", "MS70",
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS.slice(0, 13)).toEqual([
+      "任何分數", "XF或以下", "任何AU分數",
+      "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+",
+      "MS66/+", "MS67/+", "MS68/+", "MS69/+", "MS70",
     ]);
     expect(MARKET_INDEX_MS_SCORE_FILTER_OPTIONS).toEqual([
       "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+",
@@ -108,6 +109,10 @@ describe("market index enhancement helpers", () => {
     expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("MS63+");
     expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("MS64+");
     expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("MS65+");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("AU50");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("AU53");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("AU55");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("AU58");
   });
 
   it("expands aggregate grade filters with OR semantics and keeps any-score unrestricted", () => {
@@ -125,6 +130,16 @@ describe("market index enhancement helpers", () => {
     expect(marketIndexScoreQueryPlan(["MS61/+", "MS63/+", "AU50"]).exactScores).toEqual([
       "MS61", "MS61+", "MS63", "MS63+", "AU50",
     ]);
+    expect(marketIndexScoreQueryPlan([
+      MARKET_INDEX_ANY_AU_SCORE,
+      MARKET_INDEX_XF_OR_BELOW,
+      "MS63/+",
+      "MS70",
+    ])).toEqual({
+      unrestricted: false,
+      includeXfOrBelow: true,
+      exactScores: ["AU50", "AU53", "AU55", "AU58", "MS63", "MS63+", "MS70"],
+    });
     for (let grade = 61; grade <= 69; grade += 1) {
       expect(marketIndexScoreQueryPlan([`MS${grade}/+`]).exactScores).toEqual([
         `MS${grade}`,
@@ -153,7 +168,7 @@ describe("market index enhancement helpers", () => {
       }
       expect(seen.size).toBe(grade.records.length);
     }
-    expect(sourceCount).toBe(13);
+    expect(sourceCount).toBe(21);
     expect(dedupCount).toBe(sourceCount);
     expect(year8Data.excluded_record_count).toBe(9);
     expect(
@@ -177,13 +192,14 @@ describe("market index enhancement helpers", () => {
       }
     }
     expect(byGrade).toEqual({
-      MS61: 1, MS62: 2, MS63: 5, MS64: 5, MS65: 0,
+      MS61: 2, MS62: 3, MS63: 8, MS64: 8, MS65: 0,
       MS66: 0, MS67: 0, MS68: 0, MS69: 0, MS70: 0,
     });
     expect(byVariety).toEqual({
       "下5珠 5Dots": 1,
-      "普通版": 11,
+      "普通版": 18,
       "豎點年": 1,
+      "空心葉": 1,
     });
   });
 

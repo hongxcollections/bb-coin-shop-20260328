@@ -16,20 +16,46 @@
   "grades": {
     "MS61": {
       "summary": {
-        "count": 1,
-        "median_hkd": 31610,
-        "high_hkd": 31610,
+        "count": 2,
+        "median_hkd": 33245,
+        "high_hkd": 34880,
         "low_hkd": 31610,
         "yearly_index": {
           "2023": {
             "avg_hkd": 31610,
             "index": 100,
             "count": 1
+          },
+          "2024": {
+            "avg_hkd": 34880,
+            "index": 110,
+            "count": 1
           }
         }
       },
-      "note": "保留上海泓盛2023秋拍一筆PCGS MS61、RMB29,000明確落槌。來源沒有標示子版，按未標子版歸入普通版類別；中國嘉德成交價因佣金口徑未核實而排除。",
+      "note": "保留兩筆PCGS MS61明確落槌：上海泓盛2023秋拍RMB29,000、北京阿城哥2024春拍RMB32,000。來源均未標示子版，歸入普通版類別；中國嘉德另一筆因佣金口徑未核實而排除。",
       "records": [
+        {
+          "date": "2024-06-23",
+          "house": "北京阿城哥ACG",
+          "auction_name": "北京阿城哥2024春拍-钱币专场",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS61",
+          "rating": "PCGS",
+          "grade": "MS61",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 32000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 32000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 32,000 落槌",
+          "hammer_hkd": 34880,
+          "url": "http://coin.shouxi.com/news/market/2024/0623/11449.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2024/0623/11449.html",
+          "note": "公開拍賣結果明列PCGS-MS61及RMB32,000落槌；來源未標子版，歸入普通版類別。"
+        },
         {
           "date": "2023-09-27",
           "house": "上海泓盛",
@@ -55,14 +81,19 @@
     },
     "MS62": {
       "summary": {
-        "count": 2,
-        "median_hkd": 76400,
+        "count": 3,
+        "median_hkd": 43600,
         "high_hkd": 109200,
         "low_hkd": 43600,
         "yearly_index": {
           "2023": {
             "avg_hkd": 109200,
             "index": 100,
+            "count": 1
+          },
+          "2024": {
+            "avg_hkd": 43600,
+            "index": 40,
             "count": 1
           },
           "2025": {
@@ -72,7 +103,7 @@
           }
         }
       },
-      "note": "保留兩筆：北京阿城哥PCGS MS62連口造下五珠明確落槌；Stack's Bowers Lot 40199官方圖錄確認PCGS MS62，PCGS公布總價含20%佣，按已核實費率反推落槌。Spink口徑不明、泓盛來源不符、Lot 54286評級被原JSON錯列，均排除。",
+      "note": "保留三筆：北京阿城哥PCGS MS62連口造下五珠及2024春拍PCGS MS62連口造空心葉均明確落槌；Stack's Bowers Lot 40199官方圖錄確認PCGS MS62，PCGS公布總價含20%佣，按已核實費率反推落槌。Spink口徑不明、泓盛來源不符、Lot 54286評級被原JSON錯列，均排除。",
       "records": [
         {
           "date": "2025-01-08",
@@ -94,6 +125,27 @@
           "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
           "price_source_url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
           "note": "公開結果逐枚列明PCGS-MS62及RMB40,000落槌；拍賣為2024秋拍，實際成交日按報道記錄為2025-01-08，版式明確含下五珠。"
+        },
+        {
+          "date": "2024-06-23",
+          "house": "北京阿城哥ACG",
+          "auction_name": "北京阿城哥2024春拍-钱币专场",
+          "title": "民國八年袁世凱像壹圓連口造空心葉，PCGS-MS62",
+          "rating": "PCGS",
+          "grade": "MS62",
+          "variety": "連口造空心葉",
+          "original_currency": "RMB",
+          "original_amount": 40000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 40000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 40,000 落槌",
+          "hammer_hkd": 43600,
+          "url": "http://coin.shouxi.com/news/market/2024/0623/11449.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2024/0623/11449.html",
+          "note": "公開拍賣結果明列PCGS-MS62、連口造空心葉及RMB40,000落槌；分類為空心葉，與下五珠獨立。"
         },
         {
           "date": "2023-04-17",
@@ -122,34 +174,44 @@
     },
     "MS63": {
       "summary": {
-        "count": 5,
-        "median_hkd": 95920,
+        "count": 8,
+        "median_hkd": 94285,
         "high_hkd": 250700,
-        "low_hkd": 76300,
+        "low_hkd": 54500,
         "yearly_index": {
-          "2022": {
-            "avg_hkd": 156000,
+          "2018": {
+            "avg_hkd": 54500,
             "index": 100,
             "count": 1
           },
+          "2022": {
+            "avg_hkd": 156000,
+            "index": 286,
+            "count": 1
+          },
           "2023": {
-            "avg_hkd": 76300,
-            "index": 49,
+            "avg_hkd": 80660,
+            "index": 148,
+            "count": 2
+          },
+          "2024": {
+            "avg_hkd": 100280,
+            "index": 184,
             "count": 1
           },
           "2025": {
             "avg_hkd": 94285,
-            "index": 60,
+            "index": 173,
             "count": 2
           },
           "2026": {
             "avg_hkd": 250700,
-            "index": 161,
+            "index": 460,
             "count": 1
           }
         }
       },
-      "note": "保留5筆有PCGS評級、逐筆來源及落槌口徑的記錄。阿城哥2026年PCGS MS63豎點年明確歸入豎點年；其餘未標明子版的記錄不作特殊版推斷，歸入普通版類別。Stack's編號不符及誠軒資料缺評級/原價者排除。",
+      "note": "保留8筆有PCGS評級、逐筆來源及落槌口徑的記錄。新增上海泓盛2024、北京誠軒2018/2023明確標示的普通版成交；阿城哥2026 PCGS MS63豎點年獨立分類，其餘未標子版記錄歸入普通版。Stack's編號不符及誠軒原JSON中缺評級/原價的記錄排除。",
       "records": [
         {
           "date": "2025-10-31",
@@ -237,6 +299,69 @@
           "note": "首席收藏網逐枚列明PCGS-MS63及RMB70,000落槌；原文未標子版，歸入未標子版/普通版類別。"
         },
         {
+          "date": "2023-12-04",
+          "house": "北京誠軒",
+          "auction_name": "北京誠軒2023秋拍-機制幣(一)",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS63",
+          "rating": "PCGS",
+          "grade": "MS63",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 78000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 78000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 78,000 落槌",
+          "hammer_hkd": 85020,
+          "url": "http://coin.shouxi.com/news/market/2023/1204/10718.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2023/1204/10718.html",
+          "note": "公開拍賣結果明列民國八年壹圓PCGS-MS63及RMB78,000落槌；未標子版，歸入普通版類別。"
+        },
+        {
+          "date": "2024-11-06",
+          "house": "上海泓盛",
+          "auction_name": "上海泓盛2024秋拍-机制币(一)",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS63",
+          "rating": "PCGS",
+          "grade": "MS63",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 92000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 92000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 92,000 落槌",
+          "hammer_hkd": 100280,
+          "url": "http://coin.shouxi.com/news/market/2024/1106/12047.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2024/1106/12047.html",
+          "note": "公開拍賣結果明列民國八年壹圓PCGS-MS63及RMB92,000落槌；未標子版，歸入普通版類別。"
+        },
+        {
+          "date": "2018-11-23",
+          "house": "北京誠軒",
+          "auction_name": "北京誠軒2018秋拍-機制幣",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS63",
+          "rating": "PCGS",
+          "grade": "MS63",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 50000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 50000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 50,000 落槌",
+          "hammer_hkd": 54500,
+          "url": "http://coin.shouxi.com/news/market/2018/1123/4992.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2018/1123/4992.html",
+          "note": "公開拍賣結果明列PCGS-MS63及RMB50,000落槌；未標子版，歸入普通版類別。"
+        },
+        {
           "date": "2026-12-20",
           "house": "北京阿城哥ACG",
           "auction_name": "北京阿城哥2026年秋拍",
@@ -261,29 +386,44 @@
     },
     "MS64": {
       "summary": {
-        "count": 5,
-        "median_hkd": 171600,
+        "count": 8,
+        "median_hkd": 163500,
         "high_hkd": 234000,
-        "low_hkd": 163500,
+        "low_hkd": 114450,
         "yearly_index": {
+          "2016": {
+            "avg_hkd": 114450,
+            "index": 100,
+            "count": 1
+          },
           "2020": {
             "avg_hkd": 202800,
-            "index": 100,
+            "index": 177,
             "count": 2
+          },
+          "2023": {
+            "avg_hkd": 152600,
+            "index": 133,
+            "count": 1
+          },
+          "2024": {
+            "avg_hkd": 130800,
+            "index": 114,
+            "count": 1
           },
           "2025": {
             "avg_hkd": 163500,
-            "index": 81,
+            "index": 143,
             "count": 1
           },
           "2026": {
             "avg_hkd": 167550,
-            "index": 83,
+            "index": 146,
             "count": 2
           }
         }
       },
-      "note": "保留5筆有PCGS MS64評級及可核對落槌口徑的成交：Heritage 2020/2026、Stack's Bowers 2020及阿城哥2025/2026；2019誠軒與2019 Stack's二手資料不符合來源/評級門檻，已排除。",
+      "note": "保留8筆有PCGS MS64評級及可核對落槌口徑的成交：新增北京誠軒2016/2023、北京阿城哥2024；其餘為Heritage 2020/2026、Stack's Bowers 2020及阿城哥2025/2026。2019誠軒與2019 Stack's二手資料不符合來源/評級門檻，已排除。",
       "records": [
         {
           "date": "2026-06-17",
@@ -393,6 +533,69 @@
           "url": "http://coin.shouxi.com/news/market/2026/1220/14082.html",
           "price_source_url": "http://coin.shouxi.com/news/market/2026/1220/14082.html",
           "note": "首席收藏網2026-12-20公開結果明確列Year 8、PCGS-MS64及RMB150,000落槌；原文未標子版。"
+        },
+        {
+          "date": "2024-06-23",
+          "house": "北京阿城哥ACG",
+          "auction_name": "北京阿城哥2024春拍-钱币专场",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS64",
+          "rating": "PCGS",
+          "grade": "MS64",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 120000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 120000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 120,000 落槌",
+          "hammer_hkd": 130800,
+          "url": "http://coin.shouxi.com/news/market/2024/0623/11449.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2024/0623/11449.html",
+          "note": "公開拍賣結果明列PCGS-MS64及RMB120,000落槌；來源未標子版，歸入普通版類別。"
+        },
+        {
+          "date": "2023-12-04",
+          "house": "北京誠軒",
+          "auction_name": "北京誠軒2023秋拍-機制幣(一)",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS64",
+          "rating": "PCGS",
+          "grade": "MS64",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 140000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 140000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 140,000 落槌",
+          "hammer_hkd": 152600,
+          "url": "http://coin.shouxi.com/news/market/2023/1204/10718.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2023/1204/10718.html",
+          "note": "公開拍賣結果明列民國八年壹圓PCGS-MS64及RMB140,000落槌；未標子版，歸入普通版類別。"
+        },
+        {
+          "date": "2016-11-14",
+          "house": "北京誠軒",
+          "auction_name": "北京誠軒2016秋拍-機制幣",
+          "title": "民國八年袁世凱像壹圓，PCGS-MS64",
+          "rating": "PCGS",
+          "grade": "MS64",
+          "variety": "未標子版（歸入普通版類別）",
+          "original_currency": "RMB",
+          "original_amount": 105000,
+          "original_price_basis": "hammer",
+          "buyer_premium_rate": 0,
+          "hammer_currency_amount": 105000,
+          "fx_rate_hkd": 1.09,
+          "fx_rate_basis": "固定換算RMB1=HKD1.09，非拍賣日即期匯率",
+          "published_price": "RMB 105,000 落槌",
+          "hammer_hkd": 114450,
+          "url": "http://coin.shouxi.com/news/market/2016/1114/2932.html",
+          "price_source_url": "http://coin.shouxi.com/news/market/2016/1114/2932.html",
+          "note": "北京誠軒2016秋拍公開結果明列PCGS-MS64及RMB105,000落槌；未標子版，歸入普通版類別。"
         }
       ]
     },
