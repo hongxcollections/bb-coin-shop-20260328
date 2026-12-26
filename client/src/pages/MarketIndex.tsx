@@ -6,10 +6,12 @@ import MarketIndexPriceTrend from "@/components/MarketIndexPriceTrend";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { Bookmark, BookmarkCheck, Image as ImageIcon, Search, Trash2 } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import {
   addMarketIndexFavorite,
   createMarketIndexFavorite,
   formatMarketIndexTrialExpiry,
+  marketIndexTrialDaysRemaining,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
@@ -30,7 +32,10 @@ import {
   type MarketIndexFilters,
   type MarketIndexSnapshot,
 } from "@/lib/marketIndexEnhancements";
-import { createMarketIndexShareImage } from "@/lib/marketIndexShareImage";
+import {
+  createMarketIndexShareImage,
+  getMarketIndexShareQrUrl,
+} from "@/lib/marketIndexShareImage";
 import {
   photoViewerDistance,
   photoViewerImageSource,
@@ -241,6 +246,7 @@ function GradeSection({
 }) {
   const [src, setSrc] = useState<Rec | null>(null); const [photo, setPhoto] = useState<{ rec: Rec; src: string } | null>(null);
   const [sharingImage, setSharingImage] = useState(false);
+  const shareQrContainer = useRef<HTMLDivElement>(null);
   const [houses, setHouses] = useState<string[]>(["全部"]);
   const toggleHouse = (h: string) => setHouses(prev => h === "全部" ? ["全部"] : prev.includes(h) ? (prev.filter(x => x !== h).length ? prev.filter(x => x !== h) : ["全部"]) : [...prev.filter(x => x !== "全部"), h]);
   useEffect(() => { if (!src) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [src]);
@@ -263,12 +269,15 @@ function GradeSection({
     setSharingImage(true);
     try {
       const title = `${label} ${ratings.join(" / ")} ${score}${free ? "（免費模式可見資料）" : ""}`;
+      const qrSvg = shareQrContainer.current?.querySelector("svg");
+      if (!qrSvg) throw new Error("未能建立分享圖二維碼，請重試");
       const blob = await createMarketIndexShareImage({
         title,
         median,
         high: free ? null : high,
         low: free ? null : low,
         count: filtered.length,
+        qrCodeSvg: new XMLSerializer().serializeToString(qrSvg),
         records: chartRecords.map((record) => ({
           date: record.date,
           hammer_hkd: record.hammer_hkd,
@@ -333,6 +342,16 @@ function GradeSection({
         >
           <ImageIcon className="w-4 h-4" />{sharingImage ? "製作分享圖…" : "分享圖"}
         </button>
+      </div>
+      <div ref={shareQrContainer} aria-hidden="true" className="pointer-events-none fixed left-[-10000px] top-0">
+        <QRCodeSVG
+          value={getMarketIndexShareQrUrl(window.location.origin)}
+          size={192}
+          level="M"
+          marginSize={4}
+          fgColor="#1f2937"
+          bgColor="#ffffff"
+        />
       </div>
       <div>
       <div className="flex flex-wrap gap-1 mb-2">
@@ -767,8 +786,8 @@ export default function MarketIndex() {
           )}
         </section>
         {basicPlanNoticeEligible && showBasicPlanNotice && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
-          {statusQ.data?.active && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.isTrial ? "基本版免費試用中" : `${statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中`}</span><span className={statusQ.data.isTrial ? "market-index-no-data-hint" : undefined}>{statusQ.data.isTrial ? `免費試用至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}` : `有效期至 ${statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}`}</span></div>}
-          {statusQ.data?.trial.status === "used" && !statusQ.data.active && <p className="mt-2 text-xs font-semibold text-gray-500" data-testid="market-index-trial-used">免費試用已使用；重新開通基本版將按正常付費流程。</p>}
+          {statusQ.data?.active && <div className="mt-2 flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-bold text-green-700"><span>✓ {statusQ.data.isTrial ? "基本版免費試用中" : `${statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中`}</span><span className={statusQ.data.isTrial ? "market-index-no-data-hint" : undefined}>{statusQ.data.isTrial ? `免費試用至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}` : `有效期至 ${statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}`}</span>{statusQ.data.isTrial && <span data-testid="market-index-trial-countdown">{(() => { const days = marketIndexTrialDaysRemaining(statusQ.data.trial.expiresAt); return days == null ? "" : days === 0 ? "免費試用剩餘 0 日（今日到期）" : `免費試用剩餘 ${days} 日`; })()}</span>}</div>}
+          {statusQ.data?.trial.status === "used" && !statusQ.data.active && <p className="mt-2 text-xs font-semibold text-gray-500" data-testid="market-index-trial-used">{statusQ.data.trial.expiresAt ? `免費試用已到期（至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}）；` : "免費試用已使用；"}重新開通基本版將按正常付費流程。</p>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
         <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>

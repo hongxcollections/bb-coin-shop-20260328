@@ -5,6 +5,7 @@ import {
   classifyYear3Variety,
   createMarketIndexFavorite,
   formatMarketIndexTrialExpiry,
+  marketIndexTrialDaysRemaining,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
@@ -23,6 +24,8 @@ import {
   buildMarketIndexShareTrend,
   getMarketIndexShareFooterLines,
   getMarketIndexShareFooterLayout,
+  getMarketIndexShareQrLayout,
+  getMarketIndexShareQrUrl,
 } from "../client/src/lib/marketIndexShareImage";
 import year3VarietyData from "../client/src/data/marketIndexYear3Varieties.json";
 
@@ -61,6 +64,13 @@ describe("market index enhancement helpers", () => {
   it("formats trial expiry dates in Hong Kong time", () => {
     expect(formatMarketIndexTrialExpiry("2026-01-01T16:30:00.000Z")).toBe("2026-01-02");
     expect(formatMarketIndexTrialExpiry(null)).toBeNull();
+  });
+
+  it("counts trial days by Hong Kong calendar dates and handles same-day expiry", () => {
+    expect(marketIndexTrialDaysRemaining("2026-01-03T00:00:00.000Z", new Date("2026-01-01T16:30:00.000Z"))).toBe(1);
+    expect(marketIndexTrialDaysRemaining("2026-01-02T15:00:00.000Z", new Date("2026-01-02T01:00:00.000Z"))).toBe(0);
+    expect(marketIndexTrialDaysRemaining("2026-01-01T15:00:00.000Z", new Date("2026-01-02T01:00:00.000Z"))).toBe(0);
+    expect(marketIndexTrialDaysRemaining(null)).toBeNull();
   });
 
   it("splits Gansu curved-stroke records from Gansu and removes the obsolete variety", () => {
@@ -271,5 +281,17 @@ describe("market index enhancement helpers", () => {
     expect(layout.gap).toBe(30);
     expect(layout.brandBaseline).toBe(1328);
     expect(layout.minCanvasHeight - (layout.brandBaseline + 4)).toBeGreaterThanOrEqual(30);
+  });
+
+  it("encodes the current site market page and places the QR below all footer content", () => {
+    expect(getMarketIndexShareQrUrl("https://uat.hongxcollections.com")).toBe(
+      "https://uat.hongxcollections.com/market-index",
+    );
+    const footer = getMarketIndexShareFooterLayout(1280, 4, 14, 4);
+    const qr = getMarketIndexShareQrLayout(footer.minCanvasHeight);
+    expect(qr.top).toBeGreaterThanOrEqual(footer.minCanvasHeight);
+    expect(qr.canvasHeight).toBeGreaterThan(qr.labelBaseline);
+    expect(qr.x).toBeGreaterThan(0);
+    expect(qr.x + qr.size).toBeLessThan(1080);
   });
 });

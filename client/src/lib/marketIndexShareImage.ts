@@ -16,6 +16,7 @@ const SHARE_CHART_SOURCE = { left: 72, right: 694, top: 26, bottom: 202 };
 const SHARE_CHART = { left: 245, right: 988, top: 1070, bottom: 1158 };
 const SHARE_IMAGE_WIDTH = 1080;
 const SHARE_IMAGE_HEIGHT = 1350;
+const SHARE_QR_SIZE = 128;
 
 export function getMarketIndexShareFooterLines(): [string, string, string] {
   return [
@@ -39,6 +40,22 @@ export function getMarketIndexShareFooterLayout(
     brandBaseline,
     gap: brandBaseline - brandAscent - (sourceBaseline + sourceDescent),
     minCanvasHeight: Math.ceil(brandBaseline + brandDescent + bottomPadding),
+  };
+}
+
+export function getMarketIndexShareQrUrl(origin: string): string {
+  return new URL("/market-index", origin).toString();
+}
+
+export function getMarketIndexShareQrLayout(footerBottom: number) {
+  const top = footerBottom + 16;
+  const labelBaseline = top + SHARE_QR_SIZE + 26;
+  return {
+    x: (SHARE_IMAGE_WIDTH - SHARE_QR_SIZE) / 2,
+    top,
+    size: SHARE_QR_SIZE,
+    labelBaseline,
+    canvasHeight: labelBaseline + 30,
   };
 }
 
@@ -150,7 +167,9 @@ function drawFittedFooterLine(
   return size;
 }
 
-export async function createMarketIndexShareImage(data: MarketIndexShareImageData): Promise<Blob> {
+export async function createMarketIndexShareImage(
+  data: MarketIndexShareImageData & { qrCodeSvg: string },
+): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = SHARE_IMAGE_WIDTH;
   canvas.height = SHARE_IMAGE_HEIGHT;
@@ -171,7 +190,8 @@ export async function createMarketIndexShareImage(data: MarketIndexShareImageDat
     brandAscent,
     brandDescent,
   );
-  canvas.height = Math.max(SHARE_IMAGE_HEIGHT, footerLayout.minCanvasHeight);
+  const qrLayout = getMarketIndexShareQrLayout(footerLayout.minCanvasHeight);
+  canvas.height = Math.max(SHARE_IMAGE_HEIGHT, qrLayout.canvasHeight);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("瀏覽器未能建立分享圖片畫布");
 
@@ -358,6 +378,26 @@ export async function createMarketIndexShareImage(data: MarketIndexShareImageDat
     600,
     renderedDataSourceFontSize,
   );
+
+  const qrImageUrl = URL.createObjectURL(new Blob([data.qrCodeSvg], { type: "image/svg+xml;charset=utf-8" }));
+  try {
+    const qrImage = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("未能製作分享圖二維碼"));
+      image.src = qrImageUrl;
+    });
+    context.fillStyle = "#ffffff";
+    context.fillRect(qrLayout.x - 8, qrLayout.top - 8, qrLayout.size + 16, qrLayout.size + 16);
+    context.drawImage(qrImage, qrLayout.x, qrLayout.top, qrLayout.size, qrLayout.size);
+  } finally {
+    URL.revokeObjectURL(qrImageUrl);
+  }
+  context.fillStyle = "#7c2d12";
+  context.font = "600 22px system-ui, sans-serif";
+  context.textAlign = "center";
+  context.fillText("掃碼查看市場行情", SHARE_IMAGE_WIDTH / 2, qrLayout.labelBaseline);
+  context.textAlign = "left";
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {

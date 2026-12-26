@@ -76,6 +76,21 @@ export function formatMarketIndexTrialExpiry(value: Date | string | null | undef
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+export function marketIndexTrialDaysRemaining(
+  expiresAt: Date | string | null | undefined,
+  now: Date = new Date(),
+): number | null {
+  const expiryDate = formatMarketIndexTrialExpiry(expiresAt);
+  const today = formatMarketIndexTrialExpiry(now);
+  if (!expiryDate || !today) return null;
+
+  const toUtcDay = (date: string) => {
+    const [year, month, day] = date.split("-").map(Number);
+    return Date.UTC(year, month - 1, day);
+  };
+  return Math.max(0, Math.floor((toUtcDay(expiryDate) - toUtcDay(today)) / 86_400_000));
+}
+
 export type MarketIndexFilters = {
   categories: string[];
   subVarieties: string[];
