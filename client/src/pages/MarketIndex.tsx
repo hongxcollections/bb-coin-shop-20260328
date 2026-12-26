@@ -72,6 +72,23 @@ const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLo
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
 const SCORES = ["MS61","MS62","MS63","MS63+","MS64","MS64+","MS65","MS65+","MS66","MS67","MS68","MS69","MS70","MS","PF","樣幣"];
+const MARKET_INDEX_CHANGELOG = [
+  "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
+  "2026-12-26 最高／最低價訂閱解鎖 — 免費版鎖定價位卡可點擊開啟訂閱流程。",
+  "2026-12-26 免費版紀錄遮掩 — 鎖定成交不渲染真實標題或價錢，亦不依賴模糊效果。",
+  "2026-12-26 基本版試用訊息 — 到期日與剩餘日數整行靠右顯示。",
+  "2026-12-26 收藏新成交提示 — 收藏組合有新增成交時顯示單數並可直接查看。",
+  "2026-12-26 分享圖 QR 與試用倒數 — 分享圖加入行情頁 QR，試用狀態顯示剩餘日數。",
+  "2026-12-25 相片瀏覽器 — 成交明細支援相片切換、滑動及手勢放大。",
+  "2026-12-25 試用與訂閱流程 — 加入一次性 30 日基本版試用及付款離開後重設流程。",
+  "2026-12-25 走勢分享圖 — 分享 PNG 加入成交走勢、中位線及拍賣來源。",
+  "2026-12-25 搜尋與收藏工具 — 加入關鍵字搜尋、收藏查詢、新成交提示及上線清單入口。",
+  "2026-12-25 行情結果與篩選 — 加入成交走勢圖，並隱藏沒有成交的結果格。",
+  "2026-12-24 成交明細一鍵分享 — 成交紀錄可分享拍品與價格資訊。",
+  "2026-12-24 免費與訂閱模式 — 加入最近三年基本版解鎖及訂閱方案流程。",
+  "2026-12-24 品種與評級篩選 — 加入袁大頭年份版式、評級及分數篩選。",
+  "2026-12-24 市場行情指數 — 上線成交紀錄、價格統計及升跌指數表。",
+];
 
 function MarketIndexTrialMessage({ expiresAt }: { expiresAt: Date | string | null | undefined }) {
   const message = marketIndexTrialMessage(true, expiresAt);
@@ -446,6 +463,7 @@ function GradeSection({
 
 export default function MarketIndex() {
   const [searchToolsExpanded, setSearchToolsExpanded] = useState(MARKET_INDEX_TOOLS_DEFAULT_EXPANDED);
+  const [changelogExpanded, setChangelogExpanded] = useState(false);
   const [mode, setMode] = useState<"free" | "sub">("free");
   const [plan, setPlan] = useState<"basic" | "pro" | null>(null);
   const [showBasicPlanNotice, setShowBasicPlanNotice] = useState(false);
@@ -923,6 +941,29 @@ export default function MarketIndex() {
             <label className="flex items-center justify-between gap-3 text-sm text-gray-700"><span>🔔 新成交通知（有新大拍成交即通知）</span><input type="checkbox" checked={notify} onChange={e => setNotify(e.target.checked)} className="w-5 h-5 accent-orange-500" /></label>
           </section>
         )}
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setChangelogExpanded((expanded) => !expanded)}
+            aria-expanded={changelogExpanded}
+            aria-controls="market-index-changelog-panel"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-gray-500 hover:bg-orange-50 hover:text-orange-700"
+            data-testid="market-index-changelog-toggle"
+          >
+            功能更新日誌 <span aria-hidden="true">{changelogExpanded ? "▲" : "▼"}</span>
+          </button>
+        </div>
+        <section
+          id="market-index-changelog-panel"
+          hidden={!changelogExpanded}
+          aria-label="市場行情功能更新日誌"
+          className="rounded-xl border border-orange-100 bg-white p-3 text-[10px] leading-relaxed text-gray-500"
+          data-testid="market-index-changelog-panel"
+        >
+          <ul className="space-y-1">
+            {MARKET_INDEX_CHANGELOG.map((entry) => <li key={entry}>{entry}</li>)}
+          </ul>
+        </section>
       </main>
       {showNewDealsNotice && favoriteDealUpdates.length > 0 && (
         <div
