@@ -1,0 +1,392 @@
+import { describe, expect, it } from "vitest";
+import {
+  addMarketIndexFavorite,
+  buildMarketIndexTrend,
+  classifyYear3Variety,
+  createMarketIndexFavorite,
+  dismissMarketIndexFavoriteDealUpdates,
+  formatMarketIndexTrialExpiry,
+  getMarketIndexFavoriteDealUpdates,
+  marketIndexTrialMessage,
+  marketIndexTrialDaysRemaining,
+  hasMarketIndexResults,
+  hasNewMarketIndexDeals,
+  MARKET_INDEX_EMPTY_RESULTS_HINT,
+  MARKET_INDEX_YEAR3_VARIETIES,
+  MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
+  MARKET_INDEX_SUBSCRIPTION_RETURN_PATH,
+  marketIndexSubscriptionClickAction,
+  marketIndexSubscriptionLoginHref,
+  marketIndexToolsToggleLabel,
+  marketIndexYear3VarietyLabel,
+  markMarketIndexFavoriteViewed,
+  parseMarketIndexSearch,
+  removeMarketIndexFavorite,
+  type MarketIndexFilters,
+} from "../client/src/lib/marketIndexEnhancements";
+import {
+  buildMarketIndexShareTrend,
+  getMarketIndexShareFooterLines,
+  getMarketIndexShareFooterLayout,
+  getMarketIndexShareQrLayout,
+  getMarketIndexShareQrUrl,
+} from "../client/src/lib/marketIndexShareImage";
+import year3VarietyData from "../client/src/data/marketIndexYear3Varieties.json";
+
+const defaultFilters: MarketIndexFilters = {
+  categories: ["機制幣"],
+  subVarieties: ["袁大頭三年"],
+  year3Varieties: ["普通版"],
+  ratings: ["PCGS"],
+  scores: ["MS63"],
+};
+
+describe("market index enhancement helpers", () => {
+  it("states that unpopulated filter combinations are omitted and hides empty result cards", () => {
+    expect(MARKET_INDEX_EMPTY_RESULTS_HINT).toBe("* 已選擇的品種/分數 未有數據的不會顯示 *");
+    expect(hasMarketIndexResults(0)).toBe(false);
+    expect(hasMarketIndexResults(1)).toBe(true);
+    expect(hasMarketIndexResults(Number.NaN)).toBe(false);
+  });
+
+  it("starts the tools panel collapsed and labels both disclosure states", () => {
+    expect(MARKET_INDEX_TOOLS_DEFAULT_EXPANDED).toBe(false);
+    expect(marketIndexToolsToggleLabel(false)).toBe("搜尋");
+    expect(marketIndexToolsToggleLabel(true)).toBe("收起搜尋");
+  });
+
+  it("returns unauthenticated subscription clicks to the market page and reopens subscribe", () => {
+    expect(MARKET_INDEX_SUBSCRIPTION_RETURN_PATH).toBe("/market-index?subscribe=1");
+    expect(marketIndexSubscriptionLoginHref()).toBe("/login?from=%2Fmarket-index%3Fsubscribe%3D1");
+    expect(marketIndexSubscriptionClickAction(false)).toEqual({
+      type: "login",
+      href: "/login?from=%2Fmarket-index%3Fsubscribe%3D1",
+    });
+    expect(marketIndexSubscriptionClickAction(true)).toEqual({ type: "open-subscription" });
+  });
+
+  it("formats trial expiry dates in Hong Kong time", () => {
+    expect(formatMarketIndexTrialExpiry("2026-01-01T16:30:00.000Z")).toBe("2026-01-02");
+    expect(formatMarketIndexTrialExpiry(null)).toBeNull();
+  });
+
+  it("counts trial days by Hong Kong calendar dates and handles same-day expiry", () => {
+    expect(marketIndexTrialDaysRemaining("2026-01-03T00:00:00.000Z", new Date("2026-01-01T16:30:00.000Z"))).toBe(1);
+    expect(marketIndexTrialDaysRemaining("2026-01-02T15:00:00.000Z", new Date("2026-01-02T01:00:00.000Z"))).toBe(0);
+    expect(marketIndexTrialDaysRemaining("2026-01-01T15:00:00.000Z", new Date("2026-01-02T01:00:00.000Z"))).toBe(0);
+    expect(marketIndexTrialDaysRemaining(null)).toBeNull();
+  });
+
+  it("formats the one-line trial message with only the remaining-days segment highlighted", () => {
+    const trial = marketIndexTrialMessage(
+      true,
+      "2027-01-25T12:00:00.000Z",
+      new Date("2026-12-26T04:00:00.000Z"),
+    );
+
+    expect(trial).toEqual({
+      expiryDate: "2027-01-25",
+      daysRemaining: 30,
+      remainingText: "剩餘 30 日",
+      text: "基本版 免費試用至 2027-01-25 剩餘 30 日",
+    });
+    expect(marketIndexTrialMessage(
+      true,
+      "2026-12-26T12:00:00.000Z",
+      new Date("2026-12-26T04:00:00.000Z"),
+    )?.remainingText).toBe("剩餘 0 日（今日到期）");
+    expect(marketIndexTrialMessage(
+      false,
+      "2027-01-25T12:00:00.000Z",
+      new Date("2026-12-26T04:00:00.000Z"),
+    )).toBeNull();
+    expect(marketIndexTrialMessage(true, null)).toBeNull();
+  });
+
+  it("splits Gansu curved-stroke records from Gansu and removes the obsolete variety", () => {
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("甘肅版");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("甘肅曲筆民");
+    expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅曲筆民")).toBe(
+      MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅版") + 1,
+    );
+    expect(marketIndexYear3VarietyLabel("甘肅版")).toBe("甘肅版 Kansu");
+    expect(marketIndexYear3VarietyLabel("甘肅曲筆民")).toBe("甘肅曲筆民 Kansu Curved");
+    expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅加字版")).toBe(
+      MARKET_INDEX_YEAR3_VARIETIES.indexOf("甘肅曲筆民") + 1,
+    );
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("挑华 Strg Col Wk Patch");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("甘肃-落叶版 Extra Leaf");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("軍阀 Military");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("燕子版 Bird Rev");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("三年八背 Open Leaf Rev");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).not.toContain("粗髮");
+    expect(marketIndexYear3VarietyLabel("竹節花")).toBe("竹節花 Bold Leaves / 粗葉");
+    expect(marketIndexYear3VarietyLabel("雲南版")).toBe("雲南版 Lg Char");
+    expect(marketIndexYear3VarietyLabel("湖南捲髮")).toBe("湖南版 Curly Hair/Hunan Long Denticle");
+    expect(marketIndexYear3VarietyLabel("新疆版")).toBe("新疆版 SinKiang");
+    expect(marketIndexYear3VarietyLabel("小嘉禾")).toBe("小嘉禾 Small Leaves");
+    expect(marketIndexYear3VarietyLabel("三角圓")).toBe("三角圓 圓CN");
+    expect(marketIndexYear3VarietyLabel("T字邊")).toBe("T字邊 T Edge");
+    expect(marketIndexYear3VarietyLabel("鷹洋邊")).toBe("鷹洋邊 8R Edge");
+    expect(marketIndexYear3VarietyLabel("簽字版樣幣")).toBe("簽字樣幣 L.Giorgi");
+    expect(MARKET_INDEX_YEAR3_VARIETIES).toContain("七分臉 3/4 Facing Bust");
+    expect(marketIndexYear3VarietyLabel("七分臉 3/4 Facing Bust")).toBe("七分臉 3/4 Facing Bust");
+    expect(marketIndexYear3VarietyLabel("山東大扣")).toBe("山東大扣 Big Button");
+    expect(marketIndexYear3VarietyLabel("福建版")).toBe("福建 Fukien");
+    expect(marketIndexYear3VarietyLabel("淺O")).toBe("淺O Weak O");
+    expect(marketIndexYear3VarietyLabel("O版")).toBe("O版");
+    expect(classifyYear3Variety({ variety: "淺O", title_zh: "袁大頭三年淺O" })).toBe("淺O");
+    expect(classifyYear3Variety({ variety: "O版", title_zh: "袁大頭三年 O版" })).toBe("O版");
+    expect(classifyYear3Variety({ variety: "甘肅版", title: "民国三年袁世凯像壹圆甘肃曲笔“民”版" })).toBe("甘肅曲筆民");
+    expect(classifyYear3Variety({ variety: "甘肅版", title: "甘肃曲笔民版" })).toBe("甘肅曲筆民");
+    expect(classifyYear3Variety({ variety: "甘肅版", title_zh: "甘肅版，直筆「民」" })).toBe("甘肅版");
+    expect(classifyYear3Variety({ variety: "甘肅加字版", title: "甘肅曲筆民版" })).toBe("甘肅加字版");
+  });
+
+  it("keeps the single Double O sale separate and between O and Weak O", () => {
+    const records = year3VarietyData.records.filter((record) => record.variety === "雙O版");
+
+    expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("雙O版")).toBe(
+      MARKET_INDEX_YEAR3_VARIETIES.indexOf("O版") + 1,
+    );
+    expect(MARKET_INDEX_YEAR3_VARIETIES.indexOf("淺O")).toBe(
+      MARKET_INDEX_YEAR3_VARIETIES.indexOf("雙O版") + 1,
+    );
+    expect(marketIndexYear3VarietyLabel("雙O版")).toBe("雙O版");
+    expect(records).toHaveLength(1);
+    expect(classifyYear3Variety(records[0])).toBe("雙O版");
+    expect(records[0].grade).toBe("PCGS MS64");
+    expect(records[0].hammer_hkd).toBe(87200);
+  });
+
+  it("loads and normalizes all three Tiaohua records into the searchable variety", () => {
+    const records = year3VarietyData.records.filter((record) =>
+      ["挑华", "挑華版"].includes(record.variety),
+    );
+
+    expect(records).toHaveLength(3);
+    expect(records.map((record) => classifyYear3Variety(record))).toEqual([
+      "挑华 Strg Col Wk Patch",
+      "挑华 Strg Col Wk Patch",
+      "挑华 Strg Col Wk Patch",
+    ]);
+    expect(records.map((record) => record.grade)).toEqual([
+      "PCGS MS63+",
+      "PCGS MS64",
+      "PCGS MS65+",
+    ]);
+  });
+
+  it("keeps the four explicitly empty varieties separate from all existing records", () => {
+    const emptyVarieties = [
+      "甘肃-落叶版 Extra Leaf",
+      "軍阀 Military",
+      "燕子版 Bird Rev",
+      "三年八背 Open Leaf Rev",
+    ];
+    const classifiedData = year3VarietyData.records.map((record) => classifyYear3Variety(record));
+
+    for (const variety of emptyVarieties) {
+      expect(MARKET_INDEX_YEAR3_VARIETIES).toContain(variety);
+      expect(classifiedData).not.toContain(variety);
+    }
+  });
+
+  it("adds a favorite once and removes it by its stable filter key", () => {
+    const first = createMarketIndexFavorite(defaultFilters, "袁大頭三年 · 普通版 · PCGS · MS63", {
+      count: 7,
+      latestDate: "2026-02-01",
+    }, "2026-12-25T00:00:00.000Z");
+    const added = addMarketIndexFavorite([], first);
+
+    expect(addMarketIndexFavorite(added, first)).toHaveLength(1);
+    expect(removeMarketIndexFavorite(added, first.id)).toEqual([]);
+  });
+
+  it("marks a favorite when the latest sale date or count advances", () => {
+    const baseline = { count: 7, latestDate: "2026-02-01" };
+
+    expect(hasNewMarketIndexDeals({ count: 8, latestDate: "2026-02-01" }, baseline)).toBe(true);
+    expect(hasNewMarketIndexDeals({ count: 7, latestDate: "2026-03-01" }, baseline)).toBe(true);
+    expect(hasNewMarketIndexDeals({ count: 7, latestDate: "2026-02-01" }, baseline)).toBe(false);
+    expect(hasNewMarketIndexDeals(undefined, baseline)).toBe(false);
+  });
+
+  it("calculates separate and aggregate new-sale counts for multiple favorites", () => {
+    const first = createMarketIndexFavorite(defaultFilters, "MS63", {
+      count: 7,
+      latestDate: "2026-01-01",
+    });
+    const secondFilters = { ...defaultFilters, scores: ["MS64"] };
+    const second = createMarketIndexFavorite(secondFilters, "MS64", {
+      count: 3,
+      latestDate: "2026-01-02",
+    });
+    const updates = getMarketIndexFavoriteDealUpdates([first, second], [
+      { id: first.id, count: 9, latestDate: "2026-03-01" },
+      { id: second.id, count: 5, latestDate: "2026-03-02" },
+    ]);
+
+    expect(updates.map(({ favoriteId, newDeals }) => [favoriteId, newDeals])).toEqual([
+      [first.id, 2],
+      [second.id, 2],
+    ]);
+    expect(updates.reduce((total, update) => total + update.newDeals, 0)).toBe(4);
+  });
+
+  it("does not notify for unchanged or decreased counts and ignores unowned summaries", () => {
+    const favorite = createMarketIndexFavorite(defaultFilters, "MS63", {
+      count: 7,
+      latestDate: "2026-01-01",
+    });
+    expect(getMarketIndexFavoriteDealUpdates([favorite], [
+      { id: favorite.id, count: 7, latestDate: "2026-03-01" },
+    ])).toEqual([]);
+    expect(getMarketIndexFavoriteDealUpdates([favorite], [
+      { id: favorite.id, count: 6, latestDate: "2025-12-01" },
+    ])).toEqual([]);
+    expect(getMarketIndexFavoriteDealUpdates([favorite], [
+      { id: "another-user-favorite", count: 9, latestDate: "2026-03-01" },
+    ])).toEqual([]);
+    expect(getMarketIndexFavoriteDealUpdates([], [
+      { id: favorite.id, count: 9, latestDate: "2026-03-01" },
+    ])).toEqual([]);
+  });
+
+  it("persists dismissed counts to avoid repeat popups and advances the viewed baseline", () => {
+    const favorite = createMarketIndexFavorite(defaultFilters, "MS63", {
+      count: 7,
+      latestDate: "2026-01-01",
+    });
+    const current = [{ id: favorite.id, count: 9, latestDate: "2026-03-01" }];
+    const dismissed = dismissMarketIndexFavoriteDealUpdates([favorite], current);
+
+    expect(dismissed[0].baseline.count).toBe(7);
+    expect(dismissed[0].dismissedCount).toBe(9);
+    expect(getMarketIndexFavoriteDealUpdates(dismissed, current)).toEqual([]);
+    expect(getMarketIndexFavoriteDealUpdates(dismissed, [
+      { id: favorite.id, count: 10, latestDate: "2026-04-01" },
+    ])[0].newDeals).toBe(1);
+
+    const viewed = markMarketIndexFavoriteViewed(dismissed, favorite.id, current[0]);
+    expect(viewed[0].baseline).toEqual({ count: 9, latestDate: "2026-03-01" });
+    expect(viewed[0].dismissedCount).toBe(9);
+    expect(getMarketIndexFavoriteDealUpdates(viewed, current)).toEqual([]);
+  });
+
+  it("parses 大頭63 as Yuan Datou year-three PCGS MS63", () => {
+    const parsed = parseMarketIndexSearch("大頭63", {
+      ...defaultFilters,
+      categories: ["紙幣"],
+      year3Varieties: ["三角圓"],
+      ratings: ["NGC"],
+    });
+
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.filters.categories).toEqual(["機制幣"]);
+    expect(parsed.filters.subVarieties).toEqual(["袁大頭三年"]);
+    expect(parsed.filters.year3Varieties).toEqual(["普通版"]);
+    expect(parsed.filters.ratings).toEqual(["NGC"]);
+    expect(parsed.filters.scores).toEqual(["MS63"]);
+    expect(parsed.label).toContain("MS63");
+    expect(parseMarketIndexSearch("三年大頭", defaultFilters).ok).toBe(true);
+  });
+
+  it("parses year, variety, rating and score without guessing unsupported queries", () => {
+    const parsed = parseMarketIndexSearch("八年 MS64 NGC", defaultFilters);
+    const nineYear = parseMarketIndexSearch("九年", defaultFilters);
+    const tenYear = parseMarketIndexSearch("十年", defaultFilters);
+    const scoreOnly = parseMarketIndexSearch("63分", defaultFilters);
+    const triangle = parseMarketIndexSearch("三角圓 PCGS", defaultFilters);
+
+    expect(parsed.ok && parsed.filters.subVarieties).toEqual(["袁大頭八年"]);
+    expect(parsed.ok && parsed.filters.ratings).toEqual(["NGC"]);
+    expect(parsed.ok && parsed.filters.scores).toEqual(["MS64"]);
+    expect(nineYear.ok && nineYear.filters.subVarieties).toEqual(["袁大頭九年"]);
+    expect(tenYear.ok && tenYear.filters.subVarieties).toEqual(["袁大頭十年"]);
+    expect(parsed.ok && parsed.filters.year3Varieties).toEqual([]);
+    expect(scoreOnly.ok && scoreOnly.filters.scores).toEqual(["MS63"]);
+    expect(triangle.ok && triangle.filters.year3Varieties).toEqual(["三角圓"]);
+    expect(parseMarketIndexSearch("未知藏品", defaultFilters).ok).toBe(false);
+    expect(parseMarketIndexSearch("紙幣63", defaultFilters).ok).toBe(false);
+  });
+
+  it("handles empty, single, duplicate-date, and missing-date chart input", () => {
+    expect(buildMarketIndexTrend([], null).points).toEqual([]);
+
+    const single = buildMarketIndexTrend([{ date: "2025-01-01", hammer_hkd: 8720 }], 8720);
+    expect(single.points).toHaveLength(1);
+    expect(single.points[0].x).toBe(383);
+    expect(Number.isFinite(single.points[0].y)).toBe(true);
+
+    const sameDate = buildMarketIndexTrend([
+      { date: "2025-01-01", hammer_hkd: 9000 },
+      { date: "2025-01-01", hammer_hkd: 8000 },
+      { date: null, hammer_hkd: 8500 },
+    ], 8500);
+    expect(sameDate.points.map((point) => point.date)).toEqual(["2025-01-01", "2025-01-01", "日期未提供"]);
+    expect(new Set(sameDate.points.map((point) => point.x)).size).toBe(3);
+    expect(sameDate.medianY).not.toBeNull();
+  });
+
+  it("lays out share-image trends safely for zero, one, and dated sales", () => {
+    const empty = buildMarketIndexShareTrend([], null);
+    expect(empty.points).toEqual([]);
+    expect(empty.medianY).toBeNull();
+
+    const single = buildMarketIndexShareTrend([
+      { date: "2026-03-01", hammer_hkd: 8720 },
+    ], 8720);
+    expect(single.points).toHaveLength(1);
+    expect(single.points[0].x).toBeCloseTo((245 + 988) / 2);
+    expect(single.points[0].y).toBeGreaterThanOrEqual(1070);
+    expect(single.points[0].y).toBeLessThanOrEqual(1158);
+    expect(single.medianY).toBeCloseTo(single.points[0].y);
+
+    const multiple = buildMarketIndexShareTrend([
+      { date: "2026-03-01", hammer_hkd: 9200 },
+      { date: "2026-01-01", hammer_hkd: 7800 },
+      { date: null, hammer_hkd: 8500 },
+    ], 8500);
+    expect(multiple.points.map((point) => point.date)).toEqual([
+      "2026-01-01",
+      "2026-03-01",
+      "日期未提供",
+    ]);
+    expect(multiple.points.every((point) => point.x >= 245 && point.x <= 988)).toBe(true);
+    expect(multiple.points.every((point) => point.y >= 1070 && point.y <= 1158)).toBe(true);
+    expect(multiple.medianY).not.toBeNull();
+  });
+
+  it("keeps the exact three share-image footer lines in the requested order", () => {
+    expect(getMarketIndexShareFooterLines()).toEqual([
+      "全部成交拍賣以落槌價計算，不含佣金",
+      "數據來源：Spink、Stack's Bowers、Heritage、北京阿城哥、上海泓盛、中國嘉德、北京誠軒、北京保利",
+      "hongxcollections.com® | 大BB錢幣店®",
+    ]);
+  });
+
+  it("leaves a 30px gap above the brand and at least 30px below it", () => {
+    const layout = getMarketIndexShareFooterLayout(1280, 4, 14, 4);
+
+    expect(layout.gap).toBe(30);
+    expect(layout.brandBaseline).toBe(1328);
+    expect(layout.minCanvasHeight - (layout.brandBaseline + 4)).toBeGreaterThanOrEqual(30);
+  });
+
+  it("encodes the current site market page and places the QR card at the upper right", () => {
+    expect(getMarketIndexShareQrUrl("https://uat.hongxcollections.com")).toBe(
+      "https://uat.hongxcollections.com/market-index",
+    );
+    const qr = getMarketIndexShareQrLayout();
+    expect(qr.card.x).toBeGreaterThan(800);
+    expect(qr.card.top).toBeLessThan(60);
+    expect(qr.x).toBeGreaterThan(qr.card.x);
+    expect(qr.x + qr.size).toBeLessThan(qr.card.x + qr.card.width);
+    expect(qr.labelX).toBe(qr.card.x + qr.card.width / 2);
+    expect(qr.labelBaseline).toBeLessThan(230);
+    expect(qr.card.top + qr.card.height).toBeLessThan(240);
+    expect(qr.canvasHeight).toBe(1350);
+  });
+});

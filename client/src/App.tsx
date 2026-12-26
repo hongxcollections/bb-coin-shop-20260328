@@ -42,6 +42,7 @@ const AdminWonOrders = lazy(() => import("./pages/AdminWonOrders"));
 const AdminProductOrders = lazy(() => import("./pages/AdminProductOrders"));
 const AdminDeposits = lazy(() => import("./pages/AdminDeposits"));
 const AdminSubscriptions = lazy(() => import("./pages/AdminSubscriptions"));
+const AdminMarketIndexOrders = lazy(() => import("./pages/AdminMarketIndexOrders"));
 const AdminMerchantCenter = lazy(() => import("./pages/AdminMerchantCenter"));
 const AdminLoyalty = lazy(() => import("./pages/AdminLoyalty"));
 const AdminDailyChallenge = lazy(() => import("./pages/AdminDailyChallenge"));
@@ -89,6 +90,8 @@ const Merchants = lazy(() => import("./pages/Merchants"));
 const VirtualStore = lazy(() => import("./pages/VirtualStore"));
 const PublicItemView = lazy(() => import("./pages/PublicItemView"));
 const CoinAnalysis = lazy(() => import("./pages/CoinAnalysis"));
+const MarketIndex = lazy(() => import("./pages/MarketIndex"));
+const MarketIndexLaunchChecklist = lazy(() => import("./pages/MarketIndexLaunchChecklist"));
 const CardZzz = lazy(() => import("./pages/PokeLover"));
 const PokeCollection = lazy(() => import("./pages/PokeCollection"));
 const CardMarket = lazy(() => import("./pages/CardMarket"));
@@ -228,6 +231,7 @@ function Router() {
         <Route path={"/admin/product-orders"} component={AdminProductOrders} />
         <Route path={"/admin/deposits"} component={AdminDeposits} />
         <Route path={"/admin/subscriptions"} component={AdminSubscriptions} />
+        <Route path="/admin/market-index-orders" component={AdminMarketIndexOrders} />
         <Route path={"/admin/merchant-center"} component={AdminMerchantCenter} />
         <Route path={"/admin/loyalty"} component={AdminLoyalty} />
         <Route path={"/admin/daily-challenge"} component={AdminDailyChallenge} />
@@ -278,6 +282,8 @@ function Router() {
         <Route path={"/merchant/galleries"} component={MerchantGallery} />
         <Route path={"/gallery/:id"} component={PublicGallery} />
         <Route path={"/coin-analysis"} component={CoinAnalysis} />
+        <Route path={"/market-index"} component={MarketIndex} />
+        <Route path={"/launch-checklist"} component={MarketIndexLaunchChecklist} />
         <Route path={"/cardzx"} component={CardZzz} />
         <Route path={"/cardzx/collection"} component={PokeCollection} />
         <Route path={"/cardzx/market"} component={CardMarket} />

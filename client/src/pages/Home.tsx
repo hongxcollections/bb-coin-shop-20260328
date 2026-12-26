@@ -39,8 +39,7 @@ import {
   ArrowRight,
   UserPlus,
   MessageCircle,
-  LayoutGrid,
-} from "lucide-react";
+  LayoutGrid, TrendingUp } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { getCurrencySymbol } from "./AdminAuctions";
@@ -1906,7 +1905,8 @@ export default function Home() {
                   <>
                     <div className="fixed inset-0 z-30" onClick={() => setToolsOpen(false)} />
                     <div className="absolute top-full right-0 mt-1.5 z-40 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden min-w-[110px]">
-                      <button
+                      <button onClick={() => { setToolsOpen(false); navigate("/market-index"); }} className="flex items-center gap-2 w-full px-3.5 py-2.5 text-[11px] font-semibold text-orange-700 hover:bg-orange-50 whitespace-nowrap"><TrendingUp className="w-3.5 h-3.5" />市場行情指數</button>
+                    <button
                         onClick={() => {
                           setToolsOpen(false);
                           if (!canUseMicroTools) { toast.error("此功能只限已批核商戶及管理員使用", { className: "bb-toast-err" }); return; }
