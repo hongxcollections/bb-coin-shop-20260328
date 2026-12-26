@@ -6,6 +6,7 @@ import {
   createMarketIndexFavorite,
   dismissMarketIndexFavoriteDealUpdates,
   formatMarketIndexTrialExpiry,
+  getDefaultMarketIndexScores,
   getMarketIndexFavoriteDealUpdates,
   marketIndexTrialMessage,
   marketIndexTrialDaysRemaining,
@@ -55,10 +56,19 @@ const defaultFilters: MarketIndexFilters = {
   year3Varieties: ["普通版"],
   year8Varieties: [],
   ratings: ["PCGS"],
-  scores: ["MS63"],
+  scores: ["任何分數"],
 };
 
 describe("market index enhancement helpers", () => {
+  it("returns an isolated any-score selection for initial load and variety changes", () => {
+    const initialScores = getDefaultMarketIndexScores();
+    const scoresAfterVarietyChange = getDefaultMarketIndexScores();
+
+    expect(initialScores).toEqual([MARKET_INDEX_ANY_SCORE]);
+    expect(scoresAfterVarietyChange).toEqual([MARKET_INDEX_ANY_SCORE]);
+    expect(scoresAfterVarietyChange).not.toBe(initialScores);
+  });
+
   it("defines all Year 8 filters and classifies known variant text without inventing records", () => {
     expect(MARKET_INDEX_YEAR8_VARIETIES).toEqual([
       "普通版",

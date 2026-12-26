@@ -12,6 +12,7 @@ import {
   createMarketIndexFavorite,
   dismissMarketIndexFavoriteDealUpdates,
   formatMarketIndexTrialExpiry,
+  getDefaultMarketIndexScores,
   getMarketIndexFavoriteDealUpdates,
   marketIndexTrialMessage,
   hasMarketIndexResults,
@@ -606,12 +607,18 @@ export default function MarketIndex() {
   useEffect(() => { if (!paperMsg) return; const prev = document.body.style.overflow; document.body.style.overflow = "hidden"; return () => { document.body.style.overflow = prev; }; }, [paperMsg]);
   const [varieties, setVarieties] = useState<string[]>(["機制幣"]);
   const [ratings, setRatings] = useState<string[]>(["PCGS"]);
-  const [scores, setScores] = useState<string[]>(["MS63"]);
+  const [scores, setScores] = useState<string[]>(getDefaultMarketIndexScores);
   const [openVarietySub, setOpenVarietySub] = useState<string | null>("袁大頭三年");
   const [year3Varieties, setYear3Varieties] = useState<string[]>(["普通版"]);
   const [year8Varieties, setYear8Varieties] = useState<string[]>(["普通版"]);
-  const toggleYear3Variety = (v: string) => setYear3Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
-  const toggleYear8Variety = (v: string) => setYear8Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
+  const toggleYear3Variety = (v: string) => {
+    setYear3Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
+    setScores(getDefaultMarketIndexScores());
+  };
+  const toggleYear8Variety = (v: string) => {
+    setYear8Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
+    setScores(getDefaultMarketIndexScores());
+  };
   const [subVarieties, setSubVarieties] = useState<string[]>(["袁大頭三年"]);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
@@ -916,7 +923,14 @@ export default function MarketIndex() {
           {statusQ.data?.active && statusQ.data.isTrial && <MarketIndexTrialMessage expiresAt={statusQ.data.trial.expiresAt} />}
           {statusQ.data?.active && !statusQ.data.isTrial && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
           {statusQ.data?.trial.status === "used" && !statusQ.data.active && <p className="mt-2 text-xs font-semibold text-gray-500" data-testid="market-index-trial-used">{statusQ.data.trial.expiresAt ? `免費試用已到期（至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}）；` : "免費試用已使用；"}重新開通基本版將按正常付費流程。</p>}
-        <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
+        <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => {
+          if (v === "紙幣") {
+            setPaperMsg(true);
+            return;
+          }
+          setVarieties([v]);
+          setScores(getDefaultMarketIndexScores());
+        }} />
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
         <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>
         <div className="flex flex-wrap gap-1.5 items-start">
@@ -929,6 +943,7 @@ export default function MarketIndex() {
                     return;
                   }
                   setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o]);
+                  setScores(getDefaultMarketIndexScores());
                   if (!subVarieties.includes(o)) setOpenVarietySub(o);
                 }} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>
                 {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && <button type="button" aria-label={openVarietySub === o ? "收起版式" : "展開版式"} aria-expanded={openVarietySub === o} onClick={() => setOpenVarietySub(openVarietySub === o ? null : o)} className="text-[10px] leading-none text-orange-600 px-0.5">{openVarietySub === o ? "▲" : "▼"}</button>}

@@ -22,6 +22,10 @@ export const MARKET_INDEX_YEAR8_VARIETIES = [
 export const MARKET_INDEX_ANY_SCORE = "任何分數";
 export const MARKET_INDEX_XF_OR_BELOW = "XF或以下";
 export const MARKET_INDEX_ANY_AU_SCORE = "任何AU分數";
+export function getDefaultMarketIndexScores(): string[] {
+  return [MARKET_INDEX_ANY_SCORE];
+}
+
 export const MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN = "^(XF|VF|F|VG|G|AG|FR|PO)([0-9]+)?$";
 export const MARKET_INDEX_AU_SCORES = ["AU50", "AU53", "AU55", "AU58"] as const;
 export const MARKET_INDEX_MS_SCORE_FILTER_OPTIONS = [
