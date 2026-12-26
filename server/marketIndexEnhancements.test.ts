@@ -7,6 +7,7 @@ import {
   dismissMarketIndexFavoriteDealUpdates,
   formatMarketIndexTrialExpiry,
   getMarketIndexFavoriteDealUpdates,
+  marketIndexTrialMessage,
   marketIndexTrialDaysRemaining,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
@@ -74,6 +75,32 @@ describe("market index enhancement helpers", () => {
     expect(marketIndexTrialDaysRemaining("2026-01-02T15:00:00.000Z", new Date("2026-01-02T01:00:00.000Z"))).toBe(0);
     expect(marketIndexTrialDaysRemaining("2026-01-01T15:00:00.000Z", new Date("2026-01-02T01:00:00.000Z"))).toBe(0);
     expect(marketIndexTrialDaysRemaining(null)).toBeNull();
+  });
+
+  it("formats the one-line trial message with only the remaining-days segment highlighted", () => {
+    const trial = marketIndexTrialMessage(
+      true,
+      "2027-01-25T12:00:00.000Z",
+      new Date("2026-12-26T04:00:00.000Z"),
+    );
+
+    expect(trial).toEqual({
+      expiryDate: "2027-01-25",
+      daysRemaining: 30,
+      remainingText: "剩餘 30 日",
+      text: "基本版 免費試用至 2027-01-25 剩餘 30 日",
+    });
+    expect(marketIndexTrialMessage(
+      true,
+      "2026-12-26T12:00:00.000Z",
+      new Date("2026-12-26T04:00:00.000Z"),
+    )?.remainingText).toBe("剩餘 0 日（今日到期）");
+    expect(marketIndexTrialMessage(
+      false,
+      "2027-01-25T12:00:00.000Z",
+      new Date("2026-12-26T04:00:00.000Z"),
+    )).toBeNull();
+    expect(marketIndexTrialMessage(true, null)).toBeNull();
   });
 
   it("splits Gansu curved-stroke records from Gansu and removes the obsolete variety", () => {

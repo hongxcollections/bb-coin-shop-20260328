@@ -13,7 +13,7 @@ import {
   dismissMarketIndexFavoriteDealUpdates,
   formatMarketIndexTrialExpiry,
   getMarketIndexFavoriteDealUpdates,
-  marketIndexTrialDaysRemaining,
+  marketIndexTrialMessage,
   hasMarketIndexResults,
   hasNewMarketIndexDeals,
   MARKET_INDEX_EMPTY_RESULTS_HINT,
@@ -72,6 +72,21 @@ const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLo
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
 const SCORES = ["MS61","MS62","MS63","MS63+","MS64","MS64+","MS65","MS65+","MS66","MS67","MS68","MS69","MS70","MS","PF","樣幣"];
+
+function MarketIndexTrialMessage({ expiresAt }: { expiresAt: Date | string | null | undefined }) {
+  const message = marketIndexTrialMessage(true, expiresAt);
+  if (!message) return null;
+  return (
+    <span
+      className="mt-2 inline-flex max-w-full flex-nowrap items-center gap-1 whitespace-nowrap rounded-full border border-green-200 bg-green-50 px-2 py-1 text-[9px] leading-tight font-bold text-green-700 sm:px-3 sm:text-xs"
+      aria-label={message.text}
+      data-testid="market-index-trial-countdown"
+    >
+      <span>基本版 免費試用至 {message.expiryDate}</span>
+      <span className="market-index-no-data-hint" data-testid="market-index-trial-remaining">{message.remainingText}</span>
+    </span>
+  );
+}
 
 function ChipGroup({ label, options, selected, onToggle, single }: { label: string; options: string[]; selected: string[]; onToggle: (v: string) => void; single?: boolean }) {
   return (
@@ -444,12 +459,12 @@ export default function MarketIndex() {
         setMode("sub");
         setPlan("basic");
         setShowSub(false);
-        toast.success(<span>免費試用基本版已開通，<span className="market-index-no-data-hint">免費試用至 {formatMarketIndexTrialExpiry(result.expiresAt)}</span></span>);
+        toast.success(<MarketIndexTrialMessage expiresAt={result.expiresAt} />);
       } else if (result.status === "already-active") {
         setMode("sub");
         setPlan("basic");
         setShowSub(false);
-        toast.info(`免費試用已生效，不會延長；到期日為 ${formatMarketIndexTrialExpiry(result.expiresAt)}`);
+        toast.info(<span className="inline-flex flex-col gap-1"><span>免費試用已生效，不會延長；</span><MarketIndexTrialMessage expiresAt={result.expiresAt} /></span>);
       } else if (result.status === "already-used") {
         setMsg("免費試用已使用過，請選擇基本版付費方案繼續。");
       } else {
@@ -838,7 +853,8 @@ export default function MarketIndex() {
           )}
         </section>
         {basicPlanNoticeEligible && showBasicPlanNotice && <p className="text-sm text-orange-700 bg-orange-50 border border-orange-200 rounded-2xl px-3 py-2.5">⭐ 基本版：最近三年全部品種成交已解鎖 · 每月新增品種優先睇 · 成交紀錄一鍵分享</p>}<div className="grid sm:grid-cols-2 gap-4">
-          {statusQ.data?.active && <div className="mt-2 flex w-fit max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-green-200 bg-green-50 px-3 py-1.5 text-xs font-bold text-green-700"><span>✓ {statusQ.data.isTrial ? "基本版免費試用中" : `${statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中`}</span><span className={statusQ.data.isTrial ? "market-index-no-data-hint" : undefined}>{statusQ.data.isTrial ? `免費試用至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}` : `有效期至 ${statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}`}</span>{statusQ.data.isTrial && <span data-testid="market-index-trial-countdown">{(() => { const days = marketIndexTrialDaysRemaining(statusQ.data.trial.expiresAt); return days == null ? "" : days === 0 ? "免費試用剩餘 0 日（今日到期）" : `免費試用剩餘 ${days} 日`; })()}</span>}</div>}
+          {statusQ.data?.active && statusQ.data.isTrial && <MarketIndexTrialMessage expiresAt={statusQ.data.trial.expiresAt} />}
+          {statusQ.data?.active && !statusQ.data.isTrial && <div className="mt-2 inline-flex w-fit h-fit self-start justify-self-start items-center gap-2 rounded-full bg-green-50 border border-green-200 text-green-700 text-xs font-bold px-3 py-1.5"><span>✓ {statusQ.data.tier === "pro" ? "進階版" : "基本版"}訂閱中</span><span>有效期至 {statusQ.data.expiresAt ? statusQ.data.expiresAt.slice(0,10) : ""}</span></div>}
           {statusQ.data?.trial.status === "used" && !statusQ.data.active && <p className="mt-2 text-xs font-semibold text-gray-500" data-testid="market-index-trial-used">{statusQ.data.trial.expiresAt ? `免費試用已到期（至 ${formatMarketIndexTrialExpiry(statusQ.data.trial.expiresAt)}）；` : "免費試用已使用；"}重新開通基本版將按正常付費流程。</p>}
         <ChipGroup label="品種" single options={VARIETIES} selected={varieties} onToggle={v => v === "紙幣" ? setPaperMsg(true) : setVarieties([v])} />
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">

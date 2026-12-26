@@ -91,6 +91,26 @@ export function marketIndexTrialDaysRemaining(
   return Math.max(0, Math.floor((toUtcDay(expiryDate) - toUtcDay(today)) / 86_400_000));
 }
 
+export function marketIndexTrialMessage(
+  isTrial: boolean,
+  expiresAt: Date | string | null | undefined,
+  now: Date = new Date(),
+): { expiryDate: string; daysRemaining: number; remainingText: string; text: string } | null {
+  if (!isTrial) return null;
+  const expiryDate = formatMarketIndexTrialExpiry(expiresAt);
+  const daysRemaining = marketIndexTrialDaysRemaining(expiresAt, now);
+  if (!expiryDate || daysRemaining == null) return null;
+  const remainingText = daysRemaining === 0
+    ? "剩餘 0 日（今日到期）"
+    : `剩餘 ${daysRemaining} 日`;
+  return {
+    expiryDate,
+    daysRemaining,
+    remainingText,
+    text: `基本版 免費試用至 ${expiryDate} ${remainingText}`,
+  };
+}
+
 export type MarketIndexFilters = {
   categories: string[];
   subVarieties: string[];
