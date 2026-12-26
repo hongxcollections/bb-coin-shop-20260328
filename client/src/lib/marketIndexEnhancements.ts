@@ -24,6 +24,10 @@ export const MARKET_INDEX_XF_OR_BELOW = "XF或以下";
 export const MARKET_INDEX_ANY_AU_SCORE = "任何AU分數";
 export const MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN = "^(XF|VF|F|VG|G|AG|FR|PO)([0-9]+)?$";
 export const MARKET_INDEX_AU_SCORES = ["AU50", "AU53", "AU55", "AU58"] as const;
+export const MARKET_INDEX_MS_SCORE_FILTER_OPTIONS = [
+  "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+",
+  "MS66/+", "MS67/+", "MS68/+", "MS69/+", "MS70",
+] as const;
 export const MARKET_INDEX_SCORE_OPTIONS = [
   MARKET_INDEX_XF_OR_BELOW,
   ...MARKET_INDEX_AU_SCORES,
@@ -35,8 +39,8 @@ export const MARKET_INDEX_SCORE_FILTER_OPTIONS = [
   MARKET_INDEX_XF_OR_BELOW,
   MARKET_INDEX_ANY_AU_SCORE,
   ...MARKET_INDEX_AU_SCORES,
-  ...MARKET_INDEX_SCORE_OPTIONS.filter((score) => score !== MARKET_INDEX_XF_OR_BELOW
-    && !MARKET_INDEX_AU_SCORES.includes(score as typeof MARKET_INDEX_AU_SCORES[number])),
+  ...MARKET_INDEX_MS_SCORE_FILTER_OPTIONS,
+  "MS", "PF", "樣幣",
 ] as const;
 export const MARKET_INDEX_YEAR8_SCORES = MARKET_INDEX_SCORE_OPTIONS.filter((score) =>
   /^MS(?:6[1-9]|70)$/.test(score),
@@ -60,7 +64,13 @@ export function marketIndexScoreQueryPlan(selectedScores: string[]): MarketIndex
     } else if (score === MARKET_INDEX_ANY_AU_SCORE) {
       MARKET_INDEX_AU_SCORES.forEach((auScore) => exactScores.add(auScore));
     } else {
-      exactScores.add(score);
+      const msWithPlus = score.match(/^(MS6[1-9])\/\+$/);
+      if (msWithPlus) {
+        exactScores.add(msWithPlus[1]);
+        exactScores.add(`${msWithPlus[1]}+`);
+      } else {
+        exactScores.add(score);
+      }
     }
   }
   return { unrestricted: false, includeXfOrBelow, exactScores: Array.from(exactScores) };
@@ -589,10 +599,14 @@ export function parseMarketIndexSearch(
     next.year3Varieties = ["普通版"];
   }
 
+  const combinedMsPlusMatch = query.match(/(?:MS\s*)?(6[1-9])\s*\/\s*\+/i);
   const scoreMatch = query.match(/MS\s*(6[1-9]|70)(\+)?/i)
     ?? query.match(/(?:^|\D)(6[1-9]|70)\s*分/)
     ?? query.match(/大頭\s*(6[1-9]|70)(?!\d)/);
-  if (scoreMatch) {
+  if (combinedMsPlusMatch) {
+    next.scores = [`MS${combinedMsPlusMatch[1]}/+`];
+    recognized = true;
+  } else if (scoreMatch) {
     const score = `MS${scoreMatch[1]}${scoreMatch[2] ? "+" : ""}`;
     next.scores = [score];
     recognized = true;

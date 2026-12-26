@@ -20,6 +20,7 @@ import {
   MARKET_INDEX_ANY_AU_SCORE,
   MARKET_INDEX_ANY_SCORE,
   MARKET_INDEX_AU_SCORES,
+  MARKET_INDEX_MS_SCORE_FILTER_OPTIONS,
   MARKET_INDEX_XF_OR_BELOW,
   MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN,
   expandMarketIndexScoreSelections,
@@ -98,8 +99,15 @@ describe("market index enhancement helpers", () => {
     ]);
     expect(MARKET_INDEX_SCORE_FILTER_OPTIONS.slice(0, 17)).toEqual([
       "任何分數", "XF或以下", "任何AU分數", "AU50", "AU53", "AU55", "AU58",
-      "MS61", "MS62", "MS63", "MS64", "MS65", "MS66", "MS67", "MS68", "MS69", "MS70",
+      "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+", "MS66/+", "MS67/+", "MS68/+", "MS69/+", "MS70",
     ]);
+    expect(MARKET_INDEX_MS_SCORE_FILTER_OPTIONS).toEqual([
+      "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+",
+      "MS66/+", "MS67/+", "MS68/+", "MS69/+", "MS70",
+    ]);
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("MS63+");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("MS64+");
+    expect(MARKET_INDEX_SCORE_FILTER_OPTIONS).not.toContain("MS65+");
   });
 
   it("expands aggregate grade filters with OR semantics and keeps any-score unrestricted", () => {
@@ -112,6 +120,17 @@ describe("market index enhancement helpers", () => {
     expect(expandMarketIndexScoreSelections([MARKET_INDEX_XF_OR_BELOW, "MS61"])).toEqual([
       "XF或以下", "MS61",
     ]);
+    expect(expandMarketIndexScoreSelections(["MS63/+"])).toEqual(["MS63", "MS63+"]);
+    expect(marketIndexScoreQueryPlan(["MS63/+"]).exactScores).toEqual(["MS63", "MS63+"]);
+    expect(marketIndexScoreQueryPlan(["MS61/+", "MS63/+", "AU50"]).exactScores).toEqual([
+      "MS61", "MS61+", "MS63", "MS63+", "AU50",
+    ]);
+    for (let grade = 61; grade <= 69; grade += 1) {
+      expect(marketIndexScoreQueryPlan([`MS${grade}/+`]).exactScores).toEqual([
+        `MS${grade}`,
+        `MS${grade}+`,
+      ]);
+    }
     expect(marketIndexScoreQueryPlan([MARKET_INDEX_ANY_SCORE, "AU50"]).unrestricted).toBe(true);
     expect(marketIndexScoreQueryPlan([MARKET_INDEX_XF_OR_BELOW, "AU50"]).includeXfOrBelow).toBe(true);
     const xfOrBelow = new RegExp(MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN);
@@ -531,6 +550,16 @@ describe("market index enhancement helpers", () => {
     expect(parsed.filters.scores).toEqual(["MS63"]);
     expect(parsed.label).toContain("MS63");
     expect(parseMarketIndexSearch("三年大頭", defaultFilters).ok).toBe(true);
+  });
+
+  it("parses slash-plus grade searches as base and plus-grade selections", () => {
+    const parsedWithPrefix = parseMarketIndexSearch("袁大頭八年 MS63/+", defaultFilters);
+    const parsedWithoutPrefix = parseMarketIndexSearch("63/+", defaultFilters);
+
+    expect(parsedWithPrefix.ok && parsedWithPrefix.filters.scores).toEqual(["MS63/+"]);
+    expect(parsedWithoutPrefix.ok && parsedWithoutPrefix.filters.scores).toEqual(["MS63/+"]);
+    expect(parsedWithPrefix.ok && expandMarketIndexScoreSelections(parsedWithPrefix.filters.scores))
+      .toEqual(["MS63", "MS63+"]);
   });
 
   it("parses year, variety, rating and score without guessing unsupported queries", () => {
