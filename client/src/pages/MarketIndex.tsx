@@ -957,7 +957,7 @@ export default function MarketIndex() {
           id="market-index-changelog-panel"
           hidden={!changelogExpanded}
           aria-label="市場行情功能更新日誌"
-          className="rounded-xl border border-orange-100 bg-white p-3 text-[10px] leading-relaxed text-gray-500"
+          className="rounded-xl border border-orange-100 bg-white p-3 text-[8px] leading-relaxed text-gray-500"
           data-testid="market-index-changelog-panel"
         >
           <ul className="space-y-1">
