@@ -19,15 +19,15 @@ export const MARKET_INDEX_YEAR8_VARIETIES = [
   "空心葉",
 ] as const;
 
-export const MARKET_INDEX_ANY_SCORE = "任何分數";
+export const MARKET_INDEX_YEAR9_VARIETIES = ["精髮 Fine Hair","九精三背","中髮","中髮(小嘉禾)","粗髮","海南版 Hainan","牛口造7點年","缺口造","大肩章","大耳版"] as const;export const MARKET_INDEX_ANY_SCORE = "任何分數";
 export const MARKET_INDEX_XF_OR_BELOW = "XF或以下";
 export const MARKET_INDEX_ANY_AU_SCORE = "任何AU分數";
 export function getDefaultMarketIndexVarietySelection(): {
   subVarieties: string[];
   year3Varieties: string[];
-  year8Varieties: string[];
+  year8Varieties: string[];  year9Varieties: string[];
 } {
-  return { subVarieties: [], year3Varieties: [], year8Varieties: [] };
+  return { subVarieties: [], year3Varieties: [], year8Varieties: [], year9Varieties: [] };
 }
 
 export function hasSelectedMarketIndexSubVarieties(subVarieties: string[]): boolean {
@@ -100,7 +100,7 @@ export function expandMarketIndexScoreSelections(selectedScores: string[]): stri
   ];
 }
 
-export function classifyYear8Varieties(record: {
+export function classifyYear9Varieties(record: { variety?: string | null; title?: string | null; title_zh?: string | null; excerpt?: string | null }): string[] { const text = [record.variety, record.title, record.title_zh, record.excerpt].filter(Boolean).join(" ").toLowerCase(); const found: string[] = []; if (/九精三背/.test(text)) found.push("九精三背"); else if (/精髮|精发|fine hair/.test(text)) found.push("精髮 Fine Hair"); if (/中髮.*小嘉禾|中发.*小嘉禾/.test(text)) found.push("中髮(小嘉禾)"); else if (/中髮|中发|medium hair/.test(text)) found.push("中髮"); if (/粗髮|粗发|coarse hair/.test(text)) found.push("粗髮"); if (/海南|hainan/.test(text)) found.push("海南版 Hainan"); if (/牛口造.*7|7點年|7点年/.test(text)) found.push("牛口造7點年"); if (/缺口造|missing bar/.test(text)) found.push("缺口造"); if (/大肩章/.test(text)) found.push("大肩章"); if (/大耳|large ear/.test(text)) found.push("大耳版"); return found; } export function classifyYear8Varieties(record: {
   variety?: string | null;
   title?: string | null;
   title_zh?: string | null;
