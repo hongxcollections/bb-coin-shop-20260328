@@ -78,7 +78,7 @@ function MarketIndexTrialMessage({ expiresAt }: { expiresAt: Date | string | nul
   if (!message) return null;
   return (
     <span
-      className="mt-2 inline-flex w-full max-w-full flex-nowrap items-center justify-between gap-1 whitespace-nowrap rounded-full border border-green-200 bg-green-50 px-2 py-1 text-[9px] leading-tight font-bold text-green-700 sm:px-3 sm:text-xs"
+      className="mt-2 ml-auto inline-flex w-fit max-w-full flex-nowrap items-center justify-end justify-self-end gap-1 text-right whitespace-nowrap rounded-full border border-green-200 bg-green-50 px-2 py-1 text-[9px] leading-tight font-bold text-green-700 sm:px-3 sm:text-xs"
       aria-label={message.text}
       data-testid="market-index-trial-countdown"
     >
@@ -345,8 +345,8 @@ function GradeSection({
       <h2 className="text-lg font-extrabold text-gray-900">{label} {ratings.join(" / ")} {score} <span className="text-sm font-normal text-gray-500">共 {filtered.length} 單成交</span></h2>
       <div className="grid grid-cols-3 gap-3 text-center">
         <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">中位價</div><div className="font-extrabold text-orange-600">{fmt(median)}</div></div>
-        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最高</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(high)}</div></div>
-        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className={free ? "font-extrabold text-orange-600 blur-sm select-none" : "font-extrabold text-orange-600"}>{free ? "🔒 " : ""}{fmt(low)}</div></div>
+        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最高</div><div className={free ? "font-extrabold text-orange-600 select-none" : "font-extrabold text-orange-600"}>{free ? "🔒••••" : fmt(high)}</div></div>
+        <div className="bg-orange-50 rounded-xl p-3"><div className="text-xs text-gray-500">最低</div><div className={free ? "font-extrabold text-orange-600 select-none" : "font-extrabold text-orange-600"}>{free ? "🔒••••" : fmt(low)}</div></div>
       </div>
       <MarketIndexPriceTrend records={chartRecords} median={median} formatPrice={fmt} />
       {free && <p className="text-[11px] text-gray-500">免費模式走勢圖只使用已公開的成交紀錄，不顯示鎖定紀錄。</p>}
@@ -382,10 +382,10 @@ function GradeSection({
         <div className="space-y-2">
           {filtered.map((r, i) => { const locked = isLocked(r); return (
             <div key={r.date + r.lot + i} className="relative border border-orange-100 rounded-xl px-3 py-2.5">
-              <div className={locked ? "blur-sm select-none pointer-events-none" : ""} aria-hidden={locked}>
+            <div className={locked ? "select-none pointer-events-none" : ""} aria-hidden={locked}>{locked ? (<div data-testid="market-index-locked-mask" className="space-y-2 py-1"><div className="h-3 w-28 max-w-full rounded bg-gray-200" /><div className="h-4 w-3/4 rounded bg-gray-200" /><div className="h-3 w-1/2 rounded bg-gray-200" /><div className="h-3 w-2/3 rounded bg-gray-200" /></div>) : (<>
                 <div className="text-xs text-gray-500">{r.date} · {r.house}</div>{(r.photos?.length ? r.photos : r.photo ? [r.photo] : []).length > 0 && !locked && (<span className="flex flex-wrap justify-end gap-1 mt-1">{(r.photos?.length ? r.photos : [r.photo!]).map((src, i) => (<button key={src + i} type="button" aria-label={`放大拍品相片 ${i + 1}`} onClick={() => setPhoto({ rec: r, src })} className="shrink-0"><img src={src} alt={r.title_zh || r.title || "拍品相片"} loading="lazy" className="w-7 h-7 object-cover rounded-lg border" onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = "none"; }} /></button>))}</span>)}<div className="font-bold text-gray-800 mt-0.5">{r.excerpt || (r.title_zh && /MS\d|PF\d/.test(r.title_zh) ? r.title_zh : [r.title_zh || r.title, score, r.variety && !["普通", "普通版"].includes(r.variety) ? r.variety : "", r.published_price].filter(Boolean).join("，"))}</div><div className="text-xs text-gray-500 mt-0.5">{r.auction_name || r.auction || r.house}</div><div className="text-xs text-gray-500 mt-0.5">Lot {r.lot} · {r.variety} · 公布價 {r.published_price} · 落槌價 <span className="font-extrabold text-orange-600 text-sm">{fmt(r.hammer_hkd)}</span></div>
                 {!locked && <span className="inline-flex gap-3 mt-0.5">{(r.house.includes("泓盛") || r.house.includes("阿城哥")) ? <button type="button" onClick={() => setSrc(r)} className="text-xs text-orange-600 underline">來源連結</button> : <a href={r.url} target="_blank" rel="noreferrer" className="text-xs text-orange-600 underline">來源連結 ↗</a>}{!free && <button type="button" className="text-xs text-orange-600 underline" onClick={() => { const text = (r.title_zh || r.title || "") + " " + fmt(r.hammer_hkd) + " " + r.url; if (navigator.share) navigator.share({ title: "市場行情指數", text, url: r.url }).catch(() => {}); else if (navigator.clipboard) navigator.clipboard.writeText(text); }}>一鍵分享</button>}</span>}
-              </div>
+              </>)}</div>
               {locked && <button type="button" onClick={onSubscribe} aria-label="訂閱解鎖" data-testid="button-market-index-subscribe-unlock" className="absolute inset-0 flex h-full w-full cursor-pointer items-center justify-center border-0 bg-transparent text-sm font-bold text-orange-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500">🔒訂閱解鎖</button>}
             </div>); })}
         </div>
