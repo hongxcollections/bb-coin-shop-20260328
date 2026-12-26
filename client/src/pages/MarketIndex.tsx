@@ -29,7 +29,7 @@ import {
   marketIndexFavoriteStorageKey,
   marketIndexYear3VarietyLabel,
   MARKET_INDEX_YEAR8_VARIETIES,
-  MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
+  MARKET_INDEX_YEAR9_VARIETIES,  MARKET_INDEX_TOOLS_DEFAULT_EXPANDED,
   marketIndexToolsToggleLabel,
   normalizeMarketIndexFilters,
   parseMarketIndexSearch,
@@ -77,7 +77,7 @@ const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭三年": data, "袁大�
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
-const MARKET_INDEX_CHANGELOG = [  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
+const MARKET_INDEX_CHANGELOG = ["2026-12-26 袁大頭九年行情 — 開通九年查詢及10個版式（精髮 Fine Hair、九精三背、中髮、中髮(小嘉禾)、粗髮、海南版 Hainan、牛口造7點年、缺口造、大肩章、大耳版），加入八大拍賣行 PCGS 成交。",  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
   "2026-12-26 轉數快付款方式 — 付款頁新增兩個轉數快收款方式。",
   "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
   "2026-12-26 最高／最低價訂閱解鎖 — 免費版鎖定價位卡可點擊開啟訂閱流程。",
@@ -127,10 +127,10 @@ function ChipGroup({ label, options, selected, onToggle, single }: { label: stri
 
 const YEAR3_VARIETIES = MARKET_INDEX_YEAR3_VARIETIES;
 const varietyLabel = marketIndexYear3VarietyLabel;
-const YEAR8_VARIETIES = [...MARKET_INDEX_YEAR8_VARIETIES];
+const YEAR8_VARIETIES = [...MARKET_INDEX_YEAR8_VARIETIES];const YEAR9_VARIETIES = [...MARKET_INDEX_YEAR9_VARIETIES];
 const VARIETIES_BY_SUB: Record<string, string[]> = {
   "袁大頭三年": YEAR3_VARIETIES,
-  "袁大頭八年": YEAR8_VARIETIES,
+  "袁大頭八年": YEAR8_VARIETIES,  "袁大頭九年": YEAR9_VARIETIES,
 };
 function describeMarketIndexFilters(filters: MarketIndexFilters): string {
   const subLabel = filters.subVarieties.map((sub) => sub.replace("袁大頭", "")).join("、") || "袁大頭三年";
@@ -613,7 +613,7 @@ export default function MarketIndex() {
   const [defaultVarietySelection] = useState(getDefaultMarketIndexVarietySelection);
   const [openVarietySub, setOpenVarietySub] = useState<string | null>(null);
   const [year3Varieties, setYear3Varieties] = useState<string[]>(defaultVarietySelection.year3Varieties);
-  const [year8Varieties, setYear8Varieties] = useState<string[]>(defaultVarietySelection.year8Varieties);
+  const [year8Varieties, setYear8Varieties] = useState<string[]>(defaultVarietySelection.year8Varieties);  const [year9Varieties, setYear9Varieties] = useState<string[]>(defaultVarietySelection.year9Varieties);
   const toggleYear3Variety = (v: string) => {
     setYear3Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
     /* 分數選項維持用戶之前選擇，轉品種/細分唔重置 */
@@ -622,7 +622,7 @@ export default function MarketIndex() {
     setYear8Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
     /* 分數選項維持用戶之前選擇，轉品種/細分唔重置 */
   };
-  const [subVarieties, setSubVarieties] = useState<string[]>(defaultVarietySelection.subVarieties);
+  const toggleYear9Variety = (v: string) => { setYear9Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]); };  const [subVarieties, setSubVarieties] = useState<string[]>(defaultVarietySelection.subVarieties);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
   const supported = varieties.includes("機制幣") && ratings.includes("PCGS");
   const orderedScores = useMemo(() => expandMarketIndexScoreSelections(scores), [scores]);
@@ -637,10 +637,10 @@ export default function MarketIndex() {
     categories: varieties,
     subVarieties,
     year3Varieties,
-    year8Varieties,
+    year8Varieties, year9Varieties,
     ratings,
     scores,
-  }), [varieties, subVarieties, year3Varieties, year8Varieties, ratings, scores]);
+  }), [varieties, subVarieties, year3Varieties, year8Varieties, year9Varieties, ratings, scores]);
   const currentFilterId = useMemo(() => marketIndexFavoriteId(currentFilters), [currentFilters]);
   const currentFilterLabel = useMemo(() => describeMarketIndexFilters(currentFilters), [currentFilters]);
   const savedFavorite = favorites.find((favorite) => favorite.id === currentFilterId);
@@ -692,7 +692,7 @@ export default function MarketIndex() {
     setVarieties(filters.categories);
     setSubVarieties(filters.subVarieties);
     setYear3Varieties(filters.year3Varieties);
-    setYear8Varieties(filters.year8Varieties ?? []);
+    setYear8Varieties(filters.year8Varieties ?? []);    setYear9Varieties(filters.year9Varieties ?? []);
     setRatings(filters.ratings);
     setScores(filters.scores);
     const varietySub = filters.subVarieties.find((sub) => VARIETIES_BY_SUB[sub]);
@@ -954,8 +954,8 @@ export default function MarketIndex() {
               {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && openVarietySub === o && (
                 <div className="w-full flex flex-wrap gap-1 pl-2">
                   {VARIETIES_BY_SUB[o].map(v => {
-                    const selectedVarieties = o === "袁大頭三年" ? year3Varieties : year8Varieties;
-                    const toggleVariety = o === "袁大頭三年" ? toggleYear3Variety : toggleYear8Variety;
+                    const selectedVarieties = o === "袁大頭三年" ? year3Varieties : o === "袁大頭九年" ? year9Varieties : year8Varieties;
+                    const toggleVariety = o === "袁大頭三年" ? toggleYear3Variety : o === "袁大頭九年" ? toggleYear9Variety : toggleYear8Variety;
                     const label = o === "袁大頭三年" ? varietyLabel(v) : v;
                     return <button key={v} type="button" aria-pressed={selectedVarieties.includes(v)} onClick={() => toggleVariety(v)} className={`text-[10px] px-2 py-0.5 rounded-full border ${selectedVarieties.includes(v) ? "bg-orange-600 text-white border-orange-600" : "bg-white text-gray-600 border-orange-200"}`}>{label}</button>;
                   })}
@@ -974,7 +974,7 @@ export default function MarketIndex() {
           : <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>}
         {supported && orderedScores.length > 0 && hasSelectedMarketIndexSubVarieties(subVarieties)
           ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => {
-            const selectedVarieties = sub === "袁大頭三年" ? year3Varieties : sub === "袁大頭八年" ? year8Varieties : [];
+            const selectedVarieties = sub === "袁大頭三年" ? year3Varieties : sub === "袁大頭八年" ? year8Varieties : sub === "袁大頭九年" ? year9Varieties : [];
             const varietyNames = sub === "袁大頭三年" ? selectedVarieties.map(varietyLabel) : selectedVarieties;
             return <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={selectedVarieties} ratings={ratings} label={sub === "袁大頭三年" || sub === "袁大頭八年" ? sub + " " + (varietyNames.join("、") || "未選版式") : sub} onSubscribe={handleLockedSubscription} />;
           }))
