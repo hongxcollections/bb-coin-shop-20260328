@@ -77,7 +77,7 @@ const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭三年": data, "袁大�
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
 const RATINGS = ["PCGS", "NGC", "公博", "中乾"];
-const MARKET_INDEX_CHANGELOG = [   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
+const MARKET_INDEX_CHANGELOG = [  "2026-12-26 分數選項維持 — 轉換品種/細分時保留用戶之前揀嘅分數，唔自動切換任何分數。",   "2026-12-26 袁大頭八年行情 — 開通八年查詢及11個細分版式，加入八大拍賣行 PCGS MS61-70 落槌價成交。",   "2026-12-26 分數篩選 — 預設任何分數，加入 XF或以下、任何AU分數及 MS61/+-MS69/+ 包 + 分多選。",   "2026-12-26 品種細分預設 — 首次進入行情頁品種細分全部冇預設選項。",   "2026-12-26 新刊物興趣推送 — 加入新刊物興趣設定及推送。",
   "2026-12-26 轉數快付款方式 — 付款頁新增兩個轉數快收款方式。",
   "2026-12-26 功能更新日誌 — 頁底可展開查看歷次市場行情功能更新。",
   "2026-12-26 最高／最低價訂閱解鎖 — 免費版鎖定價位卡可點擊開啟訂閱流程。",
@@ -616,11 +616,11 @@ export default function MarketIndex() {
   const [year8Varieties, setYear8Varieties] = useState<string[]>(defaultVarietySelection.year8Varieties);
   const toggleYear3Variety = (v: string) => {
     setYear3Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
-    setScores(getDefaultMarketIndexScores());
+    /* 分數選項維持用戶之前選擇，轉品種/細分唔重置 */
   };
   const toggleYear8Variety = (v: string) => {
     setYear8Varieties(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
-    setScores(getDefaultMarketIndexScores());
+    /* 分數選項維持用戶之前選擇，轉品種/細分唔重置 */
   };
   const [subVarieties, setSubVarieties] = useState<string[]>(defaultVarietySelection.subVarieties);
   const toggle = (set: React.Dispatch<React.SetStateAction<string[]>>) => (v: string) => set(prev => prev.includes(v) ? prev.filter(x => x !== v) : [...prev, v]);
@@ -932,7 +932,7 @@ export default function MarketIndex() {
             return;
           }
           setVarieties([v]);
-          setScores(getDefaultMarketIndexScores());
+          /* 分數選項維持用戶之前選擇，轉品種/細分唔重置 */
         }} />
       {varieties.includes("機制幣") && <div className="bg-white rounded-2xl border border-orange-100 shadow-sm p-4">
         <div className="text-sm font-bold text-gray-700 mb-2">品種細分（可多選）</div>
@@ -946,7 +946,7 @@ export default function MarketIndex() {
                     return;
                   }
                   setSubVarieties(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o]);
-                  setScores(getDefaultMarketIndexScores());
+                  /* 分數選項維持用戶之前選擇，轉品種/細分唔重置 */
                   if (!subVarieties.includes(o)) setOpenVarietySub(o);
                 }} className={subVarieties.includes(o) ? "px-2.5 py-[5px] rounded-full text-[11px] leading-tight font-bold bg-orange-500 text-white shadow" : "px-2.5 py-[5px] rounded-full text-[11px] leading-tight bg-orange-50 text-gray-700 border border-orange-200"}>{o}</button>
                 {VARIETIES_BY_SUB[o] && subVarieties.includes(o) && <button type="button" aria-label={openVarietySub === o ? "收起版式" : "展開版式"} aria-expanded={openVarietySub === o} onClick={() => setOpenVarietySub(openVarietySub === o ? null : o)} className="text-[10px] leading-none text-orange-600 px-0.5">{openVarietySub === o ? "▲" : "▼"}</button>}
