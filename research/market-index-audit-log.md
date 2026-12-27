@@ -2,10 +2,121 @@
 
 原則：每單來源連結直接 lot 頁；打開同一相、同一成交價、同一 lot；唔吻合修正或移除。泓盛/阿城哥無相例外，但連結到該單。八大拍賣行：Spink、Stack's Bowers、Heritage、北京阿城哥 ACG、上海泓盛、中國嘉德、北京誠軒、北京保利。US$0，付費前停。
 
-## 逐批抓取核對（2026-12-27）
-- JSON seed 294 單、192 唯一 URL；TS 額外 40 連結（帆船 21/22/23、廣東龍銀等）。
-- 總計：price_found 131、http_403 115、price_not_found 37、http_429 11。
-- 連結：lot-like 57、article 116、secondary 115、other 6。
-- 袁大頭三年 76：found 48、403 18、not_found 7、429 3；孫小頭 27：403 27；袁大頭十年 37：found 25、403 9、not_found 3；三年版別 88：found 22、403 43、429 8、not_found 15；八年 21：found 7、403 5、not_found 9；九年 45：found 29、403 13、not_found 3。
-- 無相例外以外：Heritage 21、Stack's 25、誠軒 16、Spink 4、嘉德 1、保利 1。
-- Render 全部 URL 抽 Original Lot 運行中（Actions run #5 queued），完成後逐批修正/移除再同步 seed 到 main。
+## 2026-12-27 盤點
+- JSON seed 294 單、192 個唯一 URL；TS 額外 40 個連結（帆船/廣東龍銀等內嵌）。
+- 品種：袁大頭三年 76、八年 10、九年 49、十年 32、三年版別 71、孫小頭 56；另 TS 內嵌帆船 21/22/23、廣東龍銀等待逐批核對。
+- 初步抓取（欄位未修正版）：price_found 21、http_403 115、price_not_found 158；已修正 published_price 字串、GBK 解碼、直接 lot 分類、相片檢查後重跑。
+
+
+## 逐批抓取核對（修正版，2026-12-27T12:59Z）
+- 總計 294 單：price_found 131、http_403 115、price_not_found 37、http_429 11。
+- 連結類型：lot-like 57、article 116（泓盛/阿城哥為主）、secondary 115（PCGS/CoinArchives/NumisBids 等）、other 6。
+- 袁大頭三年 Data 76：found 48、403 18、not_found 7、429 3。
+- 孫小頭 Sun 27：403 27。
+- 袁大頭十年 Year10 37：found 25、403 9、not_found 3。
+- 袁大頭三年版別 Year3Varieties 88：found 22、429 8、403 43、not_found 15。
+- 袁大頭八年 Year8 21：found 7、not_found 9、403 5。
+- 袁大頭九年 Year9 45：found 29、403 13、not_found 3。
+- 無相：泓盛 70、阿城哥各寫法 27（例外）；其他 Heritage 21、Stack's 25、誠軒 16、Spink 4、嘉德 1、保利 1，待 lot 頁補相或移除。
+- 下一步：render 全部 192 URL，抽 Original Lot 換直接 lot 頁，再逐批修正/移除，之後同步 main。
+
+## Apply 2026-12-27T14:15:08.161Z
+```json
+{
+  "generated": "2026-12-27T14:15:08.161Z",
+  "total": 294,
+  "byAction": {
+    "keep_direct_blocked_price_unverified": 12,
+    "keep_article_exception": 67,
+    "replace_original": 38,
+    "remove": 176,
+    "keep_direct": 1
+  },
+  "byFileAction": {
+    "marketIndexData.json": {
+      "keep_direct_blocked_price_unverified": 1,
+      "keep_article_exception": 29,
+      "replace_original": 12,
+      "remove": 33,
+      "keep_direct": 1
+    },
+    "marketIndexSun.json": {
+      "keep_direct_blocked_price_unverified": 1,
+      "remove": 26
+    },
+    "marketIndexYear10.json": {
+      "keep_article_exception": 13,
+      "keep_direct_blocked_price_unverified": 2,
+      "replace_original": 10,
+      "remove": 12
+    },
+    "marketIndexYear3Varieties.json": {
+      "remove": 67,
+      "keep_direct_blocked_price_unverified": 4,
+      "replace_original": 5,
+      "keep_article_exception": 12
+    },
+    "marketIndexYear8.json": {
+      "keep_article_exception": 5,
+      "remove": 13,
+      "keep_direct_blocked_price_unverified": 3
+    },
+    "marketIndexYear9.json": {
+      "replace_original": 11,
+      "remove": 25,
+      "keep_article_exception": 8,
+      "keep_direct_blocked_price_unverified": 1
+    }
+  },
+  "byHouseAction": {
+    "Heritage HA": {
+      "keep_direct_blocked_price_unverified": 4,
+      "remove": 12,
+      "keep_direct": 1
+    },
+    "上海泓盛": {
+      "keep_article_exception": 55,
+      "remove": 15
+    },
+    "Spink": {
+      "replace_original": 38,
+      "remove": 3,
+      "keep_direct_blocked_price_unverified": 1
+    },
+    "北京阿城哥": {
+      "keep_article_exception": 5,
+      "remove": 6
+    },
+    "Stack's Bowers": {
+      "remove": 95
+    },
+    "北京誠軒拍賣": {
+      "remove": 3
+    },
+    "Heritage": {
+      "keep_direct_blocked_price_unverified": 7,
+      "remove": 13
+    },
+    "北京阿城哥 ACG": {
+      "keep_article_exception": 3,
+      "remove": 2
+    },
+    "Stack's Bowers (via PCGS Auction Prices)": {
+      "remove": 5
+    },
+    "北京誠軒": {
+      "remove": 13
+    },
+    "北京阿城哥ACG": {
+      "keep_article_exception": 4,
+      "remove": 7
+    },
+    "中國嘉德": {
+      "remove": 1
+    },
+    "北京保利": {
+      "remove": 1
+    }
+  }
+}
+```

@@ -1,0 +1,563 @@
+{
+  "generated": "2026-12-27T12:47:00.192Z",
+  "jsonRecords": 81,
+  "byFile": {
+    "client/src/data/marketIndexData.json": 76,
+    "client/src/data/marketIndexSunData.json": 1,
+    "client/src/data/marketIndexYear10Data.json": 1,
+    "client/src/data/marketIndexYear3VarietiesData.json": 1,
+    "client/src/data/marketIndexYear8Data.json": 1,
+    "client/src/data/marketIndexYear9Data.json": 1
+  },
+  "byCategory": {
+    "(missing)": 81
+  },
+  "byHouse": {
+    "Heritage HA": 10,
+    "上海泓盛": 29,
+    "Spink": 12,
+    "北京阿城哥": 7,
+    "Stack's Bowers": 15,
+    "北京誠軒拍賣": 3,
+    "(missing)": 5
+  },
+  "byHost": {
+    "coins.ha.com": 6,
+    "coin.shouxi.com": 33,
+    "www.spink.com": 11,
+    "www.pcgseurope.com": 1,
+    "www.pcgs.com": 11,
+    "spink.com": 1,
+    "www.coinarchives.com": 5,
+    "3g.k.sohu.com": 4,
+    "jaufalun.blogspot.com": 3,
+    "www.ngccoin.com": 1,
+    "(invalid)": 5
+  },
+  "keys": {
+    "file": 81,
+    "path": 76,
+    "date": 76,
+    "house": 76,
+    "lot": 44,
+    "variety": 76,
+    "published_price": 73,
+    "hammer_hkd": 76,
+    "url": 76,
+    "auction": 44,
+    "title": 76,
+    "auction_name": 76,
+    "title_zh": 27,
+    "photo": 28,
+    "photos": 28,
+    "note": 29,
+    "excerpt": 29,
+    "error": 5
+  },
+  "missingUrl": 5,
+  "tsUrlCount": 42,
+  "tsByHost": {
+    "www.pcgs.com": 19,
+    "coins.ha.com": 3,
+    "archive.stacksbowers.com": 1,
+    "www.ha.com": 4,
+    "data.shouxi.com": 1,
+    "dyn1.heritagestatic.com": 13,
+    "pic.shouxi.com": 1
+  },
+  "duplicateUrlCount": 13,
+  "duplicates": [
+    [
+      "http://coin.shouxi.com/news/market/2026/1120/13999.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS61",
+      3
+    ],
+    [
+      "http://coin.shouxi.com/news/market/2026/1119/13988.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS61",
+      2
+    ],
+    [
+      "http://coin.shouxi.com/news/market/2026/1118/13987.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS63",
+      2
+    ],
+    [
+      "http://coin.shouxi.com/news/market/2026/1118/13987.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%E4%B8%89%E8%A7%92%E5%9C%86%EF%BC%8CPCGS-MS63",
+      2
+    ],
+    [
+      "https://www.coinarchives.com/w/lotviewer.php?LotID=8879433&AucID=10638&Lot=38258&Val=e183e4969761663311778bc38d2af93b&Match=1",
+      2
+    ],
+    [
+      "https://www.coinarchives.com/w/lotviewer.php?LotID=8780156&AucID=10496&Lot=43304&Val=d4bbb8880d70cb55a1ea17ff052f3723&Match=1",
+      2
+    ],
+    [
+      "http://coin.shouxi.com/news/market/2025/1031/13084.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS64",
+      2
+    ],
+    [
+      "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
+      4
+    ],
+    [
+      "https://jaufalun.blogspot.com/2024/02/blog-post_18.html",
+      3
+    ],
+    [
+      "http://coin.shouxi.com/news/market/2026/1118/13987.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS65",
+      2
+    ],
+    [
+      "http://coin.shouxi.com/news/market/2026/1120/13999.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%E4%B8%89%E8%A7%92%E5%9C%86%EF%BC%8CPCGS-MS66",
+      2
+    ],
+    [
+      "http://coin.shouxi.com/news/market/2025/0525/12700.html",
+      2
+    ],
+    [
+      "(missing)",
+      5
+    ]
+  ],
+  "sample": {
+    "coins.ha.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS61.records[0]",
+        "date": "2026-12-05",
+        "house": "Heritage HA",
+        "lot": "36158",
+        "variety": "粗葉版",
+        "published_price": "525 USD hammer",
+        "hammer_hkd": 4095,
+        "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-3-1914-ms61-pcgs-/a/3137-36158.s",
+        "auction": "Sale 3137",
+        "title": "Republic Yuan Shih-kai Dollar Year 3 (1914) MS61 PCGS, Bold Leaves",
+        "auction_name": "Hong Kong Signature Sale 3137",
+        "title_zh": "民國袁世凱像三年（1914）壹圓，PCGS MS61，粗葉版",
+        "photo": "https://media.coinarchives.com/05477658b28decc72e3c512b28ce0661/img/heritage/3137/thumb36158.jpg",
+        "photos": [
+          "https://media.coinarchives.com/05477658b28decc72e3c512b28ce0661/img/heritage/3137/thumb36158.jpg"
+        ]
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS62.records[4]",
+        "date": "2026-10-04",
+        "house": "Heritage HA",
+        "lot": "61658 21155",
+        "variety": "三角圓不相連",
+        "published_price": "450 USD hammer",
+        "hammer_hkd": 3510,
+        "url": "https://coins.ha.com/itm/china/republic-yuan-shih-kai-dollar-year-3-1914-ms62-pcgs-/p/61658-14003.s",
+        "auction": "Sale 61658",
+        "title": "Republic Yuan Shih-kai Dollar Year 3 (1914) MS62 PCGS, Triangle Yuan Not Connected",
+        "auction_name": "Showcase Auction 61658",
+        "title_zh": "民國袁世凱像三年（1914）壹圓，PCGS MS62，三角圓不相連"
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS62.records[5]",
+        "date": "2026-04-05",
+        "house": "Heritage HA",
+        "lot": "61610 25252",
+        "variety": "不連筆版",
+        "published_price": "480 USD hammer",
+        "hammer_hkd": 3744,
+        "url": "https://coins.ha.com/itm/china/republic-yuan-shih-kai-dollar-year-3-1914-ms62-pcgs-/p/61610-16063.s",
+        "auction": "Sale 61610",
+        "title": "Republic Yuan Shih-kai Dollar Year 3 (1914) MS62 PCGS, Character Not Connected",
+        "auction_name": "Showcase Auction 61610",
+        "title_zh": "民國袁世凱像三年（1914）壹圓，PCGS MS62，圓字不連"
+      }
+    ],
+    "coin.shouxi.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS61.records[1]",
+        "date": "2026-11-20",
+        "house": "上海泓盛",
+        "auction_name": "上海泓盛2026秋拍-机制币(3)",
+        "title": "民国三年袁世凯像壹圆",
+        "variety": "普通",
+        "published_price": "RMB 4,200 落槌",
+        "hammer_hkd": 4578,
+        "url": "http://coin.shouxi.com/news/market/2026/1120/13999.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS61",
+        "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number",
+        "excerpt": "连续3枚PCGS-MS61民国三年袁世凯像壹圆，第1枚车轮转光4200元，第2枚酱灰重彩2800元，第3枚五彩厚浆2800元落槌"
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS61.records[2]",
+        "date": "2026-11-20",
+        "house": "上海泓盛",
+        "auction_name": "上海泓盛2026秋拍-机制币(3)",
+        "title": "民国三年袁世凯像壹圆",
+        "variety": "普通",
+        "published_price": "RMB 2,800 落槌",
+        "hammer_hkd": 3052,
+        "url": "http://coin.shouxi.com/news/market/2026/1120/13999.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS61",
+        "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number",
+        "excerpt": "连续3枚PCGS-MS61民国三年袁世凯像壹圆，第1枚车轮转光4200元，第2枚酱灰重彩2800元，第3枚五彩厚浆2800元落槌"
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS61.records[3]",
+        "date": "2026-11-20",
+        "house": "上海泓盛",
+        "auction_name": "上海泓盛2026秋拍-机制币(3)",
+        "title": "民国三年袁世凯像壹圆",
+        "variety": "普通",
+        "published_price": "RMB 2,800 落槌",
+        "hammer_hkd": 3052,
+        "url": "http://coin.shouxi.com/news/market/2026/1120/13999.html#:~:text=%E6%B0%91%E5%9B%BD%E4%B8%89%E5%B9%B4%E8%A2%81%E4%B8%96%E5%87%AF%E5%83%8F%E5%A3%B9%E5%9C%86%EF%BC%8CPCGS-MS61",
+        "note": "來源首席收藏網現場報道，逐枚落槌價；無lot number",
+        "excerpt": "连续3枚PCGS-MS61民国三年袁世凯像壹圆，第1枚车轮转光4200元，第2枚酱灰重彩2800元，第3枚五彩厚浆2800元落槌"
+      }
+    ],
+    "www.spink.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS61.records[6]",
+        "date": "2026-01-10",
+        "house": "Spink",
+        "lot": "CSS120A 376",
+        "variety": "三角圓",
+        "published_price": "HK$2,400",
+        "hammer_hkd": 2400,
+        "url": "https://www.Spink.com/lot/CSS120A000376",
+        "auction": "CSS120A",
+        "title": "China, Republic, [PCGS MS61] silver dollar, Year 3 (1914), triangle Yuan recut stars",
+        "auction_name": "CSS120A - China Banknotes and Coins",
+        "title_zh": "中國民國三年（1914）壹圓銀幣，三角圓切割星，PCGS MS61",
+        "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_376_1.jpg",
+        "photos": [
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_376_1.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_376_2.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_376_3.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_376_4.jpg"
+        ]
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS61.records[7]",
+        "date": "2026-01-10",
+        "house": "Spink",
+        "lot": "CSS120A 380",
+        "variety": "圓字不連",
+        "published_price": "HK$2,200",
+        "hammer_hkd": 2200,
+        "url": "https://www.Spink.com/lot/CSS120A000380",
+        "auction": "CSS120A",
+        "title": "China, Republic, [PCGS MS61] silver dollar, Year 3 (1914), Yuan not connected",
+        "auction_name": "CSS120A - China Banknotes and Coins",
+        "title_zh": "中國民國三年（1914）壹圓銀幣，圓字不連，PCGS MS61",
+        "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_380_1.jpg",
+        "photos": [
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_380_1.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_380_2.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_380_3.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_380_4.jpg"
+        ]
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS61.records[8]",
+        "date": "2025-10-09",
+        "house": "Spink",
+        "lot": "CSS118B 1475",
+        "variety": "圓字不連",
+        "published_price": "HK$2,800",
+        "hammer_hkd": 2800,
+        "url": "https://www.spink.com/lot/CSS118B001475",
+        "auction": "CSS118B",
+        "title": "民國三年袁世凱像壹圓，PCGS MS61，環彩氧化",
+        "auction_name": "CSS118B - China Banknotes and Coins",
+        "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS118B/CSS118B_1475_1.jpg",
+        "photos": [
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS118B/CSS118B_1475_1.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS118B/CSS118B_1475_2.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS118B/CSS118B_1475_3.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS118B/CSS118B_1475_4.jpg"
+        ]
+      }
+    ],
+    "www.pcgseurope.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS61.records[11]",
+        "date": "2022-10",
+        "house": "Stack's Bowers",
+        "lot": "59094",
+        "variety": "普通版",
+        "published_price": "US$432 incl premium",
+        "hammer_hkd": 2808,
+        "url": "https://www.pcgseurope.com/valueview/auctiondetail/itemid/6828661873144518903",
+        "auction": "October 2022 Auction",
+        "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-61.",
+        "auction_name": "October 2022 Hong Kong World Coins Auction",
+        "title_zh": "(t) 中國民國三年（1914）壹圓，PCGS MS61",
+        "photo": "https://d3847yva1jxxa4.cloudfront.net/auctions/-3996499773024350930/6828661873144518903/images/1.jpg",
+        "photos": [
+          "https://d3847yva1jxxa4.cloudfront.net/auctions/-3996499773024350930/6828661873144518903/images/1.jpg",
+          "https://d3847yva1jxxa4.cloudfront.net/auctions/-3996499773024350930/6828661873144518903/images/2.jpg",
+          "https://d3847yva1jxxa4.cloudfront.net/auctions/-3996499773024350930/6828661873144518903/images/3.jpg",
+          "https://d3847yva1jxxa4.cloudfront.net/auctions/-3996499773024350930/6828661873144518903/images/4.jpg"
+        ]
+      }
+    ],
+    "www.pcgs.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS61.records[12]",
+        "date": "2021-12",
+        "house": "Stack's Bowers",
+        "lot": "42147",
+        "variety": "三角圓",
+        "published_price": "US$750 incl premium",
+        "hammer_hkd": 4875,
+        "url": "https://www.pcgs.com/auctionprices/item/1914-1-y-329-lm-63-recut-cn/509520/7220586519897683999",
+        "auction": "December 2021 Auction",
+        "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-61.",
+        "auction_name": "December 2021 Hong Kong Collectors Choice Online Auction World Coins",
+        "title_zh": "(t) 中國民國三年（1914）壹圓，PCGS MS61",
+        "photo": "https://images.pcgs.com/TrueView/43255348_Large.jpg",
+        "photos": [
+          "https://images.pcgs.com/TrueView/43255348_Large.jpg"
+        ]
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS62.records[9]",
+        "date": "2023-06",
+        "house": "Stack's Bowers",
+        "lot": "76270",
+        "variety": "普通版",
+        "published_price": "US$840 incl premium",
+        "hammer_hkd": 5460,
+        "url": "https://www.PCGS.com/auctionprices/item/1914-1-y-329-lm-63-nc/506925/1331795463117152313",
+        "auction": "June 2023 Auction",
+        "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-62.",
+        "auction_name": "June 2023 Collectors Choice Online Auction World Coins",
+        "title_zh": "(t) 中國民國三年（1914）壹圓，PCGS MS62",
+        "photo": "https://images.pcgs.com/TrueView/46742225_Large.jpg",
+        "photos": [
+          "https://images.pcgs.com/TrueView/46742225_Large.jpg"
+        ]
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS62.records[10]",
+        "date": "2023-03",
+        "house": "Stack's Bowers",
+        "lot": "72636",
+        "variety": "普通版",
+        "published_price": "US$1,140 incl premium",
+        "hammer_hkd": 7410,
+        "url": "https://www.PCGS.com/auctionprices/item/1914-1-y-329-lm-63-nc/506925/-1921401695428917945",
+        "auction": "March 2023 Auction",
+        "title": "CHINA. Dollar, Year 3 (1914). PCGS MS-62.",
+        "auction_name": "February 2023 Collectors Choice Online Auction World Coins",
+        "title_zh": "中國民國三年（1914）壹圓，PCGS MS62",
+        "photo": "https://images.pcgs.com/TrueView/45647735_Large.jpg",
+        "photos": [
+          "https://images.pcgs.com/TrueView/45647735_Large.jpg"
+        ]
+      }
+    ],
+    "spink.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS62.records[8]",
+        "date": "2023-10-08",
+        "house": "Spink",
+        "lot": "CSS96B 1460",
+        "variety": "普通版",
+        "published_price": "HK$4,500",
+        "hammer_hkd": 4500,
+        "url": "https://spink.com/lot/CSS96B001460",
+        "auction": "CSS96B",
+        "title": "民國三年袁世凱像壹圓，PCGS MS62，霜白底板，熠熠車輪光",
+        "auction_name": "CSS96B - CHINESE BANKNOTES AND COINS",
+        "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS96B/CSS96B_1460_1.jpg",
+        "photos": [
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS96B/CSS96B_1460_1.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS96B/CSS96B_1460_2.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS96B/CSS96B_1460_3.jpg",
+          "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS96B/CSS96B_1460_4.jpg"
+        ]
+      }
+    ],
+    "www.coinarchives.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS64.records[0]",
+        "date": "2026-12-05",
+        "house": "Heritage HA",
+        "lot": "3137 36157",
+        "variety": "普通版",
+        "published_price": "1,700 USD hammer",
+        "hammer_hkd": 13260,
+        "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8879433&AucID=10638&Lot=38258&Val=e183e4969761663311778bc38d2af93b&Match=1",
+        "auction": "Sale 3137",
+        "title": "China Republic Yuan Shih-kai Dollar Year 3 (1914) MS64 PCGS",
+        "auction_name": "Hong Kong Signature Sale 3137",
+        "title_zh": "民國袁世凱像三年（1914）壹圓，PCGS MS64"
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS64.records[3]",
+        "date": "2026-10-19",
+        "house": "Stack's Bowers",
+        "lot": "43304",
+        "variety": "普通版",
+        "published_price": "2,200 USD hammer",
+        "hammer_hkd": 17160,
+        "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8780156&AucID=10496&Lot=43304&Val=d4bbb8880d70cb55a1ea17ff052f3723&Match=1",
+        "auction": "October 2026 Auction",
+        "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-64.",
+        "auction_name": "October 2026 Hong Kong Auction",
+        "title_zh": "(t) 中國民國三年（1914）壹圓，PCGS MS64",
+        "photo": "https://media.coinarchives.com/0a685fbec725d76155751b9266e80f70/img/ponterio/239/thumb43304.jpg",
+        "photos": [
+          "https://media.coinarchives.com/0a685fbec725d76155751b9266e80f70/img/ponterio/239/thumb43304.jpg"
+        ]
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS64.records[4]",
+        "date": "2026-10-19",
+        "house": "Stack's Bowers",
+        "lot": "43309",
+        "variety": "三角圓",
+        "published_price": "1,700 USD hammer",
+        "hammer_hkd": 13260,
+        "url": "https://www.coinarchives.com/w/lotviewer.php?LotID=8780156&AucID=10496&Lot=43304&Val=d4bbb8880d70cb55a1ea17ff052f3723&Match=1",
+        "auction": "October 2026 Auction",
+        "title": "(t) CHINA. Dollar, Year 3 (1914). PCGS MS-64.",
+        "auction_name": "October 2026 Hong Kong Auction",
+        "title_zh": "(t) 中國民國三年（1914）壹圓，PCGS MS64",
+        "photo": "https://media.coinarchives.com/1013af5096802aeb194ef9df9572b3e1/img/ponterio/239/thumb43309.jpg",
+        "photos": [
+          "https://media.coinarchives.com/1013af5096802aeb194ef9df9572b3e1/img/ponterio/239/thumb43309.jpg"
+        ]
+      }
+    ],
+    "3g.k.sohu.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS64.records[9]",
+        "date": "2025-01-08",
+        "house": "北京阿城哥",
+        "lot": "2024秋拍",
+        "variety": "三角圓",
+        "published_price": "RMB12,000落槌",
+        "hammer_hkd": 13080,
+        "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
+        "auction": "2024秋拍錢幣專場",
+        "title": "民国三年袁世凯像壹圆三角元，PCGS-MS64，底光柔泽，五彩包浆",
+        "auction_name": "北京阿城哥2024秋拍-钱币专场"
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS64.records[10]",
+        "date": "2025-01-08",
+        "house": "北京阿城哥",
+        "lot": "2024秋拍",
+        "variety": "三角圓",
+        "published_price": "RMB10,000落槌",
+        "hammer_hkd": 10900,
+        "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
+        "auction": "2024秋拍錢幣專場",
+        "title": "民国三年袁世凯像壹圆三角元，PCGS-MS64，原色原味，黄油包浆",
+        "auction_name": "北京阿城哥2024秋拍-钱币专场"
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS65.records[5]",
+        "date": "2025-01-08",
+        "house": "北京阿城哥",
+        "lot": "2024秋拍",
+        "variety": "普通版",
+        "published_price": "RMB29,000落槌",
+        "hammer_hkd": 31610,
+        "url": "https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=",
+        "auction": "2024秋拍錢幣專場",
+        "title": "民国三年袁世凯像壹圆，PCGS-MS65，底光充沛",
+        "auction_name": "北京阿城哥2024秋拍-钱币专场"
+      }
+    ],
+    "jaufalun.blogspot.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS64.records[13]",
+        "date": "2018秋拍",
+        "house": "北京誠軒拍賣",
+        "auction_name": "北京诚轩2018年秋拍",
+        "title": "民国三年袁世凯像壹圆三角圆版",
+        "variety": "三角圆",
+        "hammer_hkd": 10900,
+        "url": "https://jaufalun.blogspot.com/2024/02/blog-post_18.html"
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS65.records[11]",
+        "date": "2018春拍",
+        "house": "北京誠軒拍賣",
+        "auction_name": "北京诚轩2018年春拍",
+        "title": "民国三年袁世凯像壹圆三角圆版",
+        "variety": "三角圆",
+        "hammer_hkd": 32700,
+        "url": "https://jaufalun.blogspot.com/2024/02/blog-post_18.html"
+      },
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS66.records[9]",
+        "date": "2017春拍",
+        "house": "北京誠軒拍賣",
+        "auction_name": "北京诚轩2017年春拍",
+        "title": "民国三年袁世凯像壹圆三角圆版，Y-329/LM-63",
+        "variety": "三角圆",
+        "hammer_hkd": 59950,
+        "url": "https://jaufalun.blogspot.com/2024/02/blog-post_18.html"
+      }
+    ],
+    "www.ngccoin.com": [
+      {
+        "file": "client/src/data/marketIndexData.json",
+        "path": "$.grades.MS66.records[7]",
+        "date": "2022-12-07",
+        "house": "Heritage HA",
+        "lot": "3103 34086",
+        "variety": "三角圓",
+        "published_price": "US$18,000 incl premium",
+        "hammer_hkd": 117000,
+        "url": "https://www.ngccoin.com/auction-central/world/china-republic-scid-779/auctions/yr31914-china-landm-63h-triangle-yuan-recut-star-coinid-404472",
+        "auction": "Sale 3103",
+        "title": "YR3(1914) CHINA L&M-63H TRIANGLE YUAN RECUT STAR",
+        "auction_name": "2022 December HKINF World & Ancient Coins Signature Auction - Hong Kong",
+        "title_zh": "民國三年（1914）中國壹圓，L&M-63H，三角圓切割星",
+        "photos": [
+          "https://dyn1.heritagestatic.com/lf?set=path%5B2%2F6%2F9%2F6%2F2%2F26962714%5D%2Csizedata%5B900x2000%5D&call=url%5Bfile%3Aproduct.chain%5D",
+          "https://dyn1.heritagestatic.com/lf?set=path%5B2%2F6%2F9%2F6%2F2%2F26962723%5D%2Csizedata%5B900x2000%5D&call=url%5Bfile%3Aproduct.chain%5D"
+        ],
+        "photo": "https://dyn1.heritagestatic.com/lf?set=path%5B2%2F6%2F9%2F6%2F2%2F26962714%5D%2Csizedata%5B900x2000%5D&call=url%5Bfile%3Aproduct.chain%5D"
+      }
+    ],
+    "(invalid)": [
+      {
+        "file": "client/src/data/marketIndexSunData.json",
+        "error": "Error: ENOENT: no such file or directory, open 'client/src/data/marketIndexSunData.json'"
+      },
+      {
+        "file": "client/src/data/marketIndexYear10Data.json",
+        "error": "Error: ENOENT: no such file or directory, open 'client/src/data/marketIndexYear10Data.json'"
+      },
+      {
+        "file": "client/src/data/marketIndexYear3VarietiesData.json",
+        "error": "Error: ENOENT: no such file or directory, open 'client/src/data/marketIndexYear3VarietiesData.json'"
+      }
+    ]
+  }
+}
