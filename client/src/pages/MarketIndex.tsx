@@ -72,7 +72,7 @@ type Rec = { date: string; house: string; lot: string; variety: string; publishe
 type Grade = { summary: { count: number; median_hkd: number | null; high_hkd: number | null; low_hkd: number | null; yearly_index: Record<string, { avg_hkd: number; index: number; count: number }> | null }; note: string; records: Rec[] };
 type DataSet = { item: string; basis: string; grades: Record<string, Grade> };
 const data = rawData as unknown as DataSet;
-const SUB_VARIETIES = ["袁大頭3年","袁大頭8年","袁大頭9年","袁大頭10年","孫小頭","帆船21年","帆船22年","帆船23年"];
+const SUB_VARIETIES = ["袁大頭3年","袁大頭8年","袁大頭9年","袁大頭10年","孫小頭","帆船21年","帆船22年","帆船23年","廣東龍銀"];
 const DATA_BY_SUB: Record<string, DataSet> = { "袁大頭3年": data, "袁大頭8年": rawYear8 as unknown as DataSet, "袁大頭9年": rawYear9 as unknown as DataSet, "袁大頭10年": rawYear10 as unknown as DataSet, "孫小頭": rawSun as unknown as DataSet, "帆船21年": {grades:{}} as unknown as DataSet, "帆船22年": {grades:{}} as unknown as DataSet, "帆船23年": {grades:{}} as unknown as DataSet };
 const fmt = (n: number | null | undefined) => n == null ? "—" : "HK$" + n.toLocaleString("en-HK");
 const VARIETIES = ["機制幣", "紙幣"];
