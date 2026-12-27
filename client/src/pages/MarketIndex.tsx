@@ -974,7 +974,7 @@ export default function MarketIndex() {
           : <p className="text-center text-sm font-semibold"><span className="market-index-no-data-hint">{MARKET_INDEX_EMPTY_RESULTS_HINT}</span></p>}
         {supported && orderedScores.length > 0 && hasSelectedMarketIndexSubVarieties(subVarieties)
           ? SUB_VARIETIES.filter(sub => subVarieties.includes(sub)).flatMap(sub => orderedScores.map(s => {
-            const selectedVarieties = sub === "袁大頭3年" ? year3Varieties : sub === "袁大頭8年" ? year8Varieties : sub === "袁大頭9年" ? year9Varieties : sub === "袁大頭10年" ? year10Varieties : sub === "孫小頭" ? sunVarieties : (sub === "帆船21年" || sub === "帆船22年") ? junkVarieties : [];
+            const selectedVarieties = sub === "袁大頭3年" ? year3Varieties : sub === "袁大頭8年" ? year8Varieties : sub === "袁大頭9年" ? year9Varieties : sub === "袁大頭10年" ? year10Varieties : sub === "孫小頭" ? sunVarieties : sub.startsWith("帆船") ? junkVarieties : year8Varieties;
             if (selectedVarieties.length === 0) return null; const varietyNames = sub === "袁大頭3年" ? selectedVarieties.map(varietyLabel) : selectedVarieties;
             return <GradeSection key={sub+s} score={s} free={mode === "free"} sub={sub} varieties={selectedVarieties} ratings={ratings} label={sub === "袁大頭3年" || sub === "袁大頭8年" ? sub + " " + (varietyNames.join("、") || "未選版式") : sub} onSubscribe={handleLockedSubscription} />;
           }))
