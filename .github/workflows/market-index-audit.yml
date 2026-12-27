@@ -11,7 +11,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,8 +24,13 @@ jobs:
       - name: run audit script
         run: |
           case "${{ inputs.args }}" in
-            render*) cp research/audit-render.mjs /tmp/pw/ && node /tmp/pw/audit-render.mjs ;;
-            apply*) node research/audit-apply.mjs ;;
+            photos*)
+              cp research/audit-photos.mjs /tmp/audit-photos.mjs
+              perl -i -pe "s/new Map\(\(full\.recs\|\|\[\]\)\.map\(r=>\[key\(r\),r\]\)\)/new Map((full.recs||[]).map(r=>[r.url,r]))/; s/new Map\(\(rend\.recs\|\|\[\]\)\.map\(r=>\[key\(r\),r\]\)\)/new Map((rend.recs||[]).map(r=>[r.url,r]))/; s/fmap\.get\(key\(e\)\)/fmap.get(e.rec.url)/g; s/rmap\.get\(key\(e\)\)/rmap.get(e.rec.url)/g" /tmp/audit-photos.mjs
+              perl -i -pe "s/recs\.find\(x=>key\(x\)===\(d\.file\+'\|'\+d\.path\)\)/recs.find(x=>x.rec.url===d.url)/" /tmp/audit-photos.mjs
+              grep -n "fmap.get" /tmp/audit-photos.mjs | head
+              node /tmp/audit-photos.mjs
+              ;;
             sync*) node research/audit-sync.mjs ;;
             *) node research/audit-market-index.mjs ${{ inputs.args }} ;;
           esac

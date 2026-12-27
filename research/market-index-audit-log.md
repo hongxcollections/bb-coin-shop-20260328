@@ -120,3 +120,31 @@
   }
 }
 ```
+
+- 2026-12-27T14:24:26.730Z complete-probe: total=0 photosDist={} tsUrls=27 direct=0 article=0 hits=0 (probe only, no data change)
+
+- 2026-12-27T14:38:53.360Z complete-probe total=118 photosDist={"0":74,"1":7,"2":1,"4":36} tsExtra=40 direct=18 article=116 hits=0
+
+- 2026-12-27T15:14:30.349Z complete-probe total=117 photosDist={"0":73,"1":7,"2":1,"4":36} tsExtra=40 direct=18 article=116 hits=0
+
+- 2026-12-27T15:14:34.426Z lot33099 hits=0 rows= numisbidsBlocked=true nbPhotos=0
+
+- 2026-12-27T15:15:45.415Z complete-batch 0-100/117 actions={"photos_same":6,"blocked_no_photo":58,"photos_updated":32,"no_imgs_found":4} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}
+
+- 2026-12-27T16:35:57.506Z lot33099 hits=0 rows= numisbidsBlocked=true nbPhotos=0
+
+- 2026-12-27T17:07:05.848Z complete-batch 120-120/117 actions={} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}
+
+- 2026-12-27T17:07:58.256Z complete-batch 240-240/117 actions={} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}
+
+- 2026-12-27T17:31:36.979Z complete-probe total=117 photosDist={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1} tsExtra=40 direct=18 article=116 hits=0
+
+- 2026-12-27T17:43:24.667Z complete-batch 0-50/117 actions={"photos_same":14,"blocked_no_photo":35,"no_imgs_found":1} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}
+
+- 2026-12-27T18:35:37.793Z complete-direct want=18 found=0 removed=0 actions={}
+
+- 2026-12-27T18:36:13.002Z complete-article want=116 found=0 removed=0 actions={}
+
+- 2026-12-27T19:11:16.951Z photos-final {"generatedAt":"2026-12-27T19:11:16.949Z","keptTotal":117,"removed":0,"photosDist":{"0":70,"1":7,"4":9,"5":2,"8":28,"16":1},"multi":40,"noPhoto":70,"batchActions":{"photos_same":47,"no_photo_found":70},"tsTotal":40,"tsActions":{"ts_blocked_keep":27,"ts_verified_no_imgs":12,"ts_verified_photos":1},"directDecisions":12,"directFound":0,"directActions":{},"articleDecisions":67,"articleFound":0,"articleActions":{},"frontendThumbnails":"","lot33099Hits":0}
+
+- 2026-12-27T19:47:04.731Z photos-final {"generatedAt":"2026-12-27T19:47:04.730Z","keptTotal":117,"removed":1,"photosDist":{"0":27,"1":7,"4":9,"5":2,"8":55,"9":1,"10":2,"11":3,"12":4,"15":1,"16":1,"20":4,"21":1},"multi":83,"noPhoto":27,"batchActions":{"photos_same":47,"no_photo_found":70},"tsTotal":40,"tsActions":{"ts_blocked_keep":27,"ts_verified_no_imgs":12,"ts_verified_photos":1},"directDecisions":12,"directFound":11,"directActions":{"direct_blocked_keep_unverified":11},"articleDecisions":67,"articleFound":67,"articleActions":{"article_verified_keep":58,"article_blocked_keep_unverified":3,"article_mismatch_remove":3,"article_partial_keep":3},"frontendThumbnails":"","lot33099Hits":0}
