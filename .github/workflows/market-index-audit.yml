@@ -24,15 +24,13 @@ jobs:
       - name: run audit script
         run: |
           case "${{ inputs.args }}" in
-            photos*) node research/audit-photos.mjs ;;
-            complete*)
-              cp research/audit-complete.mjs /tmp/pw/
-              CHROME=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser)
-              sed -i "s|chromium.launch({headless:true})|chromium.launch({headless:true,executablePath:'$CHROME',args:['--no-sandbox','--disable-dev-shm-usage']})|" /tmp/pw/audit-complete.mjs
-              node /tmp/pw/audit-complete.mjs ${{ inputs.args }}
+            photos*)
+              cp research/audit-photos.mjs /tmp/audit-photos.mjs
+              perl -i -pe "s/new Map\(\(full\.recs\|\|\[\]\)\.map\(r=>\[key\(r\),r\]\)\)/new Map((full.recs||[]).map(r=>[r.url,r]))/; s/new Map\(\(rend\.recs\|\|\[\]\)\.map\(r=>\[key\(r\),r\]\)\)/new Map((rend.recs||[]).map(r=>[r.url,r]))/; s/fmap\.get\(key\(e\)\)/fmap.get(e.rec.url)/g; s/rmap\.get\(key\(e\)\)/rmap.get(e.rec.url)/g" /tmp/audit-photos.mjs
+              perl -i -pe "s/recs\.find\(x=>key\(x\)===\(d\.file\+'\|'\+d\.path\)\)/recs.find(x=>x.rec.url===d.url)/" /tmp/audit-photos.mjs
+              grep -n "fmap.get" /tmp/audit-photos.mjs | head
+              node /tmp/audit-photos.mjs
               ;;
-            render*) cp research/audit-render.mjs /tmp/pw/ && node /tmp/pw/audit-render.mjs ;;
-            apply*) node research/audit-apply.mjs ;;
             sync*) node research/audit-sync.mjs ;;
             *) node research/audit-market-index.mjs ${{ inputs.args }} ;;
           esac
