@@ -6,3 +6,16 @@
 - JSON seed 294 單、192 個唯一 URL；TS 額外 40 個連結（帆船/廣東龍銀等內嵌）。
 - 品種：袁大頭三年 76、八年 10、九年 49、十年 32、三年版別 71、孫小頭 56；另 TS 內嵌帆船 21/22/23、廣東龍銀等待逐批核對。
 - 初步抓取（欄位未修正版）：price_found 21、http_403 115、price_not_found 158；已修正 published_price 字串、GBK 解碼、直接 lot 分類、相片檢查後重跑。
+
+
+## 逐批抓取核對（修正版，2026-12-27T12:59Z）
+- 總計 294 單：price_found 131、http_403 115、price_not_found 37、http_429 11。
+- 連結類型：lot-like 57、article 116（泓盛/阿城哥為主）、secondary 115（PCGS/CoinArchives/NumisBids 等）、other 6。
+- 袁大頭三年 Data 76：found 48、403 18、not_found 7、429 3。
+- 孫小頭 Sun 27：403 27。
+- 袁大頭十年 Year10 37：found 25、403 9、not_found 3。
+- 袁大頭三年版別 Year3Varieties 88：found 22、429 8、403 43、not_found 15。
+- 袁大頭八年 Year8 21：found 7、not_found 9、403 5。
+- 袁大頭九年 Year9 45：found 29、403 13、not_found 3。
+- 無相：泓盛 70、阿城哥各寫法 27（例外）；其他 Heritage 21、Stack's 25、誠軒 16、Spink 4、嘉德 1、保利 1，待 lot 頁補相或移除。
+- 下一步：render 全部 192 URL，抽 Original Lot 換直接 lot 頁，再逐批修正/移除，之後同步 main。
