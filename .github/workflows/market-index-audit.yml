@@ -11,7 +11,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,20 +32,8 @@ jobs:
               sed -i "s|walk(datas\[f\],f,'',{})|walk(datas[f],f,'$',{})|" /tmp/pw/audit-complete.mjs
               perl -i -pe "s/r\.audit==='direct_blocked'/r.kind==='lot-like'&&r.audit!=='price_found'/g" /tmp/pw/audit-complete.mjs
               perl -i -pe "s/fe=fe\.replace.*slice.*/fe=fe;/" /tmp/pw/audit-complete.mjs
-              grep -n "original_amount" /tmp/pw/audit-complete.mjs | head
-              if [ "${{ inputs.args }}" = "complete all" ]; then
-                node /tmp/pw/audit-complete.mjs complete probe
-                node /tmp/pw/audit-complete.mjs complete lot33099
-                node /tmp/pw/audit-complete.mjs complete batch 0 100
-                node /tmp/pw/audit-complete.mjs complete batch 100 100
-                node /tmp/pw/audit-complete.mjs complete batch 200 150
-                node /tmp/pw/audit-complete.mjs complete ts
-                node /tmp/pw/audit-complete.mjs complete direct
-                node /tmp/pw/audit-complete.mjs complete article
-                node /tmp/pw/audit-complete.mjs complete finalize
-              else
-                node /tmp/pw/audit-complete.mjs ${{ inputs.args }}
-              fi
+              perl -i -pe "s/timeout:25000/timeout:15000/g; s/waitForTimeout\(1800\)/waitForTimeout(700)/g; s/,6\)/,10)/g" /tmp/pw/audit-complete.mjs
+              node /tmp/pw/audit-complete.mjs ${{ inputs.args }}
               ;;
             render*) cp research/audit-render.mjs /tmp/pw/ && node /tmp/pw/audit-render.mjs ;;
             apply*) node research/audit-apply.mjs ;;
