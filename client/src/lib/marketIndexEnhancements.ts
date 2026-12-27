@@ -2,7 +2,7 @@ export const MARKET_INDEX_YEAR3_VARIETIES = [
   "普通版", "三角圓", "修肩 Recut", "大星 Lg⛤", "中星 Med☆", "O版", "雙O版", "淺O", "竹節花", "山東大扣", "新疆版", "大耳版 Large Ear", "湖南捲髮",
   "甘肅版", "甘肅曲筆民", "甘肅加字版", "甘肃-落叶版 Extra Leaf", "軍閥 Military Issue",
   "開口貝", "福建版", "挑华 Strg Col Wk Patch", "雲南版", "武昌版",
-  "燕子版 Bird Rev", "三年八背 Open Leaf Rev", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "七分臉 3/4 Facing Bust", "蘇維埃加蓋", "錯體 Error",
+  "燕子版 Bird Rev", "三年八背 Open Leaf Rev", "小嘉禾", "T字邊", "鷹洋邊", "簽字版樣幣", "七分臉 3/4 Facing Bust", "蘇維埃加蓋", "錯體 Error", "半精制 PL",
 ];
 
 export const MARKET_INDEX_YEAR8_VARIETIES = [
@@ -16,13 +16,13 @@ export const MARKET_INDEX_YEAR8_VARIETIES = [
   "下5珠 5Dots",
   "結上點 Ribbon Dots",
   "開口貝(實心葉)",
-  "空心葉", "軍閥 Military Issue", "錯體 Error",
+  "空心葉", "軍閥 Military Issue", "錯體 Error", "半精制 PL",
 ] as const;
 
-export const MARKET_INDEX_YEAR9_VARIETIES = [  "精髮 Fine Hair",  "九精三背",  "中髮",  "中髮(小嘉禾)",  "粗髮",  "海南版 Hainan",  "牛口造7點年",  "缺口造",  "大肩章",  "大耳版 Large Ear","軍閥 Military Issue","錯體 Error"] as const;export const MARKET_INDEX_ANY_SCORE = "任何分數";
-export const MARKET_INDEX_YEAR10_VARIETIES_DUP = ["標準版","7點/T點年","豎點年 Vertical 年 CN(名譽品)","六角星 6 Star","方肩章","開口中 Open 中","缺口造 造 Missing Bars","10年8背 Reverse of 1919","10年9像 Type of 1920","大耳版 Large Ear","(P)八九不離十 5 Dots Type of 1920","(N)八九不離十 BUST OF 1920 REVERSE OF 1919","軍閥 Military Issue","錯體 Error"] as const; export const MARKET_INDEX_XF_OR_BELOW = "XF或以下";
+export const MARKET_INDEX_YEAR9_VARIETIES = [  "精髮 Fine Hair",  "九精三背",  "中髮",  "中髮(小嘉禾)",  "粗髮",  "海南版 Hainan",  "牛口造7點年",  "缺口造",  "大肩章",  "大耳版 Large Ear","軍閥 Military Issue","錯體 Error","半精制 PL"] as const;export const MARKET_INDEX_ANY_SCORE = "任何分數";
+export const MARKET_INDEX_YEAR10_VARIETIES_DUP = ["標準版","7點/T點年","豎點年 Vertical 年 CN(名譽品)","六角星 6 Star","方肩章","開口中 Open 中","缺口造 造 Missing Bars","10年8背 Reverse of 1919","10年9像 Type of 1920","大耳版 Large Ear","(P)八九不離十 5 Dots Type of 1920","(N)八九不離十 BUST OF 1920 REVERSE OF 1919","軍閥 Military Issue","錯體 Error","半精制 PL"] as const; export const MARKET_INDEX_XF_OR_BELOW = "XF或以下";
 export const MARKET_INDEX_SUN_VARIETIES = ["普通六角星","出頭圓","右三花 3Lvs RT","左右三花 3Lvs L/R","日字花/三大O","單日/雙日開 Var Single/Double 日","海南版","八字貝(南京初版)","軍閥 Military Issue","上五星 High ★s","下五星 Low ★s"] as const; export const MARKET_INDEX_ANY_AU_SCORE = "任何AU分數";
-export const MARKET_INDEX_JUNK21_VARIETIES = ["三鳥 Birds","普通版","錯體 Error"] as const; export const MARKET_INDEX_JUNK22_VARIETIES = ["普通版","錯體 Error"] as const; export const MARKET_INDEX_JUNK23_VARIETIES = ["普通版"] as const; export function getDefaultMarketIndexVarietySelection(): {
+export const MARKET_INDEX_JUNK21_VARIETIES = ["三鳥 Birds","普通版","錯體 Error","半精制 PL"] as const; export const MARKET_INDEX_JUNK22_VARIETIES = ["普通版","錯體 Error","半精制 PL"] as const; export const MARKET_INDEX_JUNK23_VARIETIES = ["標準版","飄帶版","火炬版 Torch","異耳版 Modified ear","美國費城版 Philadelphia Restrike","雲南滇版 Yunnan","幽靈船","一繩版 1 Sail Line","六繩版 6 Sail Lines","錯體 Error","半精制 PL"] as const; export function getDefaultMarketIndexVarietySelection(): {
   subVarieties: string[];
   year3Varieties: string[];
   year8Varieties: string[];  year9Varieties: string[]; year10Varieties: string[]; sunVarieties: string[]; junkVarieties: string[];
@@ -38,7 +38,7 @@ export function getDefaultMarketIndexScores(): string[] {
   return [MARKET_INDEX_ANY_SCORE];
 }
 
-export const MARKET_INDEX_YEAR10_VARIETIES = ["標準版","7點/T點年","豎點年 Vertical 年 CN(名譽品)","六角星 6 Star","方肩章","開口中 Open 中","缺口造 造 Missing Bars","10年8背 Reverse of 1919","10年9像 Type of 1920","大耳版 Large Ear","(P)八九不離十 5 Dots Type of 1920","(N)八九不離十 BUST OF 1920 REVERSE OF 1919","軍閥 Military Issue","錯體 Error"] as const; export const MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN = "^(XF|VF|F|VG|G|AG|FR|PO)([0-9]+)?$";
+export const MARKET_INDEX_YEAR10_VARIETIES = ["標準版","7點/T點年","豎點年 Vertical 年 CN(名譽品)","六角星 6 Star","方肩章","開口中 Open 中","缺口造 造 Missing Bars","10年8背 Reverse of 1919","10年9像 Type of 1920","大耳版 Large Ear","(P)八九不離十 5 Dots Type of 1920","(N)八九不離十 BUST OF 1920 REVERSE OF 1919","軍閥 Military Issue","錯體 Error","半精制 PL"] as const; export const MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN = "^(XF|VF|F|VG|G|AG|FR|PO)([0-9]+)?$";
 export const MARKET_INDEX_AU_SCORES = ["AU50", "AU53", "AU55", "AU58"] as const;
 export const MARKET_INDEX_MS_SCORE_FILTER_OPTIONS = [
   "MS61/+", "MS62/+", "MS63/+", "MS64/+", "MS65/+",
