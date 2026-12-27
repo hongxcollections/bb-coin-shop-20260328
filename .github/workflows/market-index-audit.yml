@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       args:
-        description: script args (render|apply|sync-main|blank)
+        description: script args
         required: false
         default: ''
 permissions:
@@ -25,6 +25,7 @@ jobs:
         run: |
           case "${{ inputs.args }}" in
             render*) cp research/audit-render.mjs /tmp/pw/ && node /tmp/pw/audit-render.mjs ;;
+            apply*) node research/audit-apply.mjs ;;
             *) node research/audit-market-index.mjs ${{ inputs.args }} ;;
           esac
       - name: commit audit output
