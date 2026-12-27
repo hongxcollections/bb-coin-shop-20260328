@@ -142,3 +142,5 @@
 - 2026-12-27T17:43:24.667Z complete-batch 0-50/117 actions={"photos_same":14,"blocked_no_photo":35,"no_imgs_found":1} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}
 
 - 2026-12-27T18:35:37.793Z complete-direct want=18 found=0 removed=0 actions={}
+
+- 2026-12-27T18:36:13.002Z complete-article want=116 found=0 removed=0 actions={}
