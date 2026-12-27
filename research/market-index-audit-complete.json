@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-12-27T15:14:30.348Z",
+ "generatedAt": "2026-12-27T17:31:36.977Z",
  "total": 117,
  "perFile": {
   "client/src/data/marketIndexData.json": 43,
@@ -10,12 +10,14 @@
   "client/src/data/marketIndexYear9.json": 20
  },
  "photosDist": {
-  "0": 73,
+  "0": 70,
   "1": 7,
-  "2": 1,
-  "4": 36
+  "4": 9,
+  "5": 2,
+  "8": 28,
+  "16": 1
  },
- "photoOnly": 3,
+ "photoOnly": 0,
  "noPhoto": 70,
  "domains": {
   "coins.ha.com": 11,

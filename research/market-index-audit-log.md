@@ -136,3 +136,5 @@
 - 2026-12-27T17:07:05.848Z complete-batch 120-120/117 actions={} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}
 
 - 2026-12-27T17:07:58.256Z complete-batch 240-240/117 actions={} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}
+
+- 2026-12-27T17:31:36.979Z complete-probe total=117 photosDist={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1} tsExtra=40 direct=18 article=116 hits=0
