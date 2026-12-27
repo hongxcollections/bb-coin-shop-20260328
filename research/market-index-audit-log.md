@@ -124,3 +124,9 @@
 - 2026-12-27T14:24:26.730Z complete-probe: total=0 photosDist={} tsUrls=27 direct=0 article=0 hits=0 (probe only, no data change)
 
 - 2026-12-27T14:38:53.360Z complete-probe total=118 photosDist={"0":74,"1":7,"2":1,"4":36} tsExtra=40 direct=18 article=116 hits=0
+
+- 2026-12-27T15:14:30.349Z complete-probe total=117 photosDist={"0":73,"1":7,"2":1,"4":36} tsExtra=40 direct=18 article=116 hits=0
+
+- 2026-12-27T15:14:34.426Z lot33099 hits=0 rows= numisbidsBlocked=true nbPhotos=0
+
+- 2026-12-27T15:15:45.415Z complete-batch 0-100/117 actions={"photos_same":6,"blocked_no_photo":58,"photos_updated":32,"no_imgs_found":4} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}

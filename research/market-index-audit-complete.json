@@ -1,27 +1,27 @@
 {
- "generatedAt": "2026-12-27T14:38:53.359Z",
- "total": 118,
+ "generatedAt": "2026-12-27T15:14:30.348Z",
+ "total": 117,
  "perFile": {
   "client/src/data/marketIndexData.json": 43,
   "client/src/data/marketIndexSun.json": 1,
   "client/src/data/marketIndexYear10.json": 25,
-  "client/src/data/marketIndexYear3Varieties.json": 21,
+  "client/src/data/marketIndexYear3Varieties.json": 20,
   "client/src/data/marketIndexYear8.json": 8,
   "client/src/data/marketIndexYear9.json": 20
  },
  "photosDist": {
-  "0": 74,
+  "0": 73,
   "1": 7,
   "2": 1,
   "4": 36
  },
- "photoOnly": 4,
+ "photoOnly": 3,
  "noPhoto": 70,
  "domains": {
   "coins.ha.com": 11,
   "coin.shouxi.com": 60,
   "www.spink.com": 30,
-  "spink.com": 9,
+  "spink.com": 8,
   "3g.k.sohu.com": 6,
   "www.ngccoin.com": 1,
   "www.sohu.com": 1
