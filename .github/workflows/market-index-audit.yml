@@ -24,15 +24,11 @@ jobs:
       - name: run audit script
         run: |
           case "${{ inputs.args }}" in
+            photos*) node research/audit-photos.mjs ;;
             complete*)
               cp research/audit-complete.mjs /tmp/pw/
               CHROME=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser)
               sed -i "s|chromium.launch({headless:true})|chromium.launch({headless:true,executablePath:'$CHROME',args:['--no-sandbox','--disable-dev-shm-usage']})|" /tmp/pw/audit-complete.mjs
-              perl -i -pe "s/if\\s*\\(\\s*'published_price'\\s*in\\s*x\\s*&&\\s*'url'\\s*in\\s*x\\s*\\)/if(x.url&&(x.original_amount||x.published_price))/" /tmp/pw/audit-complete.mjs
-              sed -i "s|walk(datas\[f\],f,'',{})|walk(datas[f],f,'$',{})|" /tmp/pw/audit-complete.mjs
-              perl -i -pe "s/r\.audit==='direct_blocked'/r.kind==='lot-like'&&r.audit!=='price_found'/g" /tmp/pw/audit-complete.mjs
-              perl -i -pe "s/fe=fe\.replace.*slice.*/fe=fe;/" /tmp/pw/audit-complete.mjs
-              perl -i -pe "s/timeout:25000/timeout:8000/g; s/waitForTimeout\(1800\)/waitForTimeout(400)/g; s/,6\)/,10)/g; s/await probeVariants\(([^)]+)\)/\$1/g" /tmp/pw/audit-complete.mjs
               node /tmp/pw/audit-complete.mjs ${{ inputs.args }}
               ;;
             render*) cp research/audit-render.mjs /tmp/pw/ && node /tmp/pw/audit-render.mjs ;;
