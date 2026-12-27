@@ -24,6 +24,7 @@ jobs:
       - name: run audit script
         run: |
           case "${{ inputs.args }}" in
+            complete*) cp research/audit-complete.mjs /tmp/pw/ && node /tmp/pw/audit-complete.mjs ${{ inputs.args }} ;;
             render*) cp research/audit-render.mjs /tmp/pw/ && node /tmp/pw/audit-render.mjs ;;
             apply*) node research/audit-apply.mjs ;;
             sync*) node research/audit-sync.mjs ;;
