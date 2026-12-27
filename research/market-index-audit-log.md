@@ -120,3 +120,5 @@
   }
 }
 ```
+
+- 2026-12-27T14:24:26.730Z complete-probe: total=0 photosDist={} tsUrls=27 direct=0 article=0 hits=0 (probe only, no data change)
