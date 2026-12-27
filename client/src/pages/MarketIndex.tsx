@@ -1077,7 +1077,7 @@ export default function MarketIndex() {
         <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 px-3 pt-[84px] pb-[calc(76px+env(safe-area-inset-bottom))]" onClick={closeSubscriptionFlow}>
           <div className="bg-white rounded-2xl w-full max-w-md max-h-[calc(100dvh-160px-env(safe-area-inset-bottom))] overflow-y-auto overscroll-contain touch-pan-y p-5" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-lg font-bold text-orange-600">開通基本版</h2>
+              <div className="overflow-x-auto rounded-xl border border-orange-100"><table className="w-full text-left text-xs"><thead><tr className="bg-orange-50"><th className="p-2">方案對照</th><th className="p-2">免費版</th><th className="p-2">基本版</th><th className="p-2">進階版</th></tr></thead><tbody>{[["價錢","免費","HK$88/月（首月HK$38、年費HK$880、30日免費試用）","HK$188/月"],["成交年份","部分舊紀錄；最近三年鎖住","解鎖最近三年成交","解鎖全部年份成交（過去20年）"],["指數表","—","完整年度指數表","完整指數表"],["統計","只睇中位數；最高/最低鎖住","中位/最高/最低統計","完整統計"],["篩選","品種/版別/分數單選","品種/版別/分數單選","品種/版別/分數多選"],["分享圖","—","分享圖","分享圖"],["評級 slab 相片識別查價","—","—","開發中"],["新成交提示","—","—","開發中"]].map(r=><tr key={r[0]} className="border-t border-orange-50">{r.map((c,i)=><td key={i} className={i===0?"p-2 font-bold whitespace-nowrap":"p-2"}>{c}</td>)}</tr>)}</tbody></table></div><h2 className="text-lg font-bold text-orange-600">開通基本版</h2>
               <button type="button" aria-label="關閉訂閱視窗" onClick={closeSubscriptionFlow} className="text-gray-400 text-xl leading-none">×</button>
             </div>
             <div className="flex justify-between text-xs mb-4">
