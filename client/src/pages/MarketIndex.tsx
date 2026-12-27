@@ -130,7 +130,7 @@ const varietyLabel = marketIndexYear3VarietyLabel;
 const YEAR8_VARIETIES = [...MARKET_INDEX_YEAR8_VARIETIES];const YEAR9_VARIETIES = [...MARKET_INDEX_YEAR9_VARIETIES]; const YEAR10_VARIETIES = [...MARKET_INDEX_YEAR10_VARIETIES]; const SUN_VARIETIES = [...MARKET_INDEX_SUN_VARIETIES]; const JUNK21_VARIETIES = [...MARKET_INDEX_JUNK21_VARIETIES]; const JUNK22_VARIETIES = [...MARKET_INDEX_JUNK22_VARIETIES]; const JUNK23_VARIETIES = [...MARKET_INDEX_JUNK23_VARIETIES];
 const VARIETIES_BY_SUB: Record<string, string[]> = {
   "袁大頭3年": YEAR3_VARIETIES,
-  "袁大頭8年": YEAR8_VARIETIES,  "袁大頭9年": YEAR9_VARIETIES, "袁大頭10年": YEAR10_VARIETIES, "孫小頭": SUN_VARIETIES, "帆船21年": ["三鳥 Birds", "錯體 Error", "半精制 PL"], "帆船22年": ["標準版", "錯體 Error", "半精制 PL"], "帆船23年": JUNK23_VARIETIES,  
+  "袁大頭8年": YEAR8_VARIETIES,  "袁大頭9年": YEAR9_VARIETIES, "袁大頭10年": YEAR10_VARIETIES, "孫小頭": SUN_VARIETIES, "帆船21年": ["三鳥 Birds", "錯體 Error", "半精制 PL"], "帆船22年": ["標準版", "錯體 Error", "半精制 PL"], "帆船23年": JUNK23_VARIETIES, "廣東龍銀": ["標準版(7.2)","喜敦版 Heaton","火珠旋渦版 Swirl","73反版 七錢三分","72反版 七錢二分","三錢六分 五角","一錢四分四厘 二角","七分二厘 一角","三分六厘 五分","廣東壽字壹兩","錯體 Error"],  
 };
 function describeMarketIndexFilters(filters: MarketIndexFilters): string {
   const subLabel = filters.subVarieties.map((sub) => sub.replace("袁大頭", "")).join("、") || "袁大頭3年";
