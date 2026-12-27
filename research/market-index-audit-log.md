@@ -19,3 +19,104 @@
 - 袁大頭九年 Year9 45：found 29、403 13、not_found 3。
 - 無相：泓盛 70、阿城哥各寫法 27（例外）；其他 Heritage 21、Stack's 25、誠軒 16、Spink 4、嘉德 1、保利 1，待 lot 頁補相或移除。
 - 下一步：render 全部 192 URL，抽 Original Lot 換直接 lot 頁，再逐批修正/移除，之後同步 main。
+
+## Apply 2026-12-27T14:15:08.161Z
+```json
+{
+  "generated": "2026-12-27T14:15:08.161Z",
+  "total": 294,
+  "byAction": {
+    "keep_direct_blocked_price_unverified": 12,
+    "keep_article_exception": 67,
+    "replace_original": 38,
+    "remove": 176,
+    "keep_direct": 1
+  },
+  "byFileAction": {
+    "marketIndexData.json": {
+      "keep_direct_blocked_price_unverified": 1,
+      "keep_article_exception": 29,
+      "replace_original": 12,
+      "remove": 33,
+      "keep_direct": 1
+    },
+    "marketIndexSun.json": {
+      "keep_direct_blocked_price_unverified": 1,
+      "remove": 26
+    },
+    "marketIndexYear10.json": {
+      "keep_article_exception": 13,
+      "keep_direct_blocked_price_unverified": 2,
+      "replace_original": 10,
+      "remove": 12
+    },
+    "marketIndexYear3Varieties.json": {
+      "remove": 67,
+      "keep_direct_blocked_price_unverified": 4,
+      "replace_original": 5,
+      "keep_article_exception": 12
+    },
+    "marketIndexYear8.json": {
+      "keep_article_exception": 5,
+      "remove": 13,
+      "keep_direct_blocked_price_unverified": 3
+    },
+    "marketIndexYear9.json": {
+      "replace_original": 11,
+      "remove": 25,
+      "keep_article_exception": 8,
+      "keep_direct_blocked_price_unverified": 1
+    }
+  },
+  "byHouseAction": {
+    "Heritage HA": {
+      "keep_direct_blocked_price_unverified": 4,
+      "remove": 12,
+      "keep_direct": 1
+    },
+    "上海泓盛": {
+      "keep_article_exception": 55,
+      "remove": 15
+    },
+    "Spink": {
+      "replace_original": 38,
+      "remove": 3,
+      "keep_direct_blocked_price_unverified": 1
+    },
+    "北京阿城哥": {
+      "keep_article_exception": 5,
+      "remove": 6
+    },
+    "Stack's Bowers": {
+      "remove": 95
+    },
+    "北京誠軒拍賣": {
+      "remove": 3
+    },
+    "Heritage": {
+      "keep_direct_blocked_price_unverified": 7,
+      "remove": 13
+    },
+    "北京阿城哥 ACG": {
+      "keep_article_exception": 3,
+      "remove": 2
+    },
+    "Stack's Bowers (via PCGS Auction Prices)": {
+      "remove": 5
+    },
+    "北京誠軒": {
+      "remove": 13
+    },
+    "北京阿城哥ACG": {
+      "keep_article_exception": 4,
+      "remove": 7
+    },
+    "中國嘉德": {
+      "remove": 1
+    },
+    "北京保利": {
+      "remove": 1
+    }
+  }
+}
+```
