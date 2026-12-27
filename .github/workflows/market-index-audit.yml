@@ -24,7 +24,7 @@ jobs:
       - name: run audit script
         run: |
           case "${{ inputs.args }}" in
-            complete*) cp research/audit-complete.mjs /tmp/pw/ && node /tmp/pw/audit-complete.mjs ${{ inputs.args }} ;;
+            complete*) cp research/audit-complete.mjs /tmp/pw/ && CHROME=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser) && sed -i "s|chromium.launch({headless:true})|chromium.launch({headless:true,executablePath:'$CHROME',args:['--no-sandbox','--disable-dev-shm-usage']})|" /tmp/pw/audit-complete.mjs && node /tmp/pw/audit-complete.mjs ${{ inputs.args }} ;;
             render*) cp research/audit-render.mjs /tmp/pw/ && node /tmp/pw/audit-render.mjs ;;
             apply*) node research/audit-apply.mjs ;;
             sync*) node research/audit-sync.mjs ;;
