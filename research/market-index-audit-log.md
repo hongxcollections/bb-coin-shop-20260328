@@ -122,3 +122,5 @@
 ```
 
 - 2026-12-27T14:24:26.730Z complete-probe: total=0 photosDist={} tsUrls=27 direct=0 article=0 hits=0 (probe only, no data change)
+
+- 2026-12-27T14:38:53.360Z complete-probe total=118 photosDist={"0":74,"1":7,"2":1,"4":36} tsExtra=40 direct=18 article=116 hits=0
