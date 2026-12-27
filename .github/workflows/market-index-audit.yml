@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       args:
-        description: script args
+        description: script args (render|apply|sync-main|blank)
         required: false
         default: ''
 permissions:
@@ -21,7 +21,12 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save playwright-core@1.49.1
-      - run: node research/audit-market-index.mjs ${{ inputs.args }}
+      - name: run audit script
+        run: |
+          case "${{ inputs.args }}" in
+            render*) node research/audit-render.mjs ;;
+            *) node research/audit-market-index.mjs ${{ inputs.args }} ;;
+          esac
       - name: commit audit output
         if: always()
         run: |
