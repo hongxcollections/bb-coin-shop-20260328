@@ -24,7 +24,29 @@ jobs:
       - name: run audit script
         run: |
           case "${{ inputs.args }}" in
-            complete*) cp research/audit-complete.mjs /tmp/pw/ && CHROME=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser) && sed -i "s|chromium.launch({headless:true})|chromium.launch({headless:true,executablePath:'$CHROME',args:['--no-sandbox','--disable-dev-shm-usage']})|" /tmp/pw/audit-complete.mjs && node /tmp/pw/audit-complete.mjs ${{ inputs.args }} ;;
+            complete*)
+              cp research/audit-complete.mjs /tmp/pw/
+              CHROME=$(which google-chrome || which google-chrome-stable || which chromium || which chromium-browser)
+              sed -i "s|chromium.launch({headless:true})|chromium.launch({headless:true,executablePath:'$CHROME',args:['--no-sandbox','--disable-dev-shm-usage']})|" /tmp/pw/audit-complete.mjs
+              sed -i "s|if('published_price'in x&&'url'in x)|if(x.url\&\&(x.original_amount||x.published_price))|" /tmp/pw/audit-complete.mjs
+              sed -i "s|walk(datas\[f\],f,'',{})|walk(datas[f],f,'$',{})|" /tmp/pw/audit-complete.mjs
+              sed -i "s|r.audit==='direct_blocked'|r.kind==='lot-like'\&\&r.audit!=='price_found'|g" /tmp/pw/audit-complete.mjs
+              perl -i -pe "s/fe=fe\.replace.*slice.*/fe=fe;/" /tmp/pw/audit-complete.mjs
+              grep -n "original_amount||x.published_price" /tmp/pw/audit-complete.mjs
+              if [ "${{ inputs.args }}" = "complete all" ]; then
+                node /tmp/pw/audit-complete.mjs complete probe
+                node /tmp/pw/audit-complete.mjs complete lot33099
+                node /tmp/pw/audit-complete.mjs complete batch 0 100
+                node /tmp/pw/audit-complete.mjs complete batch 100 100
+                node /tmp/pw/audit-complete.mjs complete batch 200 150
+                node /tmp/pw/audit-complete.mjs complete ts
+                node /tmp/pw/audit-complete.mjs complete direct
+                node /tmp/pw/audit-complete.mjs complete article
+                node /tmp/pw/audit-complete.mjs complete finalize
+              else
+                node /tmp/pw/audit-complete.mjs ${{ inputs.args }}
+              fi
+              ;;
             render*) cp research/audit-render.mjs /tmp/pw/ && node /tmp/pw/audit-render.mjs ;;
             apply*) node research/audit-apply.mjs ;;
             sync*) node research/audit-sync.mjs ;;
