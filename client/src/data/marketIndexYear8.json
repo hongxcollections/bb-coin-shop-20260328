@@ -94,7 +94,18 @@
           "hammer_hkd": 34880,
           "url": "http://coin.shouxi.com/news/market/2024/0623/11449.html",
           "price_source_url": "http://coin.shouxi.com/news/market/2024/0623/11449.html",
-          "note": "公開拍賣結果明列PCGS-MS61及RMB32,000落槌；來源未標子版，歸入普通版類別。"
+          "note": "公開拍賣結果明列PCGS-MS61及RMB32,000落槌；來源未標子版，歸入普通版類別。",
+          "photos": [
+            "http://data.shouxi.com/theme/images/wx.png",
+            "http://www.shouxi.com/uploadfile/2024/0623/20240623045807267.jpg",
+            "http://www.shouxi.com/uploadfile/2024/0623/20240623102626651.jpg",
+            "http://www.shouxi.com/uploadfile/2024/0622/20240622090549962.jpg",
+            "http://www.shouxi.com/uploadfile/2024/0616/20240616070954334.jpg",
+            "http://www.shouxi.com/uploadfile/2024/0623/20240623110847864.jpg",
+            "http://www.shouxi.com/uploadfile/2024/0623/20240623112617672.jpg",
+            "http://www.shouxi.com/uploadfile/2024/0616/20240616071918908.jpg"
+          ],
+          "photo": "http://data.shouxi.com/theme/images/wx.png"
         },
         {
           "date": "2023-09-27",
@@ -115,7 +126,18 @@
           "hammer_hkd": 31610,
           "url": "http://coin.shouxi.com/news/market/2023/0927/10501.html",
           "price_source_url": "http://coin.shouxi.com/news/market/2023/0927/10501.html",
-          "note": "首席收藏網逐枚列明PCGS-MS61及2.9萬元落槌；原文未標子版，故只歸入未標子版/普通版類別，不推斷特殊版。"
+          "note": "首席收藏網逐枚列明PCGS-MS61及2.9萬元落槌；原文未標子版，故只歸入未標子版/普通版類別，不推斷特殊版。",
+          "photos": [
+            "http://data.shouxi.com/theme/images/wx.png",
+            "http://www.shouxi.com/uploadfile/2023/0927/20230927020946830.jpg",
+            "http://www.shouxi.com/uploadfile/2023/0927/20230927110509501.jpg",
+            "http://www.shouxi.com/uploadfile/2023/0927/20230927111418381.jpg",
+            "http://www.shouxi.com/uploadfile/2023/0920/20230920070504448.jpg",
+            "http://www.shouxi.com/uploadfile/2023/0927/20230927123151922.jpg",
+            "http://www.shouxi.com/uploadfile/2023/0927/20230927124943652.jpg",
+            "http://www.shouxi.com/uploadfile/2023/0927/20230927010108788.jpg"
+          ],
+          "photo": "http://data.shouxi.com/theme/images/wx.png"
         }
       ],
       "count": 2
