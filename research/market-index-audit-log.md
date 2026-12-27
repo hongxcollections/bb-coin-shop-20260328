@@ -144,3 +144,5 @@
 - 2026-12-27T18:35:37.793Z complete-direct want=18 found=0 removed=0 actions={}
 
 - 2026-12-27T18:36:13.002Z complete-article want=116 found=0 removed=0 actions={}
+
+- 2026-12-27T19:11:16.951Z photos-final {"generatedAt":"2026-12-27T19:11:16.949Z","keptTotal":117,"removed":0,"photosDist":{"0":70,"1":7,"4":9,"5":2,"8":28,"16":1},"multi":40,"noPhoto":70,"batchActions":{"photos_same":47,"no_photo_found":70},"tsTotal":40,"tsActions":{"ts_blocked_keep":27,"ts_verified_no_imgs":12,"ts_verified_photos":1},"directDecisions":12,"directFound":0,"directActions":{},"articleDecisions":67,"articleFound":0,"articleActions":{},"frontendThumbnails":"","lot33099Hits":0}
