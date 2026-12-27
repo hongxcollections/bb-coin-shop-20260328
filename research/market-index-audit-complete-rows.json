@@ -38,7 +38,7 @@
    "https://media.coinarchives.com/05477658b28decc72e3c512b28ce0661/img/heritage/3137/thumb36158.jpg"
   ],
   "action": "photos_same",
-  "at": "2026-12-27T15:14:40.737Z"
+  "at": "2026-12-27T17:43:09.312Z"
  },
  {
   "phase": "batch",
@@ -64,7 +64,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:36.357Z"
+  "at": "2026-12-27T17:43:08.206Z"
  },
  {
   "phase": "batch",
@@ -90,7 +90,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:36.650Z"
+  "at": "2026-12-27T17:43:08.204Z"
  },
  {
   "phase": "batch",
@@ -116,7 +116,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:36.532Z"
+  "at": "2026-12-27T17:43:08.206Z"
  },
  {
   "phase": "batch",
@@ -142,7 +142,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:36.806Z"
+  "at": "2026-12-27T17:43:08.206Z"
  },
  {
   "phase": "batch",
@@ -168,7 +168,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:36.549Z"
+  "at": "2026-12-27T17:43:08.199Z"
  },
  {
   "phase": "batch",
@@ -192,7 +192,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_376_1.jpg",
@@ -204,8 +204,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS120A/CSS120A_376_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS120A/CSS120A_376_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:40.954Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:09.895Z"
  },
  {
   "phase": "batch",
@@ -229,7 +229,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_380_1.jpg",
@@ -241,8 +241,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS120A/CSS120A_380_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS120A/CSS120A_380_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:40.994Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:09.764Z"
  },
  {
   "phase": "batch",
@@ -266,7 +266,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS118B/CSS118B_1475_1.jpg",
@@ -278,8 +278,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS118B/CSS118B_1475_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS118B/CSS118B_1475_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:41.198Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:09.546Z"
  },
  {
   "phase": "batch",
@@ -305,7 +305,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:37.335Z"
+  "at": "2026-12-27T17:43:08.206Z"
  },
  {
   "phase": "batch",
@@ -329,7 +329,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS103B/CSS103B_1370_1.jpg",
@@ -341,8 +341,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS103B/CSS103B_1370_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS103B/CSS103B_1370_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:41.100Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:10.632Z"
  },
  {
   "phase": "batch",
@@ -368,7 +368,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:37.935Z"
+  "at": "2026-12-27T17:43:09.170Z"
  },
  {
   "phase": "batch",
@@ -394,7 +394,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:38.472Z"
+  "at": "2026-12-27T17:43:09.176Z"
  },
  {
   "phase": "batch",
@@ -420,7 +420,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:38.944Z"
+  "at": "2026-12-27T17:43:09.287Z"
  },
  {
   "phase": "batch",
@@ -446,7 +446,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:39.437Z"
+  "at": "2026-12-27T17:43:09.184Z"
  },
  {
   "phase": "batch",
@@ -470,7 +470,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS120A/CSS120A_379_1.jpg",
@@ -482,8 +482,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS120A/CSS120A_379_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS120A/CSS120A_379_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:42.945Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:10.745Z"
  },
  {
   "phase": "batch",
@@ -507,7 +507,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS108C/CSS108C_2472_1.jpg",
@@ -519,8 +519,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS108C/CSS108C_2472_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS108C/CSS108C_2472_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:44.354Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:11.072Z"
  },
  {
   "phase": "batch",
@@ -544,7 +544,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS96B/CSS96B_1460_1.jpg",
@@ -556,8 +556,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS96B/CSS96B_1460_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS96B/CSS96B_1460_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:44.906Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:11.640Z"
  },
  {
   "phase": "batch",
@@ -583,7 +583,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:41.513Z"
+  "at": "2026-12-27T17:43:09.593Z"
  },
  {
   "phase": "batch",
@@ -609,7 +609,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:41.594Z"
+  "at": "2026-12-27T17:43:09.841Z"
  },
  {
   "phase": "batch",
@@ -635,7 +635,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:42.088Z"
+  "at": "2026-12-27T17:43:10.154Z"
  },
  {
   "phase": "batch",
@@ -661,7 +661,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:42.160Z"
+  "at": "2026-12-27T17:43:09.882Z"
  },
  {
   "phase": "batch",
@@ -687,7 +687,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:42.635Z"
+  "at": "2026-12-27T17:43:10.403Z"
  },
  {
   "phase": "batch",
@@ -713,7 +713,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:43.042Z"
+  "at": "2026-12-27T17:43:10.512Z"
  },
  {
   "phase": "batch",
@@ -739,7 +739,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:43.449Z"
+  "at": "2026-12-27T17:43:10.944Z"
  },
  {
   "phase": "batch",
@@ -763,7 +763,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1332_1.jpg",
@@ -775,8 +775,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1332_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1332_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:46.438Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:11.776Z"
  },
  {
   "phase": "batch",
@@ -802,7 +802,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:43.482Z"
+  "at": "2026-12-27T17:43:10.411Z"
  },
  {
   "phase": "batch",
@@ -826,7 +826,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS112A/CSS112A_218_1.jpg",
@@ -838,8 +838,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS112A/CSS112A_218_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS112A/CSS112A_218_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:46.581Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:12.181Z"
  },
  {
   "phase": "batch",
@@ -865,7 +865,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:43.965Z"
+  "at": "2026-12-27T17:43:10.998Z"
  },
  {
   "phase": "batch",
@@ -891,7 +891,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:44.018Z"
+  "at": "2026-12-27T17:43:11.132Z"
  },
  {
   "phase": "batch",
@@ -917,7 +917,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:44.479Z"
+  "at": "2026-12-27T17:43:11.062Z"
  },
  {
   "phase": "batch",
@@ -943,7 +943,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:44.874Z"
+  "at": "2026-12-27T17:43:11.470Z"
  },
  {
   "phase": "batch",
@@ -969,7 +969,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:45.304Z"
+  "at": "2026-12-27T17:43:11.704Z"
  },
  {
   "phase": "batch",
@@ -993,7 +993,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS118B/CSS118B_1471_1.jpg",
@@ -1005,8 +1005,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS118B/CSS118B_1471_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS118B/CSS118B_1471_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:48.455Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:12.869Z"
  },
  {
   "phase": "batch",
@@ -1023,7 +1023,7 @@
   "title": "",
   "ok": false,
   "blocked": true,
-  "err": "TimeoutError: page.goto: Timeout 25000ms exceeded.\nCall log:\n  - navigating to \"https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=\", waiting until \"domcontentloaded",
+  "err": "TimeoutError: page.goto: Timeout 12000ms exceeded.\nCall log:\n  - navigating to \"https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=\", waiting until \"domcontentloaded",
   "lotHit": false,
   "priceHit": [],
   "gradeHit": false,
@@ -1032,7 +1032,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:15:10.453Z"
+  "at": "2026-12-27T17:43:23.528Z"
  },
  {
   "phase": "batch",
@@ -1056,7 +1056,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 0,
+  "photosBefore": 5,
   "photosAfter": 5,
   "photos": [
    "https://www.spink.com/img/spink-logo-purple.png",
@@ -1065,8 +1065,8 @@
    "https://www.spink.com/img/spink-live-image.png",
    "https://www.spink.com/img/spink-text.png"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:15:06.394Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:24.664Z"
  },
  {
   "phase": "batch",
@@ -1092,7 +1092,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:45.791Z"
+  "at": "2026-12-27T17:43:11.586Z"
  },
  {
   "phase": "batch",
@@ -1118,7 +1118,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:46.392Z"
+  "at": "2026-12-27T17:43:12.180Z"
  },
  {
   "phase": "batch",
@@ -1135,7 +1135,7 @@
   "title": "",
   "ok": false,
   "blocked": true,
-  "err": "TimeoutError: page.goto: Timeout 25000ms exceeded.\nCall log:\n  - navigating to \"https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=\", waiting until \"domcontentloaded",
+  "err": "TimeoutError: page.goto: Timeout 12000ms exceeded.\nCall log:\n  - navigating to \"https://3g.k.sohu.com/t/n853765612?serialId=3991a891c0a34d981bd26d1b62e7f934&showType=\", waiting until \"domcontentloaded",
   "lotHit": false,
   "priceHit": [],
   "gradeHit": false,
@@ -1144,7 +1144,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:15:11.440Z"
+  "at": "2026-12-27T17:43:23.500Z"
  },
  {
   "phase": "batch",
@@ -1170,7 +1170,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:47.000Z"
+  "at": "2026-12-27T17:43:11.987Z"
  },
  {
   "phase": "batch",
@@ -1196,7 +1196,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:47.556Z"
+  "at": "2026-12-27T17:43:12.270Z"
  },
  {
   "phase": "batch",
@@ -1220,7 +1220,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 32,
-  "photosBefore": 2,
+  "photosBefore": 4,
   "photosAfter": 4,
   "photos": [
    "https://dyn1.heritagestatic.com/lf?set=path%5B2%2F6%2F9%2F6%2F2%2F26962714%5D%2Csizedata%5B900x2000%5D&call=url%5Bfile%3Aproduct.chain%5D",
@@ -1228,8 +1228,8 @@
    "https://www.ngccoin.com/images/ajax-loader.gif",
    "https://www.ngccoin.com/images/help.png"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:54.712Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:14.512Z"
  },
  {
   "phase": "batch",
@@ -1253,7 +1253,7 @@
   ],
   "gradeHit": false,
   "imgsFound": 14,
-  "photosBefore": 4,
+  "photosBefore": 8,
   "photosAfter": 8,
   "photos": [
    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS73B/CSS73B_3320_1.jpg",
@@ -1265,8 +1265,8 @@
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS73B/CSS73B_3320_3.jpg",
    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS73B/CSS73B_3320_4.jpg"
   ],
-  "action": "photos_updated",
-  "at": "2026-12-27T15:14:52.283Z"
+  "action": "photos_same",
+  "at": "2026-12-27T17:43:13.730Z"
  },
  {
   "phase": "batch",
@@ -1291,7 +1291,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "no_imgs_found",
-  "at": "2026-12-27T15:14:51.237Z"
+  "at": "2026-12-27T17:43:13.350Z"
  },
  {
   "phase": "batch",
@@ -1317,7 +1317,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:51.733Z"
+  "at": "2026-12-27T17:43:12.518Z"
  },
  {
   "phase": "batch",
@@ -1343,7 +1343,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:52.213Z"
+  "at": "2026-12-27T17:43:12.957Z"
  },
  {
   "phase": "batch",
@@ -1369,7 +1369,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:52.716Z"
+  "at": "2026-12-27T17:43:13.152Z"
  },
  {
   "phase": "batch",
@@ -1395,7 +1395,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:52.777Z"
+  "at": "2026-12-27T17:43:13.013Z"
  },
  {
   "phase": "batch",
@@ -1421,7 +1421,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:53.223Z"
+  "at": "2026-12-27T17:43:13.438Z"
  },
  {
   "phase": "batch",
@@ -1447,7 +1447,7 @@
   "photosAfter": 0,
   "photos": [],
   "action": "blocked_no_photo",
-  "at": "2026-12-27T15:14:53.642Z"
+  "at": "2026-12-27T17:43:13.575Z"
  },
  {
   "phase": "batch",
