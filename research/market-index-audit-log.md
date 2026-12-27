@@ -132,3 +132,5 @@
 - 2026-12-27T15:15:45.415Z complete-batch 0-100/117 actions={"photos_same":6,"blocked_no_photo":58,"photos_updated":32,"no_imgs_found":4} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}
 
 - 2026-12-27T16:35:57.506Z lot33099 hits=0 rows= numisbidsBlocked=true nbPhotos=0
+
+- 2026-12-27T17:07:05.848Z complete-batch 120-120/117 actions={} photosDistNow={"0":70,"1":7,"4":9,"5":2,"8":28,"16":1}
