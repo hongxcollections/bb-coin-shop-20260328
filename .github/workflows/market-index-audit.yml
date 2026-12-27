@@ -26,6 +26,7 @@ jobs:
           case "${{ inputs.args }}" in
             render*) cp research/audit-render.mjs /tmp/pw/ && node /tmp/pw/audit-render.mjs ;;
             apply*) node research/audit-apply.mjs ;;
+            sync*) node research/audit-sync.mjs ;;
             *) node research/audit-market-index.mjs ${{ inputs.args }} ;;
           esac
       - name: commit audit output
