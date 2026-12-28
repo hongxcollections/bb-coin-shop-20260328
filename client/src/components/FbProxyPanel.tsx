@@ -1,10 +1,49 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+
+/**
+ * 確認彈窗：portal 去 document.body，fixed 居中喺手機畫面正中。
+ * 唔可以留喺代理 popup 入面：popup 用 translate 居中＋可捲動，
+ * 入面嘅 fixed 會綁住 popup 嘅捲動內容，捲落去彈窗就飛出畫面頂。
+ */
+function ConfirmOverlay({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // 唔好畀外層 popup 當撳咗外面而關閉（事件冒泡到 overlay 就停）
+    const stop = (e: Event) => e.stopPropagation();
+    el.addEventListener("pointerdown", stop);
+    el.addEventListener("mousedown", stop);
+    el.addEventListener("touchstart", stop);
+    return () => {
+      el.removeEventListener("pointerdown", stop);
+      el.removeEventListener("mousedown", stop);
+      el.removeEventListener("touchstart", stop);
+    };
+  }, []);
+  return createPortal(
+    <div
+      ref={ref}
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl bg-background p-5 shadow-xl">
+        {children}
+      </div>
+    </div>,
+    document.body,
+  );
+}
 
 /**
  * Facebook 代理出價面板 — 拍賣卡 popup 同 /auctions/:id/proxy 頁共用，手機優先。
@@ -250,8 +289,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
       )}
 
       {confirmAction && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-sm rounded-2xl bg-background p-5 shadow-xl">
+        <ConfirmOverlay label="確認代理出價">
             <p className="text-base font-bold">確認代理出價上限 ${confirmAction.maxAmount}</p>
             <p className="mt-3 text-sm leading-relaxed">
               已執行嘅價錢有效，唔可以取消；取消只停之後自動追價。
@@ -275,13 +313,11 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
                 取消
               </Button>
             </div>
-          </div>
-        </div>
+        </ConfirmOverlay>
       )}
 
       {confirmUnbind && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-sm rounded-2xl bg-background p-5 shadow-xl">
+        <ConfirmOverlay label="取消綁定 Facebook 用戶">
             <p className="text-base font-bold">取消綁定 Facebook 用戶？</p>
             <p className="mt-3 text-sm leading-relaxed">
               取消綁定會一併取消你已登記嘅代理出價；已執行嘅價錢仍然有效。
@@ -299,8 +335,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
                 返回
               </Button>
             </div>
-          </div>
-        </div>
+        </ConfirmOverlay>
       )}
 
       {auction.externalUrl && (
