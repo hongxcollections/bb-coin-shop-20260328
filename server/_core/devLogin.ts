@@ -10,8 +10,11 @@ import { sdk } from "./sdk";
 import { ENV } from "./env";
 
 export function registerDevLoginRoutes(app: Express) {
-  // 只在非 production 環境下啟用
-  if (ENV.isProduction) return;
+  // 只在非 production 環境下啟用；Railway UAT（NODE_ENV=production 但 environment=uat）都開，
+  // production environment 永遠唔開。
+  const railwayEnv = process.env.RAILWAY_ENVIRONMENT;
+  if (railwayEnv === "production") return;
+  if (ENV.isProduction && railwayEnv !== "uat") return;
 
   // GET /api/dev/login-page — 顯示模擬登入頁面
   app.get("/api/dev/login-page", (req: Request, res: Response) => {
