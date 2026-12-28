@@ -139,13 +139,13 @@ export function AuctionCard({
   // 本人代理上限（只俾本人，經 protected registrationInfo 攞；公開資料唔帶上限）
   const myProxy = trpc.fbProxy.registrationInfo.useQuery(
     { auctionId },
-    { enabled: !!fbProxyEnabled && !!currentUserId && !isEnded },
+    { enabled: !!fbProxyEnabled && !!currentUserId && !isEnded, refetchInterval: 5000, refetchOnWindowFocus: true },
   );
   const myProxyReg = myProxy.data?.myRegistration;
   // 代理帖以 publicState 為準顯示現價/領先者/下一口，popup 改價後即時更新，唔等列表刷新
   const proxyState = trpc.fbProxy.publicState.useQuery(
     { auctionId },
-    { enabled: !!fbProxyEnabled && !isEnded },
+    { enabled: !!fbProxyEnabled && !isEnded, refetchInterval: 5000, refetchOnWindowFocus: true },
   );
   const proxyAuction: any = proxyState.data?.auction;
   const effLeaderName = proxyAuction ? proxyAuction.leaderName : leaderName;
@@ -203,7 +203,7 @@ export function AuctionCard({
         {/* 狀態列：badges 靠左排齊，分享掣固定右上角 */}
         <div className="relative z-[2] flex flex-wrap items-center gap-1.5 min-w-0">
           {!!isDisplayOnly && (<Badge className={`${badgeCls} bg-blue-600 text-white`}>FB競投</Badge>)}
-          {!!fbProxyEnabled && (fbProxyCount ?? 0) > 0 && (<Badge className={`${badgeCls} bg-red-600 text-white`}>🔥 代理競投中 · {fbProxyCount}人登記</Badge>)}
+          {!!fbProxyEnabled && ((proxyState.data?.registrantCount ?? fbProxyCount) ?? 0) > 0 && (<Badge className={`${badgeCls} bg-red-600 text-white`}>🔥 代理競投中 · {proxyState.data?.registrantCount ?? fbProxyCount}人登記</Badge>)}
           {!isDisplayOnly && reservePrice && Number(reservePrice) > 0 && !highestBidderId && (
             <Badge className={`${badgeCls} bg-sky-500 text-white`}>
               設有底價{currentUserId && createdBy && currentUserId === createdBy && (
