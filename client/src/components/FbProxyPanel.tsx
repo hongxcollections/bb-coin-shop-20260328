@@ -14,10 +14,10 @@ import { toast } from "sonner";
 export function FbProxyPanel({ auctionId }: { auctionId: number }) {
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
-  const publicState = trpc.fbProxy.publicState.useQuery({ auctionId }, { enabled: auctionId > 0 });
+  const publicState = trpc.fbProxy.publicState.useQuery({ auctionId }, { enabled: auctionId > 0, refetchInterval: 5000, refetchOnWindowFocus: true });
   const info = trpc.fbProxy.registrationInfo.useQuery(
     { auctionId },
-    { enabled: auctionId > 0 && isAuthenticated },
+    { enabled: auctionId > 0 && isAuthenticated, refetchInterval: 5000, refetchOnWindowFocus: true },
   );
   const [maxAmount, setMaxAmount] = useState("");
   const [fbName, setFbName] = useState("");
