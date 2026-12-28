@@ -5,16 +5,7 @@ import ImageLightbox from "@/components/ImageLightbox";
 import Header from "@/components/Header";
 import { useToast } from "@/contexts/ToastContext";
 import { trpc } from "@/lib/trpc";
-
-/** 只接受站內相對路徑（以單一 / 開頭，不可含協議、// 或反斜線，防止 open redirect） */
-function sanitizeReturnPath(raw: string | null): string {
-  if (!raw) return "/";
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("://") || trimmed.includes("\\")) {
-    return "/";
-  }
-  return trimmed;
-}
+import { getReturnTo } from "@shared/returnTo";
 
 const COUNTRIES = [
   { code: "+852", flag: "🇭🇰", name: "香港" },
@@ -98,6 +89,7 @@ function validatePhoneFormat(countryCode: string, local: string): string | null 
 }
 
 function FacebookLoginButton() {
+  const returnTo = getReturnTo(window.location.search);
   const { data: settings } = trpc.siteSettings.getAll.useQuery();
   const s = (settings as Record<string, string> | undefined) ?? {};
   if (s.facebookLoginEnabled !== "true") return null;
@@ -109,7 +101,7 @@ function FacebookLoginButton() {
         <div className="flex-1 h-px" style={{ background: "#E5E5E5" }} />
       </div>
       <a
-        href="/api/auth/facebook"
+        href={`/api/auth/facebook?returnTo=${encodeURIComponent(returnTo)}`}
         className="flex items-center justify-center gap-3 w-full py-3 rounded-2xl font-semibold text-sm text-white transition-opacity active:opacity-80"
         style={{ background: "#1877F2", textDecoration: "none" }}
       >
@@ -126,7 +118,7 @@ function GoogleLoginButton() {
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
   if (!googleClientId || googleClientId.trim() === '') return null;
   const handleClick = () => {
-    const fromPath = sanitizeReturnPath(new URLSearchParams(window.location.search).get("from"));
+    const fromPath = getReturnTo(window.location.search);
     const redirectUri = `${window.location.origin}/api/oauth/callback`;
     const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     url.searchParams.set('client_id', googleClientId);
@@ -165,7 +157,8 @@ function GoogleLoginButton() {
 export default function Login() {
   const initialMode = (() => {
     if (typeof window === "undefined") return "login" as const;
-    const p = new URLSearchParams(window.location.search).get("mode");
+    const params = new URLSearchParams(window.location.search);
+    const p = params.get("mode") ?? params.get("tab");
     return p === "register" || p === "forgot" ? (p as "register" | "forgot") : ("login" as const);
   })();
   // ─── 暫時停用：電郵註冊及電郵忘記密碼功能 ─────────────────────────────────────
@@ -424,7 +417,7 @@ export default function Login() {
     }
   };
 
-  const fromPath = sanitizeReturnPath(new URLSearchParams(window.location.search).get("from"));
+  const fromPath = getReturnTo(window.location.search);
 
   const handleRegister = async () => {
     if (password !== confirmPassword) { showError("兩次輸入的密碼不一致"); return; }
@@ -512,6 +505,17 @@ export default function Login() {
 
   const switchMode = (newMode: "login" | "register" | "forgot") => {
     setMode(newMode);
+    // 切換登入/註冊時保留 returnTo，成功後跳返原本貨品頁
+    try {
+      const url = new URL(window.location.href);
+      if (newMode === "login") url.searchParams.delete("mode");
+      else url.searchParams.set("mode", newMode);
+      url.searchParams.delete("tab");
+      if (fromPath !== "/") url.searchParams.set("returnTo", fromPath);
+      url.searchParams.delete("from");
+      url.searchParams.delete("redirect");
+      window.history.replaceState({}, "", url.toString());
+    } catch {}
     setStep("form");
     setPassword(""); setConfirmPassword(""); setIdentifier("");
     setEmail(""); setPhone(""); setName("");

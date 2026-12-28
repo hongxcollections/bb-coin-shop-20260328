@@ -5,6 +5,7 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FbProxyConfirm } from "@/components/FbProxyConfirm";
+import { buildLoginUrl } from "@shared/returnTo";
 import { toast } from "sonner";
 
 /**
@@ -126,9 +127,15 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
       </div>
 
       {!isAuthenticated ? (
-        <Link href={`/login?redirect=${encodeURIComponent(`/auctions/${auctionId}/proxy`)}`}>
-          <Button className="mt-5 w-full">登入後登記代理出價</Button>
-        </Link>
+        <div className="mt-5 space-y-2">
+          <Link href={buildLoginUrl(`/auctions/${auctionId}/proxy`, "login")}>
+            <Button className="w-full">已有帳號，登入後登記代理出價</Button>
+          </Link>
+          <Link href={buildLoginUrl(`/auctions/${auctionId}/proxy`, "register")}>
+            <Button variant="outline" className="w-full">未有帳號，註冊後登記代理出價</Button>
+          </Link>
+          <p className="text-center text-xs text-muted-foreground">登入／註冊完成後會自動返嚟呢件貨品嘅代理出價頁</p>
+        </div>
       ) : null}
       {!isAuthenticated ? <div className="mt-4">{noticeBox}</div> : null}
       {!isAuthenticated ? null : !bound || editingName ? (

@@ -6,6 +6,7 @@ import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk } from "./sdk";
 import { ENV } from "./env";
+import { sanitizeReturnPath } from "@shared/returnTo";
 
 // ─── Facebook OAuth helpers ──────────────────────────────────────────────────
 
@@ -91,13 +92,16 @@ const GOOGLE_OAUTH_NEW_USER_ENABLED = true;
 export function registerOAuthRoutes(app: Express) {
   // ─── Facebook Login: redirect to FB OAuth ────────────────────────────────
   app.get("/api/auth/facebook", async (req: Request, res: Response) => {
+    const returnTo = sanitizeReturnPath(getQueryParam(req, "returnTo") ?? getQueryParam(req, "from") ?? getQueryParam(req, "redirect"));
+    const loginWithReturn = (msg: string) =>
+      "/login?error=" + encodeURIComponent(msg) + (returnTo !== "/" ? "&returnTo=" + encodeURIComponent(returnTo) : "");
     const enabled = await db.getSiteSetting("facebookLoginEnabled");
     if (enabled !== "true") {
-      res.redirect(302, "/login?error=" + encodeURIComponent("Facebook 登入功能未開啟"));
+      res.redirect(302, loginWithReturn("Facebook 登入功能未開啟"));
       return;
     }
     if (!ENV.facebookAppId) {
-      res.redirect(302, "/login?error=" + encodeURIComponent("Facebook 登入未設定"));
+      res.redirect(302, loginWithReturn("Facebook 登入未設定"));
       return;
     }
     const forwardedProto = req.headers["x-forwarded-proto"];
@@ -109,6 +113,7 @@ export function registerOAuthRoutes(app: Express) {
       redirect_uri: redirectUri,
       scope: "public_profile",
       response_type: "code",
+      state: encodeURIComponent(returnTo),
     });
     res.redirect(302, `https://www.facebook.com/v19.0/dialog/oauth?${params.toString()}`);
   });
@@ -117,14 +122,17 @@ export function registerOAuthRoutes(app: Express) {
   app.get("/api/auth/facebook/callback", async (req: Request, res: Response) => {
     const code = getQueryParam(req, "code");
     const fbError = getQueryParam(req, "error");
+    const returnTo = sanitizeReturnPath(getQueryParam(req, "state"));
+    const loginWithReturn = (msg: string) =>
+      "/login?error=" + encodeURIComponent(msg) + (returnTo !== "/" ? "&returnTo=" + encodeURIComponent(returnTo) : "");
     if (fbError || !code) {
-      res.redirect(302, "/login?error=" + encodeURIComponent("Facebook 登入取消或失敗，請重試"));
+      res.redirect(302, loginWithReturn("Facebook 登入取消或失敗，請重試"));
       return;
     }
     try {
       const enabled = await db.getSiteSetting("facebookLoginEnabled");
       if (enabled !== "true") {
-        res.redirect(302, "/login?error=" + encodeURIComponent("Facebook 登入功能未開啟"));
+        res.redirect(302, loginWithReturn("Facebook 登入功能未開啟"));
         return;
       }
       const forwardedProto = req.headers["x-forwarded-proto"];
@@ -165,10 +173,10 @@ export function registerOAuthRoutes(app: Express) {
       });
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
-      res.redirect(302, "/");
+      res.redirect(302, returnTo);
     } catch (err) {
       console.error("[Facebook OAuth] Callback failed", err);
-      res.redirect(302, "/login?error=" + encodeURIComponent("Facebook 登入失敗，請稍後再試"));
+      res.redirect(302, loginWithReturn("Facebook 登入失敗，請稍後再試"));
     }
   });
 
@@ -203,7 +211,8 @@ export function registerOAuthRoutes(app: Express) {
 
         if (!existing && !GOOGLE_OAUTH_NEW_USER_ENABLED) {
           console.warn(`[OAuth] Blocked new Google registration - openId: ${openId}, email: ${userInfo.email}`);
-          res.redirect(302, "/login?error=" + encodeURIComponent("Google 註冊功能暫時停用，請使用手機號碼註冊"));
+          const rt = sanitizeReturnPath(state);
+          res.redirect(302, "/login?error=" + encodeURIComponent("Google 註冊功能暫時停用，請使用手機號碼註冊") + (rt !== "/" ? "&returnTo=" + encodeURIComponent(rt) : ""));
           return;
         }
 
@@ -240,13 +249,7 @@ export function registerOAuthRoutes(app: Express) {
 
         const cookieOptions = getSessionCookieOptions(req);
         res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
-        let redirectTo = "/";
-        try {
-          if (state) {
-            const decoded = decodeURIComponent(state);
-            if (decoded.startsWith("/") && !decoded.startsWith("//")) redirectTo = decoded;
-          }
-        } catch {}
+        const redirectTo = sanitizeReturnPath(state);
         res.redirect(302, redirectTo);
         return;
       }
