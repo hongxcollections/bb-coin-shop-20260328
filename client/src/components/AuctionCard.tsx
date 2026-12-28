@@ -139,13 +139,13 @@ export function AuctionCard({
   // 本人代理上限（只俾本人，經 protected registrationInfo 攞；公開資料唔帶上限）
   const myProxy = trpc.fbProxy.registrationInfo.useQuery(
     { auctionId },
-    { enabled: !!fbProxyEnabled && !!currentUserId && !isEnded, refetchInterval: 5000, refetchOnWindowFocus: true },
+    { enabled: !!fbProxyEnabled && !!currentUserId && !isEnded, refetchInterval: 5000, refetchOnWindowFocus: true, refetchIntervalInBackground: true, staleTime: 0 },
   );
   const myProxyReg = myProxy.data?.myRegistration;
   // 代理帖以 publicState 為準顯示現價/領先者/下一口，popup 改價後即時更新，唔等列表刷新
   const proxyState = trpc.fbProxy.publicState.useQuery(
     { auctionId },
-    { enabled: !!fbProxyEnabled && !isEnded, refetchInterval: 5000, refetchOnWindowFocus: true },
+    { enabled: !!fbProxyEnabled && !isEnded, refetchInterval: 5000, refetchOnWindowFocus: true, refetchIntervalInBackground: true, staleTime: 0 },
   );
   const proxyAuction: any = proxyState.data?.auction;
   const effLeaderName = proxyAuction ? proxyAuction.leaderName : leaderName;
