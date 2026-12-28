@@ -25,6 +25,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
   const [editingName, setEditingName] = useState(false);
   // 登記/提高上限前確認彈窗（已執行價有效唔可取消）
   const [confirmAction, setConfirmAction] = useState<null | { kind: "register" | "modify"; maxAmount: number }>(null);
+  const [confirmUnbind, setConfirmUnbind] = useState(false);
 
   const invalidate = () => {
     utils.fbProxy.publicState.invalidate({ auctionId });
@@ -44,6 +45,13 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
       invalidate();
     },
     onError: (e) => toast.error(e.message),
+  });
+  const unbindMut = trpc.fbProxy.unbind.useMutation({
+    onSuccess: () => {
+      toast.success("已取消綁定");
+      setConfirmUnbind(false); setEditingName(false); setOtp(""); setOtpSent(false); invalidate();
+    },
+    onError: (e) => { toast.error(e.message); setConfirmUnbind(false); },
   });
   const sendOtpMut = trpc.fbProxy.sendBindOtp.useMutation({
     onSuccess: () => { setOtpSent(true); toast.success("驗證碼已發送到你手機"); },
@@ -203,6 +211,9 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
             if (info.data?.identity.phone) setPhone(info.data.identity.phone);
             setEditingName(true);
           }}>修改用戶名</Button>
+          <Button variant="outline" className="w-full text-red-600" onClick={() => setConfirmUnbind(true)}>
+            取消綁定
+          </Button>
           <p className="text-xs leading-relaxed text-muted-foreground">
             系統只會加到你領先為止，唔會跳到上限；幾個代理同時登記會喺系統內部競價，Facebook 只出最後領先價。
             未用過可以降低或取消；已執行嘅價錢有效，唔可以取消。
@@ -214,10 +225,10 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
       {isAuthenticated && bound && (info.data as any)?.myTimeline?.length > 0 && (
         <div className="mt-5">
           <p className="text-sm font-medium">你嘅代理狀態</p>
-          <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
+          <ul className="mt-2 space-y-1.5 text-[8px] leading-tight text-muted-foreground">
             {(info.data as any).myTimeline.map((e: any) => (
               <li key={e.id} className="flex gap-2">
-                <span className="shrink-0 text-xs leading-5">
+                <span className="shrink-0">
                   {new Date(e.createdAt).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}
                 </span>
                 <span>
@@ -258,6 +269,30 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
               </Button>
               <Button variant="outline" className="w-full" onClick={() => setConfirmAction(null)}>
                 取消
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmUnbind && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-2xl bg-background p-5 shadow-xl">
+            <p className="text-base font-bold">取消綁定 Facebook 用戶？</p>
+            <p className="mt-3 text-sm leading-relaxed">
+              取消綁定後，要重新綁定 Facebook 用戶名同手機驗證碼，先可以登記代理出價。
+              如果你有生效中嘅代理出價登記，要先取消代理出價，先可以取消綁定。
+            </p>
+            <div className="mt-5 space-y-2">
+              <Button
+                className="w-full bg-red-600"
+                disabled={unbindMut.isPending}
+                onClick={() => unbindMut.mutate()}
+              >
+                確認取消綁定
+              </Button>
+              <Button variant="outline" className="w-full" onClick={() => setConfirmUnbind(false)}>
+                返回
               </Button>
             </div>
           </div>

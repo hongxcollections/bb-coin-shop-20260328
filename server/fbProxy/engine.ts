@@ -335,6 +335,18 @@ export function checkPhoneBindConflicts(
   return null;
 }
 
+/**
+ * 取消綁定把關：未綁定唔使取消；有生效中代理登記（active）唔俾取消綁定，
+ * 要先取消代理出價。已執行出價紀錄保留，唔受取消綁定影響。
+ */
+export function validateUnbind(input: { bound: boolean; activeRegistrationCount: number }): string | null {
+  if (!input.bound) return "你未綁定 Facebook 用戶名";
+  if (input.activeRegistrationCount > 0) {
+    return "你有生效中嘅代理出價登記，請先取消代理出價，先可以取消綁定";
+  }
+  return null;
+}
+
 // ─── 登記／改價即時執行：由現況推導人手出價基準 ─────────────────────────────
 
 export interface RecordedOutcome {

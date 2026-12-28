@@ -18,6 +18,7 @@ import {
   myProxyTimeline,
   registerProxy,
   reevaluateProxy,
+  unbindIdentity,
   setCampaign,
   verifyCommentCode,
 } from "./service";
@@ -97,6 +98,9 @@ export const fbProxyRouter = router({
         return { bound: true, facebookName: identity?.facebookName ?? input.facebookName, phone: identity?.phone ?? input.phone };
       }),
     ),
+
+  /** 取消綁定 Facebook 用戶：有生效中代理登記會被擋，要先取消代理出價 */
+  unbind: protectedProcedure.mutation(({ ctx }) => wrap(() => unbindIdentity({ userId: ctx.user.id }))),
 
   register: protectedProcedure
     .input(z.object({ auctionId: z.number().int().positive(), maxAmount: z.number().positive(), consent: z.boolean().optional() }))

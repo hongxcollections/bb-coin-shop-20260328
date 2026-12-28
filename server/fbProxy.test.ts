@@ -247,6 +247,7 @@ import {
   normalizeFbUsername,
   normalizePhone,
   validatePhoneE164,
+  validateUnbind,
 } from "./fbProxy/engine";
 
 describe("fbProxy 用戶名+手機綁定", () => {
@@ -275,6 +276,23 @@ describe("fbProxy 用戶名+手機綁定", () => {
   it("同一帳戶改名/改電話重新驗證唔算衝突", () => {
     expect(checkPhoneBindConflicts(rows, { userId: 11, facebookName: "New Name", phone: "+85261234567" })).toBeNull();
     expect(checkPhoneBindConflicts(rows, { userId: 11, facebookName: "Chan Tai Man", phone: "+85299999999" })).toBeNull();
+  });
+  it("取消綁定：冇生效登記先可以取消", () => {
+    expect(validateUnbind({ bound: true, activeRegistrationCount: 0 })).toBeNull();
+  });
+  it("取消綁定：有生效中代理登記被擋，要先取消代理出價", () => {
+    expect(validateUnbind({ bound: true, activeRegistrationCount: 1 })).toContain("先取消代理出價");
+    expect(validateUnbind({ bound: true, activeRegistrationCount: 2 })).toContain("先取消代理出價");
+  });
+  it("取消綁定：未綁定唔使取消", () => {
+    expect(validateUnbind({ bound: false, activeRegistrationCount: 0 })).toContain("未綁定");
+  });
+  it("取消綁定後重新綁定：清走名/電話後綁返同一名/電話唔俾舊紀錄擋", () => {
+    // unbind 後 identity 行 facebookName/phone 清 NULL（facebookId 退回 pending_）
+    const cleared = [{ userId: 11, facebookName: null, phone: null }];
+    expect(checkPhoneBindConflicts(cleared, { userId: 11, facebookName: "Chan Tai Man", phone: "+85261234567" })).toBeNull();
+    // 其他帳戶亦可以綁返嗰個名/電話，唔會俾已取消嘅舊綁定擋住
+    expect(checkPhoneBindConflicts(cleared, { userId: 12, facebookName: "Chan Tai Man", phone: "+85261234567" })).toBeNull();
   });
 });
 

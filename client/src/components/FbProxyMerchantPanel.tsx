@@ -87,11 +87,11 @@ export default function FbProxyMerchantPanel({ auctions }: { auctions: any[] }) 
               </div>
               {view.data.identityChanges?.length > 0 && (
                 <details>
-                  <summary className="cursor-pointer text-sm font-medium">綁定／改名紀錄</summary>
+                  <summary className="cursor-pointer text-sm font-medium">綁定／改名／取消綁定紀錄</summary>
                   <div className="mt-2 space-y-1 text-xs text-muted-foreground">
                     {view.data.identityChanges.map((e) => (
                       <div key={e.id}>
-                        {new Date(e.createdAt).toLocaleString("zh-HK")}｜{e.type === "identity_username_changed" ? "修改用戶名" : "綁定"}｜{e.detail ?? ""}
+                        {new Date(e.createdAt).toLocaleString("zh-HK")}｜{e.type === "identity_username_changed" ? "修改用戶名" : e.type === "identity_unbound" ? "取消綁定" : "綁定"}｜{e.detail ?? ""}
                       </div>
                     ))}
                   </div>

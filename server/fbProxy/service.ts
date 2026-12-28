@@ -26,6 +26,7 @@ import {
   validateCancel,
   validateMaxAmount,
   validateModify,
+  validateUnbind,
   type ManualBid,
   type ProxyNotification,
   type ProxyRegistration,
@@ -404,6 +405,31 @@ export async function bindWithPhoneOtp(input: { userId: number; facebookName: st
     await logFbProxyEvent(null, input.userId, "identity_bound", { method: "phone_otp", facebookName: name, phone });
   }
   return getIdentity(input.userId);
+}
+
+/**
+ * 取消綁定 Facebook 用戶：有生效中代理登記唔俾取消，要先取消代理出價。
+ * 清除用戶名/電話綁定（facebookId 退回 pending placeholder，釋放 unique 名/電話），
+ * 之後可以再用用戶名+手機碼重新綁定（包括綁返同一名/電話）。
+ * 已執行出價同登記紀錄保留喺 fbProxyRegistrations，唔刪。
+ */
+export async function unbindIdentity(input: { userId: number }) {
+  await ensureFbProxyTables();
+  const identity = await getIdentity(input.userId);
+  const bound = !!identity && !String(identity.facebookId).startsWith("pending_");
+  const activeRows = await rows(sql`SELECT COUNT(*) AS c FROM fbProxyRegistrations
+    WHERE userId = ${input.userId} AND status = 'active'`);
+  const err = validateUnbind({ bound, activeRegistrationCount: Number(activeRows[0]?.c ?? 0) });
+  if (err) throw new Error(err);
+  const oldName = identity.facebookName ?? null;
+  const oldPhone = identity.phone ?? null;
+  await exec(sql`UPDATE fbProxyIdentities
+    SET facebookId = ${`pending_${input.userId}`}, facebookName = NULL, phone = NULL,
+      pendingFacebookName = NULL, pendingPhone = NULL, commenterFacebookId = NULL,
+      identityStatus = 'unknown', verificationCodeHash = NULL, codeExpiresAt = NULL
+    WHERE userId = ${input.userId}`);
+  await logFbProxyEvent(null, input.userId, "identity_unbound", { facebookName: oldName, phone: oldPhone });
+  return { success: true, bound: false };
 }
 
 // ─── 登記／改價／取消 ────────────────────────────────────────────────────────
@@ -853,7 +879,7 @@ export async function merchantView(auctionId: number, actorId: number) {
   const identityByUser = new Map(identityRows.map((r: any) => [Number(r.userId), r]));
   const identityChanges = regs.length
     ? await rows(sql`SELECT id, userId, type, detail, createdAt FROM fbProxyEvents
-        WHERE type IN ('identity_bound', 'identity_username_changed')
+        WHERE type IN ('identity_bound', 'identity_username_changed', 'identity_unbound')
           AND userId IN (${sql.join(regs.map((r) => sql`${r.userId}`), sql`, `)})
         ORDER BY id DESC LIMIT 100`)
     : [];
