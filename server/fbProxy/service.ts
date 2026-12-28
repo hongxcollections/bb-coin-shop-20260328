@@ -6,6 +6,8 @@ import { generateOtp, setOtp, verifyOtp, canSendOtp, recordOtpSend } from "../_c
 import {
   checkPhoneBindConflicts,
   computeOutcome,
+  deriveManualBaseline,
+  needsProxyComment,
   normalizeFbUsername,
   normalizePhone,
   validatePhoneE164,
@@ -19,6 +21,7 @@ import {
   validateModify,
   type ManualBid,
   type ProxyRegistration,
+  type RecordedOutcome,
 } from "./engine";
 
 /**
@@ -421,7 +424,8 @@ export async function registerProxy(input: { auctionId: number; user: { id: numb
     ON DUPLICATE KEY UPDATE maxAmount = ${input.maxAmount}, status = 'active', priorityAt = ${now},
       facebookId = ${identity.facebookId}, facebookName = ${identity.facebookName ?? input.user.name ?? ""}`);
   await logFbProxyEvent(input.auctionId, input.user.id, "proxy_registered", { maxAmount: input.maxAmount });
-  return { success: true };
+  const execution = await executeProxyNow(input.auctionId, now);
+  return { success: true, ...execution };
 }
 
 export async function modifyProxy(input: { auctionId: number; userId: number; maxAmount: number; now?: Date }) {
@@ -432,7 +436,9 @@ export async function modifyProxy(input: { auctionId: number; userId: number; ma
   const { priorityAt } = validateModify(reg, input.maxAmount, now, new Date(auction.endTime), Number(auction.startingPrice), Number(auction.bidIncrement ?? 30));
   await exec(sql`UPDATE fbProxyRegistrations SET maxAmount = ${input.maxAmount}, priorityAt = ${new Date(priorityAt)} WHERE id = ${reg.id}`);
   await logFbProxyEvent(input.auctionId, input.userId, "proxy_modified", { maxAmount: input.maxAmount });
-  return { success: true };
+  // 提高上限即時重新評估；降低跟已執行地板規則，唔重新執行（已出價有效）
+  const execution = input.maxAmount > reg.maxAmount ? await executeProxyNow(input.auctionId, now) : null;
+  return { success: true, ...(execution ?? {}) };
 }
 
 export async function cancelProxy(input: { auctionId: number; userId: number; now?: Date }) {
@@ -512,7 +518,7 @@ export async function executeProxyOutcome(input: {
   const leaderReg =
     outcome.leader?.kind === "proxy" ? regs.find((r) => r.userId === outcome.leader?.userId) : undefined;
   let comment: { text: string; status: string } | null = null;
-  if (leaderReg && outcome.price != null && leaderReg.executedPrice !== outcome.price) {
+  if (leaderReg && needsProxyComment(leaderReg, outcome.price) && outcome.price != null) {
     const text = proxyCommentText(leaderReg.facebookName, outcome.price, Number(auction.bidIncrement ?? 30));
     if (input.phase !== "live") {
       // 倒數／截標後唔遲到留言，保留紀錄結算
@@ -532,9 +538,61 @@ export async function executeProxyOutcome(input: {
     phase: input.phase,
     leader: outcome.leader,
     price: outcome.price,
+    manualBids: input.manualBids,
     comment,
   });
+  // 同步 display 現價／領先者，卡片即時顯示代理領先；唔好倒退現價
+  if (input.phase === "live" && outcome.leader && outcome.price != null && outcome.price >= Number(auction.currentPrice ?? 0)) {
+    try {
+      await exec(sql`UPDATE auctions SET currentPrice = ${outcome.price}, leaderName = ${outcome.leader.name},
+        nextBid = ${outcome.nextBid} WHERE id = ${input.auctionId} AND isDisplayOnly = 1`);
+    } catch (e) {
+      console.warn("[fbProxy] display sync failed:", (e as Error)?.message);
+    }
+  }
   return { outcome, comment };
+}
+
+/** 上次已記錄 outcome（推導人手基準、防重複留言用） */
+export async function getLastRecordedOutcome(auctionId: number): Promise<RecordedOutcome | null> {
+  await ensureFbProxyTables();
+  const r = await rows(sql`SELECT detail FROM fbProxyEvents
+    WHERE auctionId = ${auctionId} AND type = 'outcome_executed' ORDER BY id DESC LIMIT 1`);
+  if (!r[0]?.detail) return null;
+  try {
+    const d = typeof r[0].detail === "string" ? JSON.parse(r[0].detail) : r[0].detail;
+    return {
+      leaderName: d?.leader?.name ?? null,
+      price: d?.price ?? null,
+      manualBids: Array.isArray(d?.manualBids) ? d.manualBids : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 登記／提高上限後即時執行：用 display 現價／領先者 + 已記錄 outcome
+ * 推導人手基準，唔使等下一次人手出價。執行失敗唔好令登記失敗，
+ * 記錄事件等監察／倒數結算跟進。
+ */
+export async function executeProxyNow(auctionId: number, now: Date = new Date()) {
+  try {
+    const auction: any = await getAuctionById(auctionId);
+    if (!auction) return { outcome: null, comment: null };
+    const regs = await listRegistrations(auctionId);
+    const manualBids = deriveManualBaseline({
+      currentPrice: Number(auction.currentPrice ?? 0),
+      leaderName: auction.leaderName ?? null,
+      proxies: regs,
+      lastRecorded: await getLastRecordedOutcome(auctionId),
+    });
+    const { outcome, comment } = await executeProxyOutcome({ auctionId, manualBids, phase: "live", now });
+    return { outcome, comment };
+  } catch (e: any) {
+    await logFbProxyEvent(auctionId, null, "immediate_execution_failed", { error: String(e?.message ?? e).slice(0, 500) });
+    return { outcome: null, comment: null, executionError: String(e?.message ?? e) };
+  }
 }
 
 async function createCommentJob(auctionId: number, fbPostId: string | null, text: string) {

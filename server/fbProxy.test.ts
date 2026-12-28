@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   checkIdentityMatch,
   computeOutcome,
+  deriveManualBaseline,
+  needsProxyComment,
   planCommentFailure,
   proxyCommentText,
   publicProxyView,
@@ -216,5 +218,86 @@ describe("fbProxy 用戶名+手機綁定", () => {
   it("同一帳戶改名/改電話重新驗證唔算衝突", () => {
     expect(checkPhoneBindConflicts(rows, { userId: 11, facebookName: "New Name", phone: "+85261234567" })).toBeNull();
     expect(checkPhoneBindConflicts(rows, { userId: 11, facebookName: "Chan Tai Man", phone: "+85299999999" })).toBeNull();
+  });
+});
+
+describe("fbProxy 登記即時執行基準", () => {
+  it("未有出價、單一代理：即時以起拍價領先並出留言", () => {
+    const proxies = [reg({ maxAmount: 200 })];
+    const manual = deriveManualBaseline({ currentPrice: 50, leaderName: null, proxies });
+    expect(manual).toEqual([]);
+    const o = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: manual });
+    expect(o.leader?.name).toBe("陳大文");
+    expect(o.price).toBe(50);
+    expect(o.usedProxyIds).toEqual([1]);
+    expect(o.floors[1]).toBe(50);
+    expect(proxyCommentText("陳大文", o.price!, 10)).toBe("代理出價：陳大文 $50（網站委託）｜下口 $60+");
+    expect(needsProxyComment(proxies[0], o.price)).toBe(true);
+    // 取消時已執行 $50 仍有效
+    expect(validateCancel(reg({ executedPrice: 50, floorAmount: 50, used: true }), new Date("2026-12-30T20:00:00+08:00"), END).bindingPrice).toBe(50);
+  });
+
+  it("未有人手出價、多個代理：內部競價只出最後領先價", () => {
+    const proxies = [
+      reg({ id: 1, maxAmount: 300, priorityAt: 1000 }),
+      reg({ id: 2, userId: 12, facebookId: "fb-b", facebookName: "李小明", maxAmount: 200, priorityAt: 2000 }),
+    ];
+    const manual = deriveManualBaseline({ currentPrice: 50, leaderName: null, proxies });
+    const o = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: manual });
+    expect(o.leader?.name).toBe("陳大文");
+    expect(o.price).toBe(210);
+    expect(o.usedProxyIds.sort()).toEqual([1, 2]);
+  });
+
+  it("已有人手領先、代理上限高過領先價：登記即時執行領先價+一口", () => {
+    const proxies = [reg({ maxAmount: 200 })];
+    const manual = deriveManualBaseline({ currentPrice: 100, leaderName: "王小強", proxies });
+    expect(manual).toEqual([{ facebookId: null, name: "王小強", amount: 100, at: 0 }]);
+    const o = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: manual });
+    expect(o.leader?.kind).toBe("proxy");
+    expect(o.price).toBe(110);
+  });
+
+  it("代理上限低過或等於現領先價：唔執行、唔出留言", () => {
+    for (const maxAmount of [90, 100]) {
+      const proxies = [reg({ maxAmount })];
+      const manual = deriveManualBaseline({ currentPrice: 100, leaderName: "王小強", proxies });
+      const o = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: manual });
+      expect(o.leader?.kind).toBe("manual");
+      expect(o.price).toBe(100);
+      expect(o.usedProxyIds).toEqual([]);
+    }
+  });
+
+  it("領先者係已執行代理：唔當人手同自己競價，用返記錄基準", () => {
+    const proxies = [
+      reg({ id: 1, maxAmount: 300, executedPrice: 110, floorAmount: 110, used: true, priorityAt: 1000 }),
+      reg({ id: 2, userId: 12, facebookId: "fb-b", facebookName: "李小明", maxAmount: 200, priorityAt: 2000 }),
+    ];
+    const recorded = { leaderName: "陳大文", price: 110, manualBids: [{ facebookId: null, name: "王小強", amount: 100, at: 0 }] };
+    const manual = deriveManualBaseline({ currentPrice: 110, leaderName: "陳大文", proxies, lastRecorded: recorded });
+    expect(manual).toEqual(recorded.manualBids);
+    const o = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: manual });
+    expect(o.leader?.name).toBe("陳大文");
+    expect(o.price).toBe(210);
+    // display 同記錄唔吻合（新狀況）就唔用舊基準
+    expect(deriveManualBaseline({ currentPrice: 110, leaderName: "陳大文", proxies, lastRecorded: { leaderName: "其他人", price: 90, manualBids: recorded.manualBids } })).toEqual([]);
+  });
+
+  it("同領先者同價唔重複出留言；價錢變先出", () => {
+    expect(needsProxyComment(reg({ executedPrice: 210 }), 210)).toBe(false);
+    expect(needsProxyComment(reg({ executedPrice: 210 }), 220)).toBe(true);
+    expect(needsProxyComment(reg({ executedPrice: null }), 50)).toBe(true);
+    expect(needsProxyComment(null, 50)).toBe(false);
+    expect(needsProxyComment(reg({}), null)).toBe(false);
+  });
+
+  it("本人人手領先時登記代理：唔同自己競價推高", () => {
+    const proxies = [reg({ maxAmount: 500 })];
+    const manual = deriveManualBaseline({ currentPrice: 200, leaderName: "陳大文", proxies });
+    expect(manual[0].facebookId).toBe("fb-a");
+    const o = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: manual });
+    expect(o.leader?.kind).toBe("manual");
+    expect(o.price).toBe(200);
   });
 });

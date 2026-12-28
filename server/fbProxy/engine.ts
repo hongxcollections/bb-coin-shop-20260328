@@ -333,3 +333,57 @@ export function checkPhoneBindConflicts(
   }
   return null;
 }
+
+// ─── 登記／改價即時執行：由現況推導人手出價基準 ─────────────────────────────
+
+export interface RecordedOutcome {
+  leaderName: string | null;
+  price: number | null;
+  manualBids: ManualBid[];
+}
+
+/**
+ * 登記／提高上限後即時評估時，用 display auction 現價／領先者 +
+ * 上次已記錄 outcome 推導人手出價基準，唔使等人手再出價先反應：
+ * - 未有領先者 → 未有人手出價，代理以起拍價領先（多代理內部競價）。
+ * - 領先者係已執行代理（名+執行價同 display 吻合）→ 唔好當人手出價
+ *   同自己競價；display 同上次 outcome 吻合就用返記錄嘅人手基準。
+ * - 領先者同某代理同名但執行價唔吻合 → 當佢本人人手出價（唔同自己競價）。
+ * - 其他領先者 → 人手領先價做基準；代理上限高過佢先執行領先價+一口，
+ *   低過或等於就唔執行（人手仍然領先）。
+ * 人手基準 at=0：人手出價早過今次登記，同額人手優先。
+ */
+export function deriveManualBaseline(input: {
+  currentPrice: number;
+  leaderName: string | null;
+  proxies: ProxyRegistration[];
+  lastRecorded?: RecordedOutcome | null;
+}): ManualBid[] {
+  const leaderName = input.leaderName?.trim() ? input.leaderName : null;
+  if (!leaderName || !(input.currentPrice > 0)) return [];
+  const executedLeader = input.proxies.find(
+    (r) => r.facebookName === leaderName && r.executedPrice != null && r.executedPrice === input.currentPrice,
+  );
+  if (executedLeader) {
+    const rec = input.lastRecorded;
+    if (rec && rec.leaderName === leaderName && rec.price === input.currentPrice) {
+      return rec.manualBids ?? [];
+    }
+    return [];
+  }
+  const samePerson = input.proxies.find((r) => r.status === "active" && r.facebookName === leaderName);
+  return [{
+    facebookId: samePerson?.facebookId ?? null,
+    name: leaderName,
+    amount: input.currentPrice,
+    at: 0,
+  }];
+}
+
+/** 同一領先代理同一執行價唔好重複出留言 */
+export function needsProxyComment(
+  leaderReg: Pick<ProxyRegistration, "executedPrice"> | null | undefined,
+  price: number | null,
+): boolean {
+  return !!leaderReg && price != null && leaderReg.executedPrice !== price;
+}
