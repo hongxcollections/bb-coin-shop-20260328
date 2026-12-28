@@ -119,7 +119,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
       {!isAuthenticated ? null : !bound || editingName ? (
         <div className="mt-5 space-y-3">
           <p className="text-sm font-medium">{editingName ? "修改 Facebook 用戶名" : "綁定 Facebook 用戶名（一次性）"}</p>
-          <p className="text-sm text-muted-foreground">輸入你喺 Facebook 用緊嘅用戶名，再用手機收驗證碼確認就完成，唔使連結。</p>
+          <p className="text-sm text-muted-foreground">輸入你喺 Facebook 用緊嘅用戶名(如名字內有空格的必須照足填寫, 確保系統能夠真正識別你的用戶名)，再用手機收驗證碼確認完成簡單步驟。</p>
           <label className="block text-sm font-medium" htmlFor="fb-proxy-name">Facebook 用戶名</label>
           <Input id="fb-proxy-name" placeholder="例如 Chan Tai Man" value={fbName}
             onChange={(e) => setFbName(e.target.value)} />
