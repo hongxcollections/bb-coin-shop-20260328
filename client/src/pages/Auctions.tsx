@@ -96,8 +96,8 @@ export default function Auctions() {
   const { data: auctions, isLoading } = trpc.auctions.list.useQuery(
     { limit: 100, offset: 0 },
     {
-      refetchInterval: 5000, // 每 5 秒自動輪詢，確保價格和最高出價者即時更新
-      staleTime: 3000, // 3 秒內視為新鮮資料
+      refetchInterval: 5000, refetchIntervalInBackground: true, // 每 5 秒自動輪詢，確保價格和最高出價者即時更新
+      staleTime: 0,
     }
   );
 
