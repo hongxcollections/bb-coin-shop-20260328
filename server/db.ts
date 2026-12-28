@@ -144,6 +144,9 @@ export async function updateUserNotificationPrefs(
 export async function getAuctions(limit = 20, offset = 0, category?: string) {
   const db = await getDb();
   if (!db) return [];
+  if (process.env.FB_PROXY_ENABLED === 'true') {
+    try { const { ensureFbProxyTables } = await import('./fbProxy/service'); await ensureFbProxyTables(); } catch {}
+  }
   try {
     const baseQuery = db
       .select({
@@ -155,7 +158,7 @@ export async function getAuctions(limit = 20, offset = 0, category?: string) {
         highestBidderId: auctions.highestBidderId,
         highestBidderName: users.name,
         highestBidderIsAnonymous: sql<number>`COALESCE((SELECT isAnonymous FROM bids WHERE auctionId = ${auctions.id} AND userId = ${auctions.highestBidderId} ORDER BY id DESC LIMIT 1), 0)`,
-        sellerName: sql<string | null>`(SELECT name FROM users WHERE id = ${auctions.createdBy})`,
+        sellerName: sql<string | null>`COALESCE(NULLIF(TRIM((SELECT ma.merchantName FROM merchantApplications ma WHERE ma.userId = ${auctions.createdBy} AND ma.status = 'approved' ORDER BY ma.createdAt DESC LIMIT 1)), ''), CASE WHEN COALESCE(${auctions.isDisplayOnly}, 0) = 1 THEN NULL ELSE (SELECT name FROM users WHERE id = ${auctions.createdBy}) END)`,
         sellerPhotoUrl: sql<string | null>`(SELECT COALESCE(NULLIF(TRIM(ma.merchantIcon),''), NULLIF(TRIM(u.photoUrl),'')) FROM users u LEFT JOIN merchantApplications ma ON ma.userId = u.id AND ma.status = 'approved' WHERE u.id = ${auctions.createdBy} LIMIT 1)`,
         endTime: auctions.endTime,
         status: auctions.status,
@@ -180,6 +183,14 @@ export async function getAuctions(limit = 20, offset = 0, category?: string) {
       displayStatus: auctions.displayStatus,
       finalPrice: auctions.finalPrice,
         bidCount: sql<number>`((SELECT COUNT(*) FROM bids WHERE bids.auctionId = ${auctions.id}) + (SELECT COUNT(*) FROM auctionComments WHERE auctionComments.auctionId = ${auctions.id}))`,
+        // FB 代理出價公開資料：只出開關同登記人數，唔出名同上限（env flag + allowlist + campaign 三重門）
+        // flag 關閉時唔引用 fbProxy 表，完全唔影響現有列表
+        ...(process.env.FB_PROXY_ENABLED === 'true'
+          ? {
+              fbProxyEnabled: sql<number>`(CASE WHEN ${auctions.id} = ${Number(process.env.FB_PROXY_AUCTION_ID ?? 0) || 0} AND EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 1) THEN 1 ELSE 0 END)`,
+              fbProxyCount: sql<number>`(CASE WHEN ${auctions.id} = ${Number(process.env.FB_PROXY_AUCTION_ID ?? 0) || 0} AND EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 1) THEN (SELECT COUNT(*) FROM fbProxyRegistrations r WHERE r.auctionId = ${auctions.id} AND r.status = 'active') ELSE 0 END)`,
+            }
+          : { fbProxyEnabled: sql<number>`0`, fbProxyCount: sql<number>`0` }),
       })
       .from(auctions)
       .leftJoin(users, eq(auctions.highestBidderId, users.id));
@@ -195,6 +206,10 @@ export async function getAuctions(limit = 20, offset = 0, category?: string) {
 
     const orderBy = [
       sql`CASE WHEN ${auctions.status} = 'active' THEN 0 ELSE 1 END`,
+      // 有代理登記嘅貨優先顯示（推廣）
+      ...(process.env.FB_PROXY_ENABLED === 'true'
+        ? [sql`CASE WHEN ${auctions.id} = ${Number(process.env.FB_PROXY_AUCTION_ID ?? 0) || 0} AND EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 1) AND EXISTS (SELECT 1 FROM fbProxyRegistrations r WHERE r.auctionId = ${auctions.id} AND r.status = 'active') THEN 0 ELSE 1 END`]
+        : []),
       sql`CASE WHEN ${auctions.status} = 'active' THEN ${auctions.endTime} ELSE NULL END`,
       desc(auctions.createdAt),
     ] as const;
@@ -232,7 +247,7 @@ export async function getAuctionById(id: number) {
         startingPrice: auctions.startingPrice,
         currentPrice: auctions.currentPrice,
         highestBidderId: auctions.highestBidderId,
-        sellerName: sql<string | null>`(SELECT name FROM users WHERE id = ${auctions.createdBy})`,
+        sellerName: sql<string | null>`COALESCE(NULLIF(TRIM((SELECT ma.merchantName FROM merchantApplications ma WHERE ma.userId = ${auctions.createdBy} AND ma.status = 'approved' ORDER BY ma.createdAt DESC LIMIT 1)), ''), CASE WHEN COALESCE(${auctions.isDisplayOnly}, 0) = 1 THEN NULL ELSE (SELECT name FROM users WHERE id = ${auctions.createdBy}) END)`,
         endTime: auctions.endTime,
         status: auctions.status,
         fbPostUrl: auctions.fbPostUrl,

@@ -26,6 +26,7 @@ const AdminRecentSignupsAutoPopup = lazy(() => import("./components/AdminRecentS
 const Home = lazy(() => import("./pages/Home"));
 const Auctions = lazy(() => import("./pages/Auctions"));
 const AuctionDetail = lazy(() => import("./pages/AuctionDetail"));
+const FbProxyRegister = lazy(() => import("./pages/FbProxyRegister"));
 const Profile = lazy(() => import("./pages/Profile"));
 const BidHistory = lazy(() => import("./pages/BidHistory"));
 const AdminAuctions = lazy(() => import("./pages/AdminAuctions"));
@@ -44,6 +45,7 @@ const AdminProductOrders = lazy(() => import("./pages/AdminProductOrders"));
 const AdminDeposits = lazy(() => import("./pages/AdminDeposits"));
 const AdminSubscriptions = lazy(() => import("./pages/AdminSubscriptions"));
 const AdminMarketIndexOrders = lazy(() => import("./pages/AdminMarketIndexOrders"));
+const AdminFbAuctionAnalytics = lazy(() => import("./pages/AdminFbAuctionAnalytics"));
 const AdminMerchantCenter = lazy(() => import("./pages/AdminMerchantCenter"));
 const AdminLoyalty = lazy(() => import("./pages/AdminLoyalty"));
 const AdminDailyChallenge = lazy(() => import("./pages/AdminDailyChallenge"));
@@ -208,6 +210,7 @@ function Router() {
     <Switch>
         <Route path={"/"} component={Home} />
         <Route path={"/auctions"} component={Auctions} />
+        <Route path={"/auctions/:id/proxy"} component={FbProxyRegister} />
         <Route path={"/auctions/:id"} component={AuctionDetail} />
         <Route path={"/profile"} component={Profile} />
         <Route path={"/bid-history"} component={BidHistory} />
@@ -233,6 +236,7 @@ function Router() {
         <Route path={"/admin/deposits"} component={AdminDeposits} />
         <Route path={"/admin/subscriptions"} component={AdminSubscriptions} />
         <Route path="/admin/market-index-orders" component={AdminMarketIndexOrders} />
+        <Route path="/admin/fb-auction-analytics" component={AdminFbAuctionAnalytics} />
         <Route path={"/admin/merchant-center"} component={AdminMerchantCenter} />
         <Route path={"/admin/loyalty"} component={AdminLoyalty} />
         <Route path={"/admin/daily-challenge"} component={AdminDailyChallenge} />

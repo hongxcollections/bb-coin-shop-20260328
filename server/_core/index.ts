@@ -13,6 +13,8 @@ import { registerAuthRoutes, updateIpOtpConfig } from "./authRoutes";
 import { updateOtpConfig } from "./otpStore";
 import { registerDevLoginRoutes } from "./devLogin";
 import { registerWebhookRoutes } from "../webhook";
+import { registerFbProxyRoutes } from "../fbProxy/routes";
+import { ensureFbProxyTables, startFbProxyRetryCron } from "../fbProxy/service";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
@@ -1302,6 +1304,7 @@ async function startServer() {
 
   // ── 現在才跑 bootstrap / migration（伺服器已在監聽，/health 回應正常）──
   await bootstrapMissingColumns();
+  await ensureFbProxyTables().catch((e) => console.warn("[fbProxy] table ensure failed:", e?.message));
   await runMigrations();
   // 廣告橫幅表
   try {
@@ -1391,6 +1394,8 @@ app.use((req, res, next) => {
   });
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
+  registerFbProxyRoutes(app);
+  startFbProxyRetryCron();
 
   // Email/phone + password auth routes
   registerAuthRoutes(app);
@@ -2481,6 +2486,44 @@ Output ONLY the JSON, nothing else.`;
       return res.status(code).json({ error: result.code, message: result.message });
     }
     return res.json({ task: result.task });
+  });
+
+  // ── FB用户參與度數據匯入 API（拍賣結標後同步入庫；絕不公開） ─────────────
+  // 認證：env FB_ANALYTICS_IMPORT_TOKEN 經 x-fb-analytics-token 或 Bearer header，
+  // 或管理員登入 session。未認證 401，非管理員 session 403。
+  app.post("/api/fb-analytics/import", async (req, res) => {
+    const envToken = (process.env.FB_ANALYTICS_IMPORT_TOKEN || "").trim();
+    const headerToken = String(req.headers["x-fb-analytics-token"] || "").trim();
+    const authHeader = String(req.headers.authorization || "").trim();
+    const bearerToken = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+    let authorized = false;
+    if (envToken && (headerToken || bearerToken)) {
+      const cryptoMod = await import("node:crypto");
+      for (const candidate of [headerToken, bearerToken]) {
+        if (!candidate) continue;
+        const a = Buffer.from(envToken);
+        const b = Buffer.from(candidate);
+        if (a.length === b.length && cryptoMod.timingSafeEqual(a, b)) authorized = true;
+      }
+    }
+    if (!authorized) {
+      try {
+        const { sdk } = await import("./sdk");
+        const user = await sdk.authenticateRequest(req);
+        if (user) {
+          if (user.role !== "admin") return res.status(403).json({ error: "FORBIDDEN" });
+          authorized = true;
+        }
+      } catch { /* unauthenticated */ }
+    }
+    if (!authorized) return res.status(401).json({ error: "UNAUTHORIZED" });
+    try {
+      const { importFbAuctionPost } = await import("../fbAnalytics/service");
+      const result = await importFbAuctionPost(req.body);
+      return res.json({ ok: true, ...result });
+    } catch (e: any) {
+      return res.status(400).json({ error: "BAD_REQUEST", message: e?.message ?? "匯入失敗" });
+    }
   });
 
   // ── 動態 sitemap.xml ───────────────────────────────────────────────────────

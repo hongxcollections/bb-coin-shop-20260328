@@ -36,6 +36,7 @@ export default function AdminHeader() {
     { href: "/admin/product-orders", label: "🛒 商品訂單", bg: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100" },
     { href: "/admin/deposits", label: "💰 保證金管理", bg: "bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100" },
     { href: "/admin/market-index-orders", label: "行情訂閱訂單", bg: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100" },
+    { href: "/admin/fb-auction-analytics", label: "FB用户參與度數據", bg: "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100" },
   { href: "/admin/subscriptions", label: "👑 訂閱管理", bg: "bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100" },
     { href: "/admin/loyalty", label: "🎖️ 會員等級", bg: "bg-pink-50 text-pink-700 border-pink-200 hover:bg-pink-100" },
     { href: "/admin/community-seeder", label: "🪙 藏品社區管理", bg: "bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100" },

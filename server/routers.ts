@@ -5,6 +5,8 @@ import { canManageKnowledgeBase } from "../shared/knowledgeBaseAccess";
 import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { marketIndexRouter } from "./marketIndex";
+import { fbProxyRouter } from "./fbProxy/router";
+import { fbAnalyticsRouter } from "./fbAnalytics/router";
 import { publicProcedure, router, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { z } from "zod";
 import { getDb, getAuctions, getAuctionById, getAuctionImages, getBidHistory, createAuction, addAuctionImage, placeBid as dbPlaceBid, getUserBids, getUserBidsGrouped, updateAuction, deleteAuction, deleteAuctionImage, getAuctionsByCreator, getDraftAuctions, getArchivedAuctions, getArchivedAuctionsFiltered, setProxyBid, getProxyBid, deactivateProxyBid, getProxyBidLogs, getAnonymousBids, closeExpiredAuctions, sendWinnerAutoReply, getDashboardStats, toggleFavorite, getUserFavorites, getFavoriteIds, getMyWonAuctions, getAllBidsForExport, getSiteSetting, setSiteSetting, getAllSiteSettings, getWonOrders, updatePaymentStatus, getAnyExistingImageUrl, getAdBanners, getAllAdBanners, upsertAdBanner, saveCoinAnalysisHistory, getUserCoinAnalysisHistory, deleteCoinAnalysisHistory, updateCoinAnalysisHistoryImage, searchRelatedAuctions, setMerchantPageSizes } from "./db";
@@ -235,6 +237,8 @@ const virtualShopPhotosInputSchema = (max: number) => z.preprocess((value) => {
 
 export const appRouter = router({
   marketIndex: marketIndexRouter,
+  fbProxy: fbProxyRouter,
+  fbAnalytics: fbAnalyticsRouter,
   articles: router({
     list: publicProcedure.query(async () => getPublishedArticles()),
     get: publicProcedure
