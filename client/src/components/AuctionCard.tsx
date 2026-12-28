@@ -152,6 +152,7 @@ export function AuctionCard({
   const effLeaderKind = proxyAuction?.leaderKind ?? null;
   const effCurrentPrice = proxyAuction ? Number(proxyAuction.currentPrice) : currentPrice;
   const effNextBid = proxyAuction?.nextBid != null ? Number(proxyAuction.nextBid) : null;
+  const effBidIncrement = Number(proxyAuction?.bidIncrement ?? bidIncrement);
   const myProxyMax = myProxyReg?.status === "active" ? myProxyReg.maxAmount : null;
   const priceLabel = isDisplayOnly ? (displayStatus === 'sold' ? '成交價' : displayStatus === 'unsold' ? '流拍' : '現價') : (sessionMode && isEnded ? '成交價' : '目前出價');
   const isFbDisplay = !!isDisplayOnly && !!externalUrl;
@@ -236,9 +237,9 @@ export function AuctionCard({
 
         {/* 主區：左大圖（倒數疊圖底）＋右資料，同一高度連成一體 */}
         <div className="relative z-[2] flex items-stretch gap-3 min-w-0">
-          <div className="relative w-28 min-h-28 self-stretch rounded-xl overflow-hidden bg-amber-100 flex items-center justify-center shrink-0 shadow-sm ring-1 ring-amber-200/70">
+          <div className="relative w-[104px] min-h-[104px] self-stretch rounded-xl overflow-hidden bg-amber-100 flex items-center justify-center shrink-0 shadow-sm ring-1 ring-amber-200/70">
             {imageUrl ? (
-              <img src={imageUrl} alt={title} className="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" width={112} height={112} />
+              <img src={imageUrl} alt={title} className="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" width={104} height={104} />
             ) : (
               <span className="text-4xl">🪙</span>
             )}
@@ -285,19 +286,25 @@ export function AuctionCard({
               )}
             </div>
 
-            {/* 下一口／結標：收埋喺同一塊軟底資料格，唔再散落卡外 */}
+            {/* 下一口／每口／結標：收埋喺同一塊軟底資料格，唔再散落卡外 */}
             {hasMeta && (
-              <div className="mt-auto rounded-lg bg-white/75 ring-1 ring-amber-200/60 px-2.5 py-1.5 text-[13px] leading-snug text-gray-700">
-                {!!fbProxyEnabled && !isEnded && effNextBid != null && (
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="shrink-0 text-gray-500">下一口</span>
-                    <span className="font-bold text-gray-800">${effNextBid.toLocaleString()}+</span>
-                  </div>
-                )}
+              <div className="mt-auto rounded-lg bg-white/75 ring-1 ring-amber-200/60 px-2 py-1.5 text-xs leading-snug text-gray-700">
+                <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
+                  {!!fbProxyEnabled && !isEnded && effNextBid != null && (
+                    <span className="min-w-0">
+                      <span className="text-gray-500">下一口 </span>
+                      <span className="font-bold text-gray-800">${effNextBid.toLocaleString()}+</span>
+                    </span>
+                  )}
+                  <span className="shrink-0">
+                    <span className="text-gray-500">每口 </span>
+                    <span className="font-bold text-gray-800">${effBidIncrement.toLocaleString()}+</span>
+                  </span>
+                </div>
                 {Boolean(isDisplayOnly) && (
-                  <div className={`flex items-center gap-1.5 min-w-0 ${!!fbProxyEnabled && !isEnded && effNextBid != null ? "mt-1 border-t border-amber-100 pt-1" : ""}`}>
-                    <Clock className="w-3.5 h-3.5 shrink-0 text-amber-500" />
-                    <span className="min-w-0 truncate font-medium">{endDateText}{" 結標"}</span>
+                  <div className="mt-1 flex items-center gap-1 min-w-0 border-t border-amber-100 pt-1">
+                    <Clock className="w-3 h-3 shrink-0 text-amber-500" />
+                    <span className="min-w-0 whitespace-nowrap font-medium tracking-[-0.02em]">{endDateText}{" 結標"}</span>
                   </div>
                 )}
               </div>
