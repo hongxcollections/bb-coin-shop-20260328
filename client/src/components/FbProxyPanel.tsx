@@ -36,10 +36,6 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
     onSuccess: () => { toast.success("代理上限已修改"); invalidate(); },
     onError: (e) => toast.error(e.message),
   });
-  const reevaluateMut = trpc.fbProxy.reevaluate.useMutation({
-    onSuccess: () => { toast.success("領先價已重新計算"); invalidate(); },
-    onError: (e) => toast.error(e.message),
-  });
   const cancelMut = trpc.fbProxy.cancel.useMutation({
     onSuccess: (r) => {
       toast.success(r.bindingPrice ? `已取消之後自動加價；已出價 $${r.bindingPrice} 仍然有效` : "代理出價已取消");
@@ -182,14 +178,6 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
                 onClick={() => cancelMut.mutate({ auctionId })}
               >
                 取消代理出價
-              </Button>
-              <Button
-                variant="ghost"
-                className="w-full"
-                disabled={reevaluateMut.isPending}
-                onClick={() => reevaluateMut.mutate({ auctionId })}
-              >
-                重新計算領先價
               </Button>
             </>
           ) : (
