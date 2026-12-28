@@ -1,13 +1,76 @@
-# Pre-include Cloudflare Managed Content AI bot directives so Cloudflare's edge
-# injection becomes a no-op (otherwise CF appends ~1.7KB without updating
-# Content-Length, causing FB scraper to report 403).
-User-agent: Amazonbot
-Disallow: /
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /login
+Disallow: /register
+Disallow: /profile
+Disallow: /favorites
+Disallow: /messages
+Disallow: /bid-history
+Disallow: /subscriptions
+Disallow: /daily-challenge
+Disallow: /merchant-center
+Disallow: /merchant-dashboard
+Disallow: /merchant-orders
+Disallow: /merchant-settings
+Disallow: /merchant-refund-requests
+Disallow: /merchant-apply
+Disallow: /merchant-auctions
+Disallow: /virtual-store
+Disallow: /v/
+Disallow: /s/
+Disallow: /collection-square/new
 
-User-agent: Applebot-Extended
-Disallow: /
+User-agent: Googlebot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /login
+Disallow: /register
+Disallow: /profile
+Disallow: /favorites
+Disallow: /messages
+Disallow: /bid-history
+Disallow: /subscriptions
+Disallow: /daily-challenge
+Disallow: /merchant-center
+Disallow: /merchant-dashboard
+Disallow: /merchant-orders
+Disallow: /merchant-settings
+Disallow: /merchant-refund-requests
+Disallow: /merchant-apply
+Disallow: /merchant-auctions
+Disallow: /virtual-store
+Disallow: /v/
+Disallow: /s/
+Disallow: /collection-square/new
 
-User-agent: Bytespider
+User-agent: Bingbot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /login
+Disallow: /register
+Disallow: /profile
+Disallow: /favorites
+Disallow: /messages
+Disallow: /bid-history
+Disallow: /subscriptions
+Disallow: /daily-challenge
+Disallow: /merchant-center
+Disallow: /merchant-dashboard
+Disallow: /merchant-orders
+Disallow: /merchant-settings
+Disallow: /merchant-refund-requests
+Disallow: /merchant-apply
+Disallow: /merchant-auctions
+Disallow: /virtual-store
+Disallow: /v/
+Disallow: /s/
+Disallow: /collection-square/new
+
+User-agent: GPTBot
 Disallow: /
 
 User-agent: CCBot
@@ -15,48 +78,5 @@ Disallow: /
 
 User-agent: ClaudeBot
 Disallow: /
-
-User-agent: CloudflareBrowserRenderingCrawler
-Disallow: /
-
-User-agent: Google-Extended
-Disallow: /
-
-User-agent: GPTBot
-Disallow: /
-
-User-agent: *
-Allow: /
-Allow: /api/og-image/
-Disallow: /admin/
-Disallow: /api/trpc/
-
-User-agent: facebookexternalhit
-Allow: /
-Allow: /api/og-image/
-
-User-agent: meta-externalagent
-Allow: /auctions/
-Allow: /api/og-image/
-Allow: /merchants/
-Allow: /plans/
-Allow: /collection-square/
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-Allow: /api/og-image/
-
-User-agent: WhatsApp
-Allow: /
-Allow: /api/og-image/
-
-User-agent: LinkedInBot
-Allow: /
-Allow: /api/og-image/
-
-User-agent: Googlebot
-Allow: /
-Disallow: /admin/
 
 Sitemap: https://hongxcollections.com/sitemap.xml

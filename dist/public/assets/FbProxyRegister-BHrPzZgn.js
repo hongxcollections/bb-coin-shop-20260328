@@ -1,0 +1,1 @@
+import{ak as s,j as a}from"./index-Crqg8GSz.js";import{F as m}from"./FbProxyPanel-DPCA9H8s.js";function e(){const r=s();return a.jsx("div",{className:"mx-auto w-full max-w-md px-4 py-6",children:a.jsx(m,{auctionId:Number(r.id)})})}export{e as default};

@@ -4,6 +4,9 @@ import { Store, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ShareMenu } from "@/components/ShareMenu";
 import { QuickBidPopover } from "@/components/QuickBidPopover";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FbProxyPanel } from "@/components/FbProxyPanel";
+import { trpc } from "@/lib/trpc";
 
 function getCurrencySymbol(currency?: string | null): string {
   const map: Record<string, string> = {
@@ -132,6 +135,14 @@ export function AuctionCard({
   onLinkClick,
 }: AuctionCardProps) {
   const curr = getCurrencySymbol(currency);
+  const [proxyOpen, setProxyOpen] = useState(false);
+  // 本人代理上限（只俾本人，經 protected registrationInfo 攞；公開資料唔帶上限）
+  const myProxy = trpc.fbProxy.registrationInfo.useQuery(
+    { auctionId },
+    { enabled: !!fbProxyEnabled && !!currentUserId && !isEnded },
+  );
+  const myProxyReg = myProxy.data?.myRegistration;
+  const myProxyMax = myProxyReg?.status === "active" ? myProxyReg.maxAmount : null;
   const priceLabel = isDisplayOnly ? (displayStatus === 'sold' ? '成交價' : displayStatus === 'unsold' ? '流拍' : '現價') : (sessionMode && isEnded ? '成交價' : '目前出價');
   const isFbDisplay = !!isDisplayOnly && !!externalUrl;
   const displayAmount = isDisplayOnly && displayStatus === "sold" && finalPrice != null ? Number(finalPrice) : currentPrice;
@@ -280,15 +291,34 @@ export function AuctionCard({
             <span aria-hidden="true">↗</span>
           </div>
         )}
+        {!!fbProxyEnabled && !isEnded && myProxyMax != null && (
+          <div className="mt-1 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-center text-sm font-bold text-emerald-800">
+            你嘅代理上限 ${Number(myProxyMax).toLocaleString()}
+            {myProxyReg?.executedPrice ? `｜已執行 $${Number(myProxyReg.executedPrice).toLocaleString()}` : ""}
+          </div>
+        )}
         {!!fbProxyEnabled && !isEnded && (
           <div
             className="mt-1 flex w-full items-center justify-center rounded-lg bg-red-600 px-3 py-2.5 text-sm font-bold leading-none text-white"
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.location.href = `/auctions/${auctionId}/proxy`; }}
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setProxyOpen(true); }}
             role="button"
-            aria-label="登記代理出價"
+            aria-label="代理出價／修改"
           >
-            登記代理出價（已有 {fbProxyCount ?? 0} 人登記）
+            代理 出價／修改
           </div>
+        )}
+        {!!fbProxyEnabled && (
+          <Dialog open={proxyOpen} onOpenChange={setProxyOpen}>
+            <DialogContent
+              className="w-[calc(100vw-2rem)] max-w-md max-h-[90dvh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <DialogHeader>
+                <DialogTitle>代理出價／修改</DialogTitle>
+              </DialogHeader>
+              {proxyOpen && <FbProxyPanel auctionId={auctionId} />}
+            </DialogContent>
+          </Dialog>
         )}
     </div>
   );
