@@ -196,7 +196,7 @@ export default function AuctionDetail() {
     { id: auctionId },
     {
       // 每 3 秒自動輪詢，確保多用戶同時競標時頁面即時同步
-      refetchInterval: 3000,
+      refetchInterval: 3000, refetchIntervalInBackground: true, staleTime: 0,
       // 切換回此標籤頁時立即重新取得最新數據
       refetchOnWindowFocus: true,
     }
@@ -355,7 +355,7 @@ export default function AuctionDetail() {
 
   const { data: myProxy, refetch: refetchProxy } = trpc.auctions.getMyProxyBid.useQuery(
     { auctionId },
-    { enabled: isAuthenticated && auctionId > 0 }
+    { enabled: isAuthenticated && auctionId > 0, refetchInterval: 5000, refetchIntervalInBackground: true, staleTime: 0 }
   );
 
   const setProxyBidMutation = trpc.auctions.setProxyBid.useMutation({
