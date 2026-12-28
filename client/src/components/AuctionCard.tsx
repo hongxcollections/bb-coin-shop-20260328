@@ -248,10 +248,10 @@ export function AuctionCard({
 
           <div className="flex-1 flex flex-col gap-1.5 min-w-0">
             <h3 className="font-bold text-[15px] leading-snug line-clamp-2 text-amber-950 min-w-0">{title}</h3>
-            {sellerName && !isDisplayOnly && (
+            {(sellerName?.trim() || isDisplayOnly) && (
               <div className="flex items-center gap-1 min-w-0">
-                <Store className="w-3 h-3 text-amber-400 shrink-0" />
-                <span className="text-[11px] text-amber-600 truncate">{sellerName}</span>
+                <Store className="w-3 h-3 text-amber-500 shrink-0" />
+                <span className="text-[11px] font-medium text-amber-700 truncate">{sellerName?.trim() || "大BB錢幣店"}</span>
               </div>
             )}
 
