@@ -147,7 +147,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
       ) : (
         <div className="mt-5 space-y-3">
           {mine?.status === "active" && (
-            <p className="rounded-lg bg-emerald-50 p-3 text-sm">
+            <p className="rounded-lg bg-emerald-200 border border-emerald-400 p-3 text-sm font-semibold text-emerald-900">
               代理出價你已設定為 ${mine.maxAmount}
               {mine.executedPrice ? `｜已執行 $${mine.executedPrice}` : ""}
             </p>

@@ -305,7 +305,7 @@ export function AuctionCard({
           </div>
         )}
         {!!fbProxyEnabled && !isEnded && myProxyMax != null && (
-          <div className="mt-1 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-center text-sm font-bold text-emerald-800">
+          <div className="mt-1 rounded-lg bg-emerald-200 border border-emerald-400 px-3 py-2 text-center text-sm font-bold text-emerald-800">
             代理出價你已設定為 ${Number(myProxyMax).toLocaleString()}
             {myProxyReg?.executedPrice ? `｜已執行 $${Number(myProxyReg.executedPrice).toLocaleString()}` : ""}
           </div>
