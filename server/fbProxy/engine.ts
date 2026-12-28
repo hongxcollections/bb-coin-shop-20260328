@@ -47,13 +47,13 @@ export const PROXY_BADGE = "🔥 代理競投中";
 export const REMINDER_20H_LINE = "代理出價登記及修改將於今晚9時停止";
 export const REMINDER_21H_LINE = "一切代理出價／修改已停止";
 export const MERCHANT_VISIBILITY_NOTICE =
-  "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。登記／修改截止截標前一小時。";
+  "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。";
 
 export function proxyCommentText(name: string, price: number, increment: number): string {
   return `代理出價：${name} $${price}（網站委託）｜下口 $${price + increment}+`;
 }
 
-/** 代理登記／改價／取消截止：截標前 1 小時（22:00 截標 → 21:00 停） */
+/** 代理出價／修改／取消截止：截標前 1 小時（22:00 截標 → 21:00 停） */
 export function registrationDeadline(endTime: Date): Date {
   return new Date(endTime.getTime() - 60 * 60 * 1000);
 }

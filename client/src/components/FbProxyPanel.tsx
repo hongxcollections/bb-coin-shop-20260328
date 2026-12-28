@@ -73,7 +73,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
   const noticeBox = (
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed">
       {info.data?.merchantVisibilityNotice ??
-        "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。登記／修改截止截標前一小時。"}
+        "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。"}
     </div>
   );
 
@@ -107,7 +107,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
             ? <>現價 ${auction.currentPrice}｜{auction.leaderName} 領先{(auction as any).leaderKind === "proxy" ? "（代理）" : ""}｜下一口 ${(auction as any).nextBid ?? auction.currentPrice + auction.bidIncrement}+</>
             : <>現價 未有出價｜下一口 ${auction.startingPrice}+</>}
         </div>
-        <div>代理登記／改價／取消截止：{deadlineText}（截標前一小時）</div>
+        <div>代理出價／修改／取消 截止：{deadlineText}（截標前一小時）</div>
       </div>
 
       {!isAuthenticated ? (
@@ -148,7 +148,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
         <div className="mt-5 space-y-3">
           {mine?.status === "active" && (
             <p className="rounded-lg bg-emerald-50 p-3 text-sm">
-              你現有代理出價已設定為 ${mine.maxAmount}
+              代理出價你已設定為 ${mine.maxAmount}
               {mine.executedPrice ? `｜已執行 $${mine.executedPrice}` : ""}
             </p>
           )}
