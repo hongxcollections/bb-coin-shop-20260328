@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import type { Express, Request, Response } from "express";
 import { ENV } from "../_core/env";
 import { sdk } from "../_core/sdk";
-import { bindIdentity, logFbProxyEvent } from "./service";
+import { bindIdentity, completeCommentJob, executeProxyOutcome, failCommentJob, listPendingCommentJobs, logFbProxyEvent } from "./service";
 
 /**
  * Facebook 官方綁定（優先路徑）：已登入網站用戶跳去 Facebook 官方頁確認，
@@ -95,5 +95,42 @@ export function registerFbProxyRoutes(app: Express) {
       });
       return res.redirect(302, `${back}?bind_error=${encodeURIComponent(e?.message ?? "綁定失敗，請用留言驗證碼")}`);
     }
+  });
+}
+
+/** Muse watcher 授權：共享密鑰 header，冇設定 env 一律唔開 */
+function watcherAuthorized(req: Request): boolean {
+  const secret = process.env.FB_PROXY_WATCHER_SECRET ?? "";
+  const given = String(req.get("x-fb-proxy-secret") ?? "");
+  if (!secret || given.length !== secret.length) return false;
+  return timingSafeEqual(Buffer.from(given), Buffer.from(secret));
+}
+
+export function registerFbProxyWatcherRoutes(app: Express) {
+  app.get("/api/fb-proxy/watcher/jobs", async (req: Request, res: Response) => {
+    if (!watcherAuthorized(req)) return res.status(401).json({ error: "unauthorized" });
+    try { return res.json({ jobs: await listPendingCommentJobs() }); }
+    catch (e: any) { return res.status(500).json({ error: String(e?.message ?? e) }); }
+  });
+  app.post("/api/fb-proxy/watcher/jobs/:id/complete", async (req: Request, res: Response) => {
+    if (!watcherAuthorized(req)) return res.status(401).json({ error: "unauthorized" });
+    try { return res.json(await completeCommentJob(Number(req.params.id), req.body?.fbCommentId ?? null)); }
+    catch (e: any) { return res.status(400).json({ error: String(e?.message ?? e) }); }
+  });
+  app.post("/api/fb-proxy/watcher/jobs/:id/fail", async (req: Request, res: Response) => {
+    if (!watcherAuthorized(req)) return res.status(401).json({ error: "unauthorized" });
+    try { return res.json(await failCommentJob(Number(req.params.id), String(req.body?.error ?? "watcher failed"))); }
+    catch (e: any) { return res.status(400).json({ error: String(e?.message ?? e) }); }
+  });
+  /** 監察讀到 Facebook 人手出價即刻餵入，觸發代理追價計算同待發 job */
+  app.post("/api/fb-proxy/watcher/ingest", async (req: Request, res: Response) => {
+    if (!watcherAuthorized(req)) return res.status(401).json({ error: "unauthorized" });
+    try {
+      const auctionId = Number(req.body?.auctionId);
+      const phase = ["live", "countdown", "closed"].includes(req.body?.phase) ? req.body.phase : "live";
+      const manualBids = Array.isArray(req.body?.manualBids) ? req.body.manualBids.slice(0, 500) : [];
+      const { outcome, comment } = await executeProxyOutcome({ auctionId, manualBids, phase });
+      return res.json({ leader: outcome.leader, price: outcome.price, comment });
+    } catch (e: any) { return res.status(400).json({ error: String(e?.message ?? e) }); }
   });
 }

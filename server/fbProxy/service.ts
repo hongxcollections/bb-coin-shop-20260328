@@ -132,6 +132,9 @@ export async function ensureFbProxyTables(): Promise<void> {
     "ALTER TABLE fbProxyIdentities ADD COLUMN pendingPhone varchar(32) NULL",
     "ALTER TABLE fbProxyIdentities ADD UNIQUE KEY uq_fbproxy_identity_phone (phone)",
     "ALTER TABLE fbProxyRegistrations ADD COLUMN consentAt timestamp NULL",
+    "ALTER TABLE fbProxyCommentJobs ADD COLUMN leaderName varchar(255) NULL",
+    "ALTER TABLE fbProxyCommentJobs ADD COLUMN price decimal(12,2) NULL",
+    "ALTER TABLE fbProxyCommentJobs ADD COLUMN nextBid decimal(12,2) NULL",
   ]) {
     try { await db.execute(sql.raw(s)); } catch { /* 已存在 */ }
   }
@@ -732,13 +735,28 @@ export async function executeProxyOutcome(input: {
       comment = { text, status: "reconcile_at_close" };
     } else {
       const campaign = await getCampaign(input.auctionId);
-      const adapter = input.adapter ?? getCommentAdapter();
-      const job = await createCommentJob(input.auctionId, campaign?.fbPostId ?? null, text);
-      comment = { text, status: await attemptCommentJob(job, adapter, new Date(auction.endTime), now) };
-      if (comment.status === "posted" || comment.status === "dry_run" || comment.status === "already_exists") {
-        await exec(sql`UPDATE fbProxyRegistrations SET executedPrice = ${outcome.price} WHERE id = ${leaderReg.id}`);
-      }
+      const job = await createCommentJob(input.auctionId, campaign?.fbPostId ?? null, text, {
+        leaderName: leaderReg.facebookName,
+        price: outcome.price,
+        nextBid: outcome.price + Number(auction.bidIncrement ?? 30),
+      });
+      // 即時 trigger：預設只產生待發 job，Muse watcher（hook 每15秒）即刻去 FB 出留言；
+      // 明確傳入 adapter（測試）先即場執行。已執行價即刻綁定，唔等留言成功。
+      comment = {
+        text,
+        status: input.adapter
+          ? await attemptCommentJob(job, input.adapter, new Date(auction.endTime), now)
+          : "pending",
+      };
+      await exec(sql`UPDATE fbProxyRegistrations SET executedPrice = ${outcome.price} WHERE id = ${leaderReg.id}`);
     }
+  }
+  // 競態：重算後領先者唔係代理（manual bid 高過代理上限）→ 取消待發代理留言，
+  // 唔好用舊價出留言；被超越通知由 dispatchProxyNotifications 處理。
+  if (input.phase === "live" && outcome.leader?.kind !== "proxy") {
+    await ensureFbProxyTables();
+    await exec(sql`UPDATE fbProxyCommentJobs SET status = 'superseded'
+      WHERE auctionId = ${input.auctionId} AND status IN ('pending','retry_scheduled')`);
   }
   const prevOutcome = await getLastRecordedOutcome(input.auctionId);
   await logFbProxyEvent(input.auctionId, null, "outcome_executed", {
@@ -816,11 +834,86 @@ export async function executeProxyNow(auctionId: number, now: Date = new Date(),
   }
 }
 
-async function createCommentJob(auctionId: number, fbPostId: string | null, text: string) {
+async function createCommentJob(
+  auctionId: number,
+  fbPostId: string | null,
+  text: string,
+  meta?: { leaderName: string; price: number; nextBid: number },
+) {
   await ensureFbProxyTables();
-  const res: any = await exec(sql`INSERT INTO fbProxyCommentJobs (auctionId, fbPostId, commentText) VALUES (${auctionId}, ${fbPostId}, ${text})`);
+  // 同一帖同一文字已有待發 job：唔重複建
+  const dup = await rows(sql`SELECT id FROM fbProxyCommentJobs
+    WHERE auctionId = ${auctionId} AND commentText = ${text} AND status IN ('pending','retry_scheduled') ORDER BY id DESC LIMIT 1`);
+  if (dup[0]) return { id: Number(dup[0].id), auctionId, fbPostId, commentText: text, attempt: 0 };
+  // 舊待發 job 被最新領先價取代，只留最新一則要出
+  await exec(sql`UPDATE fbProxyCommentJobs SET status = 'superseded'
+    WHERE auctionId = ${auctionId} AND status IN ('pending','retry_scheduled')`);
+  const res: any = await exec(sql`INSERT INTO fbProxyCommentJobs (auctionId, fbPostId, commentText, leaderName, price, nextBid)
+    VALUES (${auctionId}, ${fbPostId}, ${text}, ${meta?.leaderName ?? null}, ${meta?.price ?? null}, ${meta?.nextBid ?? null})`);
   const id = Number(res?.[0]?.insertId ?? res?.insertId ?? 0);
+  await logFbProxyEvent(auctionId, null, "comment_job_pending", { jobId: id, text, price: meta?.price ?? null });
   return { id, auctionId, fbPostId, commentText: text, attempt: 0 };
+}
+
+/** Muse watcher 查待發留言（只回留言所需資料，唔回用戶上限） */
+export async function listPendingCommentJobs(now = new Date()) {
+  await ensureFbProxyTables();
+  const due = await rows(sql`SELECT j.id, j.auctionId, j.fbPostId, j.commentText, j.leaderName, j.price, j.nextBid,
+      j.attempt, j.status, j.createdAt, a.title, a.endTime, a.bidIncrement
+    FROM fbProxyCommentJobs j JOIN auctions a ON a.id = j.auctionId
+    WHERE j.status = 'pending' OR (j.status = 'retry_scheduled' AND j.nextRetryAt <= ${now})
+    ORDER BY j.id ASC LIMIT 20`);
+  const out: any[] = [];
+  for (const j of due) {
+    if (new Date(j.endTime).getTime() <= now.getTime()) {
+      // 倒數開始後唔出遲到留言，留待結算
+      await exec(sql`UPDATE fbProxyCommentJobs SET status = 'reconcile_at_close' WHERE id = ${j.id}`);
+      await logFbProxyEvent(Number(j.auctionId), null, "comment_reconcile_at_close", { jobId: Number(j.id), text: j.commentText });
+      continue;
+    }
+    out.push({
+      jobId: Number(j.id),
+      auctionId: Number(j.auctionId),
+      fbPostId: j.fbPostId,
+      commentText: j.commentText,
+      leaderName: j.leaderName,
+      price: j.price == null ? null : Number(j.price),
+      nextBid: j.nextBid == null ? null : Number(j.nextBid),
+      attempt: Number(j.attempt),
+      title: j.title,
+      endTime: new Date(j.endTime).toISOString(),
+      createdAt: new Date(j.createdAt).toISOString(),
+    });
+  }
+  return out;
+}
+
+export async function completeCommentJob(jobId: number, fbCommentId?: string | null) {
+  await ensureFbProxyTables();
+  const r = await rows(sql`SELECT auctionId, commentText, status FROM fbProxyCommentJobs WHERE id = ${jobId} LIMIT 1`);
+  if (!r[0]) throw new Error("找不到留言 job");
+  if (r[0].status === "posted") return { jobId, status: "posted", already: true };
+  await exec(sql`UPDATE fbProxyCommentJobs SET status = 'posted' WHERE id = ${jobId}`);
+  await logFbProxyEvent(Number(r[0].auctionId), null, "comment_posted", { jobId, text: r[0].commentText, fbCommentId: fbCommentId ?? null, via: "watcher" });
+  return { jobId, status: "posted" };
+}
+
+export async function failCommentJob(jobId: number, error: string, now = new Date()) {
+  await ensureFbProxyTables();
+  const r = await rows(sql`SELECT j.auctionId, j.commentText, j.attempt, a.endTime
+    FROM fbProxyCommentJobs j JOIN auctions a ON a.id = j.auctionId WHERE j.id = ${jobId} LIMIT 1`);
+  if (!r[0]) throw new Error("找不到留言 job");
+  const plan = planCommentFailure({ attempt: Number(r[0].attempt), failedAt: now.getTime(), countdownStartAt: new Date(r[0].endTime).getTime() });
+  if (plan.action === "retry") {
+    await exec(sql`UPDATE fbProxyCommentJobs SET status = 'retry_scheduled', attempt = ${Number(r[0].attempt) + 1},
+      nextRetryAt = ${new Date(plan.retryAt)}, lastError = ${String(error).slice(0, 500)} WHERE id = ${jobId}`);
+    await logFbProxyEvent(Number(r[0].auctionId), null, "comment_retry_scheduled", { jobId, retryAt: new Date(plan.retryAt).toISOString(), error });
+    return { jobId, status: "retry_scheduled", retryAt: new Date(plan.retryAt).toISOString() };
+  }
+  const status = plan.action === "reconcile_at_close" ? "reconcile_at_close" : "stopped_notify";
+  await exec(sql`UPDATE fbProxyCommentJobs SET status = ${status}, lastError = ${String(error).slice(0, 500)} WHERE id = ${jobId}`);
+  await logFbProxyEvent(Number(r[0].auctionId), null, status === "stopped_notify" ? "comment_stopped_notify" : "comment_reconcile_at_close", { jobId, text: r[0].commentText, error });
+  return { jobId, status };
 }
 
 async function attemptCommentJob(

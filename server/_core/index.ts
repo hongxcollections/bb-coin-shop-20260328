@@ -13,7 +13,7 @@ import { registerAuthRoutes, updateIpOtpConfig } from "./authRoutes";
 import { updateOtpConfig } from "./otpStore";
 import { registerDevLoginRoutes } from "./devLogin";
 import { registerWebhookRoutes } from "../webhook";
-import { registerFbProxyRoutes } from "../fbProxy/routes";
+import { registerFbProxyRoutes, registerFbProxyWatcherRoutes } from "../fbProxy/routes";
 import { ensureFbProxyTables, startFbProxyRetryCron } from "../fbProxy/service";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -1395,6 +1395,7 @@ app.use((req, res, next) => {
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
   registerFbProxyRoutes(app);
+  registerFbProxyWatcherRoutes(app);
   startFbProxyRetryCron();
 
   // Email/phone + password auth routes
