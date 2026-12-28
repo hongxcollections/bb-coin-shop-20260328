@@ -70,6 +70,13 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
       })
     : "";
 
+  const noticeBox = (
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed">
+      {info.data?.merchantVisibilityNotice ??
+        "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。登記／修改截止截標前一小時。"}
+    </div>
+  );
+
   if (publicState.isLoading) return <div className="p-6 text-center text-sm">載入中…</div>;
   if (!auction) return <div className="p-6 text-center text-sm">找不到拍賣</div>;
   if (!state?.enabled) {
@@ -98,16 +105,13 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
         <div>代理登記／改價／取消截止：{deadlineText}（截標前一小時）</div>
       </div>
 
-      <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed">
-        {info.data?.merchantVisibilityNotice ??
-          "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。登記／修改截止截標前一小時。"}
-      </div>
-
       {!isAuthenticated ? (
         <Link href={`/login?redirect=${encodeURIComponent(`/auctions/${auctionId}/proxy`)}`}>
           <Button className="mt-5 w-full">登入後登記代理出價</Button>
         </Link>
-      ) : !bound || editingName ? (
+      ) : null}
+      {!isAuthenticated ? <div className="mt-4">{noticeBox}</div> : null}
+      {!isAuthenticated ? null : !bound || editingName ? (
         <div className="mt-5 space-y-3">
           <p className="text-sm font-medium">{editingName ? "修改 Facebook 用戶名" : "綁定 Facebook 用戶名（一次性）"}</p>
           <p className="text-sm text-muted-foreground">輸入你喺 Facebook 用緊嘅用戶名，再用手機收驗證碼確認就完成，唔使連結。</p>
@@ -133,20 +137,14 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
           {editingName && (
             <Button variant="ghost" className="w-full" onClick={() => setEditingName(false)}>取消修改</Button>
           )}
+          {noticeBox}
         </div>
       ) : (
         <div className="mt-5 space-y-3">
-          <p className="text-sm">已綁定 Facebook 用戶名：<b>{info.data?.identity.facebookName}</b>
-            {info.data?.identity.phone ? `（${info.data.identity.phone}）` : ""}</p>
-          <Button variant="outline" className="w-full" onClick={() => {
-            setFbName(info.data?.identity.facebookName ?? "");
-            if (info.data?.identity.phone) setPhone(info.data.identity.phone);
-            setEditingName(true);
-          }}>修改用戶名</Button>
           {mine?.status === "active" && (
             <p className="rounded-lg bg-emerald-50 p-3 text-sm">
-              你嘅代理上限 ${mine.maxAmount}
-              {mine.executedPrice ? `｜已執行出價 $${mine.executedPrice}（有效，唔可取消）` : mine.used ? "｜代理已使用" : "｜未使用，可以降低或取消"}
+              你現有代理出價已設定為 ${mine.maxAmount}
+              {mine.executedPrice ? `｜已執行 $${mine.executedPrice}` : ""}
             </p>
           )}
           <label className="block text-sm font-medium" htmlFor="fb-proxy-max">
@@ -186,6 +184,14 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
               登記代理出價
             </Button>
           )}
+          {noticeBox}
+          <p className="text-sm">已綁定 Facebook 用戶名：<b>{info.data?.identity.facebookName}</b>
+            {info.data?.identity.phone ? `（${info.data.identity.phone}）` : ""}</p>
+          <Button variant="outline" className="w-full" onClick={() => {
+            setFbName(info.data?.identity.facebookName ?? "");
+            if (info.data?.identity.phone) setPhone(info.data.identity.phone);
+            setEditingName(true);
+          }}>修改用戶名</Button>
           <p className="text-xs leading-relaxed text-muted-foreground">
             系統只會加到你領先為止，唔會跳到上限；幾個代理同時登記會喺系統內部競價，Facebook 只出最後領先價。
             未用過可以降低或取消；已執行嘅價錢有效，唔可以取消。
