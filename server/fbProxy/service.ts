@@ -1,15 +1,20 @@
 import { createHash, randomInt } from "crypto";
 import { sql } from "drizzle-orm";
-import { getDb, getAuctionById } from "../db";
+import { getDb, getAuctionById, getNotificationSettings } from "../db";
+import { sendPushToUser } from "../push";
+import { sendEmailWithDetails } from "../email";
 import { sendOtpSms, checkViaTwilioVerify, isMainlandChina } from "../_core/sms";
 import { generateOtp, setOtp, verifyOtp, canSendOtp, recordOtpSend } from "../_core/otpStore";
 import {
+  assertProxyConsent,
   checkPhoneBindConflicts,
   computeOutcome,
   deriveManualBaseline,
   displaySyncDecision,
   leaderKindForDisplay,
+  filterUnnotified,
   needsProxyComment,
+  planProxyNotifications,
   normalizeFbUsername,
   normalizePhone,
   validatePhoneE164,
@@ -22,6 +27,7 @@ import {
   validateMaxAmount,
   validateModify,
   type ManualBid,
+  type ProxyNotification,
   type ProxyRegistration,
   type RecordedOutcome,
 } from "./engine";
@@ -87,6 +93,7 @@ export async function ensureFbProxyTables(): Promise<void> {
       executedPrice decimal(12,2) NULL,
       floorAmount decimal(12,2) NULL,
       used int NOT NULL DEFAULT 0,
+      consentAt timestamp NULL,
       createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY uq_fbproxy_reg (auctionId, userId),
@@ -122,6 +129,7 @@ export async function ensureFbProxyTables(): Promise<void> {
     "ALTER TABLE fbProxyIdentities ADD COLUMN pendingFacebookName varchar(255) NULL",
     "ALTER TABLE fbProxyIdentities ADD COLUMN pendingPhone varchar(32) NULL",
     "ALTER TABLE fbProxyIdentities ADD UNIQUE KEY uq_fbproxy_identity_phone (phone)",
+    "ALTER TABLE fbProxyRegistrations ADD COLUMN consentAt timestamp NULL",
   ]) {
     try { await db.execute(sql.raw(s)); } catch { /* 已存在 */ }
   }
@@ -408,14 +416,14 @@ async function requireEnabledDisplayAuction(auctionId: number) {
   return auction;
 }
 
-export async function registerProxy(input: { auctionId: number; user: { id: number; openId?: string | null; name?: string | null; isBanned?: number }; maxAmount: number; now?: Date }) {
+export async function registerProxy(input: { auctionId: number; user: { id: number; openId?: string | null; name?: string | null; isBanned?: number }; maxAmount: number; consent?: boolean; now?: Date }) {
   const now = input.now ?? new Date();
   const auction = await requireEnabledDisplayAuction(input.auctionId);
   if (auction.createdBy === input.user.id) throw new Error("商戶唔可以登記代理買自己嘅貨");
   if (input.user.isBanned === 1) throw new Error("帳號已被停權，無法登記代理出價");
   const endTime = new Date(auction.endTime);
   if (now.getTime() >= registrationDeadline(endTime).getTime()) {
-    throw new Error("代理出價登記／修改／取消已於截標前一小時停止");
+    throw new Error("代理出價登記／修改／取消已於截標前半小時停止");
   }
   validateMaxAmount(input.maxAmount, Number(auction.startingPrice), Number(auction.bidIncrement ?? 30));
   const identity = await getIdentity(input.user.id);
@@ -430,25 +438,35 @@ export async function registerProxy(input: { auctionId: number; user: { id: numb
     }
   }
   if (existing && existing.status === "active") {
-    return modifyProxy({ auctionId: input.auctionId, userId: input.user.id, maxAmount: input.maxAmount, now });
+    return modifyProxy({ auctionId: input.auctionId, userId: input.user.id, maxAmount: input.maxAmount, consent: input.consent, now });
   }
-  await exec(sql`INSERT INTO fbProxyRegistrations (auctionId, userId, facebookId, facebookName, maxAmount, status, priorityAt)
-    VALUES (${input.auctionId}, ${input.user.id}, ${identity.facebookId}, ${identity.facebookName ?? input.user.name ?? ""}, ${input.maxAmount}, 'active', ${now})
-    ON DUPLICATE KEY UPDATE maxAmount = ${input.maxAmount}, status = 'active', priorityAt = ${now},
+  assertProxyConsent({ action: "register", consent: input.consent });
+  await exec(sql`INSERT INTO fbProxyRegistrations (auctionId, userId, facebookId, facebookName, maxAmount, status, priorityAt, consentAt)
+    VALUES (${input.auctionId}, ${input.user.id}, ${identity.facebookId}, ${identity.facebookName ?? input.user.name ?? ""}, ${input.maxAmount}, 'active', ${now}, ${now})
+    ON DUPLICATE KEY UPDATE maxAmount = ${input.maxAmount}, status = 'active', priorityAt = ${now}, consentAt = ${now},
       facebookId = ${identity.facebookId}, facebookName = ${identity.facebookName ?? input.user.name ?? ""}`);
-  await logFbProxyEvent(input.auctionId, input.user.id, "proxy_registered", { maxAmount: input.maxAmount });
+  await logFbProxyEvent(input.auctionId, input.user.id, "proxy_registered", { maxAmount: input.maxAmount, consentAt: now.toISOString() });
   const execution = await executeProxyNow(input.auctionId, now);
   return { success: true, ...execution };
 }
 
-export async function modifyProxy(input: { auctionId: number; userId: number; maxAmount: number; now?: Date }) {
+export async function modifyProxy(input: { auctionId: number; userId: number; maxAmount: number; consent?: boolean; now?: Date }) {
   const now = input.now ?? new Date();
   const auction = await requireEnabledDisplayAuction(input.auctionId);
   const reg = (await listRegistrations(input.auctionId)).find((r) => r.userId === input.userId);
   if (!reg) throw new Error("未有代理登記");
   const { priorityAt } = validateModify(reg, input.maxAmount, now, new Date(auction.endTime), Number(auction.startingPrice), Number(auction.bidIncrement ?? 30));
-  await exec(sql`UPDATE fbProxyRegistrations SET maxAmount = ${input.maxAmount}, priorityAt = ${new Date(priorityAt)} WHERE id = ${reg.id}`);
-  await logFbProxyEvent(input.auctionId, input.userId, "proxy_modified", { maxAmount: input.maxAmount });
+  const action = input.maxAmount > reg.maxAmount ? "raise" : input.maxAmount < reg.maxAmount ? "lower" : "same";
+  assertProxyConsent({ action, consent: input.consent });
+  if (action === "raise") {
+    await exec(sql`UPDATE fbProxyRegistrations SET maxAmount = ${input.maxAmount}, priorityAt = ${new Date(priorityAt)}, consentAt = ${now} WHERE id = ${reg.id}`);
+  } else {
+    await exec(sql`UPDATE fbProxyRegistrations SET maxAmount = ${input.maxAmount}, priorityAt = ${new Date(priorityAt)} WHERE id = ${reg.id}`);
+  }
+  await logFbProxyEvent(input.auctionId, input.userId, "proxy_modified", {
+    maxAmount: input.maxAmount,
+    ...(action === "raise" ? { consentAt: now.toISOString() } : {}),
+  });
   // 提高、降低、同額修改都即時重新評估：未使用降低（例 200→100→50）
   // 要即時以新上限計領先並顯示領先名；已執行降低受地板限制，重新評估唔會倒退已出價。
   const execution = await executeProxyNow(input.auctionId, now, input.maxAmount > reg.maxAmount ? "forward" : "reconcile");
@@ -497,6 +515,127 @@ export const liveAdapterNotConfigured: FbCommentAdapter = {
 
 export function getCommentAdapter(): FbCommentAdapter {
   return fbProxyCommentMode() === "live" ? liveAdapterNotConfigured : dryRunAdapter;
+}
+
+
+// ─── 用戶通知（Web Push 免費 + 電郵後備，唔用收費 SMS）──────────────────────
+
+const NOTIFY_COPY: Record<ProxyNotification["kind"], { title: (t: string) => string; body: (price: number) => string; eventType: string }> = {
+  leading: {
+    title: (t) => `代理出價領先 — ${t}`,
+    body: (price) => `你嘅代理出價已執行，現價 $${price}，你領先緊。`,
+    eventType: "proxy_leading",
+  },
+  outbid: {
+    title: (t) => `⚡ 代理出價被超越 — ${t}`,
+    body: (price) => `現價已升到 $${price}，你嘅代理上限已被超越。`,
+    eventType: "proxy_outbid",
+  },
+  won: {
+    title: (t) => `🎉 恭喜得標 — ${t}`,
+    body: (price) => `你以代理出價 $${price} 得標，請留意商戶聯絡安排付款交收。`,
+    eventType: "proxy_won",
+  },
+};
+
+/**
+ * 發通知俾一個用戶：Web Push（現有機制、免費，用戶有訂閱先收到）
+ * + 電郵後備（現有 Resend、受通知設定同用戶 opt-in 把關）。
+ * 唔用 SMS（收費）。失敗唔好阻住競價流程。
+ */
+async function sendProxyUserNotification(auction: any, n: ProxyNotification): Promise<{ push: number; email: boolean }> {
+  const copy = NOTIFY_COPY[n.kind];
+  const title = copy.title(auction.title ?? "拍賣");
+  const body = copy.body(n.price);
+  let push = 0;
+  let email = false;
+  try {
+    push = await sendPushToUser(n.userId, {
+      title,
+      body,
+      url: `/auctions/${auction.id}/proxy`,
+      tag: `fbproxy-${n.dedupeKey}`,
+    });
+  } catch (e) {
+    console.warn("[fbProxy] push notify failed:", (e as Error)?.message);
+  }
+  try {
+    const settings: any = await getNotificationSettings();
+    const enabled = n.kind === "won" ? settings?.enableWon : settings?.enableOutbid;
+    if (settings && enabled && settings.senderEmail) {
+      const userRows = await rows(sql`SELECT email, name, notifyOutbid, notifyWon FROM users WHERE id = ${n.userId} LIMIT 1`);
+      const u = userRows[0];
+      const optedIn = n.kind === "won" ? Number(u?.notifyWon ?? 1) === 1 : Number(u?.notifyOutbid ?? 1) === 1;
+      if (u?.email && optedIn) {
+        const origin = process.env.FB_PROXY_PUBLIC_ORIGIN ?? "https://hongxcollections.com";
+        const res = await sendEmailWithDetails({
+          to: u.email,
+          senderName: settings.senderName ?? "大BB錢幣店",
+          senderEmail: settings.senderEmail,
+          subject: title,
+          html: `<p>${body}</p><p><a href="${origin}/auctions/${auction.id}/proxy">查看代理出價狀態</a></p>`,
+        });
+        email = !!res.ok;
+      }
+    }
+  } catch (e) {
+    console.warn("[fbProxy] email notify failed:", (e as Error)?.message);
+  }
+  return { push, email };
+}
+
+/**
+ * 按計劃發通知並記錄：proxy_notified 事件做去重憑證，
+ * 同時寫 proxy_leading/outbid/won 事件入用戶自己嘅狀態時間線。
+ */
+async function dispatchProxyNotifications(
+  auction: any,
+  phase: "live" | "countdown" | "closed",
+  prev: RecordedOutcome | null,
+  outcome: any,
+  regs: ProxyRegistration[],
+) {
+  try {
+    const planned = planProxyNotifications({ auctionId: Number(auction.id), phase, prev, outcome, proxies: regs });
+    if (planned.length === 0) return;
+    const doneRows = await rows(sql`SELECT detail FROM fbProxyEvents
+      WHERE auctionId = ${auction.id} AND type = 'proxy_notified' ORDER BY id DESC LIMIT 200`);
+    const doneKeys = doneRows
+      .map((r: any) => {
+        try { return (typeof r.detail === "string" ? JSON.parse(r.detail) : r.detail)?.dedupeKey; } catch { return null; }
+      })
+      .filter(Boolean);
+    for (const n of filterUnnotified(planned, doneKeys)) {
+      const sent = await sendProxyUserNotification(auction, n);
+      await logFbProxyEvent(Number(auction.id), n.userId, NOTIFY_COPY[n.kind].eventType, { price: n.price });
+      await logFbProxyEvent(Number(auction.id), n.userId, "proxy_notified", {
+        kind: n.kind, price: n.price, dedupeKey: n.dedupeKey, push: sent.push, email: sent.email,
+      });
+    }
+  } catch (e) {
+    console.warn("[fbProxy] notification dispatch failed:", (e as Error)?.message);
+  }
+}
+
+/** 用戶自己嘅代理狀態時間線（只回自己事件，唔洩漏其他人上限） */
+export async function myProxyTimeline(auctionId: number, userId: number) {
+  await ensureFbProxyTables();
+  const r = await rows(sql`SELECT id, type, detail, createdAt FROM fbProxyEvents
+    WHERE auctionId = ${auctionId} AND userId = ${userId}
+      AND type IN ('proxy_registered', 'proxy_modified', 'proxy_cancelled', 'proxy_leading', 'proxy_outbid', 'proxy_won')
+    ORDER BY id DESC LIMIT 50`);
+  return r.map((e: any) => {
+    let detail: any = null;
+    try { detail = typeof e.detail === "string" ? JSON.parse(e.detail) : e.detail; } catch { detail = null; }
+    return {
+      id: Number(e.id),
+      type: e.type,
+      maxAmount: detail?.maxAmount ?? null,
+      price: detail?.price ?? null,
+      bindingPrice: detail?.bindingPrice ?? null,
+      createdAt: new Date(e.createdAt).toISOString(),
+    };
+  });
 }
 
 /**
@@ -552,6 +691,7 @@ export async function executeProxyOutcome(input: {
       }
     }
   }
+  const prevOutcome = await getLastRecordedOutcome(input.auctionId);
   await logFbProxyEvent(input.auctionId, null, "outcome_executed", {
     phase: input.phase,
     leader: outcome.leader,
@@ -559,6 +699,7 @@ export async function executeProxyOutcome(input: {
     manualBids: input.manualBids,
     comment,
   });
+  await dispatchProxyNotifications(auction, input.phase, prevOutcome, outcome, regs);
   // 同步 display 現價／領先者／下一口：forward 唔倒退；
   // reconcile（降低/取消）以重新計算為準，可回復人手領先或未有出價。
   if (input.phase === "live") {
@@ -591,6 +732,8 @@ export async function getLastRecordedOutcome(auctionId: number): Promise<Recorde
     const d = typeof r[0].detail === "string" ? JSON.parse(r[0].detail) : r[0].detail;
     return {
       leaderName: d?.leader?.name ?? null,
+      leaderKind: d?.leader?.kind ?? null,
+      leaderUserId: d?.leader?.userId ?? null,
       price: d?.price ?? null,
       manualBids: Array.isArray(d?.manualBids) ? d.manualBids : [],
     };

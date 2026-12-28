@@ -15,6 +15,7 @@ import {
   listRegistrations,
   merchantView,
   modifyProxy,
+  myProxyTimeline,
   registerProxy,
   reevaluateProxy,
   setCampaign,
@@ -65,6 +66,7 @@ export const fbProxyRouter = router({
             : { bound: false, facebookName: null, phone: null, method: null, identityStatus: "unknown" },
           // 已用電話註冊可預填，仍要收碼確認一次
           prefillPhone: (ctx.user as any).phone ?? identity?.phone ?? null,
+          myTimeline: await myProxyTimeline(input.auctionId, ctx.user.id),
           myRegistration: mine
             ? {
                 maxAmount: mine.maxAmount,
@@ -97,15 +99,15 @@ export const fbProxyRouter = router({
     ),
 
   register: protectedProcedure
-    .input(z.object({ auctionId: z.number().int().positive(), maxAmount: z.number().positive() }))
+    .input(z.object({ auctionId: z.number().int().positive(), maxAmount: z.number().positive(), consent: z.boolean().optional() }))
     .mutation(({ input, ctx }) =>
-      wrap(() => registerProxy({ auctionId: input.auctionId, user: ctx.user as any, maxAmount: input.maxAmount })),
+      wrap(() => registerProxy({ auctionId: input.auctionId, user: ctx.user as any, maxAmount: input.maxAmount, consent: input.consent })),
     ),
 
   modify: protectedProcedure
-    .input(z.object({ auctionId: z.number().int().positive(), maxAmount: z.number().positive() }))
+    .input(z.object({ auctionId: z.number().int().positive(), maxAmount: z.number().positive(), consent: z.boolean().optional() }))
     .mutation(({ input, ctx }) =>
-      wrap(() => modifyProxy({ auctionId: input.auctionId, userId: ctx.user.id, maxAmount: input.maxAmount })),
+      wrap(() => modifyProxy({ auctionId: input.auctionId, userId: ctx.user.id, maxAmount: input.maxAmount, consent: input.consent })),
     ),
 
   /** 安全重新評估：用戶主動撳先重新計算領先顯示，唔改登記資料 */
@@ -194,7 +196,7 @@ export const fbProxyRouter = router({
       );
     }),
 
-  /** 20:00／21:00 提醒加行文案（只限開代理帖） */
+  /** 20:00／21:00 提醒加行文案（只限開代理帖；21:30 截止，兩次都寫 9時半停止） */
   reminderLine: publicProcedure
     .input(z.object({ auctionId: z.number().int().positive(), kind: z.enum(["two_hours", "one_hour"]) }))
     .query(async ({ input }) => ({

@@ -23,6 +23,8 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [editingName, setEditingName] = useState(false);
+  // 登記/提高上限前確認彈窗（已執行價有效唔可取消）
+  const [confirmAction, setConfirmAction] = useState<null | { kind: "register" | "modify"; maxAmount: number }>(null);
 
   const invalidate = () => {
     utils.fbProxy.publicState.invalidate({ auctionId });
@@ -107,7 +109,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
             ? <>現價 ${auction.currentPrice}｜{auction.leaderName} 領先{(auction as any).leaderKind === "proxy" ? "（代理）" : ""}｜下一口 ${(auction as any).nextBid ?? auction.currentPrice + auction.bidIncrement}+</>
             : <>現價 未有出價｜下一口 ${auction.startingPrice}+</>}
         </div>
-        <div>代理出價／修改／取消 截止：{deadlineText}（截標前一小時）</div>
+        <div>代理出價／修改／取消 截止：{deadlineText}（截標前半小時）</div>
       </div>
 
       {!isAuthenticated ? (
@@ -167,7 +169,11 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
               <Button
                 className="w-full"
                 disabled={!maxAmount || modifyMut.isPending}
-                onClick={() => modifyMut.mutate({ auctionId, maxAmount: Number(maxAmount) })}
+                onClick={() => {
+                  const v = Number(maxAmount);
+                  if (mine && v > mine.maxAmount) setConfirmAction({ kind: "modify", maxAmount: v });
+                  else modifyMut.mutate({ auctionId, maxAmount: v });
+                }}
               >
                 修改代理上限
               </Button>
@@ -184,7 +190,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
             <Button
               className="w-full"
               disabled={!maxAmount || registerMut.isPending}
-              onClick={() => registerMut.mutate({ auctionId, maxAmount: Number(maxAmount) })}
+              onClick={() => setConfirmAction({ kind: "register", maxAmount: Number(maxAmount) })}
             >
               登記代理出價
             </Button>
@@ -201,6 +207,60 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
             系統只會加到你領先為止，唔會跳到上限；幾個代理同時登記會喺系統內部競價，Facebook 只出最後領先價。
             未用過可以降低或取消；已執行嘅價錢有效，唔可以取消。
           </p>
+        </div>
+      )}
+
+
+      {isAuthenticated && bound && (info.data as any)?.myTimeline?.length > 0 && (
+        <div className="mt-5">
+          <p className="text-sm font-medium">你嘅代理狀態</p>
+          <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
+            {(info.data as any).myTimeline.map((e: any) => (
+              <li key={e.id} className="flex gap-2">
+                <span className="shrink-0 text-xs leading-5">
+                  {new Date(e.createdAt).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}
+                </span>
+                <span>
+                  {e.type === "proxy_registered" && `已登記代理上限 $${e.maxAmount}`}
+                  {e.type === "proxy_modified" && `上限改為 $${e.maxAmount}`}
+                  {e.type === "proxy_leading" && `代理執行領先，現價 $${e.price}`}
+                  {e.type === "proxy_outbid" && `被超越，現價 $${e.price}`}
+                  {e.type === "proxy_won" && `🎉 得標，成交價 $${e.price}`}
+                  {e.type === "proxy_cancelled" && (e.bindingPrice ? `已取消自動追價（已出價 $${e.bindingPrice} 仍然有效）` : "已取消代理出價")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {confirmAction && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-sm rounded-2xl bg-background p-5 shadow-xl">
+            <p className="text-base font-bold">確認代理出價上限 ${confirmAction.maxAmount}</p>
+            <p className="mt-3 text-sm leading-relaxed">
+              已執行嘅價錢有效，唔可以取消；取消只停之後自動追價。
+            </p>
+            <div className="mt-5 space-y-2">
+              <Button
+                className="w-full"
+                disabled={registerMut.isPending || modifyMut.isPending}
+                onClick={() => {
+                  if (confirmAction.kind === "register") {
+                    registerMut.mutate({ auctionId, maxAmount: confirmAction.maxAmount, consent: true });
+                  } else {
+                    modifyMut.mutate({ auctionId, maxAmount: confirmAction.maxAmount, consent: true });
+                  }
+                  setConfirmAction(null);
+                }}
+              >
+                同意並{confirmAction.kind === "register" ? "登記" : "提高上限"}
+              </Button>
+              <Button variant="outline" className="w-full" onClick={() => setConfirmAction(null)}>
+                取消
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 

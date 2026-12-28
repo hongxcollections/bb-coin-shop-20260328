@@ -20,9 +20,9 @@
    倒數期間失敗唔遲到留言，0 Cut 後用登記／改價時間＋上限同倒數前人手出價結算，公布寫清。
 8. 三重門 feature flag：`FB_PROXY_ENABLED=true` + `FB_PROXY_AUCTION_ID=<單一 auction id>`
    + 商戶後台開通該帖 campaign；一鍵停用即關 campaign。預設全關，唔影響其他拍賣。
-9. 22:00 截標帖：代理登記／改價／取消 21:00 停止（截標前一小時），已登記照常執行。
+9. 22:00 截標帖：代理登記／改價／取消 21:30 停止（截標前半小時），已登記照常執行。
    提醒加行文案由 `fbProxy.reminderLine` 產生（只限開代理帖）：
-   20:00「代理出價登記及修改將於今晚9時停止」；21:00「一切代理出價／修改已停止」。
+   20:00 同 21:00 都係「代理出價登記及修改將於今晚9時半停止」（21:00 未截止，唔寫已停止）。
    現有提醒流程喺 repo 外，接入時拎呢個文案加喺提醒第三行，唔好改 production cron。
 10. 成本 US$0：用現有 Railway/GitHub/DB，冇新增付費服務。
 
@@ -39,7 +39,7 @@
      `https://uat.hongxcollections.com/api/fb-proxy/bind/facebook/callback`
 3. 商戶後台 `/merchant-auctions` →「Facebook 代理出價（試驗）」→ 揀帖 → 開通。
 4. 用真帳戶行一次：綁定 → 登記 → Facebook 留言核對 ID → 餵入人手出價
-   （`fbProxy.ingestManualBids`）→ 睇 dry-run 留言紀錄 → 取消／改價 → 21:00 截止。
+   （`fbProxy.ingestManualBids`）→ 睇 dry-run 留言紀錄 → 取消／改價 → 21:30 截止。
 5. 驗證通過先再同 Yee 揀 production 試驗帖；production 開通後要再問 Yee 先出 Facebook 測試帖。
 
 ## 程式位置
@@ -52,3 +52,13 @@
 - `client/src/pages/FbProxyRegister.tsx` — 登記頁 `/auctions/:id/proxy`
 - `client/src/components/FbProxyMerchantPanel.tsx` — 商戶後台
 - `client/src/components/AuctionCard.tsx` — 列表標籤同登記掣；`server/db.ts` getAuctions 出人數同優先排序
+
+## 用戶體驗（2026-12-28 更新）
+
+- 通知：代理執行領先／被超越／結算得標，經現有 Web Push（免費）+
+  電郵後備（現有 Resend，受通知設定同用戶 opt-in 把關），唔用收費 SMS；
+  `proxy_notified` 事件 dedupeKey 去重，同一事件只通知一次。
+- 登記／提高上限前確認彈窗：「已執行嘅價錢有效，唔可以取消；取消只停之後
+  自動追價。」同意時間記入 `fbProxyRegistrations.consentAt` 同事件 detail。
+- Popup「你嘅代理狀態」時間線：只顯示自己嘅登記／改價／執行／被超越／
+  得標／取消事件，唔洩漏其他人上限。

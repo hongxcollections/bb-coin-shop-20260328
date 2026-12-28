@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertProxyConsent,
   checkIdentityMatch,
   computeOutcome,
   deriveManualBaseline,
+  filterUnnotified,
+  planProxyNotifications,
   needsProxyComment,
   planCommentFailure,
   proxyCommentText,
@@ -122,19 +125,73 @@ describe("fbProxy 取消／降低", () => {
   });
 });
 
-describe("fbProxy 21:00 截止同提醒文案", () => {
-  it("22:00 截標 → 21:00 停止登記／改價／取消", () => {
-    expect(registrationDeadline(END).toISOString()).toBe(new Date("2026-12-30T21:00:00+08:00").toISOString());
-    const at2100 = new Date("2026-12-30T21:00:00+08:00");
-    expect(() => validateModify(reg({}), 300, at2100, END, 50, 10)).toThrow(/停止/);
-    expect(() => validateCancel(reg({}), at2100, END)).toThrow(/停止/);
-    expect(validateModify(reg({}), 300, new Date("2026-12-30T20:59:59+08:00"), END, 50, 10)).toBeTruthy();
+describe("fbProxy 21:30 截止同提醒文案（截標前半小時）", () => {
+  it("22:00 截標 → 21:30 停止登記／改價／取消，21:00 仍可改", () => {
+    expect(registrationDeadline(END).toISOString()).toBe(new Date("2026-12-30T21:30:00+08:00").toISOString());
+    const at2130 = new Date("2026-12-30T21:30:00+08:00");
+    expect(() => validateModify(reg({}), 300, at2130, END, 50, 10)).toThrow(/半小時停止/);
+    expect(() => validateCancel(reg({}), at2130, END)).toThrow(/半小時停止/);
+    expect(validateModify(reg({}), 300, new Date("2026-12-30T21:29:59+08:00"), END, 50, 10)).toBeTruthy();
+    expect(validateModify(reg({}), 300, new Date("2026-12-30T21:00:00+08:00"), END, 50, 10)).toBeTruthy();
   });
 
-  it("提醒加行只限開代理帖，文案正確", () => {
-    expect(reminderProxyLine("two_hours", true)).toBe("代理出價登記及修改將於今晚9時停止");
-    expect(reminderProxyLine("one_hour", true)).toBe("一切代理出價／修改已停止");
+  it("提醒加行只限開代理帖，20:00/21:00 都寫 9時半停止", () => {
+    expect(reminderProxyLine("two_hours", true)).toBe("代理出價登記及修改將於今晚9時半停止");
+    expect(reminderProxyLine("one_hour", true)).toBe("代理出價登記及修改將於今晚9時半停止");
     expect(reminderProxyLine("two_hours", false)).toBeNull();
+    expect(reminderProxyLine("one_hour", false)).toBeNull();
+  });
+});
+
+describe("fbProxy 用戶通知計劃同去重", () => {
+  const proxies = [reg({ id: 1, userId: 11 }), reg({ id: 2, userId: 12, facebookId: "fb-b", facebookName: "李小明", maxAmount: 400 })];
+  const outcomeA = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: [] });
+  const prevA = { leaderName: "陳大文", leaderKind: "proxy" as const, leaderUserId: 11, price: outcomeA.price, manualBids: [] };
+
+  it("代理新領先 → leading 通知；同一領先同價重複計算唔再通知", () => {
+    const planned = planProxyNotifications({ auctionId: 187, phase: "live", prev: null, outcome: outcomeA, proxies });
+    expect(planned).toEqual([
+      { userId: 11, kind: "leading", price: outcomeA.price, dedupeKey: `187:leading:11:${outcomeA.price}` },
+    ]);
+    expect(planProxyNotifications({ auctionId: 187, phase: "live", prev: prevA, outcome: outcomeA, proxies })).toEqual([]);
+  });
+
+  it("領先代理被超越 → outbid 通知舊領先者，新領先者 leading", () => {
+    const outcomeManual = computeOutcome({
+      startingPrice: 50, increment: 10, proxies,
+      manualBids: [{ facebookId: "fb-x", name: "人手", amount: 600, at: 2000 }],
+    });
+    const planned = planProxyNotifications({ auctionId: 187, phase: "live", prev: prevA, outcome: outcomeManual, proxies });
+    expect(planned.map((n) => [n.userId, n.kind])).toEqual([[11, "outbid"]]);
+    expect(planned[0].price).toBe(600);
+  });
+
+  it("自己取消唔算被超越，唔通知", () => {
+    const cancelled = [reg({ id: 1, userId: 11, status: "cancelled" }), proxies[1]];
+    const outcomeB = computeOutcome({ startingPrice: 50, increment: 10, proxies: cancelled, manualBids: [] });
+    const planned = planProxyNotifications({ auctionId: 187, phase: "live", prev: prevA, outcome: outcomeB, proxies: cancelled });
+    expect(planned.some((n) => n.kind === "outbid")).toBe(false);
+  });
+
+  it("結算代理得標 → won 通知；去重過濾已通知事件", () => {
+    const planned = planProxyNotifications({ auctionId: 187, phase: "closed", prev: prevA, outcome: outcomeA, proxies });
+    expect(planned).toEqual([
+      { userId: 11, kind: "won", price: outcomeA.price, dedupeKey: `187:won:11:${outcomeA.price}` },
+    ]);
+    expect(filterUnnotified(planned, [planned[0].dedupeKey])).toEqual([]);
+    expect(filterUnnotified(planned, [])).toEqual(planned);
+  });
+});
+
+describe("fbProxy 登記/提高上限同意確認", () => {
+  it("登記同提高必須同意，降低/同額唔使", () => {
+    expect(() => assertProxyConsent({ action: "register" })).toThrow(/已執行嘅價錢有效/);
+    expect(() => assertProxyConsent({ action: "register", consent: false })).toThrow(/唔可以取消/);
+    expect(() => assertProxyConsent({ action: "raise" })).toThrow(/取消只停之後自動追價/);
+    expect(() => assertProxyConsent({ action: "register", consent: true })).not.toThrow();
+    expect(() => assertProxyConsent({ action: "raise", consent: true })).not.toThrow();
+    expect(() => assertProxyConsent({ action: "lower" })).not.toThrow();
+    expect(() => assertProxyConsent({ action: "same" })).not.toThrow();
   });
 });
 

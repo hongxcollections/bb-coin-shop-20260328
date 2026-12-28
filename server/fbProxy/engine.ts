@@ -6,7 +6,7 @@
  * - 只加到領先，唔跳到上限；同額早登記者優先；上限跟加價階梯。
  * - 未用過可降低或取消；已執行價有效唔可取消；內部競價已推高領先價都算已用。
  * - 改價用新時間排先後。
- * - 22:00 截標帖：代理登記／改價／取消 21:00 停止（即截標前 1 小時）。
+ * - 22:00 截標帖：代理登記／改價／取消 21:30 停止（即截標前半小時）。
  * - 留言失敗隔 3 分鐘重試一次，再失敗停；倒數期間失敗唔遲到留言，0 Cut 後結算。
  */
 
@@ -44,8 +44,9 @@ export interface ProxyOutcome {
 }
 
 export const PROXY_BADGE = "🔥 代理競投中";
-export const REMINDER_20H_LINE = "代理出價登記及修改將於今晚9時停止";
-export const REMINDER_21H_LINE = "一切代理出價／修改已停止";
+export const REMINDER_20H_LINE = "代理出價登記及修改將於今晚9時半停止";
+// 21:00 提醒時未截止（21:30 先停），文案同 20:00 一樣，唔好寫已停止
+export const REMINDER_21H_LINE = "代理出價登記及修改將於今晚9時半停止";
 export const MERCHANT_VISIBILITY_NOTICE =
   "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。";
 
@@ -53,14 +54,14 @@ export function proxyCommentText(name: string, price: number, increment: number)
   return `代理出價：${name} $${price}（網站委託）｜下口 $${price + increment}+`;
 }
 
-/** 代理出價／修改／取消截止：截標前 1 小時（22:00 截標 → 21:00 停） */
+/** 代理出價／修改／取消截止：截標前半小時（22:00 截標 → 21:30 停） */
 export function registrationDeadline(endTime: Date): Date {
-  return new Date(endTime.getTime() - 60 * 60 * 1000);
+  return new Date(endTime.getTime() - 30 * 60 * 1000);
 }
 
 export function assertRegistrationOpen(now: Date, endTime: Date): void {
   if (now.getTime() >= registrationDeadline(endTime).getTime()) {
-    throw new Error("代理出價登記／修改／取消已於截標前一小時停止");
+    throw new Error("代理出價登記／修改／取消已於截標前半小時停止");
   }
 }
 
@@ -338,6 +339,8 @@ export function checkPhoneBindConflicts(
 
 export interface RecordedOutcome {
   leaderName: string | null;
+  leaderKind?: "proxy" | "manual" | null;
+  leaderUserId?: number | null;
   price: number | null;
   manualBids: ManualBid[];
 }
@@ -436,4 +439,98 @@ export function leaderKindForDisplay(
     (r) => r.facebookName === leaderName && r.executedPrice != null && r.executedPrice === currentPrice,
   );
   return isProxy ? "proxy" : "manual";
+}
+
+// ─── 用戶通知計劃（被超越／執行領先／結算得標）──────────────────────────────
+
+export type ProxyNotifyKind = "leading" | "outbid" | "won";
+
+export interface ProxyNotification {
+  userId: number;
+  kind: ProxyNotifyKind;
+  price: number;
+  /** 去重鍵：同一事件（同用戶+同種類+同領先價）只通知一次 */
+  dedupeKey: string;
+}
+
+/**
+ * 對比上次已記錄 outcome 同今次 outcome，計劃要通知邊個：
+ * - 代理執行領先（新領先或領先價上升）→ 通知領先代理用戶。
+ * - 之前領先嘅代理被其他人（人手或另一代理）超越 → 通知被超越用戶
+ *   （自己取消嘅唔通知）。
+ * - 結算（closed）代理得標 → 通知得標用戶；人手得標超越代理 → 被超越通知。
+ * 同一領先者同一價錢重複計算 → 唔再通知（去重）。
+ */
+export function planProxyNotifications(input: {
+  auctionId: number;
+  phase: "live" | "countdown" | "closed";
+  prev: RecordedOutcome | null;
+  outcome: ProxyOutcome;
+  proxies: ProxyRegistration[];
+}): ProxyNotification[] {
+  const { outcome, prev } = input;
+  const out: ProxyNotification[] = [];
+  const prevLeaderUserId = prev?.leaderKind === "proxy" ? prev.leaderUserId ?? null : null;
+  const newLeaderUserId = outcome.leader?.kind === "proxy" ? outcome.leader.userId : null;
+  const sameLeaderSamePrice =
+    prev != null && prevLeaderUserId != null && prevLeaderUserId === newLeaderUserId && prev.price === outcome.price;
+
+  if (input.phase === "closed") {
+    if (newLeaderUserId != null && outcome.price != null) {
+      out.push({
+        userId: newLeaderUserId,
+        kind: "won",
+        price: outcome.price,
+        dedupeKey: `${input.auctionId}:won:${newLeaderUserId}:${outcome.price}`,
+      });
+    }
+  } else if (newLeaderUserId != null && outcome.price != null && !sameLeaderSamePrice) {
+    out.push({
+      userId: newLeaderUserId,
+      kind: "leading",
+      price: outcome.price,
+      dedupeKey: `${input.auctionId}:leading:${newLeaderUserId}:${outcome.price}`,
+    });
+  }
+
+  if (
+    prevLeaderUserId != null &&
+    prevLeaderUserId !== newLeaderUserId &&
+    outcome.leader != null &&
+    outcome.price != null
+  ) {
+    const prevReg = input.proxies.find((r) => r.userId === prevLeaderUserId);
+    // 自己取消代理唔算被超越，唔好通知
+    if (prevReg && prevReg.status === "active") {
+      out.push({
+        userId: prevLeaderUserId,
+        kind: "outbid",
+        price: outcome.price,
+        dedupeKey: `${input.auctionId}:outbid:${prevLeaderUserId}:${outcome.price}:${outcome.leader.name}`,
+      });
+    }
+  }
+  return out;
+}
+
+/** 已通知去重：dedupeKey 已記錄過就唔好再通知同一事件 */
+export function filterUnnotified(
+  planned: ProxyNotification[],
+  alreadyNotifiedKeys: Iterable<string>,
+): ProxyNotification[] {
+  const seen = new Set(alreadyNotifiedKeys);
+  return planned.filter((n) => !seen.has(n.dedupeKey));
+}
+
+/**
+ * 登記／提高上限前必須確認同意：已執行價有效唔可取消。
+ * 降低上限唔需要重新同意（冇新增承擔）。
+ */
+export function assertProxyConsent(input: {
+  action: "register" | "raise" | "lower" | "same";
+  consent?: boolean;
+}): void {
+  if ((input.action === "register" || input.action === "raise") && input.consent !== true) {
+    throw new Error("請先確認同意：已執行嘅價錢有效，唔可以取消；取消只停之後自動追價。");
+  }
 }

@@ -1047,6 +1047,7 @@ export const fbProxyRegistrations = mysqlTable("fbProxyRegistrations", {
   executedPrice: decimal("executedPrice", { precision: 12, scale: 2 }),
   floorAmount: decimal("floorAmount", { precision: 12, scale: 2 }),
   used: int("used").default(0).notNull(),
+  consentAt: timestamp("consentAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
