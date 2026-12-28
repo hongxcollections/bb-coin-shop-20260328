@@ -336,15 +336,25 @@ export function checkPhoneBindConflicts(
 }
 
 /**
- * 取消綁定把關：未綁定唔使取消；有生效中代理登記（active）唔俾取消綁定，
- * 要先取消代理出價。已執行出價紀錄保留，唔受取消綁定影響。
+ * 取消綁定把關：未綁定唔使取消。有生效中代理登記唔再擋住——
+ * 取消綁定時一併取消已登記嘅代理出價（畫面訊息提醒用戶），
+ * 已執行嘅價錢仍然有效，只停未來追價。
  */
-export function validateUnbind(input: { bound: boolean; activeRegistrationCount: number }): string | null {
+export function validateUnbind(input: { bound: boolean; activeRegistrationCount?: number }): string | null {
   if (!input.bound) return "你未綁定 Facebook 用戶名";
-  if (input.activeRegistrationCount > 0) {
-    return "你有生效中嘅代理出價登記，請先取消代理出價，先可以取消綁定";
-  }
   return null;
+}
+
+/**
+ * 取消綁定時一併取消嘅代理登記計劃：所有生效中登記逐個取消，
+ * bindingPrice = 已執行價（保留有效）；未執行就係 null（完全取消）。
+ */
+export function planUnbindCancellations(
+  regs: Array<ProxyRegistration & { auctionId: number }>,
+): Array<{ registrationId: number; auctionId: number; bindingPrice: number | null }> {
+  return regs
+    .filter((r) => r.status === "active")
+    .map((r) => ({ registrationId: r.id, auctionId: r.auctionId, bindingPrice: r.executedPrice }));
 }
 
 // ─── 登記／改價即時執行：由現況推導人手出價基準 ─────────────────────────────

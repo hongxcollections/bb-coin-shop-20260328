@@ -47,8 +47,12 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
     onError: (e) => toast.error(e.message),
   });
   const unbindMut = trpc.fbProxy.unbind.useMutation({
-    onSuccess: () => {
-      toast.success("已取消綁定");
+    onSuccess: (r: any) => {
+      toast.success(
+        r?.cancelledRegistrationCount > 0
+          ? "已取消綁定，並一併取消你已登記嘅代理出價；已執行嘅價錢仍然有效"
+          : "已取消綁定",
+      );
       setConfirmUnbind(false); setEditingName(false); setOtp(""); setOtpSent(false); invalidate();
     },
     onError: (e) => { toast.error(e.message); setConfirmUnbind(false); },
@@ -280,8 +284,8 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
           <div className="w-full max-w-sm rounded-2xl bg-background p-5 shadow-xl">
             <p className="text-base font-bold">取消綁定 Facebook 用戶？</p>
             <p className="mt-3 text-sm leading-relaxed">
-              取消綁定後，要重新綁定 Facebook 用戶名同手機驗證碼，先可以登記代理出價。
-              如果你有生效中嘅代理出價登記，要先取消代理出價，先可以取消綁定。
+              取消綁定會一併取消你已登記嘅代理出價；已執行嘅價錢仍然有效。
+              取消綁定後，要重新綁定 Facebook 用戶名同手機驗證碼，先可以再登記代理出價。
             </p>
             <div className="mt-5 space-y-2">
               <Button

@@ -246,6 +246,7 @@ import {
   checkPhoneBindConflicts,
   normalizeFbUsername,
   normalizePhone,
+  planUnbindCancellations,
   validatePhoneE164,
   validateUnbind,
 } from "./fbProxy/engine";
@@ -277,12 +278,38 @@ describe("fbProxy 用戶名+手機綁定", () => {
     expect(checkPhoneBindConflicts(rows, { userId: 11, facebookName: "New Name", phone: "+85261234567" })).toBeNull();
     expect(checkPhoneBindConflicts(rows, { userId: 11, facebookName: "Chan Tai Man", phone: "+85299999999" })).toBeNull();
   });
-  it("取消綁定：冇生效登記先可以取消", () => {
+  it("取消綁定：冇生效登記可以取消", () => {
     expect(validateUnbind({ bound: true, activeRegistrationCount: 0 })).toBeNull();
   });
-  it("取消綁定：有生效中代理登記被擋，要先取消代理出價", () => {
-    expect(validateUnbind({ bound: true, activeRegistrationCount: 1 })).toContain("先取消代理出價");
-    expect(validateUnbind({ bound: true, activeRegistrationCount: 2 })).toContain("先取消代理出價");
+  it("取消綁定：有生效中代理登記唔擋，一併取消已登記代理", () => {
+    expect(validateUnbind({ bound: true, activeRegistrationCount: 1 })).toBeNull();
+    expect(validateUnbind({ bound: true, activeRegistrationCount: 2 })).toBeNull();
+    const plan = planUnbindCancellations([
+      { ...reg({ id: 1, executedPrice: 220, used: true }), auctionId: 187 },
+      { ...reg({ id: 2, maxAmount: 300 }), auctionId: 188 },
+      { ...reg({ id: 3, status: "cancelled", executedPrice: 100 }), auctionId: 189 },
+    ]);
+    // 只取消生效中登記；已執行價做 bindingPrice 保留，未執行完全取消
+    expect(plan).toEqual([
+      { registrationId: 1, auctionId: 187, bindingPrice: 220 },
+      { registrationId: 2, auctionId: 188, bindingPrice: null },
+    ]);
+  });
+  it("取消綁定一併取消後：已執行價仍然有效領先，只停未來追價", () => {
+    const cancelled = reg({ maxAmount: 300, status: "cancelled", executedPrice: 220, used: true });
+    const o = computeOutcome({
+      startingPrice: 50, increment: 10, proxies: [cancelled],
+      manualBids: [{ facebookId: "fb-x", name: "人手", amount: 210, at: 2000 }],
+    });
+    expect(o.leader?.name).toBe("陳大文");
+    expect(o.price).toBe(220);
+    // 人手再出高過已執行價，取消咗嘅代理唔會再追
+    const o2 = computeOutcome({
+      startingPrice: 50, increment: 10, proxies: [cancelled],
+      manualBids: [{ facebookId: "fb-x", name: "人手", amount: 230, at: 3000 }],
+    });
+    expect(o2.leader?.name).toBe("人手");
+    expect(o2.price).toBe(230);
   });
   it("取消綁定：未綁定唔使取消", () => {
     expect(validateUnbind({ bound: false, activeRegistrationCount: 0 })).toContain("未綁定");

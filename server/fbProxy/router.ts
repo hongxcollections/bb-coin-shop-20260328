@@ -99,7 +99,7 @@ export const fbProxyRouter = router({
       }),
     ),
 
-  /** 取消綁定 Facebook 用戶：有生效中代理登記會被擋，要先取消代理出價 */
+  /** 取消綁定 Facebook 用戶：有生效中代理登記會一併取消（已執行價仍然有效） */
   unbind: protectedProcedure.mutation(({ ctx }) => wrap(() => unbindIdentity({ userId: ctx.user.id }))),
 
   register: protectedProcedure
