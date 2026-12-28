@@ -36,6 +36,10 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
     onSuccess: () => { toast.success("代理上限已修改"); invalidate(); },
     onError: (e) => toast.error(e.message),
   });
+  const reevaluateMut = trpc.fbProxy.reevaluate.useMutation({
+    onSuccess: () => { toast.success("領先價已重新計算"); invalidate(); },
+    onError: (e) => toast.error(e.message),
+  });
   const cancelMut = trpc.fbProxy.cancel.useMutation({
     onSuccess: (r) => {
       toast.success(r.bindingPrice ? `已取消之後自動加價；已出價 $${r.bindingPrice} 仍然有效` : "代理出價已取消");
@@ -101,7 +105,12 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
         <span>已有 {state.registrantCount} 人登記代理</span>
       </div>
       <div className="mt-3 space-y-1 text-sm text-muted-foreground">
-        <div>起拍價 ${auction.startingPrice}｜每口 ${auction.bidIncrement}｜現價 ${auction.currentPrice}{auction.leaderName ? `（${auction.leaderName} 領先）` : ""}</div>
+        <div>起拍價 ${auction.startingPrice}｜每口 ${auction.bidIncrement}</div>
+        <div className="font-semibold text-foreground">
+          {auction.leaderName
+            ? <>現價 ${auction.currentPrice}｜{auction.leaderName} 領先{(auction as any).leaderKind === "proxy" ? "（代理）" : ""}｜下一口 ${(auction as any).nextBid ?? auction.currentPrice + auction.bidIncrement}+</>
+            : <>現價 未有出價｜下一口 ${auction.startingPrice}+</>}
+        </div>
         <div>代理登記／改價／取消截止：{deadlineText}（截標前一小時）</div>
       </div>
 
@@ -173,6 +182,14 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
                 onClick={() => cancelMut.mutate({ auctionId })}
               >
                 取消代理出價
+              </Button>
+              <Button
+                variant="ghost"
+                className="w-full"
+                disabled={reevaluateMut.isPending}
+                onClick={() => reevaluateMut.mutate({ auctionId })}
+              >
+                重新計算領先價
               </Button>
             </>
           ) : (

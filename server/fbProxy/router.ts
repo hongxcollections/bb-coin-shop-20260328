@@ -16,6 +16,7 @@ import {
   merchantView,
   modifyProxy,
   registerProxy,
+  reevaluateProxy,
   setCampaign,
   verifyCommentCode,
 } from "./service";
@@ -106,6 +107,11 @@ export const fbProxyRouter = router({
     .mutation(({ input, ctx }) =>
       wrap(() => modifyProxy({ auctionId: input.auctionId, userId: ctx.user.id, maxAmount: input.maxAmount })),
     ),
+
+  /** 安全重新評估：用戶主動撳先重新計算領先顯示，唔改登記資料 */
+  reevaluate: protectedProcedure
+    .input(z.object({ auctionId: z.number().int().positive() }))
+    .mutation(({ input, ctx }) => wrap(() => reevaluateProxy({ auctionId: input.auctionId, userId: ctx.user.id }))),
 
   cancel: protectedProcedure
     .input(z.object({ auctionId: z.number().int().positive() }))

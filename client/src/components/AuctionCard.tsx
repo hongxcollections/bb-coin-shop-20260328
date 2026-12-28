@@ -142,14 +142,24 @@ export function AuctionCard({
     { enabled: !!fbProxyEnabled && !!currentUserId && !isEnded },
   );
   const myProxyReg = myProxy.data?.myRegistration;
+  // 代理帖以 publicState 為準顯示現價/領先者/下一口，popup 改價後即時更新，唔等列表刷新
+  const proxyState = trpc.fbProxy.publicState.useQuery(
+    { auctionId },
+    { enabled: !!fbProxyEnabled && !isEnded },
+  );
+  const proxyAuction: any = proxyState.data?.auction;
+  const effLeaderName = proxyAuction ? proxyAuction.leaderName : leaderName;
+  const effLeaderKind = proxyAuction?.leaderKind ?? null;
+  const effCurrentPrice = proxyAuction ? Number(proxyAuction.currentPrice) : currentPrice;
+  const effNextBid = proxyAuction?.nextBid != null ? Number(proxyAuction.nextBid) : null;
   const myProxyMax = myProxyReg?.status === "active" ? myProxyReg.maxAmount : null;
   const priceLabel = isDisplayOnly ? (displayStatus === 'sold' ? '成交價' : displayStatus === 'unsold' ? '流拍' : '現價') : (sessionMode && isEnded ? '成交價' : '目前出價');
   const isFbDisplay = !!isDisplayOnly && !!externalUrl;
-  const displayAmount = isDisplayOnly && displayStatus === "sold" && finalPrice != null ? Number(finalPrice) : currentPrice;
+  const displayAmount = isDisplayOnly && displayStatus === "sold" && finalPrice != null ? Number(finalPrice) : effCurrentPrice;
   const endDateText = new Date(endTime).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "long", day: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit", hour12: false });
 
   function renderBidderTag() {
-    if (isDisplayOnly) return leaderName ? <span className="min-w-0 max-w-full truncate text-xs bg-white text-blue-700 rounded px-1.5 py-0.5 font-semibold">{displayStatus === "sold" ? "得標" : "領先"}：{leaderName}</span> : (!isEnded ? <span className="text-xs text-gray-500">未有出價</span> : null);
+    if (isDisplayOnly) return effLeaderName ? <span className="min-w-0 max-w-full truncate text-xs bg-white text-blue-700 rounded px-1.5 py-0.5 font-semibold">{displayStatus === "sold" ? "得標" : "領先"}：{effLeaderName}{effLeaderKind === "proxy" ? "（代理）" : ""}</span> : (!isEnded ? <span className="text-xs text-gray-500">未有出價</span> : null);
     if (highestBidderId && currentUserId && highestBidderId === currentUserId) {
       return (
         <span className="text-[9px] bg-emerald-500 text-white rounded px-1 font-semibold">
@@ -282,6 +292,9 @@ export function AuctionCard({
             )}
           </div>
         </div>
+          {!!fbProxyEnabled && !isEnded && effNextBid != null && (
+          <div className="mt-1 text-sm text-gray-600">下一口 ${effNextBid.toLocaleString()}+</div>
+        )}
           {Boolean(isDisplayOnly) && (
           <div className="mt-1 text-sm text-gray-600">{endDateText}{" 結標"}</div>
         )}

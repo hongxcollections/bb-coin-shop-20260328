@@ -301,3 +301,75 @@ describe("fbProxy 登記即時執行基準", () => {
     expect(o.price).toBe(200);
   });
 });
+
+import { displaySyncDecision, leaderKindForDisplay } from "./fbProxy/engine";
+
+describe("fbProxy 情況矩陣（Yee 實測修正）", () => {
+  const before = new Date("2026-12-30T20:00:00+08:00");
+  it("上限啱啱等於領先價+一口：以嗰個價領先", () => {
+    const o = computeOutcome({ startingPrice: 50, increment: 10, proxies: [reg({ maxAmount: 110 })],
+      manualBids: [{ facebookId: "fb-x", name: "王小強", amount: 100, at: 0 }] });
+    expect(o.leader?.kind).toBe("proxy"); expect(o.price).toBe(110); expect(o.nextBid).toBe(120);
+  });
+  it("未使用降低 200→100→50：每步重新評估，改到50即以起拍領先", () => {
+    for (const maxAmount of [200, 100, 50]) {
+      const proxies = [reg({ maxAmount })];
+      const manual = deriveManualBaseline({ currentPrice: 50, leaderName: null, proxies, startingPrice: 50 });
+      const o = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: manual });
+      expect(o.leader?.name).toBe("陳大文"); expect(o.price).toBe(50); expect(o.nextBid).toBe(60);
+    }
+    expect(() => validateModify(reg({ maxAmount: 50 }), 40, before, END, 50, 10)).toThrow(/起拍價/);
+  });
+  it("降低錯誤訊息講明最低可改幾多（已執行/內部地板）", () => {
+    expect(() => validateModify(reg({ executedPrice: 210, floorAmount: 210, used: true }), 200, before, END, 50, 10)).toThrow(/最低只可以改到 \$210/);
+    expect(() => validateModify(reg({ floorAmount: 200, used: true, maxAmount: 200 }), 190, before, END, 50, 10)).toThrow(/最低只可以改到 \$200/);
+  });
+  it("取消未使用：outcome 回復未有出價，reconcile 同步清領先名", () => {
+    const proxies = [reg({ status: "cancelled", maxAmount: 50 })];
+    const manual = deriveManualBaseline({ currentPrice: 50, leaderName: "陳大文", proxies, startingPrice: 50 });
+    expect(manual).toEqual([]);
+    const o = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: manual });
+    expect(o.leader).toBeNull();
+    expect(displaySyncDecision({ mode: "reconcile", outcome: o, currentPrice: 50, startingPrice: 50, increment: 10 }))
+      .toEqual({ currentPrice: 50, leaderName: null, nextBid: 50 });
+    expect(displaySyncDecision({ mode: "forward", outcome: o, currentPrice: 50, startingPrice: 50, increment: 10 })).toBeNull();
+  });
+  it("取消已執行：已執行價同領先名保留", () => {
+    const proxies = [reg({ status: "cancelled", maxAmount: 200, executedPrice: 50, floorAmount: 50, used: true })];
+    const o = computeOutcome({ startingPrice: 50, increment: 10, proxies, manualBids: [] });
+    expect(o.leader?.name).toBe("陳大文"); expect(o.price).toBe(50);
+    expect(leaderKindForDisplay("陳大文", 50, proxies)).toBe("proxy");
+    expect(leaderKindForDisplay("王小強", 100, proxies)).toBe("manual");
+    expect(leaderKindForDisplay(null, 50, proxies)).toBeNull();
+  });
+  it("本人人手領先（名吻合、ID唔同）唔推高自己；其他人出價後先追", () => {
+    const proxies = [reg({ facebookId: "phone:+85200000000", maxAmount: 500 })];
+    const own = computeOutcome({ startingPrice: 50, increment: 10, proxies,
+      manualBids: [{ facebookId: "fb-real", name: "陳大文", amount: 200, at: 0 }] });
+    expect(own.leader?.kind).toBe("manual"); expect(own.price).toBe(200);
+    const other = computeOutcome({ startingPrice: 50, increment: 10, proxies,
+      manualBids: [{ facebookId: "fb-x", name: "王小強", amount: 210, at: 0 }] });
+    expect(other.leader?.kind).toBe("proxy"); expect(other.price).toBe(220);
+  });
+  it("同上限後登記者唔推高過上限，先登記者領先", () => {
+    const o = computeOutcome({ startingPrice: 50, increment: 10, manualBids: [], proxies: [
+      reg({ id: 1, maxAmount: 200, priorityAt: 1000 }),
+      reg({ id: 2, userId: 12, facebookId: "fb-b", facebookName: "李小明", maxAmount: 200, priorityAt: 2000 }),
+    ]});
+    expect(o.leader?.name).toBe("陳大文"); expect(o.price).toBe(200); expect(o.nextBid).toBe(210);
+  });
+  it("display forward 唔倒退，reconcile 以重新計算為準", () => {
+    const manualWin = computeOutcome({ startingPrice: 50, increment: 10, proxies: [reg({ maxAmount: 90 })],
+      manualBids: [{ facebookId: "fb-x", name: "王小強", amount: 100, at: 0 }] });
+    expect(displaySyncDecision({ mode: "forward", outcome: manualWin, currentPrice: 210, startingPrice: 50, increment: 10 })).toBeNull();
+    expect(displaySyncDecision({ mode: "reconcile", outcome: manualWin, currentPrice: 210, startingPrice: 50, increment: 10 }))
+      .toEqual({ currentPrice: 100, leaderName: "王小強", nextBid: 110 });
+  });
+  it("舊顯示領先名係未使用代理、現價=起拍：基準係未有人手出價", () => {
+    const proxies = [reg({ maxAmount: 50 })];
+    expect(deriveManualBaseline({ currentPrice: 50, leaderName: "陳大文", proxies, startingPrice: 50 })).toEqual([]);
+    // 現價高過起拍就當本人人手領先，唔同自己競價
+    const manual = deriveManualBaseline({ currentPrice: 200, leaderName: "陳大文", proxies: [reg({ maxAmount: 500 })], startingPrice: 50 });
+    expect(manual[0].amount).toBe(200);
+  });
+});

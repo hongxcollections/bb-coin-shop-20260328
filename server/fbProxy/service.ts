@@ -7,6 +7,8 @@ import {
   checkPhoneBindConflicts,
   computeOutcome,
   deriveManualBaseline,
+  displaySyncDecision,
+  leaderKindForDisplay,
   needsProxyComment,
   normalizeFbUsername,
   normalizePhone,
@@ -205,6 +207,7 @@ export async function getPublicState(auctionId: number) {
     count = regs.filter((r) => r.status === "active").length;
   }
   const auction: any = await getAuctionById(auctionId);
+  const regsForLeader = enabled && auction?.leaderName ? await listRegistrations(auctionId) : [];
   return {
     ...publicProxyView({ enabled, activeCount: count }),
     auction: auction
@@ -217,6 +220,10 @@ export async function getPublicState(auctionId: number) {
           endTime: new Date(auction.endTime).toISOString(),
           registrationDeadline: registrationDeadline(new Date(auction.endTime)).toISOString(),
           leaderName: auction.leaderName ?? null,
+          leaderKind: leaderKindForDisplay(auction.leaderName ?? null, Number(auction.currentPrice), regsForLeader),
+          nextBid: auction.nextBid != null ? Number(auction.nextBid)
+            : auction.leaderName ? Number(auction.currentPrice) + Number(auction.bidIncrement ?? 30)
+            : Number(auction.startingPrice),
           externalUrl: auction.externalUrl ?? auction.fbPostUrl ?? null,
           isDisplayOnly: Number(auction.isDisplayOnly ?? 0) === 1,
         }
@@ -416,6 +423,12 @@ export async function registerProxy(input: { auctionId: number; user: { id: numb
     throw new Error("請先用 Facebook 用戶名加手機驗證碼綁定，先可以登記代理出價");
   }
   const existing = (await listRegistrations(input.auctionId)).find((r) => r.userId === input.user.id);
+  if (existing && existing.status === "cancelled") {
+    const floor = Math.max(existing.executedPrice ?? 0, existing.floorAmount ?? 0);
+    if (floor > 0 && input.maxAmount < floor) {
+      throw new Error(`已執行／已使用嘅代理價 $${floor} 有效，重新登記上限最低只可以係 $${floor}`);
+    }
+  }
   if (existing && existing.status === "active") {
     return modifyProxy({ auctionId: input.auctionId, userId: input.user.id, maxAmount: input.maxAmount, now });
   }
@@ -436,9 +449,10 @@ export async function modifyProxy(input: { auctionId: number; userId: number; ma
   const { priorityAt } = validateModify(reg, input.maxAmount, now, new Date(auction.endTime), Number(auction.startingPrice), Number(auction.bidIncrement ?? 30));
   await exec(sql`UPDATE fbProxyRegistrations SET maxAmount = ${input.maxAmount}, priorityAt = ${new Date(priorityAt)} WHERE id = ${reg.id}`);
   await logFbProxyEvent(input.auctionId, input.userId, "proxy_modified", { maxAmount: input.maxAmount });
-  // 提高上限即時重新評估；降低跟已執行地板規則，唔重新執行（已出價有效）
-  const execution = input.maxAmount > reg.maxAmount ? await executeProxyNow(input.auctionId, now) : null;
-  return { success: true, ...(execution ?? {}) };
+  // 提高、降低、同額修改都即時重新評估：未使用降低（例 200→100→50）
+  // 要即時以新上限計領先並顯示領先名；已執行降低受地板限制，重新評估唔會倒退已出價。
+  const execution = await executeProxyNow(input.auctionId, now, input.maxAmount > reg.maxAmount ? "forward" : "reconcile");
+  return { success: true, ...execution };
 }
 
 export async function cancelProxy(input: { auctionId: number; userId: number; now?: Date }) {
@@ -449,7 +463,10 @@ export async function cancelProxy(input: { auctionId: number; userId: number; no
   const { bindingPrice } = validateCancel(reg, now, new Date(auction.endTime));
   await exec(sql`UPDATE fbProxyRegistrations SET status = 'cancelled' WHERE id = ${reg.id}`);
   await logFbProxyEvent(input.auctionId, input.userId, "proxy_cancelled", { bindingPrice });
-  return { success: true, bindingPrice };
+  // 取消後即時重新評估顯示：未使用完全取消→回復人手/未有出價；
+  // 已執行取消→已執行價同領先名保留（outcome 仍計已執行候選）。
+  const execution = await executeProxyNow(input.auctionId, now, "reconcile");
+  return { success: true, bindingPrice, ...execution };
 }
 
 // ─── Facebook 留言 adapter（dry-run 預設） ───────────────────────────────────
@@ -492,6 +509,7 @@ export async function executeProxyOutcome(input: {
   phase: "live" | "countdown" | "closed";
   now?: Date;
   adapter?: FbCommentAdapter;
+  displaySyncMode?: "forward" | "reconcile";
 }) {
   const now = input.now ?? new Date();
   const auction: any = await getAuctionById(input.auctionId);
@@ -541,13 +559,23 @@ export async function executeProxyOutcome(input: {
     manualBids: input.manualBids,
     comment,
   });
-  // 同步 display 現價／領先者，卡片即時顯示代理領先；唔好倒退現價
-  if (input.phase === "live" && outcome.leader && outcome.price != null && outcome.price >= Number(auction.currentPrice ?? 0)) {
-    try {
-      await exec(sql`UPDATE auctions SET currentPrice = ${outcome.price}, leaderName = ${outcome.leader.name},
-        nextBid = ${outcome.nextBid} WHERE id = ${input.auctionId} AND isDisplayOnly = 1`);
-    } catch (e) {
-      console.warn("[fbProxy] display sync failed:", (e as Error)?.message);
+  // 同步 display 現價／領先者／下一口：forward 唔倒退；
+  // reconcile（降低/取消）以重新計算為準，可回復人手領先或未有出價。
+  if (input.phase === "live") {
+    const sync = displaySyncDecision({
+      mode: input.displaySyncMode ?? "forward",
+      outcome,
+      currentPrice: Number(auction.currentPrice ?? 0),
+      startingPrice: Number(auction.startingPrice),
+      increment: Number(auction.bidIncrement ?? 30),
+    });
+    if (sync) {
+      try {
+        await exec(sql`UPDATE auctions SET currentPrice = ${sync.currentPrice}, leaderName = ${sync.leaderName},
+          nextBid = ${sync.nextBid} WHERE id = ${input.auctionId} AND isDisplayOnly = 1`);
+      } catch (e) {
+        console.warn("[fbProxy] display sync failed:", (e as Error)?.message);
+      }
     }
   }
   return { outcome, comment };
@@ -576,7 +604,7 @@ export async function getLastRecordedOutcome(auctionId: number): Promise<Recorde
  * 推導人手基準，唔使等下一次人手出價。執行失敗唔好令登記失敗，
  * 記錄事件等監察／倒數結算跟進。
  */
-export async function executeProxyNow(auctionId: number, now: Date = new Date()) {
+export async function executeProxyNow(auctionId: number, now: Date = new Date(), displaySyncMode: "forward" | "reconcile" = "forward") {
   try {
     const auction: any = await getAuctionById(auctionId);
     if (!auction) return { outcome: null, comment: null };
@@ -586,8 +614,9 @@ export async function executeProxyNow(auctionId: number, now: Date = new Date())
       leaderName: auction.leaderName ?? null,
       proxies: regs,
       lastRecorded: await getLastRecordedOutcome(auctionId),
+      startingPrice: Number(auction.startingPrice),
     });
-    const { outcome, comment } = await executeProxyOutcome({ auctionId, manualBids, phase: "live", now });
+    const { outcome, comment } = await executeProxyOutcome({ auctionId, manualBids, phase: "live", now, displaySyncMode });
     return { outcome, comment };
   } catch (e: any) {
     await logFbProxyEvent(auctionId, null, "immediate_execution_failed", { error: String(e?.message ?? e).slice(0, 500) });
@@ -716,4 +745,19 @@ export async function merchantView(auctionId: number, actorId: number) {
       createdAt: new Date(e.createdAt).toISOString(),
     })),
   };
+}
+
+/**
+ * 安全重新評估觸發：用戶撳「重新計算領先價」先執行，頁面載入唔自動改狀態。
+ * 唔改任何登記資料/先後次序，只按現有登記+顯示基準重新計算並同步領先顯示。
+ * 用途：即時執行邏輯上線前已登記（未使用、顯示未有領先名）嘅個案。
+ */
+export async function reevaluateProxy(input: { auctionId: number; userId: number; now?: Date }) {
+  const now = input.now ?? new Date();
+  const auction = await requireEnabledDisplayAuction(input.auctionId);
+  const reg = (await listRegistrations(input.auctionId)).find((r) => r.userId === input.userId);
+  if (!reg || reg.status !== "active") throw new Error("未有生效中嘅代理登記");
+  await logFbProxyEvent(input.auctionId, input.userId, "proxy_reevaluate_requested");
+  const execution = await executeProxyNow(input.auctionId, now, "reconcile");
+  return { success: true, ...execution };
 }

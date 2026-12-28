@@ -106,7 +106,7 @@ function effectiveCandidates(
   }
   for (const p of proxies) {
     // 同一個人已經用人手出價領先，佢自己嘅代理唔可以同自己競價推高價錢
-    if (manualLeader?.facebookId && p.facebookId === manualLeader.facebookId && p.status === "active" && !p.used) {
+    if (p.status === "active" && !p.used && ((manualLeader?.facebookId && p.facebookId === manualLeader.facebookId) || p.facebookName === manualLeader?.name)) {
       continue;
     }
     if (p.status === "active") {
@@ -185,7 +185,7 @@ export function validateModify(
   validateMaxAmount(newMax, startingPrice, increment);
   const floor = Math.max(reg.executedPrice ?? 0, reg.floorAmount ?? 0);
   if (floor > 0 && newMax < floor) {
-    throw new Error(`已執行／已使用嘅代理價 $${floor} 有效，上限唔可以改低過 $${floor}`);
+    throw new Error(`已執行／已使用嘅代理價 $${floor} 有效，上限最低只可以改到 $${floor}`);
   }
   return { priorityAt: now.getTime() };
 }
@@ -358,6 +358,7 @@ export function deriveManualBaseline(input: {
   leaderName: string | null;
   proxies: ProxyRegistration[];
   lastRecorded?: RecordedOutcome | null;
+  startingPrice?: number;
 }): ManualBid[] {
   const leaderName = input.leaderName?.trim() ? input.leaderName : null;
   if (!leaderName || !(input.currentPrice > 0)) return [];
@@ -371,6 +372,16 @@ export function deriveManualBaseline(input: {
     }
     return [];
   }
+  // 顯示領先者係已取消但未執行嘅代理（舊顯示未回復）→ 唔係人手出價，回復未有出價/其他代理
+  const cancelledUnusedLeader = input.proxies.find(
+    (r) => r.status === "cancelled" && r.facebookName === leaderName && r.executedPrice == null,
+  );
+  if (cancelledUnusedLeader) return [];
+  // 顯示領先者係未使用代理而現價只係起拍價（即時執行前登記、顯示先寫名）→ 未有人手出價
+  const unusedLeader = input.proxies.find(
+    (r) => r.status === "active" && r.facebookName === leaderName && !r.used && r.executedPrice == null,
+  );
+  if (unusedLeader && input.startingPrice != null && input.currentPrice <= input.startingPrice) return [];
   const samePerson = input.proxies.find((r) => r.status === "active" && r.facebookName === leaderName);
   return [{
     facebookId: samePerson?.facebookId ?? null,
@@ -386,4 +397,43 @@ export function needsProxyComment(
   price: number | null,
 ): boolean {
   return !!leaderReg && price != null && leaderReg.executedPrice !== price;
+}
+
+/**
+ * Display 同步決定：
+ * - forward（登記/提高/人手 ingest）：只向前，唔倒退現價，防監察餵入舊資料拉低顯示。
+ * - reconcile（降低/取消後重新評估）：以重新計算結果為準，可回復人手領先或未有出價。
+ * 回傳 null = 唔好改 display。
+ */
+export function displaySyncDecision(input: {
+  mode: "forward" | "reconcile";
+  outcome: ProxyOutcome;
+  currentPrice: number;
+  startingPrice: number;
+  increment: number;
+}): { currentPrice: number; leaderName: string | null; nextBid: number } | null {
+  const { outcome } = input;
+  if (!outcome.leader || outcome.price == null) {
+    if (input.mode !== "reconcile") return null;
+    return { currentPrice: input.startingPrice, leaderName: null, nextBid: input.startingPrice };
+  }
+  if (input.mode === "forward" && outcome.price < input.currentPrice) return null;
+  return {
+    currentPrice: outcome.price,
+    leaderName: outcome.leader.name,
+    nextBid: outcome.nextBid ?? outcome.price + input.increment,
+  };
+}
+
+/** 顯示領先者係咪代理領先（執行價同現價吻合先算，唔洩漏上限） */
+export function leaderKindForDisplay(
+  leaderName: string | null,
+  currentPrice: number,
+  proxies: ProxyRegistration[],
+): "proxy" | "manual" | null {
+  if (!leaderName) return null;
+  const isProxy = proxies.some(
+    (r) => r.facebookName === leaderName && r.executedPrice != null && r.executedPrice === currentPrice,
+  );
+  return isProxy ? "proxy" : "manual";
 }
