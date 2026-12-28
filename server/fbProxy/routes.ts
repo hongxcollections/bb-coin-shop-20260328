@@ -11,8 +11,11 @@ import { bindIdentity, logFbProxyEvent } from "./service";
  * 對唔上就用留言驗證碼後備（見 service.issueVerificationCode）。
  */
 
+const fbAppId = () => process.env.FB_PROXY_FACEBOOK_APP_ID || ENV.facebookAppId;
+const fbAppSecret = () => process.env.FB_PROXY_FACEBOOK_APP_SECRET || ENV.facebookAppSecret;
+
 function signState(payload: string): string {
-  const secret = ENV.cookieSecret || ENV.facebookAppSecret || "fb-proxy-state";
+  const secret = ENV.cookieSecret || fbAppSecret() || "fb-proxy-state";
   return createHmac("sha256", secret).update(payload).digest("hex").slice(0, 32);
 }
 
@@ -45,11 +48,11 @@ export function registerFbProxyRoutes(app: Express) {
     try {
       const user = await sdk.authenticateRequest(req as any);
       if (!user) return res.redirect(302, `/login?redirect=${encodeURIComponent(back)}`);
-      if (!ENV.facebookAppId) {
+      if (!fbAppId()) {
         return res.redirect(302, `${back}?bind_error=${encodeURIComponent("Facebook 綁定未設定，請用留言驗證碼")}`);
       }
       const params = new URLSearchParams({
-        client_id: ENV.facebookAppId,
+        client_id: fbAppId(),
         redirect_uri: redirectUri(req),
         state: makeState(user.id, auctionId),
         scope: "public_profile",
@@ -71,8 +74,8 @@ export function registerFbProxyRoutes(app: Express) {
       const code = String(req.query.code ?? "");
       if (!code) throw new Error("Facebook 綁定已取消");
       const tokenParams = new URLSearchParams({
-        client_id: ENV.facebookAppId,
-        client_secret: ENV.facebookAppSecret,
+        client_id: fbAppId(),
+        client_secret: fbAppSecret(),
         redirect_uri: redirectUri(req),
         code,
       });
