@@ -159,7 +159,7 @@ export function AuctionCard({
   const endDateText = new Date(endTime).toLocaleString("zh-HK", { timeZone: "Asia/Hong_Kong", month: "long", day: "numeric", weekday: "long", hour: "2-digit", minute: "2-digit", hour12: false });
 
   function renderBidderTag() {
-    if (isDisplayOnly) return effLeaderName ? <span className="min-w-0 max-w-full truncate text-xs bg-white text-blue-700 rounded px-1.5 py-0.5 font-semibold">{displayStatus === "sold" ? "得標" : "領先"}：{effLeaderName}{effLeaderKind === "proxy" ? "（代理）" : ""}</span> : (!isEnded ? <span className="text-xs text-gray-500">未有出價</span> : null);
+    if (isDisplayOnly) return effLeaderName ? <span className="min-w-0 max-w-full truncate text-xs bg-blue-50 border border-blue-100 text-blue-700 rounded-full px-2 py-0.5 font-bold">{displayStatus === "sold" ? "得標" : "領先"}：{effLeaderName}{effLeaderKind === "proxy" ? "（代理）" : ""}</span> : (!isEnded ? <span className="text-xs text-gray-500">未有出價</span> : null);
     if (highestBidderId && currentUserId && highestBidderId === currentUserId) {
       return (
         <span className="text-[9px] bg-emerald-500 text-white rounded px-1 font-semibold">
@@ -188,100 +188,124 @@ export function AuctionCard({
   const hasBids = (bidCount ?? 0) > 0;
   const belowReserve = !!(reservePrice && Number(reservePrice) > 0 && !highestBidderId && hasBids);
   const cardBg = isEndingSoon
-    ? (hasBids ? "border-orange-300 bg-orange-200/60 hover:border-orange-400" : "border-orange-200 bg-orange-50/40 hover:border-orange-300")
-    : (hasBids ? "border-amber-300 bg-amber-100 hover:border-amber-400 hover:bg-amber-100" : "border-amber-100 hover:border-amber-300 hover:bg-amber-50/50");
+    ? (hasBids ? "border-orange-300 bg-gradient-to-b from-orange-100 via-amber-50 to-white hover:border-orange-400" : "border-orange-200 bg-gradient-to-b from-orange-50 via-amber-50/60 to-white hover:border-orange-300")
+    : (hasBids ? "border-amber-300 bg-gradient-to-b from-amber-100/90 via-amber-50 to-white hover:border-amber-400" : "border-amber-200/90 bg-gradient-to-b from-amber-50/80 to-white hover:border-amber-300");
+
+  const badgeCls = "rounded-full border-transparent text-[10px] leading-none px-2 py-1 font-bold shadow-sm shrink-0 whitespace-nowrap";
+  const hasMeta = (!!fbProxyEnabled && !isEnded && effNextBid != null) || Boolean(isDisplayOnly);
+  const hasActions = isFbDisplay || (!!fbProxyEnabled && !isEnded);
 
   const card = (
-      <div className={`auction-list-item flex flex-col gap-2 p-3 rounded-xl cursor-pointer transition-all border relative overflow-hidden ${cardBg}`}>
+      <div className={`mb-[3px] flex flex-col gap-3 p-3 rounded-2xl cursor-pointer transition-all border relative overflow-hidden shadow-[0_2px_12px_rgba(217,119,6,0.10)] ${cardBg}`}>
         {hasBids && <div className="scanner-shimmer" />}
-        {/* Row 1: badges 一行，商品名稱獨立一行 */}
-        <div className="flex flex-col gap-0.5 min-w-0">
-          <div className="flex items-center justify-end gap-1.5">
-            {!!isDisplayOnly && (<Badge className="bg-blue-600 text-white text-[9px] px-1.5 py-0.5 shrink-0">FB競投</Badge>)}
-            {!!fbProxyEnabled && (fbProxyCount ?? 0) > 0 && (<Badge className="bg-red-600 text-white text-[9px] px-1.5 py-0.5 shrink-0">🔥 代理競投中 · {fbProxyCount}人登記</Badge>)}
-        {!isDisplayOnly && reservePrice && Number(reservePrice) > 0 && !highestBidderId && (
-              <Badge className="bg-sky-500 text-white text-[9px] px-1.5 py-0.5 shrink-0">
-                設有底價{currentUserId && createdBy && currentUserId === createdBy && (
-                  <span className="ml-1 font-bold">{curr}{Number(reservePrice).toLocaleString()}</span>
-                )}
-              </Badge>
-            )}
-            {isEndingSoon && (
-              <Badge className="bg-orange-500 text-white text-[9px] px-1.5 py-0.5 animate-pulse shrink-0">
-                {endingSoonText}
-              </Badge>
-            )}
-            <Badge className={`text-[9px] px-1.5 py-0.5 shrink-0 ${!isEnded ? "bg-emerald-500 text-white" : "bg-gray-400 text-white"}`}>
-              {isDisplayOnly ? (displayStatus === "sold" ? "已成交" : displayStatus === "unsold" ? "流拍" : displayStatus === "ended" || isEnded ? "已結束" : "競投中") : (!isEnded ? "競拍中" : "已結束")}
+
+        {/* 狀態列：badges 靠左排齊，分享掣固定右上角 */}
+        <div className="relative z-[2] flex flex-wrap items-center gap-1.5 min-w-0">
+          {!!isDisplayOnly && (<Badge className={`${badgeCls} bg-blue-600 text-white`}>FB競投</Badge>)}
+          {!!fbProxyEnabled && (fbProxyCount ?? 0) > 0 && (<Badge className={`${badgeCls} bg-red-600 text-white`}>🔥 代理競投中 · {fbProxyCount}人登記</Badge>)}
+          {!isDisplayOnly && reservePrice && Number(reservePrice) > 0 && !highestBidderId && (
+            <Badge className={`${badgeCls} bg-sky-500 text-white`}>
+              設有底價{currentUserId && createdBy && currentUserId === createdBy && (
+                <span className="ml-1 font-bold">{curr}{Number(reservePrice).toLocaleString()}</span>
+              )}
             </Badge>
+          )}
+          {isEndingSoon && (
+            <Badge className={`${badgeCls} bg-orange-500 text-white animate-pulse`}>
+              {endingSoonText}
+            </Badge>
+          )}
+          <Badge className={`${badgeCls} ${!isEnded ? "bg-emerald-500 text-white" : "bg-gray-400 text-white"}`}>
+            {isDisplayOnly ? (displayStatus === "sold" ? "已成交" : displayStatus === "unsold" ? "流拍" : displayStatus === "ended" || isEnded ? "已結束" : "競投中") : (!isEnded ? "競拍中" : "已結束")}
+          </Badge>
+          <div
+            className="ml-auto shrink-0 rounded-full bg-white/90 shadow-sm ring-1 ring-amber-200/80 p-0.5"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}
+          >
+            <ShareMenu
+              auctionId={auctionId}
+              title={title}
+              latestBid={currentPrice}
+              currency={currency}
+              endTime={endTime}
+              shareTemplate={shareTemplate}
+              iconOnly
+            />
           </div>
-          <h3 className="font-semibold text-[15px] truncate text-amber-900 min-w-0">{title}</h3>
         </div>
 
-        {/* Row 2: 圖片 + 資料 */}
-        <div className="flex gap-3">
-          <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-amber-100 flex items-center justify-center shrink-0 shadow-sm">
+        {/* 主區：左大圖（倒數疊圖底）＋右資料，同一高度連成一體 */}
+        <div className="relative z-[2] flex items-stretch gap-3 min-w-0">
+          <div className="relative w-28 min-h-28 self-stretch rounded-xl overflow-hidden bg-amber-100 flex items-center justify-center shrink-0 shadow-sm ring-1 ring-amber-200/70">
             {imageUrl ? (
-              <img src={imageUrl} alt={title} className="w-full h-full object-cover" loading="lazy" decoding="async" width={80} height={80} />
+              <img src={imageUrl} alt={title} className="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async" width={112} height={112} />
             ) : (
-              <span className="text-3xl">🪙</span>
+              <span className="text-4xl">🪙</span>
             )}
             <AuctionImageOverlay endTime={endTime} />
           </div>
 
-          <div className="flex-1 flex flex-col justify-between gap-1 min-w-0">
+          <div className="flex-1 flex flex-col gap-1.5 min-w-0">
+            <h3 className="font-bold text-[15px] leading-snug line-clamp-2 text-amber-950 min-w-0">{title}</h3>
             {sellerName && !isDisplayOnly && (
-              <div className="flex items-center gap-1">
-                <Store className="w-2.5 h-2.5 text-amber-400 shrink-0" />
-                <span className="text-[10px] text-amber-600 truncate">{sellerName}</span>
+              <div className="flex items-center gap-1 min-w-0">
+                <Store className="w-3 h-3 text-amber-400 shrink-0" />
+                <span className="text-[11px] text-amber-600 truncate">{sellerName}</span>
               </div>
             )}
 
-            {/* 出價資訊行 */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-muted-foreground shrink-0">{priceLabel}</span>
+            {/* 領先者行 */}
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-medium text-muted-foreground shrink-0">{priceLabel}</span>
               {belowReserve && !isDisplayOnly && <span className="text-[9px] bg-sky-500 text-white rounded px-1 font-semibold shrink-0">底價未達</span>}
               {renderBidderTag()}
             </div>
 
-            {/* 價錢 + 分享 + 閃出價 */}
-            <div className="flex items-center gap-2">
-              <span className="text-xl font-bold text-amber-600 flex-1">{curr}{displayAmount.toLocaleString()}</span>
-              <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-                <ShareMenu
-                  auctionId={auctionId}
-                  title={title}
-                  latestBid={currentPrice}
-                  currency={currency}
-                  endTime={endTime}
-                  shareTemplate={shareTemplate}
-                  iconOnly
-                />
-              </div>
+            {/* 現價大字＋閃出價 */}
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[26px] leading-none font-extrabold tracking-tight text-amber-600 flex-1 min-w-0 truncate">{curr}{displayAmount.toLocaleString()}</span>
               {!isDisplayOnly && (
-              <div onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-                <QuickBidPopover
-                  auctionId={auctionId}
-                  title={title}
-                  currentPrice={currentPrice}
-                  startingPrice={startingPrice}
-                  bidIncrement={bidIncrement}
-                  currency={currency}
-                  hasExistingBid={!!highestBidderId || (bidCount ?? 0) > 0}
-                  isEnded={isEnded}
-                  createdBy={createdBy}
-                  endTime={endTime}
-                  antiSnipeEnabled={antiSnipeEnabled}
-                  antiSnipeMinutes={antiSnipeMinutes}
-                  extendMinutes={extendMinutes}
-                />
-              </div>
+                <div className="shrink-0" onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
+                  <QuickBidPopover
+                    auctionId={auctionId}
+                    title={title}
+                    currentPrice={currentPrice}
+                    startingPrice={startingPrice}
+                    bidIncrement={bidIncrement}
+                    currency={currency}
+                    hasExistingBid={!!highestBidderId || (bidCount ?? 0) > 0}
+                    isEnded={isEnded}
+                    createdBy={createdBy}
+                    endTime={endTime}
+                    antiSnipeEnabled={antiSnipeEnabled}
+                    antiSnipeMinutes={antiSnipeMinutes}
+                    extendMinutes={extendMinutes}
+                  />
+                </div>
               )}
             </div>
 
+            {/* 下一口／結標：收埋喺同一塊軟底資料格，唔再散落卡外 */}
+            {hasMeta && (
+              <div className="mt-auto rounded-lg bg-white/75 ring-1 ring-amber-200/60 px-2.5 py-1.5 text-[13px] leading-snug text-gray-700">
+                {!!fbProxyEnabled && !isEnded && effNextBid != null && (
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="shrink-0 text-gray-500">下一口</span>
+                    <span className="font-bold text-gray-800">${effNextBid.toLocaleString()}+</span>
+                  </div>
+                )}
+                {Boolean(isDisplayOnly) && (
+                  <div className={`flex items-center gap-1.5 min-w-0 ${!!fbProxyEnabled && !isEnded && effNextBid != null ? "mt-1 border-t border-amber-100 pt-1" : ""}`}>
+                    <Clock className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+                    <span className="min-w-0 truncate font-medium">{endDateText}{" 結標"}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* 倒計時進度條 */}
             {timeProgress != null && !isEnded && !isDisplayOnly && (
-              <div>
+              <div className="mt-auto pt-0.5">
                 <div className="h-1 rounded-full bg-amber-100 overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all ${timeProgress > 0.8 ? "bg-red-400" : timeProgress > 0.5 ? "bg-orange-400" : "bg-amber-400"}`}
@@ -292,32 +316,32 @@ export function AuctionCard({
             )}
           </div>
         </div>
-          {!!fbProxyEnabled && !isEnded && effNextBid != null && (
-          <div className="mt-1 text-sm text-gray-600">下一口 ${effNextBid.toLocaleString()}+</div>
-        )}
-          {Boolean(isDisplayOnly) && (
-          <div className="mt-1 text-sm text-gray-600">{endDateText}{" 結標"}</div>
-        )}
-        {isFbDisplay && (
-          <div className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg bg-[#1877F2] px-3 py-2.5 text-sm font-bold leading-none text-white">
-            <span>{isEnded ? "查看 Facebook 原帖" : "去 Facebook 出價"}</span>
-            <span aria-hidden="true">↗</span>
-          </div>
-        )}
-        {!!fbProxyEnabled && !isEnded && myProxyMax != null && (
-          <div className="mt-1 rounded-lg bg-emerald-200 border border-emerald-400 px-3 py-2 text-center text-sm font-bold text-emerald-800">
-            代理出價你已設定為 ${Number(myProxyMax).toLocaleString()}
-            {myProxyReg?.executedPrice ? `｜已執行 $${Number(myProxyReg.executedPrice).toLocaleString()}` : ""}
-          </div>
-        )}
-        {!!fbProxyEnabled && !isEnded && (
-          <div
-            className="mt-1 flex w-full items-center justify-center rounded-lg bg-red-600 px-3 py-2.5 text-sm font-bold leading-none text-white"
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setProxyOpen(true); }}
-            role="button"
-            aria-label="代理出價／修改"
-          >
-            代理 出價／修改
+
+        {/* 按鈕區：同卡身同一闊度、同一間距 */}
+        {hasActions && (
+          <div className="relative z-[2] flex flex-col gap-2">
+            {isFbDisplay && (
+              <div className="flex w-full items-center justify-center gap-1 rounded-xl bg-[#1877F2] px-3 py-3 text-sm font-bold leading-none text-white shadow-sm">
+                <span>{isEnded ? "查看 Facebook 原帖" : "去 Facebook 出價"}</span>
+                <span aria-hidden="true">↗</span>
+              </div>
+            )}
+            {!!fbProxyEnabled && !isEnded && myProxyMax != null && (
+              <div className="w-full rounded-xl bg-emerald-200 border border-emerald-400 px-3 py-3 text-center text-sm font-bold leading-snug text-emerald-800 shadow-sm">
+                代理出價你已設定為 ${Number(myProxyMax).toLocaleString()}
+                {myProxyReg?.executedPrice ? `｜已執行 $${Number(myProxyReg.executedPrice).toLocaleString()}` : ""}
+              </div>
+            )}
+            {!!fbProxyEnabled && !isEnded && (
+              <div
+                className="flex w-full items-center justify-center rounded-xl bg-red-600 px-3 py-3 text-sm font-bold leading-none text-white shadow-sm"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); setProxyOpen(true); }}
+                role="button"
+                aria-label="代理出價／修改"
+              >
+                代理 出價／修改
+              </div>
+            )}
           </div>
         )}
         {!!fbProxyEnabled && (
