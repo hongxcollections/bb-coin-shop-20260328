@@ -88,6 +88,8 @@ export interface AuctionCardProps {
   leaderName?: string | null;
   finalPrice?: string | null;
   externalUrl?: string | null;
+  fbProxyEnabled?: number | boolean | null;
+  fbProxyCount?: number | null;
 
   onLinkClick?: () => void;
 }
@@ -125,6 +127,8 @@ export function AuctionCard({
   leaderName,
   finalPrice,
   externalUrl,
+  fbProxyEnabled,
+  fbProxyCount,
   onLinkClick,
 }: AuctionCardProps) {
   const curr = getCurrencySymbol(currency);
@@ -173,6 +177,7 @@ export function AuctionCard({
         <div className="flex flex-col gap-0.5 min-w-0">
           <div className="flex items-center justify-end gap-1.5">
             {!!isDisplayOnly && (<Badge className="bg-blue-600 text-white text-[9px] px-1.5 py-0.5 shrink-0">FB競投</Badge>)}
+            {!!fbProxyEnabled && (fbProxyCount ?? 0) > 0 && (<Badge className="bg-red-600 text-white text-[9px] px-1.5 py-0.5 shrink-0">🔥 代理競投中 · {fbProxyCount}人登記</Badge>)}
         {!isDisplayOnly && reservePrice && Number(reservePrice) > 0 && !highestBidderId && (
               <Badge className="bg-sky-500 text-white text-[9px] px-1.5 py-0.5 shrink-0">
                 設有底價{currentUserId && createdBy && currentUserId === createdBy && (
@@ -273,6 +278,16 @@ export function AuctionCard({
           <div className="mt-1 flex w-full items-center justify-center gap-1 rounded-lg bg-[#1877F2] px-3 py-2.5 text-sm font-bold leading-none text-white">
             <span>{isEnded ? "查看 Facebook 原帖" : "去 Facebook 出價"}</span>
             <span aria-hidden="true">↗</span>
+          </div>
+        )}
+        {!!fbProxyEnabled && !isEnded && (
+          <div
+            className="mt-1 flex w-full items-center justify-center rounded-lg bg-red-600 px-3 py-2.5 text-sm font-bold leading-none text-white"
+            onClick={(e) => { e.preventDefault(); e.stopPropagation(); window.location.href = `/auctions/${auctionId}/proxy`; }}
+            role="button"
+            aria-label="登記代理出價"
+          >
+            登記代理出價（已有 {fbProxyCount ?? 0} 人登記）
           </div>
         )}
     </div>

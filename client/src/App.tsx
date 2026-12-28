@@ -26,6 +26,7 @@ const AdminRecentSignupsAutoPopup = lazy(() => import("./components/AdminRecentS
 const Home = lazy(() => import("./pages/Home"));
 const Auctions = lazy(() => import("./pages/Auctions"));
 const AuctionDetail = lazy(() => import("./pages/AuctionDetail"));
+const FbProxyRegister = lazy(() => import("./pages/FbProxyRegister"));
 const Profile = lazy(() => import("./pages/Profile"));
 const BidHistory = lazy(() => import("./pages/BidHistory"));
 const AdminAuctions = lazy(() => import("./pages/AdminAuctions"));
@@ -208,6 +209,7 @@ function Router() {
     <Switch>
         <Route path={"/"} component={Home} />
         <Route path={"/auctions"} component={Auctions} />
+        <Route path={"/auctions/:id/proxy"} component={FbProxyRegister} />
         <Route path={"/auctions/:id"} component={AuctionDetail} />
         <Route path={"/profile"} component={Profile} />
         <Route path={"/bid-history"} component={BidHistory} />

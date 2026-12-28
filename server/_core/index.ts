@@ -13,6 +13,8 @@ import { registerAuthRoutes, updateIpOtpConfig } from "./authRoutes";
 import { updateOtpConfig } from "./otpStore";
 import { registerDevLoginRoutes } from "./devLogin";
 import { registerWebhookRoutes } from "../webhook";
+import { registerFbProxyRoutes } from "../fbProxy/routes";
+import { ensureFbProxyTables, startFbProxyRetryCron } from "../fbProxy/service";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
@@ -1302,6 +1304,7 @@ async function startServer() {
 
   // ── 現在才跑 bootstrap / migration（伺服器已在監聽，/health 回應正常）──
   await bootstrapMissingColumns();
+  await ensureFbProxyTables().catch((e) => console.warn("[fbProxy] table ensure failed:", e?.message));
   await runMigrations();
   // 廣告橫幅表
   try {
@@ -1391,6 +1394,8 @@ app.use((req, res, next) => {
   });
   // OAuth callback under /api/oauth/callback
   registerOAuthRoutes(app);
+  registerFbProxyRoutes(app);
+  startFbProxyRetryCron();
 
   // Email/phone + password auth routes
   registerAuthRoutes(app);

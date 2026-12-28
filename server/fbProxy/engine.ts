@@ -1,0 +1,271 @@
+/**
+ * Facebook 代理出價（網站委託）— 純競價邏輯。
+ *
+ * 已定設計（Yee 2026-12-28）：
+ * - 多個代理喺系統內部競價，Facebook 只出最後領先者同領先價，唔逐口洗版。
+ * - 只加到領先，唔跳到上限；同額早登記者優先；上限跟加價階梯。
+ * - 未用過可降低或取消；已執行價有效唔可取消；內部競價已推高領先價都算已用。
+ * - 改價用新時間排先後。
+ * - 22:00 截標帖：代理登記／改價／取消 21:00 停止（即截標前 1 小時）。
+ * - 留言失敗隔 3 分鐘重試一次，再失敗停；倒數期間失敗唔遲到留言，0 Cut 後結算。
+ */
+
+export interface ProxyRegistration {
+  id: number;
+  userId: number;
+  facebookId: string;
+  facebookName: string;
+  maxAmount: number;
+  /** 登記／最後改價時間（ms epoch），同額先後以此為準 */
+  priorityAt: number;
+  status: "active" | "cancelled";
+  /** 系統已經喺 Facebook 出過嘅價（領先價），有值即有效出價，唔可取消 */
+  executedPrice: number | null;
+  /** 已用下限：內部競價已推高領先價時鎖定，唔可改低過呢個數 */
+  floorAmount: number | null;
+  used: boolean;
+}
+
+export interface ManualBid {
+  facebookId: string | null;
+  name: string;
+  amount: number;
+  at: number;
+}
+
+export interface ProxyOutcome {
+  leader: { kind: "proxy" | "manual"; name: string; facebookId: string | null; userId: number | null } | null;
+  price: number | null;
+  nextBid: number | null;
+  /** 今次計算入面邊啲代理算「已用」（推高咗領先價或已領先） */
+  usedProxyIds: number[];
+  /** 每個已用代理嘅下限（寫返 DB 用） */
+  floors: Record<number, number>;
+}
+
+export const PROXY_BADGE = "🔥 代理競投中";
+export const REMINDER_20H_LINE = "代理出價登記及修改將於今晚9時停止";
+export const REMINDER_21H_LINE = "一切代理出價／修改已停止";
+export const MERCHANT_VISIBILITY_NOTICE =
+  "登記代理出價即代表你同意：商戶後台可以睇到你嘅登記資料同代理上限，用作營運同核對；公開頁面只顯示登記人數，唔會公開你個名同上限。商戶唔可以更改你嘅上限。";
+
+export function proxyCommentText(name: string, price: number, increment: number): string {
+  return `代理出價：${name} $${price}（網站委託）｜下口 $${price + increment}+`;
+}
+
+/** 代理登記／改價／取消截止：截標前 1 小時（22:00 截標 → 21:00 停） */
+export function registrationDeadline(endTime: Date): Date {
+  return new Date(endTime.getTime() - 60 * 60 * 1000);
+}
+
+export function assertRegistrationOpen(now: Date, endTime: Date): void {
+  if (now.getTime() >= registrationDeadline(endTime).getTime()) {
+    throw new Error("代理出價登記／修改／取消已於截標前一小時停止");
+  }
+}
+
+/** 上限必須跟加價階梯：由起拍價起，每口加幅一格 */
+export function validateMaxAmount(maxAmount: number, startingPrice: number, increment: number): void {
+  if (!Number.isFinite(maxAmount) || maxAmount < startingPrice) {
+    throw new Error(`代理上限唔可以低過起拍價 $${startingPrice}`);
+  }
+  if (increment > 0 && (maxAmount - startingPrice) % increment !== 0) {
+    throw new Error(`代理上限要跟加價階梯（起拍 $${startingPrice}，每口 $${increment}）`);
+  }
+}
+
+interface Candidate {
+  kind: "proxy" | "manual";
+  amount: number;
+  at: number;
+  name: string;
+  facebookId: string | null;
+  userId: number | null;
+  proxyId: number | null;
+}
+
+function effectiveCandidates(
+  proxies: ProxyRegistration[],
+  manualBids: ManualBid[],
+  startingPrice: number,
+): Candidate[] {
+  const manualLeader = manualBids.length
+    ? [...manualBids].sort((a, b) => b.amount - a.amount || a.at - b.at)[0]
+    : null;
+  const out: Candidate[] = [];
+  if (manualLeader) {
+    out.push({
+      kind: "manual",
+      amount: manualLeader.amount,
+      at: manualLeader.at,
+      name: manualLeader.name,
+      facebookId: manualLeader.facebookId,
+      userId: null,
+      proxyId: null,
+    });
+  }
+  for (const p of proxies) {
+    // 同一個人已經用人手出價領先，佢自己嘅代理唔可以同自己競價推高價錢
+    if (manualLeader?.facebookId && p.facebookId === manualLeader.facebookId && p.status === "active" && !p.used) {
+      continue;
+    }
+    if (p.status === "active") {
+      if (p.maxAmount >= startingPrice) {
+        out.push({ kind: "proxy", amount: p.maxAmount, at: p.priorityAt, name: p.facebookName, facebookId: p.facebookId, userId: p.userId, proxyId: p.id });
+      }
+    } else if (p.executedPrice != null) {
+      // 已執行價取消後仍然有效，當一個已出價保留
+      out.push({ kind: "proxy", amount: p.executedPrice, at: p.priorityAt, name: p.facebookName, facebookId: p.facebookId, userId: p.userId, proxyId: p.id });
+    } else if (p.used && p.floorAmount != null) {
+      // 內部競價已用：取消唔可以抹走已經推高咗嘅影響
+      out.push({ kind: "proxy", amount: p.floorAmount, at: p.priorityAt, name: p.facebookName, facebookId: p.facebookId, userId: p.userId, proxyId: p.id });
+    }
+  }
+  return out;
+}
+
+/**
+ * 內部競價計算：只計最後領先者同領先價。
+ * 領先價 = 第二高金額 + 一口加幅（唔超過領先者上限）；冇對手就係起拍價；
+ * 人手領先時價錢就係人手出價本身。
+ */
+export function computeOutcome(input: {
+  startingPrice: number;
+  increment: number;
+  proxies: ProxyRegistration[];
+  manualBids: ManualBid[];
+}): ProxyOutcome {
+  const { startingPrice, increment } = input;
+  const candidates = effectiveCandidates(input.proxies, input.manualBids, startingPrice)
+    .sort((a, b) => b.amount - a.amount || a.at - b.at);
+  if (candidates.length === 0) {
+    return { leader: null, price: null, nextBid: startingPrice, usedProxyIds: [], floors: {} };
+  }
+  const winner = candidates[0];
+  const second = candidates[1] ?? null;
+  let price: number;
+  if (winner.kind === "manual") {
+    price = winner.amount;
+  } else if (!second) {
+    price = startingPrice;
+  } else {
+    price = Math.min(winner.amount, Math.max(startingPrice, second.amount + increment));
+  }
+  const usedProxyIds: number[] = [];
+  const floors: Record<number, number> = {};
+  if (winner.kind === "proxy" && winner.proxyId != null) {
+    usedProxyIds.push(winner.proxyId);
+    floors[winner.proxyId] = price;
+  }
+  // 第二位係代理而且佢個上限推高咗領先價（或者同額輸時間）→ 算已用，下限鎖到佢上限
+  if (second?.kind === "proxy" && second.proxyId != null && winner.kind === "proxy") {
+    usedProxyIds.push(second.proxyId);
+    floors[second.proxyId] = second.amount;
+  }
+  return {
+    leader: { kind: winner.kind, name: winner.name, facebookId: winner.facebookId, userId: winner.userId },
+    price,
+    nextBid: price + increment,
+    usedProxyIds,
+    floors,
+  };
+}
+
+/** 改價規則檢查；回傳新嘅 priorityAt（改價用新時間排先後） */
+export function validateModify(
+  reg: ProxyRegistration,
+  newMax: number,
+  now: Date,
+  endTime: Date,
+  startingPrice: number,
+  increment: number,
+): { priorityAt: number } {
+  assertRegistrationOpen(now, endTime);
+  if (reg.status !== "active") throw new Error("代理出價已取消，唔可以再修改");
+  validateMaxAmount(newMax, startingPrice, increment);
+  const floor = Math.max(reg.executedPrice ?? 0, reg.floorAmount ?? 0);
+  if (floor > 0 && newMax < floor) {
+    throw new Error(`已執行／已使用嘅代理價 $${floor} 有效，上限唔可以改低過 $${floor}`);
+  }
+  return { priorityAt: now.getTime() };
+}
+
+/** 取消規則：未用過完全取消；已執行價保留有效，只停之後自動加價 */
+export function validateCancel(reg: ProxyRegistration, now: Date, endTime: Date): { bindingPrice: number | null } {
+  assertRegistrationOpen(now, endTime);
+  if (reg.status !== "active") throw new Error("代理出價已經取消");
+  return { bindingPrice: reg.executedPrice };
+}
+
+export type CommentFailurePlan =
+  | { action: "retry"; retryAt: number }
+  | { action: "stop_notify" }
+  | { action: "reconcile_at_close" };
+
+/**
+ * 留言失敗處理：隔 3 分鐘重試一次，再失敗停並通知。
+ * 如果重試時間已經入咗倒數（countdownStartAt 之後），唔遲到留言，
+ * 保留紀錄，0 Cut 後結算。
+ */
+export function planCommentFailure(input: {
+  attempt: number; // 0 = 第一次失敗，1 = 重試再失敗
+  failedAt: number;
+  countdownStartAt: number;
+}): CommentFailurePlan {
+  if (input.failedAt >= input.countdownStartAt) return { action: "reconcile_at_close" };
+  if (input.attempt >= 1) return { action: "stop_notify" };
+  const retryAt = input.failedAt + 3 * 60 * 1000;
+  if (retryAt >= input.countdownStartAt) return { action: "reconcile_at_close" };
+  return { action: "retry", retryAt };
+}
+
+/** 0 Cut 後結算：用登記／改價時間 + 上限，同倒數前人手出價一齊計 */
+export function settleAtClose(input: {
+  startingPrice: number;
+  increment: number;
+  proxies: ProxyRegistration[];
+  manualBidsBeforeCut: ManualBid[];
+}): ProxyOutcome & { announcement: string } {
+  const outcome = computeOutcome({
+    startingPrice: input.startingPrice,
+    increment: input.increment,
+    proxies: input.proxies,
+    manualBids: input.manualBidsBeforeCut,
+  });
+  let announcement: string;
+  if (!outcome.leader || outcome.price == null) {
+    announcement = "未有出價, 貨品流拍 有興趣的可以pm聯繫 🤝";
+  } else if (outcome.leader.kind === "proxy") {
+    announcement = `恭喜得標者 @${outcome.leader.name}，$${outcome.price}（網站代理出價，登記時間及上限經系統核對）`;
+  } else {
+    announcement = `恭喜得標者 @${outcome.leader.name}，$${outcome.price}`;
+  }
+  return { ...outcome, announcement };
+}
+
+/** 提醒文案加行（只限開咗代理功能嗰帖） */
+export function reminderProxyLine(kind: "two_hours" | "one_hour", proxyEnabled: boolean): string | null {
+  if (!proxyEnabled) return null;
+  return kind === "two_hours" ? REMINDER_20H_LINE : REMINDER_21H_LINE;
+}
+
+/** 公開資料白名單：只顯示人數同標籤，唔公開名同上限 */
+export function publicProxyView(input: { enabled: boolean; activeCount: number }) {
+  return {
+    enabled: input.enabled,
+    registrantCount: input.enabled ? input.activeCount : 0,
+    badge: input.enabled && input.activeCount > 0 ? PROXY_BADGE : null,
+  };
+}
+
+export type IdentityMatch = "matched" | "mismatch" | "unknown";
+
+/** 驗證官方綁定 ID 同 Facebook 留言者 ID 對唔對得上；對唔上要用驗證碼後備 */
+export function checkIdentityMatch(oauthFacebookId: string | null, commenterFacebookId: string | null): {
+  status: IdentityMatch;
+  fallbackRequired: boolean;
+} {
+  if (!oauthFacebookId || !commenterFacebookId) return { status: "unknown", fallbackRequired: false };
+  const matched = oauthFacebookId === commenterFacebookId;
+  return { status: matched ? "matched" : "mismatch", fallbackRequired: !matched };
+}

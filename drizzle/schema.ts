@@ -1007,3 +1007,65 @@ export const virtualShopItemPhotos = mysqlTable("virtual_shop_item_photos", {
   sortOrder: int("sortOrder").default(0).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
+
+// ─── Facebook 代理出價（網站委託，UAT 一帖試驗）──────────────────────────────
+// 表由 server/fbProxy/service.ts ensureFbProxyTables() 冪等建立；呢度登記 schema 供型別同遷移參考。
+export const fbProxyCampaigns = mysqlTable("fbProxyCampaigns", {
+  auctionId: int("auctionId").primaryKey(),
+  enabled: int("enabled").default(0).notNull(),
+  fbPostId: varchar("fbPostId", { length: 64 }),
+  createdBy: int("createdBy").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const fbProxyIdentities = mysqlTable("fbProxyIdentities", {
+  userId: int("userId").primaryKey(),
+  facebookId: varchar("facebookId", { length: 64 }).notNull().unique(),
+  facebookName: varchar("facebookName", { length: 255 }),
+  method: varchar("method", { length: 16 }).default("oauth").notNull(),
+  commenterFacebookId: varchar("commenterFacebookId", { length: 64 }),
+  identityStatus: varchar("identityStatus", { length: 16 }).default("unknown").notNull(),
+  verificationCodeHash: varchar("verificationCodeHash", { length: 128 }),
+  codeExpiresAt: timestamp("codeExpiresAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const fbProxyRegistrations = mysqlTable("fbProxyRegistrations", {
+  id: int("id").autoincrement().primaryKey(),
+  auctionId: int("auctionId").notNull(),
+  userId: int("userId").notNull(),
+  facebookId: varchar("facebookId", { length: 64 }).notNull(),
+  facebookName: varchar("facebookName", { length: 255 }).notNull(),
+  maxAmount: decimal("maxAmount", { precision: 12, scale: 2 }).notNull(),
+  status: varchar("status", { length: 16 }).default("active").notNull(),
+  priorityAt: timestamp("priorityAt", { fsp: 3 }).defaultNow().notNull(),
+  executedPrice: decimal("executedPrice", { precision: 12, scale: 2 }),
+  floorAmount: decimal("floorAmount", { precision: 12, scale: 2 }),
+  used: int("used").default(0).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export const fbProxyEvents = mysqlTable("fbProxyEvents", {
+  id: int("id").autoincrement().primaryKey(),
+  auctionId: int("auctionId"),
+  userId: int("userId"),
+  type: varchar("type", { length: 48 }).notNull(),
+  detail: text("detail"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export const fbProxyCommentJobs = mysqlTable("fbProxyCommentJobs", {
+  id: int("id").autoincrement().primaryKey(),
+  auctionId: int("auctionId").notNull(),
+  fbPostId: varchar("fbPostId", { length: 64 }),
+  commentText: varchar("commentText", { length: 500 }).notNull(),
+  attempt: int("attempt").default(0).notNull(),
+  status: varchar("status", { length: 24 }).default("pending").notNull(),
+  nextRetryAt: timestamp("nextRetryAt"),
+  lastError: varchar("lastError", { length: 500 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});

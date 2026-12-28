@@ -1,0 +1,549 @@
+import { createHash, randomInt } from "crypto";
+import { sql } from "drizzle-orm";
+import { getDb, getAuctionById } from "../db";
+import {
+  computeOutcome,
+  planCommentFailure,
+  proxyCommentText,
+  publicProxyView,
+  registrationDeadline,
+  settleAtClose,
+  validateCancel,
+  validateMaxAmount,
+  validateModify,
+  type ManualBid,
+  type ProxyRegistration,
+} from "./engine";
+
+/**
+ * Facebook 代理出價服務層（UAT）。
+ * - Feature flag：FB_PROXY_ENABLED=true + FB_PROXY_AUCTION_ID=<單一 auction id>
+ *   + campaign.enabled，三重門先開到一帖；預設全部關閉，唔影響其他拍賣。
+ * - Facebook 留言經 adapter；預設 dry-run，唔會真出留言。
+ *   真留言（Davis Yee 身分／權限）未驗證，live mode 未接通前一律停並通知。
+ */
+
+export function fbProxyEnvEnabled(): boolean {
+  return process.env.FB_PROXY_ENABLED === "true";
+}
+export function fbProxyAllowlistAuctionId(): number | null {
+  const n = Number(process.env.FB_PROXY_AUCTION_ID ?? "");
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+export function fbProxyCommentMode(): "dry-run" | "live" {
+  return process.env.FB_PROXY_COMMENT_MODE === "live" ? "live" : "dry-run";
+}
+
+let ensured = false;
+export async function ensureFbProxyTables(): Promise<void> {
+  if (ensured) return;
+  const db: any = await getDb();
+  if (!db) return;
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS fbProxyCampaigns (
+      auctionId int NOT NULL PRIMARY KEY,
+      enabled int NOT NULL DEFAULT 0,
+      fbPostId varchar(64) NULL,
+      createdBy int NOT NULL,
+      createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS fbProxyIdentities (
+      userId int NOT NULL PRIMARY KEY,
+      facebookId varchar(64) NOT NULL,
+      facebookName varchar(255) NULL,
+      method varchar(16) NOT NULL DEFAULT 'oauth',
+      commenterFacebookId varchar(64) NULL,
+      identityStatus varchar(16) NOT NULL DEFAULT 'unknown',
+      verificationCodeHash varchar(128) NULL,
+      codeExpiresAt timestamp NULL,
+      createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_fbproxy_identity_fb (facebookId)
+    )`,
+    `CREATE TABLE IF NOT EXISTS fbProxyRegistrations (
+      id int AUTO_INCREMENT PRIMARY KEY,
+      auctionId int NOT NULL,
+      userId int NOT NULL,
+      facebookId varchar(64) NOT NULL,
+      facebookName varchar(255) NOT NULL,
+      maxAmount decimal(12,2) NOT NULL,
+      status varchar(16) NOT NULL DEFAULT 'active',
+      priorityAt timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      executedPrice decimal(12,2) NULL,
+      floorAmount decimal(12,2) NULL,
+      used int NOT NULL DEFAULT 0,
+      createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_fbproxy_reg (auctionId, userId),
+      INDEX idx_fbproxy_reg_auction (auctionId, status)
+    )`,
+    `CREATE TABLE IF NOT EXISTS fbProxyEvents (
+      id int AUTO_INCREMENT PRIMARY KEY,
+      auctionId int NULL,
+      userId int NULL,
+      type varchar(48) NOT NULL,
+      detail text NULL,
+      createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_fbproxy_events_auction (auctionId, id)
+    )`,
+    `CREATE TABLE IF NOT EXISTS fbProxyCommentJobs (
+      id int AUTO_INCREMENT PRIMARY KEY,
+      auctionId int NOT NULL,
+      fbPostId varchar(64) NULL,
+      commentText varchar(500) NOT NULL,
+      attempt int NOT NULL DEFAULT 0,
+      status varchar(24) NOT NULL DEFAULT 'pending',
+      nextRetryAt timestamp NULL,
+      lastError varchar(500) NULL,
+      createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_fbproxy_jobs_due (status, nextRetryAt)
+    )`,
+  ];
+  for (const s of stmts) await db.execute(sql.raw(s));
+  ensured = true;
+}
+
+async function rows(q: any): Promise<any[]> {
+  const db: any = await getDb();
+  if (!db) throw new Error("資料庫未就緒");
+  const res: any = await db.execute(q);
+  return (Array.isArray(res) ? res[0] : res) ?? [];
+}
+async function exec(q: any): Promise<any> {
+  const db: any = await getDb();
+  if (!db) throw new Error("資料庫未就緒");
+  return db.execute(q);
+}
+
+export async function logFbProxyEvent(auctionId: number | null, userId: number | null, type: string, detail?: unknown) {
+  try {
+    await ensureFbProxyTables();
+    await exec(sql`INSERT INTO fbProxyEvents (auctionId, userId, type, detail) VALUES (${auctionId}, ${userId}, ${type}, ${detail == null ? null : JSON.stringify(detail)})`);
+  } catch (e) {
+    console.warn("[fbProxy] event log failed:", (e as Error)?.message);
+  }
+}
+
+export async function getCampaign(auctionId: number) {
+  await ensureFbProxyTables();
+  const r = await rows(sql`SELECT * FROM fbProxyCampaigns WHERE auctionId = ${auctionId} LIMIT 1`);
+  return r[0] ?? null;
+}
+
+/** 三重門：env flag + 單一 allowlist + campaign 開啟 */
+export async function isProxyEnabledFor(auctionId: number): Promise<boolean> {
+  if (!fbProxyEnvEnabled()) return false;
+  if (fbProxyAllowlistAuctionId() !== auctionId) return false;
+  const c = await getCampaign(auctionId);
+  return !!c && Number(c.enabled) === 1;
+}
+
+export async function setCampaign(input: { auctionId: number; enabled: boolean; fbPostId?: string | null; actorId: number }) {
+  await ensureFbProxyTables();
+  if (input.enabled) {
+    if (!fbProxyEnvEnabled()) throw new Error("代理功能未開啟（FB_PROXY_ENABLED 未設定）");
+    if (fbProxyAllowlistAuctionId() !== input.auctionId) {
+      throw new Error("呢帖唔喺代理試驗 allowlist 入面，只可以開指定一帖");
+    }
+  }
+  await exec(sql`INSERT INTO fbProxyCampaigns (auctionId, enabled, fbPostId, createdBy)
+    VALUES (${input.auctionId}, ${input.enabled ? 1 : 0}, ${input.fbPostId ?? null}, ${input.actorId})
+    ON DUPLICATE KEY UPDATE enabled = ${input.enabled ? 1 : 0}, fbPostId = COALESCE(${input.fbPostId ?? null}, fbPostId)`);
+  await logFbProxyEvent(input.auctionId, input.actorId, input.enabled ? "campaign_enabled" : "campaign_disabled");
+  return { auctionId: input.auctionId, enabled: input.enabled };
+}
+
+function mapReg(r: any): ProxyRegistration {
+  return {
+    id: Number(r.id),
+    userId: Number(r.userId),
+    facebookId: String(r.facebookId),
+    facebookName: String(r.facebookName),
+    maxAmount: Number(r.maxAmount),
+    priorityAt: new Date(r.priorityAt).getTime(),
+    status: r.status === "cancelled" ? "cancelled" : "active",
+    executedPrice: r.executedPrice == null ? null : Number(r.executedPrice),
+    floorAmount: r.floorAmount == null ? null : Number(r.floorAmount),
+    used: Number(r.used) === 1,
+  };
+}
+
+export async function listRegistrations(auctionId: number): Promise<ProxyRegistration[]> {
+  await ensureFbProxyTables();
+  const r = await rows(sql`SELECT * FROM fbProxyRegistrations WHERE auctionId = ${auctionId} ORDER BY priorityAt ASC, id ASC`);
+  return r.map(mapReg);
+}
+
+export async function getPublicState(auctionId: number) {
+  const enabled = await isProxyEnabledFor(auctionId);
+  let count = 0;
+  if (enabled) {
+    const regs = await listRegistrations(auctionId);
+    count = regs.filter((r) => r.status === "active").length;
+  }
+  const auction: any = await getAuctionById(auctionId);
+  return {
+    ...publicProxyView({ enabled, activeCount: count }),
+    auction: auction
+      ? {
+          id: auction.id,
+          title: auction.title,
+          startingPrice: Number(auction.startingPrice),
+          currentPrice: Number(auction.currentPrice),
+          bidIncrement: Number(auction.bidIncrement ?? 30),
+          endTime: new Date(auction.endTime).toISOString(),
+          registrationDeadline: registrationDeadline(new Date(auction.endTime)).toISOString(),
+          leaderName: auction.leaderName ?? null,
+          externalUrl: auction.externalUrl ?? auction.fbPostUrl ?? null,
+          isDisplayOnly: Number(auction.isDisplayOnly ?? 0) === 1,
+        }
+      : null,
+  };
+}
+
+// ─── 身分綁定 ────────────────────────────────────────────────────────────────
+
+export async function getIdentity(userId: number) {
+  await ensureFbProxyTables();
+  const r = await rows(sql`SELECT * FROM fbProxyIdentities WHERE userId = ${userId} LIMIT 1`);
+  return r[0] ?? null;
+}
+
+/** 官方綁定寫入：同一 Facebook 帳戶只綁一個網站帳戶（unique key 把關） */
+export async function bindIdentity(input: {
+  userId: number;
+  facebookId: string;
+  facebookName: string;
+  method: "oauth" | "code";
+}) {
+  await ensureFbProxyTables();
+  const existing = await rows(sql`SELECT userId FROM fbProxyIdentities WHERE facebookId = ${input.facebookId} LIMIT 1`);
+  if (existing[0] && Number(existing[0].userId) !== input.userId) {
+    throw new Error("呢個 Facebook 帳戶已經綁定另一個網站帳戶");
+  }
+  await exec(sql`INSERT INTO fbProxyIdentities (userId, facebookId, facebookName, method)
+    VALUES (${input.userId}, ${input.facebookId}, ${input.facebookName}, ${input.method})
+    ON DUPLICATE KEY UPDATE facebookId = ${input.facebookId}, facebookName = ${input.facebookName}, method = ${input.method}`);
+  await logFbProxyEvent(null, input.userId, "identity_bound", { method: input.method });
+  return getIdentity(input.userId);
+}
+
+/** 用戶本身用 Facebook 登入網站（openId = facebook_<id>）可直接官方綁定 */
+export async function bindFromFacebookLogin(user: { id: number; openId?: string | null; name?: string | null }) {
+  const m = /^facebook_(.+)$/.exec(user.openId ?? "");
+  if (!m) return null;
+  return bindIdentity({ userId: user.id, facebookId: m[1], facebookName: user.name ?? "", method: "oauth" });
+}
+
+const hashCode = (code: string) => createHash("sha256").update(code).digest("hex");
+
+/** 驗證碼後備：產生一次性碼，用戶用 Facebook 帳戶喺帖留言，商戶核對留言者 ID */
+export async function issueVerificationCode(userId: number): Promise<{ code: string; expiresAt: string }> {
+  await ensureFbProxyTables();
+  const code = `FBPROXY-${randomInt(100000, 999999)}`;
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+  const existing = await getIdentity(userId);
+  if (existing) {
+    await exec(sql`UPDATE fbProxyIdentities SET verificationCodeHash = ${hashCode(code)}, codeExpiresAt = ${expiresAt} WHERE userId = ${userId}`);
+  } else {
+    // 未綁定用戶先開一行 pending（facebookId 用暫時 placeholder，驗證成功先填真 ID）
+    await exec(sql`INSERT INTO fbProxyIdentities (userId, facebookId, method, identityStatus, verificationCodeHash, codeExpiresAt)
+      VALUES (${userId}, ${`pending_${userId}`}, 'code', 'unknown', ${hashCode(code)}, ${expiresAt})
+      ON DUPLICATE KEY UPDATE verificationCodeHash = ${hashCode(code)}, codeExpiresAt = ${expiresAt}`);
+  }
+  await logFbProxyEvent(null, userId, "verification_code_issued");
+  return { code, expiresAt: expiresAt.toISOString() };
+}
+
+/** 商戶／管理員核對留言：留言者 ID + 驗證碼正確先綁定，並記錄 ID 對照結果 */
+export async function verifyCommentCode(input: {
+  userId: number;
+  code: string;
+  commenterFacebookId: string;
+  commenterName: string;
+  actorId: number;
+}) {
+  await ensureFbProxyTables();
+  const identity = await getIdentity(input.userId);
+  if (!identity?.verificationCodeHash || hashCode(input.code.trim()) !== identity.verificationCodeHash) {
+    throw new Error("驗證碼唔正確");
+  }
+  if (identity.codeExpiresAt && new Date(identity.codeExpiresAt).getTime() < Date.now()) {
+    throw new Error("驗證碼已過期，請重新產生");
+  }
+  const oauthId = String(identity.facebookId).startsWith("pending_") ? null : String(identity.facebookId);
+  const matched = oauthId != null && oauthId === input.commenterFacebookId;
+  await bindIdentity({
+    userId: input.userId,
+    facebookId: input.commenterFacebookId,
+    facebookName: input.commenterName,
+    method: "code",
+  });
+  await exec(sql`UPDATE fbProxyIdentities SET commenterFacebookId = ${input.commenterFacebookId},
+    identityStatus = ${oauthId == null ? "matched" : matched ? "matched" : "mismatch"},
+    verificationCodeHash = NULL, codeExpiresAt = NULL WHERE userId = ${input.userId}`);
+  await logFbProxyEvent(null, input.actorId, "identity_code_verified", {
+    userId: input.userId,
+    oauthVsCommenter: oauthId == null ? "no_oauth" : matched ? "matched" : "mismatch",
+  });
+  return { matched: oauthId == null ? true : matched, oauthVsCommenter: oauthId == null ? "no_oauth" : matched ? "matched" : "mismatch" };
+}
+
+// ─── 登記／改價／取消 ────────────────────────────────────────────────────────
+
+async function requireEnabledDisplayAuction(auctionId: number) {
+  const auction: any = await getAuctionById(auctionId);
+  if (!auction) throw new Error("找不到拍賣");
+  if (Number(auction.isDisplayOnly ?? 0) !== 1) throw new Error("代理出價只適用於 Facebook 展示型拍品");
+  if (!(await isProxyEnabledFor(auctionId))) throw new Error("呢帖未開啟代理出價");
+  return auction;
+}
+
+export async function registerProxy(input: { auctionId: number; user: { id: number; openId?: string | null; name?: string | null; isBanned?: number }; maxAmount: number; now?: Date }) {
+  const now = input.now ?? new Date();
+  const auction = await requireEnabledDisplayAuction(input.auctionId);
+  if (auction.createdBy === input.user.id) throw new Error("商戶唔可以登記代理買自己嘅貨");
+  if (input.user.isBanned === 1) throw new Error("帳號已被停權，無法登記代理出價");
+  const endTime = new Date(auction.endTime);
+  if (now.getTime() >= registrationDeadline(endTime).getTime()) {
+    throw new Error("代理出價登記／修改／取消已於截標前一小時停止");
+  }
+  validateMaxAmount(input.maxAmount, Number(auction.startingPrice), Number(auction.bidIncrement ?? 30));
+  let identity = await getIdentity(input.user.id);
+  if (!identity || String(identity.facebookId).startsWith("pending_")) {
+    identity = await bindFromFacebookLogin(input.user);
+  }
+  if (!identity || String(identity.facebookId).startsWith("pending_")) {
+    throw new Error("請先綁定 Facebook 帳戶先可以登記代理出價");
+  }
+  const existing = (await listRegistrations(input.auctionId)).find((r) => r.userId === input.user.id);
+  if (existing && existing.status === "active") {
+    return modifyProxy({ auctionId: input.auctionId, userId: input.user.id, maxAmount: input.maxAmount, now });
+  }
+  await exec(sql`INSERT INTO fbProxyRegistrations (auctionId, userId, facebookId, facebookName, maxAmount, status, priorityAt)
+    VALUES (${input.auctionId}, ${input.user.id}, ${identity.facebookId}, ${identity.facebookName ?? input.user.name ?? ""}, ${input.maxAmount}, 'active', ${now})
+    ON DUPLICATE KEY UPDATE maxAmount = ${input.maxAmount}, status = 'active', priorityAt = ${now},
+      facebookId = ${identity.facebookId}, facebookName = ${identity.facebookName ?? input.user.name ?? ""}`);
+  await logFbProxyEvent(input.auctionId, input.user.id, "proxy_registered", { maxAmount: input.maxAmount });
+  return { success: true };
+}
+
+export async function modifyProxy(input: { auctionId: number; userId: number; maxAmount: number; now?: Date }) {
+  const now = input.now ?? new Date();
+  const auction = await requireEnabledDisplayAuction(input.auctionId);
+  const reg = (await listRegistrations(input.auctionId)).find((r) => r.userId === input.userId);
+  if (!reg) throw new Error("未有代理登記");
+  const { priorityAt } = validateModify(reg, input.maxAmount, now, new Date(auction.endTime), Number(auction.startingPrice), Number(auction.bidIncrement ?? 30));
+  await exec(sql`UPDATE fbProxyRegistrations SET maxAmount = ${input.maxAmount}, priorityAt = ${new Date(priorityAt)} WHERE id = ${reg.id}`);
+  await logFbProxyEvent(input.auctionId, input.userId, "proxy_modified", { maxAmount: input.maxAmount });
+  return { success: true };
+}
+
+export async function cancelProxy(input: { auctionId: number; userId: number; now?: Date }) {
+  const now = input.now ?? new Date();
+  const auction = await requireEnabledDisplayAuction(input.auctionId);
+  const reg = (await listRegistrations(input.auctionId)).find((r) => r.userId === input.userId);
+  if (!reg) throw new Error("未有代理登記");
+  const { bindingPrice } = validateCancel(reg, now, new Date(auction.endTime));
+  await exec(sql`UPDATE fbProxyRegistrations SET status = 'cancelled' WHERE id = ${reg.id}`);
+  await logFbProxyEvent(input.auctionId, input.userId, "proxy_cancelled", { bindingPrice });
+  return { success: true, bindingPrice };
+}
+
+// ─── Facebook 留言 adapter（dry-run 預設） ───────────────────────────────────
+
+export interface FbCommentAdapter {
+  findExisting(fbPostId: string | null, text: string): Promise<boolean>;
+  post(fbPostId: string | null, text: string): Promise<{ commentId: string; dryRun: boolean }>;
+}
+
+export const dryRunAdapter: FbCommentAdapter = {
+  async findExisting() {
+    return false;
+  },
+  async post(fbPostId, text) {
+    console.log(`[fbProxy][dry-run] would comment as Davis Yee on post ${fbPostId ?? "(unknown)"}: ${text}`);
+    return { commentId: `dry-run-${Date.now()}`, dryRun: true };
+  },
+};
+
+export const liveAdapterNotConfigured: FbCommentAdapter = {
+  async findExisting() {
+    throw new Error("Facebook 真留言未接通（Davis Yee 身分／權限未驗證）");
+  },
+  async post() {
+    throw new Error("Facebook 真留言未接通（Davis Yee 身分／權限未驗證）");
+  },
+};
+
+export function getCommentAdapter(): FbCommentAdapter {
+  return fbProxyCommentMode() === "live" ? liveAdapterNotConfigured : dryRunAdapter;
+}
+
+/**
+ * 執行一次代理計算：領先者係代理而且價錢變咗，先出（或 dry-run）一則留言。
+ * 失敗按 planCommentFailure 處理：3 分鐘重試一次／停並通知／倒數結算。
+ */
+export async function executeProxyOutcome(input: {
+  auctionId: number;
+  manualBids: ManualBid[];
+  phase: "live" | "countdown" | "closed";
+  now?: Date;
+  adapter?: FbCommentAdapter;
+}) {
+  const now = input.now ?? new Date();
+  const auction: any = await getAuctionById(input.auctionId);
+  if (!auction) throw new Error("找不到拍賣");
+  const regs = await listRegistrations(input.auctionId);
+  const outcome =
+    input.phase === "closed"
+      ? settleAtClose({
+          startingPrice: Number(auction.startingPrice),
+          increment: Number(auction.bidIncrement ?? 30),
+          proxies: regs,
+          manualBidsBeforeCut: input.manualBids,
+        })
+      : computeOutcome({
+          startingPrice: Number(auction.startingPrice),
+          increment: Number(auction.bidIncrement ?? 30),
+          proxies: regs,
+          manualBids: input.manualBids,
+        });
+  // 寫返已用／下限
+  for (const id of outcome.usedProxyIds) {
+    await exec(sql`UPDATE fbProxyRegistrations SET used = 1, floorAmount = GREATEST(COALESCE(floorAmount, 0), ${outcome.floors[id] ?? 0}) WHERE id = ${id}`);
+  }
+  const leaderReg =
+    outcome.leader?.kind === "proxy" ? regs.find((r) => r.userId === outcome.leader?.userId) : undefined;
+  let comment: { text: string; status: string } | null = null;
+  if (leaderReg && outcome.price != null && leaderReg.executedPrice !== outcome.price) {
+    const text = proxyCommentText(leaderReg.facebookName, outcome.price, Number(auction.bidIncrement ?? 30));
+    if (input.phase !== "live") {
+      // 倒數／截標後唔遲到留言，保留紀錄結算
+      await logFbProxyEvent(input.auctionId, leaderReg.userId, "comment_reconcile_at_close", { text, price: outcome.price });
+      comment = { text, status: "reconcile_at_close" };
+    } else {
+      const campaign = await getCampaign(input.auctionId);
+      const adapter = input.adapter ?? getCommentAdapter();
+      const job = await createCommentJob(input.auctionId, campaign?.fbPostId ?? null, text);
+      comment = { text, status: await attemptCommentJob(job, adapter, new Date(auction.endTime), now) };
+      if (comment.status === "posted" || comment.status === "dry_run" || comment.status === "already_exists") {
+        await exec(sql`UPDATE fbProxyRegistrations SET executedPrice = ${outcome.price} WHERE id = ${leaderReg.id}`);
+      }
+    }
+  }
+  await logFbProxyEvent(input.auctionId, null, "outcome_executed", {
+    phase: input.phase,
+    leader: outcome.leader,
+    price: outcome.price,
+    comment,
+  });
+  return { outcome, comment };
+}
+
+async function createCommentJob(auctionId: number, fbPostId: string | null, text: string) {
+  await ensureFbProxyTables();
+  const res: any = await exec(sql`INSERT INTO fbProxyCommentJobs (auctionId, fbPostId, commentText) VALUES (${auctionId}, ${fbPostId}, ${text})`);
+  const id = Number(res?.[0]?.insertId ?? res?.insertId ?? 0);
+  return { id, auctionId, fbPostId, commentText: text, attempt: 0 };
+}
+
+async function attemptCommentJob(
+  job: { id: number; auctionId: number; fbPostId: string | null; commentText: string; attempt: number },
+  adapter: FbCommentAdapter,
+  endTime: Date,
+  now: Date,
+): Promise<string> {
+  try {
+    // 重試前先查留言防重複
+    if (job.attempt > 0 && (await adapter.findExisting(job.fbPostId, job.commentText))) {
+      await exec(sql`UPDATE fbProxyCommentJobs SET status = 'already_exists' WHERE id = ${job.id}`);
+      return "already_exists";
+    }
+    const res = await adapter.post(job.fbPostId, job.commentText);
+    await exec(sql`UPDATE fbProxyCommentJobs SET status = ${res.dryRun ? "dry_run" : "posted"} WHERE id = ${job.id}`);
+    await logFbProxyEvent(job.auctionId, null, res.dryRun ? "comment_dry_run" : "comment_posted", { text: job.commentText });
+    return res.dryRun ? "dry_run" : "posted";
+  } catch (e: any) {
+    const plan = planCommentFailure({ attempt: job.attempt, failedAt: now.getTime(), countdownStartAt: endTime.getTime() });
+    if (plan.action === "retry") {
+      await exec(sql`UPDATE fbProxyCommentJobs SET status = 'retry_scheduled', attempt = ${job.attempt + 1},
+        nextRetryAt = ${new Date(plan.retryAt)}, lastError = ${String(e?.message ?? e).slice(0, 500)} WHERE id = ${job.id}`);
+      await logFbProxyEvent(job.auctionId, null, "comment_retry_scheduled", { retryAt: new Date(plan.retryAt).toISOString(), error: String(e?.message ?? e) });
+      return "retry_scheduled";
+    }
+    const status = plan.action === "reconcile_at_close" ? "reconcile_at_close" : "stopped_notify";
+    await exec(sql`UPDATE fbProxyCommentJobs SET status = ${status}, lastError = ${String(e?.message ?? e).slice(0, 500)} WHERE id = ${job.id}`);
+    await logFbProxyEvent(job.auctionId, null, status === "stopped_notify" ? "comment_stopped_notify" : "comment_reconcile_at_close", {
+      text: job.commentText,
+      error: String(e?.message ?? e),
+    });
+    return status;
+  }
+}
+
+/** node-cron 每分鐘呼叫：處理到期重試 */
+export async function processDueCommentRetries(now = new Date(), adapter: FbCommentAdapter = getCommentAdapter()) {
+  await ensureFbProxyTables();
+  const due = await rows(sql`SELECT * FROM fbProxyCommentJobs WHERE status = 'retry_scheduled' AND nextRetryAt <= ${now} ORDER BY id ASC LIMIT 20`);
+  const results: Array<{ id: number; status: string }> = [];
+  for (const job of due) {
+    const auction: any = await getAuctionById(Number(job.auctionId));
+    if (!auction) continue;
+    const status = await attemptCommentJob(
+      { id: Number(job.id), auctionId: Number(job.auctionId), fbPostId: job.fbPostId, commentText: job.commentText, attempt: Number(job.attempt) },
+      adapter,
+      new Date(auction.endTime),
+      now,
+    );
+    results.push({ id: Number(job.id), status });
+  }
+  return results;
+}
+
+export function startFbProxyRetryCron() {
+  if (!fbProxyEnvEnabled()) return;
+  import("node-cron")
+    .then(({ default: cron }) => {
+      cron.schedule("* * * * *", async () => {
+        try {
+          await processDueCommentRetries();
+        } catch (e) {
+          console.warn("[fbProxy] retry cron failed:", (e as Error)?.message);
+        }
+      });
+      console.log("[fbProxy] comment retry cron started (1 min)");
+    })
+    .catch((e) => console.warn("[fbProxy] node-cron load failed:", e?.message));
+}
+
+// ─── 商戶後台 ────────────────────────────────────────────────────────────────
+
+export async function merchantView(auctionId: number, actorId: number) {
+  const regs = await listRegistrations(auctionId);
+  const events = await rows(sql`SELECT id, userId, type, detail, createdAt FROM fbProxyEvents WHERE auctionId = ${auctionId} ORDER BY id DESC LIMIT 100`);
+  // 查閱紀錄：邊個商戶幾時睇過上限
+  await logFbProxyEvent(auctionId, actorId, "merchant_viewed");
+  return {
+    registrations: regs.map((r) => ({
+      id: r.id,
+      userId: r.userId,
+      facebookName: r.facebookName,
+      facebookId: r.facebookId,
+      maxAmount: r.maxAmount,
+      status: r.status,
+      used: r.used,
+      executedPrice: r.executedPrice,
+      priorityAt: new Date(r.priorityAt).toISOString(),
+    })),
+    events: events.map((e: any) => ({
+      id: Number(e.id),
+      userId: e.userId == null ? null : Number(e.userId),
+      type: e.type,
+      detail: e.detail,
+      createdAt: new Date(e.createdAt).toISOString(),
+    })),
+  };
+}

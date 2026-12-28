@@ -1,4 +1,5 @@
 import DisplayAuctionManager from "@/components/DisplayAuctionManager";
+import FbProxyMerchantPanel from "@/components/FbProxyMerchantPanel";
 import { useState, useRef, useCallback } from "react";
 import { Link } from "wouter";
 import Header from "@/components/Header";
@@ -1324,6 +1325,7 @@ export default function MerchantAuctions() {
 
         {mainTab === "auctions" && (<>
         <DisplayAuctionManager auctions={(myAuctions ?? []) as any[]} onChanged={() => refetchActive()} />
+        <FbProxyMerchantPanel auctions={(myAuctions ?? []) as any[]} />
 
         {/* 子 Tab 列：進行中/草稿/已結束/封存 */}
         <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1">

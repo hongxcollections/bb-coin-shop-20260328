@@ -1,0 +1,178 @@
+import { z } from "zod";
+import { TRPCError } from "@trpc/server";
+import { publicProcedure, protectedProcedure, router } from "../_core/trpc";
+import { getAuctionById } from "../db";
+import { MERCHANT_VISIBILITY_NOTICE, reminderProxyLine } from "./engine";
+import {
+  bindFromFacebookLogin,
+  cancelProxy,
+  executeProxyOutcome,
+  getIdentity,
+  getPublicState,
+  isProxyEnabledFor,
+  issueVerificationCode,
+  listRegistrations,
+  merchantView,
+  modifyProxy,
+  registerProxy,
+  setCampaign,
+  verifyCommentCode,
+} from "./service";
+
+function wrap<T>(fn: () => Promise<T>): Promise<T> {
+  return fn().catch((e: any) => {
+    if (e instanceof TRPCError) throw e;
+    throw new TRPCError({ code: "BAD_REQUEST", message: e?.message ?? "代理出價處理失敗" });
+  });
+}
+
+async function assertMerchantOwner(auctionId: number, user: { id: number; role?: string | null }) {
+  const auction: any = await getAuctionById(auctionId);
+  if (!auction) throw new TRPCError({ code: "NOT_FOUND", message: "找不到拍賣" });
+  if (auction.createdBy !== user.id && user.role !== "admin") {
+    throw new TRPCError({ code: "FORBIDDEN", message: "只有所屬商戶或管理員可以睇代理後台" });
+  }
+  return auction;
+}
+
+export const fbProxyRouter = router({
+  /** 公開狀態：只回人數同標籤，唔回名同上限 */
+  publicState: publicProcedure
+    .input(z.object({ auctionId: z.number().int().positive() }))
+    .query(({ input }) => wrap(() => getPublicState(input.auctionId))),
+
+  /** 登記頁資料：商戶可睇上限嘅聲明要顯示俾用戶睇 */
+  registrationInfo: protectedProcedure
+    .input(z.object({ auctionId: z.number().int().positive() }))
+    .query(async ({ input, ctx }) =>
+      wrap(async () => {
+        const state = await getPublicState(input.auctionId);
+        let identity = await getIdentity(ctx.user.id);
+        if (!identity || String(identity.facebookId).startsWith("pending_")) {
+          identity = await bindFromFacebookLogin(ctx.user as any);
+        }
+        const mine = (await listRegistrations(input.auctionId)).find((r) => r.userId === ctx.user.id) ?? null;
+        return {
+          ...state,
+          merchantVisibilityNotice: MERCHANT_VISIBILITY_NOTICE,
+          identity: identity
+            ? {
+                bound: !String(identity.facebookId).startsWith("pending_"),
+                facebookName: identity.facebookName ?? null,
+                method: identity.method,
+                identityStatus: identity.identityStatus,
+              }
+            : { bound: false, facebookName: null, method: null, identityStatus: "unknown" },
+          myRegistration: mine
+            ? {
+                maxAmount: mine.maxAmount,
+                status: mine.status,
+                used: mine.used,
+                executedPrice: mine.executedPrice,
+                floorAmount: mine.floorAmount,
+              }
+            : null,
+        };
+      }),
+    ),
+
+  register: protectedProcedure
+    .input(z.object({ auctionId: z.number().int().positive(), maxAmount: z.number().positive() }))
+    .mutation(({ input, ctx }) =>
+      wrap(() => registerProxy({ auctionId: input.auctionId, user: ctx.user as any, maxAmount: input.maxAmount })),
+    ),
+
+  modify: protectedProcedure
+    .input(z.object({ auctionId: z.number().int().positive(), maxAmount: z.number().positive() }))
+    .mutation(({ input, ctx }) =>
+      wrap(() => modifyProxy({ auctionId: input.auctionId, userId: ctx.user.id, maxAmount: input.maxAmount })),
+    ),
+
+  cancel: protectedProcedure
+    .input(z.object({ auctionId: z.number().int().positive() }))
+    .mutation(({ input, ctx }) => wrap(() => cancelProxy({ auctionId: input.auctionId, userId: ctx.user.id }))),
+
+  /** 驗證碼後備：官方綁定失敗／ID 對唔上先用 */
+  issueVerificationCode: protectedProcedure.mutation(({ ctx }) => wrap(() => issueVerificationCode(ctx.user.id))),
+
+  verifyCommentCode: protectedProcedure
+    .input(
+      z.object({
+        userId: z.number().int().positive(),
+        code: z.string().min(4).max(32),
+        commenterFacebookId: z.string().min(1).max(64),
+        commenterName: z.string().min(1).max(255),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      if (ctx.user.role !== "admin") {
+        // 商戶只可以核對自己帖嘅留言；呢度要求管理員或商戶身分由前端帖上下文把關，
+        // 後端再驗證 actor 係 admin 或已批商戶（簡化：admin 先行，商戶核對經 merchantView 流程）
+        const { getMerchantApplicationByUser } = await import("../db");
+        const app = await getMerchantApplicationByUser(ctx.user.id);
+        if ((app as any)?.status !== "approved") {
+          throw new TRPCError({ code: "FORBIDDEN", message: "只有商戶或管理員可以核對驗證碼留言" });
+        }
+      }
+      return wrap(() => verifyCommentCode({ ...input, actorId: ctx.user.id }));
+    }),
+
+  /** 商戶開／關一帖代理（一鍵停用）；開通受 env flag + allowlist 把關 */
+  setCampaign: protectedProcedure
+    .input(
+      z.object({
+        auctionId: z.number().int().positive(),
+        enabled: z.boolean(),
+        fbPostId: z.string().max(64).nullable().optional(),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      await assertMerchantOwner(input.auctionId, ctx.user as any);
+      return wrap(() =>
+        setCampaign({ auctionId: input.auctionId, enabled: input.enabled, fbPostId: input.fbPostId ?? null, actorId: ctx.user.id }),
+      );
+    }),
+
+  /** 商戶後台：登記人、Facebook 名、上限、狀態、執行紀錄（查閱會留紀錄） */
+  merchantView: protectedProcedure
+    .input(z.object({ auctionId: z.number().int().positive() }))
+    .query(async ({ input, ctx }) => {
+      await assertMerchantOwner(input.auctionId, ctx.user as any);
+      return wrap(async () => ({
+        enabled: await isProxyEnabledFor(input.auctionId),
+        ...(await merchantView(input.auctionId, ctx.user.id)),
+      }));
+    }),
+
+  /** 監察流程餵入 Facebook 人手出價後執行代理計算（dry-run 預設唔真留言） */
+  ingestManualBids: protectedProcedure
+    .input(
+      z.object({
+        auctionId: z.number().int().positive(),
+        phase: z.enum(["live", "countdown", "closed"]).default("live"),
+        manualBids: z
+          .array(
+            z.object({
+              facebookId: z.string().max(64).nullable(),
+              name: z.string().min(1).max(255),
+              amount: z.number().min(0),
+              at: z.number(),
+            }),
+          )
+          .max(500),
+      }),
+    )
+    .mutation(async ({ input, ctx }) => {
+      await assertMerchantOwner(input.auctionId, ctx.user as any);
+      return wrap(() =>
+        executeProxyOutcome({ auctionId: input.auctionId, manualBids: input.manualBids, phase: input.phase }),
+      );
+    }),
+
+  /** 20:00／21:00 提醒加行文案（只限開代理帖） */
+  reminderLine: publicProcedure
+    .input(z.object({ auctionId: z.number().int().positive(), kind: z.enum(["two_hours", "one_hour"]) }))
+    .query(async ({ input }) => ({
+      line: reminderProxyLine(input.kind, await isProxyEnabledFor(input.auctionId)),
+    })),
+});
