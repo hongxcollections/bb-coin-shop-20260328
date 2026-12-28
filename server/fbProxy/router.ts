@@ -4,7 +4,8 @@ import { publicProcedure, protectedProcedure, router } from "../_core/trpc";
 import { getAuctionById } from "../db";
 import { MERCHANT_VISIBILITY_NOTICE, reminderProxyLine } from "./engine";
 import {
-  bindFromFacebookLogin,
+  bindWithPhoneOtp,
+  sendPhoneBindOtp,
   cancelProxy,
   executeProxyOutcome,
   getIdentity,
@@ -47,10 +48,7 @@ export const fbProxyRouter = router({
     .query(async ({ input, ctx }) =>
       wrap(async () => {
         const state = await getPublicState(input.auctionId);
-        let identity = await getIdentity(ctx.user.id);
-        if (!identity || String(identity.facebookId).startsWith("pending_")) {
-          identity = await bindFromFacebookLogin(ctx.user as any);
-        }
+        const identity = await getIdentity(ctx.user.id);
         const mine = (await listRegistrations(input.auctionId)).find((r) => r.userId === ctx.user.id) ?? null;
         return {
           ...state,
@@ -59,10 +57,13 @@ export const fbProxyRouter = router({
             ? {
                 bound: !String(identity.facebookId).startsWith("pending_"),
                 facebookName: identity.facebookName ?? null,
+                phone: identity.phone ?? null,
                 method: identity.method,
                 identityStatus: identity.identityStatus,
               }
-            : { bound: false, facebookName: null, method: null, identityStatus: "unknown" },
+            : { bound: false, facebookName: null, phone: null, method: null, identityStatus: "unknown" },
+          // 已用電話註冊可預填，仍要收碼確認一次
+          prefillPhone: (ctx.user as any).phone ?? identity?.phone ?? null,
           myRegistration: mine
             ? {
                 maxAmount: mine.maxAmount,
@@ -73,6 +74,24 @@ export const fbProxyRouter = router({
               }
             : null,
         };
+      }),
+    ),
+
+  /** 主綁定：Facebook 用戶名 + 手機驗證碼（一次性；改名重新驗證） */
+  sendBindOtp: protectedProcedure
+    .input(z.object({ facebookName: z.string().min(1).max(100), phone: z.string().min(7).max(32) }))
+    .mutation(({ input, ctx }) => wrap(() => sendPhoneBindOtp({ userId: ctx.user.id, ...input }))),
+
+  bindWithPhoneOtp: protectedProcedure
+    .input(z.object({
+      facebookName: z.string().min(1).max(100),
+      phone: z.string().min(7).max(32),
+      code: z.string().min(6).max(6),
+    }))
+    .mutation(({ input, ctx }) =>
+      wrap(async () => {
+        const identity: any = await bindWithPhoneOtp({ userId: ctx.user.id, ...input });
+        return { bound: true, facebookName: identity?.facebookName ?? input.facebookName, phone: identity?.phone ?? input.phone };
       }),
     ),
 

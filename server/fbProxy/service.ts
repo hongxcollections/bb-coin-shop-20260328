@@ -1,8 +1,14 @@
 import { createHash, randomInt } from "crypto";
 import { sql } from "drizzle-orm";
 import { getDb, getAuctionById } from "../db";
+import { sendOtpSms, checkViaTwilioVerify, isMainlandChina } from "../_core/sms";
+import { generateOtp, setOtp, verifyOtp, canSendOtp, recordOtpSend } from "../_core/otpStore";
 import {
+  checkPhoneBindConflicts,
   computeOutcome,
+  normalizeFbUsername,
+  normalizePhone,
+  validatePhoneE164,
   planCommentFailure,
   proxyCommentText,
   publicProxyView,
@@ -52,6 +58,9 @@ export async function ensureFbProxyTables(): Promise<void> {
       userId int NOT NULL PRIMARY KEY,
       facebookId varchar(64) NOT NULL,
       facebookName varchar(255) NULL,
+      phone varchar(32) NULL,
+      pendingFacebookName varchar(255) NULL,
+      pendingPhone varchar(32) NULL,
       method varchar(16) NOT NULL DEFAULT 'oauth',
       commenterFacebookId varchar(64) NULL,
       identityStatus varchar(16) NOT NULL DEFAULT 'unknown',
@@ -102,6 +111,15 @@ export async function ensureFbProxyTables(): Promise<void> {
     )`,
   ];
   for (const s of stmts) await db.execute(sql.raw(s));
+  // 已有表補欄（手機綁定）：重複執行會報錯，逐條吞錯
+  for (const s of [
+    "ALTER TABLE fbProxyIdentities ADD COLUMN phone varchar(32) NULL",
+    "ALTER TABLE fbProxyIdentities ADD COLUMN pendingFacebookName varchar(255) NULL",
+    "ALTER TABLE fbProxyIdentities ADD COLUMN pendingPhone varchar(32) NULL",
+    "ALTER TABLE fbProxyIdentities ADD UNIQUE KEY uq_fbproxy_identity_phone (phone)",
+  ]) {
+    try { await db.execute(sql.raw(s)); } catch { /* 已存在 */ }
+  }
   ensured = true;
 }
 
@@ -291,6 +309,85 @@ export async function verifyCommentCode(input: {
   return { matched: oauthId == null ? true : matched, oauthVsCommenter: oauthId == null ? "no_oauth" : matched ? "matched" : "mismatch" };
 }
 
+
+// ─── Facebook 用戶名 + 手機驗證碼綁定（主方法，一次性；改名重新驗證） ───────
+
+async function assertNoBindConflicts(input: { userId: number; facebookName: string; phone: string }) {
+  const all = await rows(sql`SELECT userId, facebookName, phone FROM fbProxyIdentities
+    WHERE facebookId NOT LIKE 'pending_%'`);
+  const err = checkPhoneBindConflicts(all, input);
+  if (err) throw new Error(err);
+}
+
+function validateBindInput(facebookName: string, phoneRaw: string) {
+  const name = normalizeFbUsername(facebookName ?? "");
+  if (name.length < 1 || name.length > 100) throw new Error("請輸入 Facebook 用戶名");
+  const phone = normalizePhone(phoneRaw ?? "");
+  const fmtErr = validatePhoneE164(phone);
+  if (fmtErr) throw new Error(fmtErr);
+  return { name, phone };
+}
+
+/** 發送綁定驗證碼（跟現有註冊 OTP 同一通道/限流；唔真發俾未授權號碼由 UI 把關） */
+export async function sendPhoneBindOtp(input: { userId: number; facebookName: string; phone: string }) {
+  await ensureFbProxyTables();
+  const { name, phone } = validateBindInput(input.facebookName, input.phone);
+  await assertNoBindConflicts({ userId: input.userId, facebookName: name, phone });
+  const limit = canSendOtp(phone);
+  if (!limit.ok) throw new Error(limit.reason ?? "請稍候再重新發送驗證碼");
+  // 記低待綁定意圖，驗證成功先正式寫入（改名期間舊名照常生效）
+  const existing = await getIdentity(input.userId);
+  if (existing) {
+    await exec(sql`UPDATE fbProxyIdentities SET pendingFacebookName = ${name}, pendingPhone = ${phone} WHERE userId = ${input.userId}`);
+  } else {
+    await exec(sql`INSERT INTO fbProxyIdentities (userId, facebookId, method, identityStatus, pendingFacebookName, pendingPhone)
+      VALUES (${input.userId}, ${`pending_${input.userId}`}, 'phone_otp', 'unknown', ${name}, ${phone})
+      ON DUPLICATE KEY UPDATE pendingFacebookName = ${name}, pendingPhone = ${phone}`);
+  }
+  const code = generateOtp();
+  if (isMainlandChina(phone)) setOtp(phone, code);
+  const smsResult = await sendOtpSms(phone, code);
+  if (!smsResult.ok) throw new Error(smsResult.error ?? "驗證碼發送失敗，請稍後再試");
+  recordOtpSend(phone);
+  await logFbProxyEvent(null, input.userId, "identity_phone_otp_sent", { phone });
+  return { success: true, phone };
+}
+
+/** 驗證手機碼完成綁定/改名：一個手機一個用戶名、一個網站帳戶一次綁定 */
+export async function bindWithPhoneOtp(input: { userId: number; facebookName: string; phone: string; code: string }) {
+  await ensureFbProxyTables();
+  const { name, phone } = validateBindInput(input.facebookName, input.phone);
+  const code = (input.code ?? "").trim();
+  if (!/^\d{6}$/.test(code)) throw new Error("請輸入 6 位驗證碼");
+  const identity = await getIdentity(input.userId);
+  if (!identity || identity.pendingPhone !== phone || normalizeFbUsername(identity.pendingFacebookName ?? "") !== name) {
+    throw new Error("請先發送驗證碼，再用同一用戶名同手機號碼完成綁定");
+  }
+  await assertNoBindConflicts({ userId: input.userId, facebookName: name, phone });
+  if (isMainlandChina(phone)) {
+    const result = verifyOtp(phone, code);
+    if (result === "expired") throw new Error("驗證碼已過期，請重新發送");
+    if (result === "too_many_attempts") throw new Error("驗證碼錯誤次數過多，請重新發送");
+    if (result === "invalid") throw new Error("驗證碼不正確，請重新輸入");
+  } else {
+    const verifyResult = await checkViaTwilioVerify(phone, code);
+    if (verifyResult === "error") throw new Error("驗證碼確認時出現錯誤，請稍後再試");
+    if (verifyResult !== "approved") throw new Error("驗證碼不正確或已過期，請重新發送");
+  }
+  const wasBound = identity && !String(identity.facebookId).startsWith("pending_");
+  const oldName = wasBound ? identity.facebookName : null;
+  await exec(sql`INSERT INTO fbProxyIdentities (userId, facebookId, facebookName, phone, method, identityStatus)
+    VALUES (${input.userId}, ${`phone:${phone}`}, ${name}, ${phone}, 'phone_otp', 'matched')
+    ON DUPLICATE KEY UPDATE facebookId = ${`phone:${phone}`}, facebookName = ${name}, phone = ${phone},
+      method = 'phone_otp', identityStatus = 'matched', pendingFacebookName = NULL, pendingPhone = NULL`);
+  if (wasBound && oldName !== name) {
+    await logFbProxyEvent(null, input.userId, "identity_username_changed", { oldName, newName: name, phone });
+  } else {
+    await logFbProxyEvent(null, input.userId, "identity_bound", { method: "phone_otp", facebookName: name, phone });
+  }
+  return getIdentity(input.userId);
+}
+
 // ─── 登記／改價／取消 ────────────────────────────────────────────────────────
 
 async function requireEnabledDisplayAuction(auctionId: number) {
@@ -311,12 +408,9 @@ export async function registerProxy(input: { auctionId: number; user: { id: numb
     throw new Error("代理出價登記／修改／取消已於截標前一小時停止");
   }
   validateMaxAmount(input.maxAmount, Number(auction.startingPrice), Number(auction.bidIncrement ?? 30));
-  let identity = await getIdentity(input.user.id);
+  const identity = await getIdentity(input.user.id);
   if (!identity || String(identity.facebookId).startsWith("pending_")) {
-    identity = await bindFromFacebookLogin(input.user);
-  }
-  if (!identity || String(identity.facebookId).startsWith("pending_")) {
-    throw new Error("請先綁定 Facebook 帳戶先可以登記代理出價");
+    throw new Error("請先用 Facebook 用戶名加手機驗證碼綁定，先可以登記代理出價");
   }
   const existing = (await listRegistrations(input.auctionId)).find((r) => r.userId === input.user.id);
   if (existing && existing.status === "active") {
@@ -523,6 +617,16 @@ export function startFbProxyRetryCron() {
 
 export async function merchantView(auctionId: number, actorId: number) {
   const regs = await listRegistrations(auctionId);
+  const identityRows = regs.length
+    ? await rows(sql`SELECT userId, facebookName, phone, method FROM fbProxyIdentities WHERE userId IN (${sql.join(regs.map((r) => sql`${r.userId}`), sql`, `)})`)
+    : [];
+  const identityByUser = new Map(identityRows.map((r: any) => [Number(r.userId), r]));
+  const identityChanges = regs.length
+    ? await rows(sql`SELECT id, userId, type, detail, createdAt FROM fbProxyEvents
+        WHERE type IN ('identity_bound', 'identity_username_changed')
+          AND userId IN (${sql.join(regs.map((r) => sql`${r.userId}`), sql`, `)})
+        ORDER BY id DESC LIMIT 100`)
+    : [];
   const events = await rows(sql`SELECT id, userId, type, detail, createdAt FROM fbProxyEvents WHERE auctionId = ${auctionId} ORDER BY id DESC LIMIT 100`);
   // 查閱紀錄：邊個商戶幾時睇過上限
   await logFbProxyEvent(auctionId, actorId, "merchant_viewed");
@@ -530,13 +634,21 @@ export async function merchantView(auctionId: number, actorId: number) {
     registrations: regs.map((r) => ({
       id: r.id,
       userId: r.userId,
-      facebookName: r.facebookName,
+      facebookName: identityByUser.get(r.userId)?.facebookName ?? r.facebookName,
       facebookId: r.facebookId,
+      phone: identityByUser.get(r.userId)?.phone ?? null,
       maxAmount: r.maxAmount,
       status: r.status,
       used: r.used,
       executedPrice: r.executedPrice,
       priorityAt: new Date(r.priorityAt).toISOString(),
+    })),
+    identityChanges: identityChanges.map((e: any) => ({
+      id: Number(e.id),
+      userId: e.userId == null ? null : Number(e.userId),
+      type: e.type,
+      detail: e.detail,
+      createdAt: new Date(e.createdAt).toISOString(),
     })),
     events: events.map((e: any) => ({
       id: Number(e.id),

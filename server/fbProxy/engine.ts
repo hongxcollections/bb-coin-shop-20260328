@@ -47,7 +47,7 @@ export const PROXY_BADGE = "🔥 代理競投中";
 export const REMINDER_20H_LINE = "代理出價登記及修改將於今晚9時停止";
 export const REMINDER_21H_LINE = "一切代理出價／修改已停止";
 export const MERCHANT_VISIBILITY_NOTICE =
-  "登記代理出價即代表你同意：商戶後台可以睇到你嘅登記資料同代理上限，用作營運同核對；公開頁面只顯示登記人數，唔會公開你個名同上限。商戶唔可以更改你嘅上限。";
+  "登記代理出價即代表你同意：商戶後台可以睇到你嘅登記資料、電話同代理上限，用作營運同核對；公開頁面只顯示登記人數，唔會公開你個名同上限。商戶唔可以更改你嘅上限。";
 
 export function proxyCommentText(name: string, price: number, increment: number): string {
   return `代理出價：${name} $${price}（網站委託）｜下口 $${price + increment}+`;
@@ -268,4 +268,68 @@ export function checkIdentityMatch(oauthFacebookId: string | null, commenterFace
   if (!oauthFacebookId || !commenterFacebookId) return { status: "unknown", fallbackRequired: false };
   const matched = oauthFacebookId === commenterFacebookId;
   return { status: matched ? "matched" : "mismatch", fallbackRequired: !matched };
+}
+
+
+// ─── Facebook 用戶名 + 手機驗證碼綁定（一次性，改名重新驗證） ──────────────
+
+export function normalizeFbUsername(name: string): string {
+  return name.trim().replace(/\s+/g, " ");
+}
+
+/** 電話正規化：香港 8 位自動加 +852；去空格/括號/橫線 */
+export function normalizePhone(raw: string): string {
+  let s = (raw ?? "").replace(/[\s()-]/g, "");
+  if (/^[25689]\d{7}$/.test(s)) s = "+852" + s;
+  else if (/^852[25689]\d{7}$/.test(s)) s = "+" + s;
+  else if (/^86[1]\d{10}$/.test(s)) s = "+" + s;
+  return s;
+}
+
+/** 同現有註冊 OTP 一致嘅電話格式驗證（E.164） */
+export function validatePhoneE164(phone: string): string | null {
+  if (!phone || !phone.startsWith("+")) return "電話號碼格式不正確";
+  const rest = phone.slice(1);
+  if (!/^\d+$/.test(rest)) return "電話號碼格式不正確";
+  if (phone.startsWith("+852")) {
+    if (!/^[25689]\d{7}$/.test(rest.slice(3))) return "香港號碼須為 8 位數字，首位為 2、5、6 或 9";
+  } else if (phone.startsWith("+86")) {
+    if (!/^1\d{10}$/.test(rest.slice(2))) return "中國大陸號碼須為 11 位數字，首位為 1";
+  } else if (phone.startsWith("+853")) {
+    if (!/^6\d{7}$/.test(rest.slice(3))) return "澳門號碼須為 8 位數字，首位為 6";
+  } else if (phone.startsWith("+886")) {
+    if (!/^9\d{8}$/.test(rest.slice(3))) return "台灣號碼須為 9 位數字，首位為 9";
+  } else if (phone.startsWith("+65")) {
+    if (!/^[89]\d{7}$/.test(rest.slice(2))) return "新加坡號碼須為 8 位數字，首位為 8 或 9";
+  } else if (phone.startsWith("+60")) {
+    if (!/^1\d{8,9}$/.test(rest.slice(2))) return "馬來西亞號碼須為 9–10 位數字，首位為 1";
+  } else if (rest.length < 7 || rest.length > 15) {
+    return "電話號碼位數不正確";
+  }
+  return null;
+}
+
+export interface PhoneBindIdentityRow {
+  userId: number;
+  facebookName: string | null;
+  phone: string | null;
+}
+
+/**
+ * 綁定衝突檢查：一個手機只綁一個用戶名、一個用戶名只綁一個網站帳戶。
+ * 同一網站帳戶改名/改電話（重新驗證）唔算衝突。
+ */
+export function checkPhoneBindConflicts(
+  rows: PhoneBindIdentityRow[],
+  input: { userId: number; facebookName: string; phone: string },
+): string | null {
+  const name = normalizeFbUsername(input.facebookName).toLowerCase();
+  for (const r of rows) {
+    if (Number(r.userId) === input.userId) continue;
+    if (r.phone && r.phone === input.phone) return "呢個手機號碼已經綁定另一個 Facebook 用戶名";
+    if (r.facebookName && normalizeFbUsername(r.facebookName).toLowerCase() === name) {
+      return "呢個 Facebook 用戶名已經綁定另一個帳戶";
+    }
+  }
+  return null;
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -21,7 +21,11 @@ export default function FbProxyRegister() {
     { enabled: auctionId > 0 && isAuthenticated },
   );
   const [maxAmount, setMaxAmount] = useState("");
-  const [code, setCode] = useState<string | null>(null);
+  const [fbName, setFbName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [editingName, setEditingName] = useState(false);
 
   const invalidate = () => {
     utils.fbProxy.publicState.invalidate({ auctionId });
@@ -42,10 +46,22 @@ export default function FbProxyRegister() {
     },
     onError: (e) => toast.error(e.message),
   });
-  const codeMut = trpc.fbProxy.issueVerificationCode.useMutation({
-    onSuccess: (r) => setCode(r.code),
+  const sendOtpMut = trpc.fbProxy.sendBindOtp.useMutation({
+    onSuccess: () => { setOtpSent(true); toast.success("驗證碼已發送到你手機"); },
     onError: (e) => toast.error(e.message),
   });
+  const bindMut = trpc.fbProxy.bindWithPhoneOtp.useMutation({
+    onSuccess: () => {
+      toast.success(editingName ? "用戶名已修改" : "綁定完成");
+      setEditingName(false); setOtp(""); setOtpSent(false); invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  // 已用電話註冊預填電話（仍要收碼確認一次）
+  useEffect(() => {
+    if (!phone && info.data?.prefillPhone) setPhone(info.data.prefillPhone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [info.data?.prefillPhone]);
 
   const state = publicState.data;
   const auction = state?.auction;
@@ -94,24 +110,42 @@ export default function FbProxyRegister() {
         <Link href={`/login?redirect=${encodeURIComponent(`/auctions/${auctionId}/proxy`)}`}>
           <Button className="mt-5 w-full">登入後登記代理出價</Button>
         </Link>
-      ) : !bound ? (
+      ) : !bound || editingName ? (
         <div className="mt-5 space-y-3">
-          <p className="text-sm">登記前要先綁定你嘅 Facebook 帳戶（官方綁定，密碼唔會俾我哋）。</p>
-          <a href={`/api/fb-proxy/bind/facebook?auctionId=${auctionId}`}>
-            <Button className="w-full bg-[#1877F2]">綁定 Facebook 帳戶</Button>
-          </a>
-          <Button variant="outline" className="w-full" onClick={() => codeMut.mutate()} disabled={codeMut.isPending}>
-            官方綁定唔得？用留言驗證碼
+          <p className="text-sm font-medium">{editingName ? "修改 Facebook 用戶名" : "綁定 Facebook 用戶名（一次性）"}</p>
+          <p className="text-sm text-muted-foreground">輸入你喺 Facebook 用緊嘅用戶名，再用手機收驗證碼確認就完成，唔使連結。</p>
+          <label className="block text-sm font-medium" htmlFor="fb-proxy-name">Facebook 用戶名</label>
+          <Input id="fb-proxy-name" placeholder="例如 Chan Tai Man" value={fbName}
+            onChange={(e) => setFbName(e.target.value)} />
+          <label className="block text-sm font-medium" htmlFor="fb-proxy-phone">手機號碼</label>
+          <Input id="fb-proxy-phone" inputMode="tel" placeholder="例如 61234567 或 +85261234567" value={phone}
+            onChange={(e) => setPhone(e.target.value)} />
+          <Button variant="outline" className="w-full"
+            disabled={!fbName.trim() || !phone.trim() || sendOtpMut.isPending}
+            onClick={() => sendOtpMut.mutate({ facebookName: fbName.trim(), phone: phone.trim() })}>
+            {otpSent ? "重新發送驗證碼" : "發送驗證碼"}
           </Button>
-          {code && (
-            <p className="rounded-lg bg-muted p-3 text-sm">
-              請用你嘅 Facebook 帳戶喺拍賣帖留言：<b>{code}</b>（30 分鐘內有效），商戶核對留言者身分後幫你綁定。
-            </p>
+          <label className="block text-sm font-medium" htmlFor="fb-proxy-otp">驗證碼</label>
+          <Input id="fb-proxy-otp" inputMode="numeric" placeholder="6 位驗證碼" value={otp}
+            onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} />
+          <Button className="w-full bg-[#1877F2]"
+            disabled={!fbName.trim() || !phone.trim() || otp.length !== 6 || bindMut.isPending}
+            onClick={() => bindMut.mutate({ facebookName: fbName.trim(), phone: phone.trim(), code: otp })}>
+            {editingName ? "確認修改" : "完成綁定"}
+          </Button>
+          {editingName && (
+            <Button variant="ghost" className="w-full" onClick={() => setEditingName(false)}>取消修改</Button>
           )}
         </div>
       ) : (
         <div className="mt-5 space-y-3">
-          <p className="text-sm">已綁定 Facebook：<b>{info.data?.identity.facebookName}</b></p>
+          <p className="text-sm">已綁定 Facebook 用戶名：<b>{info.data?.identity.facebookName}</b>
+            {info.data?.identity.phone ? `（${info.data.identity.phone}）` : ""}</p>
+          <Button variant="outline" className="w-full" onClick={() => {
+            setFbName(info.data?.identity.facebookName ?? "");
+            if (info.data?.identity.phone) setPhone(info.data.identity.phone);
+            setEditingName(true);
+          }}>修改用戶名</Button>
           {mine?.status === "active" && (
             <p className="rounded-lg bg-emerald-50 p-3 text-sm">
               你嘅代理上限 ${mine.maxAmount}

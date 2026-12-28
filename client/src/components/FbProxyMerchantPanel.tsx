@@ -76,7 +76,7 @@ export default function FbProxyMerchantPanel({ auctions }: { auctions: any[] }) 
                 {view.data.registrations.length === 0 && <p className="text-sm text-muted-foreground">暫時未有人登記代理</p>}
                 {view.data.registrations.map((r) => (
                   <div key={r.id} className="rounded-lg bg-muted/60 p-3 text-sm">
-                    <div className="font-semibold">{r.facebookName}</div>
+                    <div className="font-semibold">{r.facebookName}{r.phone ? <span className="ml-2 text-xs font-normal text-muted-foreground">{r.phone}</span> : null}</div>
                     <div>
                       上限 ${r.maxAmount}｜{r.status === "active" ? "生效中" : "已取消"}
                       {r.executedPrice ? `｜已執行 $${r.executedPrice}` : r.used ? "｜已使用" : "｜未使用"}
@@ -85,6 +85,18 @@ export default function FbProxyMerchantPanel({ auctions }: { auctions: any[] }) 
                   </div>
                 ))}
               </div>
+              {view.data.identityChanges?.length > 0 && (
+                <details>
+                  <summary className="cursor-pointer text-sm font-medium">綁定／改名紀錄</summary>
+                  <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                    {view.data.identityChanges.map((e) => (
+                      <div key={e.id}>
+                        {new Date(e.createdAt).toLocaleString("zh-HK")}｜{e.type === "identity_username_changed" ? "修改用戶名" : "綁定"}｜{e.detail ?? ""}
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
               <details>
                 <summary className="cursor-pointer text-sm font-medium">執行紀錄</summary>
                 <div className="mt-2 space-y-1 text-xs text-muted-foreground">

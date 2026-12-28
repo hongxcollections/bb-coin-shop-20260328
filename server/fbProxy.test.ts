@@ -182,3 +182,39 @@ describe("fbProxy 權限／公開資料", () => {
     expect(checkIdentityMatch(null, "999").status).toBe("unknown");
   });
 });
+
+import {
+  checkPhoneBindConflicts,
+  normalizeFbUsername,
+  normalizePhone,
+  validatePhoneE164,
+} from "./fbProxy/engine";
+
+describe("fbProxy 用戶名+手機綁定", () => {
+  it("電話正規化：香港8位加+852，去空格橫線", () => {
+    expect(normalizePhone("6123 4567")).toBe("+85261234567");
+    expect(normalizePhone("852-6123-4567")).toBe("+85261234567");
+    expect(normalizePhone("+86 13800138000")).toBe("+8613800138000");
+  });
+  it("電話格式跟註冊OTP一致", () => {
+    expect(validatePhoneE164("+85261234567")).toBeNull();
+    expect(validatePhoneE164("+85211234567")).toContain("香港");
+    expect(validatePhoneE164("61234567")).toContain("格式");
+    expect(validatePhoneE164("+8613800138000")).toBeNull();
+    expect(validatePhoneE164("+861380013800")).toContain("中國大陸");
+  });
+  it("用戶名正規化", () => {
+    expect(normalizeFbUsername("  Chan   Tai Man ")).toBe("Chan Tai Man");
+  });
+  const rows = [{ userId: 11, facebookName: "Chan Tai Man", phone: "+85261234567" }];
+  it("重複手機衝突", () => {
+    expect(checkPhoneBindConflicts(rows, { userId: 12, facebookName: "Other", phone: "+85261234567" })).toContain("手機");
+  });
+  it("重複用戶名衝突（大小寫不分）", () => {
+    expect(checkPhoneBindConflicts(rows, { userId: 12, facebookName: "chan tai man", phone: "+85299999999" })).toContain("用戶名");
+  });
+  it("同一帳戶改名/改電話重新驗證唔算衝突", () => {
+    expect(checkPhoneBindConflicts(rows, { userId: 11, facebookName: "New Name", phone: "+85261234567" })).toBeNull();
+    expect(checkPhoneBindConflicts(rows, { userId: 11, facebookName: "Chan Tai Man", phone: "+85299999999" })).toBeNull();
+  });
+});
