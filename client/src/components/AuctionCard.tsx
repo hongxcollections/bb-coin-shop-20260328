@@ -404,7 +404,7 @@ export function AuctionCard({
                         <div key={r.id} className="rounded-lg bg-amber-50 ring-1 ring-amber-200/70 p-3">
                           <div className="flex items-baseline justify-between gap-2">
                             <span className="font-bold min-w-0 truncate">{r.facebookName}</span>
-                            <span className="shrink-0 font-extrabold text-red-700">上限 $${Number(r.maxAmount).toLocaleString()}</span>
+                            <span className="shrink-0 font-extrabold text-red-700">上限 ${Number(r.maxAmount).toLocaleString()}</span>
                           </div>
                           <div className="mt-1 text-xs text-gray-600">
                             {r.status === "active" ? "生效中" : "已取消"}
