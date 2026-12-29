@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import type { Express, Request, Response } from "express";
 import { ENV } from "../_core/env";
 import { sdk } from "../_core/sdk";
-import { bindIdentity, completeCommentJob, executeProxyOutcome, failCommentJob, listPendingCommentJobs, logFbProxyEvent } from "./service";
+import { bindIdentity, completeCommentJob, correctSelfChase, executeProxyOutcome, failCommentJob, listPendingCommentJobs, logFbProxyEvent } from "./service";
 
 /**
  * Facebook 官方綁定（優先路徑）：已登入網站用戶跳去 Facebook 官方頁確認，
@@ -131,6 +131,20 @@ export function registerFbProxyWatcherRoutes(app: Express) {
       const manualBids = Array.isArray(req.body?.manualBids) ? req.body.manualBids.slice(0, 500) : [];
       const { outcome, comment } = await executeProxyOutcome({ auctionId, manualBids, phase });
       return res.json({ leader: outcome.leader, price: outcome.price, comment });
+    } catch (e: any) { return res.status(400).json({ error: String(e?.message ?? e) }); }
+  });
+  /** 更正自己代理追自己事故（商戶指示）：改返 executed/floor 再 reconcile 重算 */
+  app.post("/api/fb-proxy/watcher/correct-self-chase", async (req: Request, res: Response) => {
+    if (!watcherAuthorized(req)) return res.status(401).json({ error: "unauthorized" });
+    try {
+      const result = await correctSelfChase({
+        auctionId: Number(req.body?.auctionId),
+        facebookName: String(req.body?.facebookName ?? ""),
+        executedPrice: Number(req.body?.executedPrice),
+        floorAmount: Number(req.body?.floorAmount),
+        manualBids: Array.isArray(req.body?.manualBids) ? req.body.manualBids.slice(0, 500) : [],
+      });
+      return res.json({ correctedRegistrationId: result.correctedRegistrationId, leader: result.outcome.leader, price: result.outcome.price, comment: result.comment });
     } catch (e: any) { return res.status(400).json({ error: String(e?.message ?? e) }); }
   });
 }
