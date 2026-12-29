@@ -14,10 +14,14 @@ import { toast } from "sonner";
 export function FbProxyPanel({ auctionId }: { auctionId: number }) {
   const { isAuthenticated } = useAuth();
   const utils = trpc.useUtils();
-  const publicState = trpc.fbProxy.publicState.useQuery({ auctionId }, { enabled: auctionId > 0, refetchInterval: 5000, refetchOnWindowFocus: true, refetchIntervalInBackground: true, staleTime: 0 });
+  // 即時更新：每 5 秒 poll，Facebook 新出價觸發代理追價後現價/領先者/下一口自動變，唔使手動 refresh
+  const publicState = trpc.fbProxy.publicState.useQuery(
+    { auctionId },
+    { enabled: auctionId > 0, refetchInterval: 5000, refetchIntervalInBackground: true, refetchOnWindowFocus: true, staleTime: 0 },
+  );
   const info = trpc.fbProxy.registrationInfo.useQuery(
     { auctionId },
-    { enabled: auctionId > 0 && isAuthenticated, refetchInterval: 5000, refetchOnWindowFocus: true, refetchIntervalInBackground: true, staleTime: 0 },
+    { enabled: auctionId > 0 && isAuthenticated, refetchInterval: 5000, refetchIntervalInBackground: true, refetchOnWindowFocus: true, staleTime: 0 },
   );
   const [maxAmount, setMaxAmount] = useState("");
   const [fbName, setFbName] = useState("");
@@ -102,7 +106,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
     return (
       <div className="p-2 text-center">
         <h1 className="text-lg font-bold">{auction.title}</h1>
-        <p className="mt-3 text-sm text-muted-foreground">呢帖未開啟代理出價，請去 Facebook 原帖出價。</p>
+        <p className="mt-3 text-sm text-muted-foreground">{(state as any)?.notice ?? "呢帖未開啟代理出價，請去 Facebook 原帖出價。"}</p>
         {auction.externalUrl && (
           <a href={auction.externalUrl} target="_blank" rel="noopener noreferrer">
             <Button className="mt-4 w-full bg-[#1877F2]">去 Facebook 出價 ↗</Button>
