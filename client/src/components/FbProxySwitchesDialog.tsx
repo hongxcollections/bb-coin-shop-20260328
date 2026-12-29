@@ -73,7 +73,14 @@ export default function FbProxySwitchesDialog({
 
   if (!visible) return null;
   const globalEnabled = states.data?.globalEnabled ?? true;
-  const posts = states.data?.posts ?? [];
+  // 只顯示現有（未結標）拍賣：已結束/成交/流拍唔展示（後端已過濾，呢度再防一層）
+  const posts = (states.data?.posts ?? []).filter((p: any) => {
+    const ended = ["sold", "unsold", "ended", "closed", "cancelled"].includes(p.status);
+    const past = p.endTime && new Date(p.endTime).getTime() <= Date.now();
+    return !ended && !past;
+  });
+  const onCount = posts.filter((p: any) => (p.perPostEnabled ?? true)).length;
+  const offCount = posts.length - onCount;
 
   return (
     <>
@@ -86,14 +93,15 @@ export default function FbProxySwitchesDialog({
         🔥 FB代理出價開關
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-md max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-24px)] max-w-[420px] max-h-[90dvh] overflow-y-auto overflow-x-hidden p-4">
           <DialogHeader>
-            <DialogTitle>FB代理出價開關</DialogTitle>
+            <DialogTitle className="text-base">FB代理出價開關</DialogTitle>
           </DialogHeader>
           <div className="flex flex-wrap items-center gap-2">
             <Badge className={globalEnabled ? "bg-red-600 text-white" : "bg-gray-500 text-white"}>
               {globalEnabled ? "全部開緊" : "全部關閉（暫停）"}
             </Badge>
+            <span className="text-[12px] font-bold">開：{onCount}｜關：{offCount}</span>
             <span className="flex-1" />
             <Button
               size="sm"
@@ -104,26 +112,27 @@ export default function FbProxySwitchesDialog({
               {globalEnabled ? "全部關" : "全部開"}
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-[12px] leading-5 text-muted-foreground">
             每帖 Facebook 拍賣預設開代理出價；下面每帖可以自己開關。全部關會即刻暫停所有帖嘅新登記同自動追價，已執行嘅價錢仍然有效；全部開只解除全域暫停，你逐帖關閉嘅帖會維持關閉。
           </p>
           <div className="divide-y">
-            {states.isLoading && <p className="py-2 text-sm">載入中…</p>}
-            {states.error && <p className="py-2 text-sm text-red-600">{states.error.message}</p>}
+            {states.isLoading && <p className="py-2 text-[12px]">載入中…</p>}
+            {states.error && <p className="py-2 text-[12px] text-red-600">{states.error.message}</p>}
             {posts.map((p: any) => {
               const perPostEnabled = p.perPostEnabled ?? true;
               return (
                 <div key={p.auctionId} className="flex items-center gap-2 py-2">
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm">#{p.auctionId} {p.title}</div>
+                    <div className="truncate text-[12px] leading-4">#{p.auctionId} {p.title}</div>
                     {(p.registrantCount ?? 0) > 0 && (
-                      <div className="text-xs text-red-600">🔥 {p.registrantCount}人登記</div>
+                      <div className="text-[12px] leading-4 text-red-600">🔥 {p.registrantCount}人登記</div>
                     )}
                   </div>
-                  <span className="shrink-0 text-xs text-muted-foreground">
+                  <span className="shrink-0 text-[12px] text-muted-foreground">
                     {!globalEnabled ? "全域暫停" : perPostEnabled ? "開" : "已關"}
                   </span>
                   <Switch
+                    className="shrink-0"
                     checked={perPostEnabled}
                     disabled={setCampaign.isPending}
                     aria-label={`代理出價開關 ${p.title}`}
@@ -133,7 +142,7 @@ export default function FbProxySwitchesDialog({
               );
             })}
             {!states.isLoading && !states.error && posts.length === 0 && (
-              <p className="py-2 text-sm text-muted-foreground">暫時未有 Facebook 展示帖</p>
+              <p className="py-2 text-[12px] text-muted-foreground">暫時未有未結標 Facebook 展示帖</p>
             )}
           </div>
         </DialogContent>
