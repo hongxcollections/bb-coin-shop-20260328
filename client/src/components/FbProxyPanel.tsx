@@ -88,8 +88,11 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
 
   const noticeBox = (
     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed">
-      {info.data?.merchantVisibilityNotice ??
-        "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。"}
+      <div>{info.data?.merchantVisibilityNotice ??
+        "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。"}</div>
+      <div className="mt-1 text-xs text-amber-900/80">
+        計價方法：領先價＝第二高出價＋一口加幅，唔超過你嘅上限；幾個代理上限相同，最早登記者領先，價錢可以去到上限。結標後，登記過代理嘅用戶可以睇到匿名計價依據（競投人數同第二高金額），自己驗算。
+      </div>
     </div>
   );
 
@@ -234,6 +237,21 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
       )}
 
 
+      {isAuthenticated && (info.data as any)?.settlementBasis && (
+        <div className="mt-5 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm leading-relaxed">
+          <p className="font-bold">結標計價依據（匿名）</p>
+          <p className="mt-1">
+            共 {(info.data as any).settlementBasis.proxyCount} 位代理競投；
+            {(info.data as any).settlementBasis.secondAmount != null
+              ? `第二高${(info.data as any).settlementBasis.secondKind === "manual" ? "人手出價" : "代理上限"} $${Number((info.data as any).settlementBasis.secondAmount).toLocaleString()}，加一口 $${Number((info.data as any).settlementBasis.increment).toLocaleString()}，`
+              : "冇第二高出價，"}
+            最終領先價 ${Number((info.data as any).settlementBasis.price).toLocaleString()}
+            {(info.data as any).settlementBasis.leaderName ? `（${(info.data as any).settlementBasis.leaderName} 領先）` : ""}。
+            上限相同時最早登記者領先，價錢唔會超過得標者上限。
+          </p>
+        </div>
+      )}
+
       {isAuthenticated && bound && (info.data as any)?.myTimeline?.length > 0 && (
         <div className="mt-5">
           <p className="text-sm font-medium">你嘅代理狀態</p>
@@ -246,7 +264,13 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
                 <span>
                   {e.type === "proxy_registered" && `已登記代理上限 $${e.maxAmount}`}
                   {e.type === "proxy_modified" && `上限改為 $${e.maxAmount}`}
-                  {e.type === "proxy_leading" && `代理執行領先，現價 $${e.price}`}
+                  {e.type === "proxy_leading" && (
+                    e.causeKind === "proxy"
+                      ? `因另一位代理競投${e.competingProxyCount ? `（另有${e.competingProxyCount}位代理）` : ""}，${e.prevPrice && e.prevPrice < e.price ? `領先價由 $${e.prevPrice} 升至 $${e.price}` : `代理執行領先，現價 $${e.price}`}`
+                      : e.causeKind === "manual"
+                        ? `因 Facebook 人手出價 $${e.causeAmount}，代理追至 $${e.price} 領先`
+                        : `代理執行領先，現價 $${e.price}`
+                  )}
                   {e.type === "proxy_outbid" && `被超越，現價 $${e.price}`}
                   {e.type === "proxy_won" && `🎉 得標，成交價 $${e.price}`}
                   {e.type === "proxy_cancelled" && (e.bindingPrice ? `已取消自動追價（已出價 $${e.bindingPrice} 仍然有效）` : "已取消代理出價")}
