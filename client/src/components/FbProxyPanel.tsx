@@ -130,14 +130,14 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
       </div>
 
       {!isAuthenticated ? (
-        <div className="mt-5 space-y-2">
+        <div className="mt-5 flex flex-col gap-4">
           <Link href={buildLoginUrl(`/auctions/${auctionId}/proxy`, "login")}>
             <Button className="w-full">已有帳號，登入後登記代理出價</Button>
           </Link>
           <Link href={buildLoginUrl(`/auctions/${auctionId}/proxy`, "register")}>
             <Button variant="outline" className="w-full">未有帳號，註冊後登記代理出價</Button>
           </Link>
-          <p className="text-center text-xs text-muted-foreground">登入／註冊完成後會自動返嚟呢件貨品嘅代理出價頁</p>
+          <p className="pt-1 text-center text-xs text-muted-foreground">登入／註冊完成後會自動返嚟呢件貨品嘅代理出價頁</p>
         </div>
       ) : null}
       {!isAuthenticated ? <div className="mt-4">{noticeBox}</div> : null}
