@@ -41,6 +41,12 @@ export interface ProxyOutcome {
   usedProxyIds: number[];
   /** 每個已用代理嘅下限（寫返 DB 用） */
   floors: Record<number, number>;
+  /** 除領先者外仲有幾多位生效中代理競投（公開計數，唔洩漏上限） */
+  competingProxyCount: number;
+  /** 第二高候選種類（時間線升價原因用；代理金額競投期間唔公開） */
+  secondKind: "proxy" | "manual" | null;
+  /** 第二高金額（內部／結標後計價依據用，競投期間唔公開俾其他用戶） */
+  secondAmount: number | null;
 }
 
 export const PROXY_BADGE = "🔥 代理競投中";
@@ -50,8 +56,9 @@ export const REMINDER_21H_LINE = "代理出價登記及修改將於今晚9時半
 export const MERCHANT_VISIBILITY_NOTICE =
   "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。";
 
-export function proxyCommentText(name: string, price: number, increment: number): string {
-  return `代理出價：${name} $${price}（網站委託）｜下口 $${price + increment}+`;
+export function proxyCommentText(name: string, price: number, increment: number, competingProxyCount = 0): string {
+  const base = `代理出價：${name} $${price}（網站委託）｜下口 $${price + increment}+`;
+  return competingProxyCount > 0 ? `${base}｜另有${competingProxyCount}位代理競投` : base;
 }
 
 /** 代理出價／修改／取消截止：截標前半小時（22:00 截標 → 21:30 停） */
@@ -150,7 +157,7 @@ export function computeOutcome(input: {
   const candidates = effectiveCandidates(input.proxies, input.manualBids, startingPrice)
     .sort((a, b) => b.amount - a.amount || a.at - b.at);
   if (candidates.length === 0) {
-    return { leader: null, price: null, nextBid: startingPrice, usedProxyIds: [], floors: {} };
+    return { leader: null, price: null, nextBid: startingPrice, usedProxyIds: [], floors: {}, competingProxyCount: 0, secondKind: null, secondAmount: null };
   }
   const winner = candidates[0];
   const second = candidates[1] ?? null;
@@ -173,12 +180,16 @@ export function computeOutcome(input: {
     usedProxyIds.push(second.proxyId);
     floors[second.proxyId] = second.amount;
   }
+  const activeProxyCount = input.proxies.filter((p) => p.status === "active").length;
   return {
     leader: { kind: winner.kind, name: winner.name, facebookId: winner.facebookId, userId: winner.userId },
     price,
     nextBid: price + increment,
     usedProxyIds,
     floors,
+    competingProxyCount: Math.max(0, activeProxyCount - (winner.kind === "proxy" ? 1 : 0)),
+    secondKind: second?.kind ?? null,
+    secondAmount: second?.amount ?? null,
   };
 }
 
@@ -483,6 +494,11 @@ export interface ProxyNotification {
   price: number;
   /** 去重鍵：同一事件（同用戶+同種類+同領先價）只通知一次 */
   dedupeKey: string;
+  /** 時間線升價原因（leading 用）：之前領先價、推高原因種類、人手原因金額、競投代理人數 */
+  prevPrice?: number | null;
+  causeKind?: "proxy" | "manual" | "start" | null;
+  causeAmount?: number | null;
+  competingProxyCount?: number;
 }
 
 /**
@@ -522,6 +538,11 @@ export function planProxyNotifications(input: {
       kind: "leading",
       price: outcome.price,
       dedupeKey: `${input.auctionId}:leading:${newLeaderUserId}:${outcome.price}`,
+      prevPrice: prevLeaderUserId === newLeaderUserId ? prev?.price ?? null : null,
+      causeKind: outcome.secondKind ?? "start",
+      // 人手出價本身公開，可以寫金額；其他代理上限競投期間唔公開
+      causeAmount: outcome.secondKind === "manual" ? outcome.secondAmount : null,
+      competingProxyCount: outcome.competingProxyCount,
     });
   }
 
