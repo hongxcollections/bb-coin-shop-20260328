@@ -1,52 +1,61 @@
-import urllib.request,ssl,re,html,json,time,collections,datetime,concurrent.futures
+import urllib.request,ssl,re,html,json,time,collections,datetime
 ctx=ssl._create_unverified_context();H={'User-Agent':'Mozilla/5.0'}
 def get(u):
- req=urllib.request.Request(u,headers=H)
- with urllib.request.urlopen(req,timeout=12,context=ctx) as r:return r.read().decode('utf-8','ignore')
+ for i in range(3):
+  try:
+   req=urllib.request.Request(u,headers=H)
+   with urllib.request.urlopen(req,timeout=15,context=ctx) as r:return r.read().decode('utf-8','ignore')
+  except Exception:
+   if i==2:raise
+   time.sleep(2)
 def text(s):return html.unescape(re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',s)))
 VAR=[('三角圓',['triangle']),('修肩',['recut']),('大星',['large star','big star']),('中星',['medium star']),('雙O版',['double o']),('淺O',['shallow o']),('竹節花',['bamboo']),('山東大扣',['shandong']),('新疆版',['sinkiang','xinjiang']),('大耳朵',['large ear','big ear']),('湖南捲髮',['hunan']),('甘肅加字版',['kansu','gansu']),('軍閥',['military']),('開口貝',['open shell']),('福建版',['fukien','fujian']),('雲南版',['yunnan']),('武昌版',['wuchang']),('燕子版',['bird reverse','swallow']),('三年八背',['open leaf']),('小嘉禾',['small grain']),('簽字版樣幣',['giorgi','pattern']),('七分臉',['plumed hat']),('蘇維埃加蓋',['soviet']),('半精制',['prooflike','specimen'])]
-BAD=['detail','group of','pair of','set of','lot of','50 cents','20 cents','10 cents','5 cents','gold']
-cards={}
-for kw in ['silver+dollar+Year+3+1914','Yuan+Shih+Kai+dollar+1914','triangle+Yuan','Kansu+dollar']:
+BAD=['detail','group of','pair of','set of','lot of','50 cents','20 cents','10 cents','5 cents']
+codes=[]
+for kw in ['silver+dollar+Year+3+1914','Yuan+Shih+Kai+dollar+1914','triangle+Yuan']:
  for p in range(1,16):
-  try:s=get(f'https://spink.com/search/index?keyword={kw}&dp-1-page={p}')
-  except Exception as e:print('search err',kw,p,e);break
-  parts=re.split(r'/lot/([A-Z]{2,4}[0-9]{2,3}[A-Z]?[0-9]{6})',s);new=0
-  for i in range(1,len(parts)-1,2):
-   if parts[i] not in cards:cards[parts[i]]=text(parts[i+1][:4000]);new+=1
-  print('search',kw,p,'new',new,'total',len(cards),flush=True)
-  if new==0:break
-def work(item):
- code,chunk=item
+  s=get(f'https://spink.com/search/index?keyword={kw}&dp-1-page={p}')
+  found=re.findall(r'/lot/([A-Z]{2,4}[0-9]{2,3}[A-Z]?[0-9]{6})',s);new=[c for c in dict.fromkeys(found) if c not in codes];codes+=new
+  print('search',kw,p,len(new),len(codes),flush=True)
+  if not new:break
+  time.sleep(.3)
+adates={}
+def adate(code):
+ auc=code[:-6]
+ if auc not in adates:
+  d=''
+  try:
+   t=text(get('https://spink.com/auction/'+auc))
+   m=re.search(r'Date & Time\s+\w+\s+(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})',t)
+   if m:d=datetime.datetime.strptime(m.group(1)+' '+m.group(2)+' '+m.group(3),'%d %B %Y').strftime('%Y-%m-%d')
+  except Exception as e:print('adate err',auc,e)
+  adates[auc]=d;time.sleep(.2)
+ return adates[auc]
+recs=[];skip=collections.Counter()
+for code in codes:
  try:s=get('https://spink.com/lot/'+code)
- except:return ('fetch',None)
- m=re.search(r'<title[^>]*>(.*?)</title>',s,re.S|re.I);title=text(m.group(1)) if m else ''
- if '1914' not in title:return ('not1914',None)
- if any(b in title.lower() for b in BAD):return ('bad',None)
- pm=re.search(r'Price Realised\s*(HK\$|US\$|\$|£)\s*([0-9][0-9,]*)',chunk)
- if not pm:return ('noprice:'+chunk[:250],None)
+ except:skip['fetch']+=1;continue
+ t=text(s);m=re.search(r'<title[^>]*>(.*?)</title>',s,re.S|re.I);title=text(m.group(1)) if m else ''
+ if '1914' not in title:skip['not1914']+=1;continue
+ if any(b in title.lower() for b in BAD):skip['bad']+=1;continue
+ pm=re.search(r'Sold\s+for\s+(HK\$|US\$|\$|£)\s*([0-9][0-9,]*)',t) or re.search(r'(HK\$|US\$|£)\s*([0-9][0-9,]*)\s+SOLD',t)
+ if not pm:skip['noprice']+=1;continue
  cur={'HK$':'HKD','US$':'USD','$':'USD','£':'GBP'}[pm.group(1)];amt=int(pm.group(2).replace(',',''))
- dm=re.search(r'(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(20\d{2})',chunk)
- if not dm:return ('nodate:'+chunk[:250],None)
- d=datetime.datetime.strptime(dm.group(1)+' '+dm.group(2)+' '+dm.group(3),'%d %b %Y').strftime('%Y-%m-%d')
- if int(d[:4])<2006 or int(d[:4])>2026:return ('date'+d,None)
+ d=adate(code)
+ if not d or not(2006<=int(d[:4])<=2026):skip['date'+d]+=1;continue
  gm=re.search(r'(PCGS|NGC|ANACS|ICG|GBCA|ACG)\s*[- ]?\s*(MS|AU|XF|VF|EF|UNC|SP|PR|F|G)\s?(\d{2})?',title,re.I)
  grade=(gm.group(1).upper()+' '+gm.group(2).upper()+(gm.group(3) or '')) if gm else '未評級'
  var='普通版'
  for name,keys in VAR:
   if any(k in title.lower() for k in keys):var=name;break
- if var=='普通版' and any(k in title.lower() for k in ['variety','variant','bold','tick','error']):return ('uncertain',None)
+ if var=='普通版' and any(k in title.lower() for k in ['variety','variant','bold','tick','error']):skip['uncertain']+=1;continue
  imgs=[]
  for u in re.findall(r'https?://[^"\' ]+\.(?:jpg|jpeg|png)',s,re.I):
   u=html.unescape(u)
   if code in u and u not in imgs:imgs.append(u)
  hkd=round(amt*{'HKD':1,'USD':7.8,'GBP':10}[cur])
- return ('ok',{'variety':var,'grade':grade,'house':'Spink','lot':str(int(code[-6:])),'url':'https://spink.com/lot/'+code,'date':d,'published_price':amt,'currency':cur,'hammer_hkd':hkd,'price':hkd,'photos':imgs,'photo':imgs[0] if imgs else '','note':'Spink Price Realised；'+title[:180]})
-recs=[];skip=collections.Counter()
-with concurrent.futures.ThreadPoolExecutor(8) as ex:
- for status,r in ex.map(work,cards.items()):
-  if r:recs.append(r)
-  else:skip[status[:40]]+=1
+ recs.append({'variety':var,'grade':grade,'house':'Spink','lot':str(int(code[-6:])),'url':'https://spink.com/lot/'+code,'date':d,'published_price':amt,'currency':cur,'hammer_hkd':hkd,'price':hkd,'photos':imgs,'photo':imgs[0] if imgs else '','note':'Spink Sold for；'+title[:180]})
+ time.sleep(.25)
 print('spink',len(recs),dict(skip));print(collections.Counter(r['variety'] for r in recs));print(collections.Counter(r['date'][:4] for r in recs))
 json.dump(recs,open('research/year3_spink.json','w'),ensure_ascii=False,indent=1)
 try:manual=json.load(open('research/year3_manual.json'))
