@@ -183,12 +183,12 @@ export async function getAuctions(limit = 20, offset = 0, category?: string) {
       displayStatus: auctions.displayStatus,
       finalPrice: auctions.finalPrice,
         bidCount: sql<number>`((SELECT COUNT(*) FROM bids WHERE bids.auctionId = ${auctions.id}) + (SELECT COUNT(*) FROM auctionComments WHERE auctionComments.auctionId = ${auctions.id}))`,
-        // FB 代理出價公開資料：只出開關同登記人數，唔出名同上限（env flag + allowlist + campaign 三重門）
+        // FB 代理出價公開資料：只出開關同登記人數，唔出名同上限（展示型預設開，逐帖關／全域暫停先熄）
         // flag 關閉時唔引用 fbProxy 表，完全唔影響現有列表
         ...(process.env.FB_PROXY_ENABLED === 'true'
           ? {
-              fbProxyEnabled: sql<number>`(CASE WHEN ${auctions.id} = ${Number(process.env.FB_PROXY_AUCTION_ID ?? 0) || 0} AND EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 1) THEN 1 ELSE 0 END)`,
-              fbProxyCount: sql<number>`(CASE WHEN ${auctions.id} = ${Number(process.env.FB_PROXY_AUCTION_ID ?? 0) || 0} AND EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 1) THEN (SELECT COUNT(*) FROM fbProxyRegistrations r WHERE r.auctionId = ${auctions.id} AND r.status = 'active') ELSE 0 END)`,
+              fbProxyEnabled: sql<number>`(CASE WHEN (COALESCE(${auctions.isDisplayOnly}, 0) = 1 AND NOT EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 0) AND NOT EXISTS (SELECT 1 FROM fbProxySettings s WHERE s.id = 1 AND s.globalEnabled = 0)) THEN 1 ELSE 0 END)`,
+              fbProxyCount: sql<number>`(CASE WHEN (COALESCE(${auctions.isDisplayOnly}, 0) = 1 AND NOT EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 0) AND NOT EXISTS (SELECT 1 FROM fbProxySettings s WHERE s.id = 1 AND s.globalEnabled = 0)) THEN (SELECT COUNT(*) FROM fbProxyRegistrations r WHERE r.auctionId = ${auctions.id} AND r.status = 'active') ELSE 0 END)`,
             }
           : { fbProxyEnabled: sql<number>`0`, fbProxyCount: sql<number>`0` }),
       })
@@ -208,7 +208,7 @@ export async function getAuctions(limit = 20, offset = 0, category?: string) {
       sql`CASE WHEN ${auctions.status} = 'active' THEN 0 ELSE 1 END`,
       // 有代理登記嘅貨優先顯示（推廣）
       ...(process.env.FB_PROXY_ENABLED === 'true'
-        ? [sql`CASE WHEN ${auctions.id} = ${Number(process.env.FB_PROXY_AUCTION_ID ?? 0) || 0} AND EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 1) AND EXISTS (SELECT 1 FROM fbProxyRegistrations r WHERE r.auctionId = ${auctions.id} AND r.status = 'active') THEN 0 ELSE 1 END`]
+        ? [sql`CASE WHEN (COALESCE(${auctions.isDisplayOnly}, 0) = 1 AND NOT EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 0) AND NOT EXISTS (SELECT 1 FROM fbProxySettings s WHERE s.id = 1 AND s.globalEnabled = 0)) AND EXISTS (SELECT 1 FROM fbProxyRegistrations r WHERE r.auctionId = ${auctions.id} AND r.status = 'active') THEN 0 ELSE 1 END`]
         : []),
       sql`CASE WHEN ${auctions.status} = 'active' THEN ${auctions.endTime} ELSE NULL END`,
       desc(auctions.createdAt),

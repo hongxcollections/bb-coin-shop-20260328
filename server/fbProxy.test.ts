@@ -6,6 +6,8 @@ import {
   deriveManualBaseline,
   filterUnnotified,
   planProxyNotifications,
+  parseFbPostId,
+  proxyEnableState,
   needsProxyComment,
   planCommentFailure,
   proxyCommentText,
@@ -517,5 +519,32 @@ describe("fbProxy 情況矩陣（Yee 實測修正）", () => {
     // 現價高過起拍就當本人人手領先，唔同自己競價
     const manual = deriveManualBaseline({ currentPrice: 200, leaderName: "陳大文", proxies: [reg({ maxAmount: 500 })], startingPrice: 50 });
     expect(manual[0].amount).toBe(200);
+  });
+});
+
+describe("fbProxy 全開設計（逐帖關／全部關）", () => {
+  const base = { envEnabled: true, isDisplayOnly: true, globalEnabled: true, perPostDisabled: false };
+  it("新展示帖預設開（唔使逐帖開通）", () => {
+    expect(proxyEnableState(base)).toBe("enabled");
+  });
+  it("真網站拍賣（流拍重上）永遠唔開", () => {
+    expect(proxyEnableState({ ...base, isDisplayOnly: false })).toBe("not_applicable");
+  });
+  it("逐帖關：嗰帖停，其他帖唔受影響", () => {
+    expect(proxyEnableState({ ...base, perPostDisabled: true })).toBe("disabled");
+    expect(proxyEnableState(base)).toBe("enabled");
+  });
+  it("全部關＝全域暫停；全部開只解除暫停，逐帖關維持關", () => {
+    expect(proxyEnableState({ ...base, globalEnabled: false })).toBe("paused");
+    expect(proxyEnableState({ ...base, globalEnabled: true, perPostDisabled: true })).toBe("disabled");
+  });
+  it("env 總掣關閉都係暫停", () => {
+    expect(proxyEnableState({ ...base, envEnabled: false })).toBe("paused");
+  });
+  it("由展示帖連結拎 FB 帖 ID（watcher job 用）", () => {
+    expect(parseFbPostId("https://www.facebook.com/permalink.php?story_fbid=28618897424452615&id=4540021792766848")).toBe("28618897424452615");
+    expect(parseFbPostId("https://facebook.com/groups/4540021792766848/permalink/28619599361049088/")).toBe("28619599361049088");
+    expect(parseFbPostId(null)).toBeNull();
+    expect(parseFbPostId("https://hongxcollections.com/auctions/680")).toBeNull();
   });
 });
