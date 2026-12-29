@@ -16,6 +16,11 @@ import {
   needsProxyComment,
   planProxyNotifications,
   normalizeFbUsername,
+  parseFbPostId,
+  proxyEnableState,
+  PROXY_DISABLED_NOTICE,
+  PROXY_PAUSED_NOTICE,
+  type ProxyEnableState,
   normalizePhone,
   validatePhoneE164,
   planCommentFailure,
@@ -36,18 +41,15 @@ import {
 
 /**
  * Facebook 代理出價服務層（UAT）。
- * - Feature flag：FB_PROXY_ENABLED=true + FB_PROXY_AUCTION_ID=<單一 auction id>
- *   + campaign.enabled，三重門先開到一帖；預設全部關閉，唔影響其他拍賣。
+ * - 全開設計（Yee 2026-12-29）：FB_PROXY_ENABLED=true 時每帖 FB 展示型拍品
+ *   （isDisplayOnly=1）預設開代理；商戶後台逐帖關（campaign.enabled=0），
+ *   全部關＝全域暫停（fbProxySettings），全部開唔覆蓋逐帖關閉。真網站拍賣永遠唔開。
  * - Facebook 留言經 adapter；預設 dry-run，唔會真出留言。
  *   真留言（Davis Yee 身分／權限）未驗證，live mode 未接通前一律停並通知。
  */
 
 export function fbProxyEnvEnabled(): boolean {
   return process.env.FB_PROXY_ENABLED === "true";
-}
-export function fbProxyAllowlistAuctionId(): number | null {
-  const n = Number(process.env.FB_PROXY_AUCTION_ID ?? "");
-  return Number.isInteger(n) && n > 0 ? n : null;
 }
 export function fbProxyCommentMode(): "dry-run" | "live" {
   return process.env.FB_PROXY_COMMENT_MODE === "live" ? "live" : "dry-run";
@@ -65,6 +67,12 @@ export async function ensureFbProxyTables(): Promise<void> {
       fbPostId varchar(64) NULL,
       createdBy int NOT NULL,
       createdAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updatedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS fbProxySettings (
+      id int NOT NULL PRIMARY KEY,
+      globalEnabled int NOT NULL DEFAULT 1,
+      updatedBy int NULL,
       updatedAt timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     )`,
     `CREATE TABLE IF NOT EXISTS fbProxyIdentities (
@@ -168,27 +176,87 @@ export async function getCampaign(auctionId: number) {
   return r[0] ?? null;
 }
 
-/** 三重門：env flag + 單一 allowlist + campaign 開啟 */
-export async function isProxyEnabledFor(auctionId: number): Promise<boolean> {
-  if (!fbProxyEnvEnabled()) return false;
-  if (fbProxyAllowlistAuctionId() !== auctionId) return false;
-  const c = await getCampaign(auctionId);
-  return !!c && Number(c.enabled) === 1;
+/** 全域開關（全部關／全部開）：預設開；全部開唔覆蓋逐帖關閉 */
+export async function getGlobalProxyEnabled(): Promise<boolean> {
+  await ensureFbProxyTables();
+  const r = await rows(sql`SELECT globalEnabled FROM fbProxySettings WHERE id = 1 LIMIT 1`);
+  return r[0] ? Number(r[0].globalEnabled) === 1 : true;
 }
 
+export async function setGlobalProxyEnabled(input: { enabled: boolean; actorId: number }) {
+  await ensureFbProxyTables();
+  await exec(sql`INSERT INTO fbProxySettings (id, globalEnabled, updatedBy)
+    VALUES (1, ${input.enabled ? 1 : 0}, ${input.actorId})
+    ON DUPLICATE KEY UPDATE globalEnabled = ${input.enabled ? 1 : 0}, updatedBy = ${input.actorId}`);
+  await logFbProxyEvent(null, input.actorId, input.enabled ? "proxy_global_enabled" : "proxy_global_disabled");
+  if (!input.enabled) {
+    await exec(sql`UPDATE fbProxyCommentJobs SET status = 'superseded' WHERE status IN ('pending','retry_scheduled')`);
+  }
+  return { globalEnabled: input.enabled };
+}
+
+/** 一帖代理狀態：展示型預設開；逐帖關／全域暫停／真網站拍賣唔適用 */
+export async function getProxyEnableState(auctionId: number): Promise<ProxyEnableState> {
+  const auction: any = await getAuctionById(auctionId);
+  if (!auction) return "not_applicable";
+  const campaign = await getCampaign(auctionId);
+  return proxyEnableState({
+    envEnabled: fbProxyEnvEnabled(),
+    isDisplayOnly: Number(auction.isDisplayOnly ?? 0) === 1,
+    globalEnabled: await getGlobalProxyEnabled(),
+    perPostDisabled: !!campaign && Number(campaign.enabled) === 0,
+  });
+}
+
+export async function isProxyEnabledFor(auctionId: number): Promise<boolean> {
+  return (await getProxyEnableState(auctionId)) === "enabled";
+}
+
+/** 逐帖開關：關＝停新登記/修改/追價（已執行價保留、待發留言取消）；開返即恢復 */
 export async function setCampaign(input: { auctionId: number; enabled: boolean; fbPostId?: string | null; actorId: number }) {
   await ensureFbProxyTables();
-  if (input.enabled) {
-    if (!fbProxyEnvEnabled()) throw new Error("代理功能未開啟（FB_PROXY_ENABLED 未設定）");
-    if (fbProxyAllowlistAuctionId() !== input.auctionId) {
-      throw new Error("呢帖唔喺代理試驗 allowlist 入面，只可以開指定一帖");
-    }
-  }
+  const auction: any = await getAuctionById(input.auctionId);
+  if (!auction) throw new Error("找不到拍賣");
+  if (Number(auction.isDisplayOnly ?? 0) !== 1) throw new Error("代理出價只適用於 Facebook 展示型拍品");
+  const fbPostId = input.fbPostId ?? parseFbPostId(auction.externalUrl ?? auction.fbPostUrl);
   await exec(sql`INSERT INTO fbProxyCampaigns (auctionId, enabled, fbPostId, createdBy)
-    VALUES (${input.auctionId}, ${input.enabled ? 1 : 0}, ${input.fbPostId ?? null}, ${input.actorId})
-    ON DUPLICATE KEY UPDATE enabled = ${input.enabled ? 1 : 0}, fbPostId = COALESCE(${input.fbPostId ?? null}, fbPostId)`);
+    VALUES (${input.auctionId}, ${input.enabled ? 1 : 0}, ${fbPostId}, ${input.actorId})
+    ON DUPLICATE KEY UPDATE enabled = ${input.enabled ? 1 : 0}, fbPostId = COALESCE(${fbPostId}, fbPostId)`);
   await logFbProxyEvent(input.auctionId, input.actorId, input.enabled ? "campaign_enabled" : "campaign_disabled");
-  return { auctionId: input.auctionId, enabled: input.enabled };
+  if (!input.enabled) {
+    await exec(sql`UPDATE fbProxyCommentJobs SET status = 'superseded'
+      WHERE auctionId = ${input.auctionId} AND status IN ('pending','retry_scheduled')`);
+  }
+  return { auctionId: input.auctionId, enabled: input.enabled, state: await getProxyEnableState(input.auctionId) };
+}
+
+/** 商戶後台拍賣頁：自己所有展示帖狀態 + 全域開關（頂部全部開關＋逐行開關） */
+export async function merchantProxyStates(userId: number, isAdmin: boolean) {
+  await ensureFbProxyTables();
+  const r = await rows(sql`SELECT a.id, a.title, a.endTime, a.status, c.enabled AS campaignEnabled,
+      (SELECT COUNT(*) FROM fbProxyRegistrations r WHERE r.auctionId = a.id AND r.status = 'active') AS registrantCount
+    FROM auctions a LEFT JOIN fbProxyCampaigns c ON c.auctionId = a.id
+    WHERE a.isDisplayOnly = 1 AND (${isAdmin ? 1 : 0} = 1 OR a.createdBy = ${userId})
+    ORDER BY a.endTime DESC LIMIT 100`);
+  const globalEnabled = await getGlobalProxyEnabled();
+  return {
+    globalEnabled,
+    envEnabled: fbProxyEnvEnabled(),
+    posts: r.map((a: any) => ({
+      auctionId: Number(a.id),
+      title: a.title,
+      endTime: new Date(a.endTime).toISOString(),
+      status: a.status,
+      perPostEnabled: !(a.campaignEnabled != null && Number(a.campaignEnabled) === 0),
+      state: proxyEnableState({
+        envEnabled: fbProxyEnvEnabled(),
+        isDisplayOnly: true,
+        globalEnabled,
+        perPostDisabled: a.campaignEnabled != null && Number(a.campaignEnabled) === 0,
+      }),
+      registrantCount: Number(a.registrantCount ?? 0),
+    })),
+  };
 }
 
 function mapReg(r: any): ProxyRegistration {
@@ -213,7 +281,8 @@ export async function listRegistrations(auctionId: number): Promise<ProxyRegistr
 }
 
 export async function getPublicState(auctionId: number) {
-  const enabled = await isProxyEnabledFor(auctionId);
+  const state = await getProxyEnableState(auctionId);
+  const enabled = state === "enabled";
   let count = 0;
   if (enabled) {
     const regs = await listRegistrations(auctionId);
@@ -223,6 +292,8 @@ export async function getPublicState(auctionId: number) {
   const regsForLeader = enabled && auction?.leaderName ? await listRegistrations(auctionId) : [];
   return {
     ...publicProxyView({ enabled, activeCount: count }),
+    state,
+    notice: state === "disabled" ? PROXY_DISABLED_NOTICE : state === "paused" ? PROXY_PAUSED_NOTICE : null,
     auction: auction
       ? {
           id: auction.id,
@@ -464,7 +535,9 @@ async function requireEnabledDisplayAuction(auctionId: number) {
   const auction: any = await getAuctionById(auctionId);
   if (!auction) throw new Error("找不到拍賣");
   if (Number(auction.isDisplayOnly ?? 0) !== 1) throw new Error("代理出價只適用於 Facebook 展示型拍品");
-  if (!(await isProxyEnabledFor(auctionId))) throw new Error("呢帖未開啟代理出價");
+  const state = await getProxyEnableState(auctionId);
+  if (state === "disabled") throw new Error(PROXY_DISABLED_NOTICE);
+  if (state !== "enabled") throw new Error(PROXY_PAUSED_NOTICE);
   return auction;
 }
 
@@ -715,6 +788,7 @@ export async function executeProxyOutcome(input: {
   const now = input.now ?? new Date();
   const auction: any = await getAuctionById(input.auctionId);
   if (!auction) throw new Error("找不到拍賣");
+  const enableState = await getProxyEnableState(input.auctionId);
   const regs = await listRegistrations(input.auctionId);
   const outcome =
     input.phase === "closed"
@@ -730,6 +804,28 @@ export async function executeProxyOutcome(input: {
           proxies: regs,
           manualBids: input.manualBids,
         });
+  // 逐帖關／全域暫停／真網站拍賣：唔追價、唔出留言、唔改已執行價；
+  // 只記錄人手基準，同步高過已執行價嘅人手領先顯示
+  if (enableState !== "enabled" && input.phase === "live") {
+    await exec(sql`UPDATE fbProxyCommentJobs SET status = 'superseded'
+      WHERE auctionId = ${input.auctionId} AND status IN ('pending','retry_scheduled')`);
+    const topManual = [...input.manualBids].sort((a, b) => b.amount - a.amount)[0];
+    const executedLeader = regs
+      .filter((r) => r.status === "active" && r.executedPrice != null)
+      .sort((a, b) => (b.executedPrice ?? 0) - (a.executedPrice ?? 0))[0];
+    if (topManual && topManual.amount > (executedLeader?.executedPrice ?? 0)) {
+      try {
+        await exec(sql`UPDATE auctions SET currentPrice = ${topManual.amount}, leaderName = ${topManual.name},
+          nextBid = ${topManual.amount + Number(auction.bidIncrement ?? 30)}
+          WHERE id = ${input.auctionId} AND isDisplayOnly = 1`);
+      } catch (e) { console.warn("[fbProxy] display sync failed:", (e as Error)?.message); }
+    }
+    await logFbProxyEvent(input.auctionId, null, "outcome_executed", {
+      phase: input.phase, leader: outcome.leader, price: outcome.price,
+      manualBids: input.manualBids, comment: null, proxyState: enableState,
+    });
+    return { outcome, comment: null };
+  }
   // 寫返已用／下限
   for (const id of outcome.usedProxyIds) {
     await exec(sql`UPDATE fbProxyRegistrations SET used = 1, floorAmount = GREATEST(COALESCE(floorAmount, 0), ${outcome.floors[id] ?? 0}) WHERE id = ${id}`);
@@ -745,7 +841,10 @@ export async function executeProxyOutcome(input: {
       comment = { text, status: "reconcile_at_close" };
     } else {
       const campaign = await getCampaign(input.auctionId);
-      const job = await createCommentJob(input.auctionId, campaign?.fbPostId ?? null, text, {
+      const job = await createCommentJob(
+        input.auctionId,
+        campaign?.fbPostId ?? parseFbPostId(auction.externalUrl ?? auction.fbPostUrl),
+        text, {
         leaderName: leaderReg.facebookName,
         price: outcome.price,
         nextBid: outcome.price + Number(auction.bidIncrement ?? 30),

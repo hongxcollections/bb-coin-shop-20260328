@@ -56,6 +56,37 @@ export const REMINDER_21H_LINE = "代理出價登記及修改將於今晚9時半
 export const MERCHANT_VISIBILITY_NOTICE =
   "代理出價：系統會自動追價，只加到你領先為止，唔會超過你嘅上限。";
 
+export type ProxyEnableState = "enabled" | "disabled" | "paused" | "not_applicable";
+
+/**
+ * 全開設計（Yee 2026-12-29）：每帖 FB 展示型拍品預設開代理；
+ * 商戶可逐帖關（perPostDisabled），亦可全部關（globalEnabled=false 全域暫停）。
+ * 全部開只解除全域暫停，唔覆蓋逐帖關閉。真網站拍賣（非展示型）永遠唔開。
+ */
+export function proxyEnableState(input: {
+  envEnabled: boolean;
+  isDisplayOnly: boolean;
+  globalEnabled: boolean;
+  perPostDisabled: boolean;
+}): ProxyEnableState {
+  if (!input.isDisplayOnly) return "not_applicable";
+  if (!input.envEnabled || !input.globalEnabled) return "paused";
+  if (input.perPostDisabled) return "disabled";
+  return "enabled";
+}
+
+export const PROXY_DISABLED_NOTICE =
+  "呢帖代理出價已暫停：唔接受新登記同修改，已執行嘅代理價錢仍然有效。請去 Facebook 原帖出價。";
+export const PROXY_PAUSED_NOTICE =
+  "代理出價暫時全線暫停：唔接受新登記同修改，已執行嘅代理價錢仍然有效。請去 Facebook 原帖出價。";
+
+/** 由展示帖連結拎 Facebook 帖 ID（permalink story_fbid 或 /permalink/<id>） */
+export function parseFbPostId(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const m = /[?&]story_fbid=(\d+)/.exec(url) ?? /\/permalink\/(\d+)/.exec(url) ?? /\/posts\/(\d+)/.exec(url);
+  return m ? m[1] : null;
+}
+
 export function proxyCommentText(name: string, price: number, increment: number, competingProxyCount = 0): string {
   const base = `代理出價：${name} $${price}（網站委託）｜下口 $${price + increment}+`;
   return competingProxyCount > 0 ? `${base}｜另有${competingProxyCount}位代理競投` : base;

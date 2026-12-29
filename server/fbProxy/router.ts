@@ -14,6 +14,9 @@ import {
   issueVerificationCode,
   listRegistrations,
   merchantView,
+  merchantProxyStates,
+  setGlobalProxyEnabled,
+  getProxyEnableState,
   modifyProxy,
   myProxyTimeline,
   registerProxy,
@@ -150,7 +153,29 @@ export const fbProxyRouter = router({
       return wrap(() => verifyCommentCode({ ...input, actorId: ctx.user.id }));
     }),
 
-  /** 商戶開／關一帖代理（一鍵停用）；開通受 env flag + allowlist 把關 */
+  /** 商戶後台拍賣頁：頂部全部開／全部關 + 每帖狀態（逐行開關） */
+  merchantProxyStates: protectedProcedure.query(async ({ ctx }) => {
+    const { getMerchantApplicationByUser } = await import("../db");
+    const app = await getMerchantApplicationByUser(ctx.user.id);
+    if (ctx.user.role !== "admin" && (app as any)?.status !== "approved") {
+      throw new TRPCError({ code: "FORBIDDEN", message: "只有商戶或管理員可以睇代理後台" });
+    }
+    return wrap(() => merchantProxyStates(ctx.user.id, ctx.user.role === "admin"));
+  }),
+
+  /** 全部關＝全域暫停；全部開只解除全域暫停，逐帖關閉嘅帖維持關閉 */
+  setGlobal: protectedProcedure
+    .input(z.object({ enabled: z.boolean() }))
+    .mutation(async ({ input, ctx }) => {
+      const { getMerchantApplicationByUser } = await import("../db");
+      const app = await getMerchantApplicationByUser(ctx.user.id);
+      if (ctx.user.role !== "admin" && (app as any)?.status !== "approved") {
+        throw new TRPCError({ code: "FORBIDDEN", message: "只有商戶或管理員可以開關代理出價" });
+      }
+      return wrap(() => setGlobalProxyEnabled({ enabled: input.enabled, actorId: ctx.user.id }));
+    }),
+
+  /** 商戶逐帖開／關代理：展示型預設開，關咗停登記同追價，已執行價保留 */
   setCampaign: protectedProcedure
     .input(
       z.object({
@@ -173,6 +198,7 @@ export const fbProxyRouter = router({
       await assertMerchantOwner(input.auctionId, ctx.user as any);
       return wrap(async () => ({
         enabled: await isProxyEnabledFor(input.auctionId),
+        state: await getProxyEnableState(input.auctionId),
         ...(await merchantView(input.auctionId, ctx.user.id)),
       }));
     }),
