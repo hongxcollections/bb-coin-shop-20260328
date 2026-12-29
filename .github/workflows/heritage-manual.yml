@@ -1,4 +1,4 @@
-name: heritage-manual
+name: heritage-manual-audit
 on:
   workflow_dispatch:
 permissions:
@@ -6,24 +6,16 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1.49.1
-      - name: run heritage script
-        run: cp research/audit-heritage-manual.mjs /tmp/pw/x.mjs && node /tmp/pw/x.mjs
-      - name: commit output
-        if: always()
+          ref: uat
+      - name: Run rebuild script
+        run: python3 research/rebuild_year3.py
+      - name: Commit data
         run: |
-          git config user.name github-actions
-          git config user.email github-actions@github.com
-          git add -A -- ':!node_modules' ':!package.json' ':!package-lock.json'
-          git diff --cached --quiet || git commit -m "audit: heritage manual 13 lots photos [skip ci]"
-          git pull --rebase origin ${{ github.ref_name }} || true
-          git push origin HEAD:${{ github.ref_name }}
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "data(uat): rebuild Year 3 market index"
+          git push origin HEAD:uat
