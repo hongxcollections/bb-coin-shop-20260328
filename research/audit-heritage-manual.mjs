@@ -11,7 +11,7 @@ try{const page=await ctx.newPage();await page.goto(url,{waitUntil:'domcontentloa
 for(let i=0;i<4;i++){await page.waitForTimeout(6000);title=await page.title();if(!/just a moment|請稍候/i.test(title))break}
 await page.waitForTimeout(3000);
 const data=await page.evaluate(()=>({imgs:[...document.images].map(i=>i.currentSrc||i.src),html:document.documentElement.innerHTML.slice(0,400000),text:document.body.innerText.slice(0,3000)}));
-text=data.text;let all=[...data.imgs];const re=/https?:\\/\\/[^"'\\s<>]+(?:heritagestatic|heritage)[^"'\\s<>]*/gi;all.push(...(data.html.match(re)||[]).map(s=>s.replace(/&amp;/g,'&')));
+text=data.text;let all=data.imgs;
 const seen=new Set();for(let u of all){if(!/heritagestatic|dyn\d*\.heritage/i.test(u))continue;if(/logo|icon|avatar|sprite/i.test(u))continue;const m=u.match(/path%5B[^%]+%5D|path\[[^\]]+\]|\/(\d{6,})[-_.]/);const k=m?m[0]:u.split('?')[0];if(seen.has(k))continue;seen.add(k);u=u.replace(/([?&]w=)\d+/,'$11200').replace(/([?&]h=)\d+/,'$11200');photos.push(u)}
 await page.close()}catch(e){text='ERR '+e.message}
 results.push({id,lot,url,hammer,sold,title,photos,priceHit:text.includes(sold.toLocaleString('en-US'))||text.includes(String(sold))});console.log(id,title,photos.length,photos)}
