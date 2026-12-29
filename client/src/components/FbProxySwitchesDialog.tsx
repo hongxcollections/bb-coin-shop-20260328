@@ -93,16 +93,27 @@ export default function FbProxySwitchesDialog({
         🔥 FB代理出價開關
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-[calc(100vw-24px)] max-w-[420px] max-h-[90dvh] overflow-y-auto overflow-x-hidden p-4">
-          <DialogHeader>
-            <DialogTitle className="text-base">FB代理出價開關</DialogTitle>
+        <DialogContent
+          style={{
+            width: "min(420px, calc(100vw - 24px))",
+            maxWidth: "min(420px, calc(100vw - 24px))",
+            boxSizing: "border-box",
+            overflowX: "hidden",
+            overflowY: "auto",
+            maxHeight: "90dvh",
+            padding: 16,
+            display: "block",
+          }}
+        >
+          <DialogHeader style={{ minWidth: 0, width: "100%" }}>
+            <DialogTitle style={{ fontSize: 16, textAlign: "left" }}>FB代理出價開關</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-wrap items-center gap-2">
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, minWidth: 0, width: "100%", marginTop: 12 }}>
             <Badge className={globalEnabled ? "bg-red-600 text-white" : "bg-gray-500 text-white"}>
               {globalEnabled ? "全部開緊" : "全部關閉（暫停）"}
             </Badge>
-            <span className="text-[12px] font-bold">開：{onCount}｜關：{offCount}</span>
-            <span className="flex-1" />
+            <span style={{ fontSize: 12, fontWeight: 700 }}>開：{onCount}｜關：{offCount}</span>
+            <span style={{ flex: 1 }} />
             <Button
               size="sm"
               variant={globalEnabled ? "outline" : "default"}
@@ -112,27 +123,39 @@ export default function FbProxySwitchesDialog({
               {globalEnabled ? "全部關" : "全部開"}
             </Button>
           </div>
-          <p className="text-[12px] leading-5 text-muted-foreground">
+          <p style={{ fontSize: 12, lineHeight: "20px", wordBreak: "break-word", minWidth: 0, width: "100%", marginTop: 12 }} className="text-muted-foreground">
             每帖 Facebook 拍賣預設開代理出價；下面每帖可以自己開關。全部關會即刻暫停所有帖嘅新登記同自動追價，已執行嘅價錢仍然有效；全部開只解除全域暫停，你逐帖關閉嘅帖會維持關閉。
           </p>
-          <div className="divide-y">
-            {states.isLoading && <p className="py-2 text-[12px]">載入中…</p>}
-            {states.error && <p className="py-2 text-[12px] text-red-600">{states.error.message}</p>}
+          <div className="divide-y" style={{ minWidth: 0, width: "100%", marginTop: 8 }}>
+            {states.isLoading && <p style={{ fontSize: 12, padding: "8px 0" }}>載入中…</p>}
+            {states.error && <p style={{ fontSize: 12, padding: "8px 0" }} className="text-red-600">{states.error.message}</p>}
             {posts.map((p: any) => {
               const perPostEnabled = p.perPostEnabled ?? true;
               return (
-                <div key={p.auctionId} className="flex items-center gap-2 py-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[12px] leading-4">#{p.auctionId} {p.title}</div>
+                <div
+                  key={p.auctionId}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "minmax(0,1fr) auto auto",
+                    alignItems: "center",
+                    gap: 8,
+                    width: "100%",
+                    minWidth: 0,
+                    boxSizing: "border-box",
+                    padding: "8px 0",
+                  }}
+                >
+                  <div style={{ minWidth: 0, overflow: "hidden" }}>
+                    <div style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, lineHeight: "16px" }}>#{p.auctionId} {p.title}</div>
                     {(p.registrantCount ?? 0) > 0 && (
-                      <div className="text-[12px] leading-4 text-red-600">🔥 {p.registrantCount}人登記</div>
+                      <div style={{ fontSize: 12, lineHeight: "16px" }} className="text-red-600">🔥 {p.registrantCount}人登記</div>
                     )}
                   </div>
-                  <span className="shrink-0 text-[12px] text-muted-foreground">
+                  <span style={{ fontSize: 12, whiteSpace: "nowrap" }} className="text-muted-foreground">
                     {!globalEnabled ? "全域暫停" : perPostEnabled ? "開" : "已關"}
                   </span>
                   <Switch
-                    className="shrink-0"
+                    style={{ flexShrink: 0 }}
                     checked={perPostEnabled}
                     disabled={setCampaign.isPending}
                     aria-label={`代理出價開關 ${p.title}`}
@@ -142,7 +165,7 @@ export default function FbProxySwitchesDialog({
               );
             })}
             {!states.isLoading && !states.error && posts.length === 0 && (
-              <p className="py-2 text-[12px] text-muted-foreground">暫時未有未結標 Facebook 展示帖</p>
+              <p style={{ fontSize: 12, padding: "8px 0" }} className="text-muted-foreground">暫時未有未結標 Facebook 展示帖</p>
             )}
           </div>
         </DialogContent>
