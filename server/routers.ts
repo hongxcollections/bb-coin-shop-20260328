@@ -16462,6 +16462,24 @@ EXAMPLE OUTPUT (exact format):
         return { favorited: res.favorited, itemIds: res.itemIds };
       }),
 
+    setItemVideoSortOrder: protectedProcedure
+      .input(z.object({
+        itemId: z.number().int().positive(),
+        videoSortOrder: z.number().int().min(0).max(100).nullable(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const { setVirtualShopItemVideoSortOrder } = await import("./virtualShop");
+        const res = await setVirtualShopItemVideoSortOrder({
+          itemId: input.itemId,
+          videoSortOrder: input.videoSortOrder,
+          user: { id: ctx.user.id, role: (ctx.user as any).role },
+        });
+        if (!res.ok) {
+          throw new TRPCError({ code: res.code, message: res.message });
+        }
+        return res;
+      }),
+
     merchantUpdateItem: protectedProcedure
       .input(z.object({
         itemId: z.number().int().positive(),

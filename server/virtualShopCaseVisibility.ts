@@ -57,6 +57,7 @@ export function projectVirtualShopItemForViewer<T extends Record<string, unknown
       videoPosterUrl: null,
       videoDurationSec: null,
       videoSizeBytes: null,
+  videoSortOrder: null,
       createdAt: null,
       thumbnailUrl: null,
       firstPhotoUrl: null,
@@ -69,7 +70,7 @@ export function projectVirtualShopItemForViewer<T extends Record<string, unknown
   }
   if (!isSoldHiddenItem(item as {status?:unknown;soldVisibility?:unknown})) return item;
   const out: Record<string, unknown> = { ...item };
-  const blank: Record<string, unknown> = { itemCode: "", itemNumber: 0, name: "已售出", tagLabel: null, category: "", priceType: "fixed", price: null, salePrice: null, priceDisplay: null, isDualPrice: false, infoText: null, priceUnit: "all", conditionText: null, certificateText: null, flawText: null, handoverText: null, privateNote: null, viewCount: 0, editVersion: 0, photos: [], subItems: [], videoUrl: null, videoDurationSec: null, videoSizeBytes: null, videoPosterUrl: null, thumbnailUrl: null, firstPhotoUrl: null, imageUrl: null, photoUrl: null };
+  const blank: Record<string, unknown> = { itemCode: "", itemNumber: 0, name: "已售出", tagLabel: null, category: "", priceType: "fixed", price: null, salePrice: null, priceDisplay: null, isDualPrice: false, infoText: null, priceUnit: "all", conditionText: null, certificateText: null, flawText: null, handoverText: null, privateNote: null, viewCount: 0, editVersion: 0, photos: [], subItems: [], videoUrl: null, videoDurationSec: null, videoSizeBytes: null, videoSortOrder: null, videoPosterUrl: null, thumbnailUrl: null, firstPhotoUrl: null, imageUrl: null, photoUrl: null };
   for (const k of Object.keys(blank)) if (k in out) out[k] = blank[k];
   out.name = "已售出"; out.status = "sold"; out.soldVisibility = "hidden";
   return out as T;

@@ -105,6 +105,7 @@ export interface VirtualShopItemRecord {
   videoPosterUrl: string | null;
   videoDurationSec: number | null;
   videoSizeBytes: number | null;
+  videoSortOrder: number | null;
   createdAt: string | null;
   thumbnailUrl: string | null;
   firstPhotoUrl?: string | null;
@@ -252,6 +253,7 @@ export async function ensureVirtualShopTables(): Promise<void> {
       videoPosterUrl VARCHAR(500) NULL,
       videoDurationSec INT NULL,
       videoSizeBytes INT NULL,
+      videoSortOrder INT NULL,
       createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY uq_vsi_shop_code (shopId, itemCode),
@@ -302,6 +304,9 @@ export async function ensureVirtualShopTables(): Promise<void> {
   } catch { /* ignore if column already exists */ }
   try {
     await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoSizeBytes INT NULL AFTER videoDurationSec`);
+  } catch { /* ignore if column already exists */ }
+  try {
+    await pool.execute(`ALTER TABLE virtual_shop_items ADD COLUMN videoSortOrder INT NULL AFTER videoSizeBytes`);
   } catch { /* ignore if column already exists */ }
     try { const [cols]: any = await pool.execute("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='virtual_shop_items' AND COLUMN_NAME='isTestItem'"); const rows = Array.isArray(cols?.[0]) ? cols[0] : cols; if (!rows?.length) { await pool.execute('ALTER TABLE virtual_shop_items ADD COLUMN isTestItem tinyint(1) DEFAULT 0'); await pool.execute("UPDATE virtual_shop_items SET isTestItem=1 WHERE LOWER(name) LIKE '%testung%' OR LOWER(name) LIKE '%testing%' OR name LIKE '%測試%'"); } } catch {}
 try { await pool.execute('ALTER TABLE virtual_shop_items ADD COLUMN priceUnit varchar(20) DEFAULT "all"'); } catch {}
@@ -853,6 +858,7 @@ export interface VirtualShopItemDetailPayload {
   videoPosterUrl: string | null;
   videoDurationSec: number | null;
   videoSizeBytes: number | null;
+  videoSortOrder: number | null;
   photos: VirtualShopPhotoRecord[];
 }
 
@@ -986,7 +992,7 @@ export async function getVirtualShopFullData(params: {
       `SELECT id, shopId, caseId, itemCode, itemNumber, name, tagLabel, category,
               priceType, price, salePrice, priceDisplay, isMerged, isDualPrice,
               status, soldVisibility, dotX, dotY, boxX, boxY, boxW, boxH, infoText, priceUnit, isTestItem, conditionText, certificateText, flawText, handoverText, editVersion, sortOrder, viewCount,
-              videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes, createdAt
+              videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes, videoSortOrder, createdAt
        FROM virtual_shop_items
        WHERE shopId = ?
        ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
@@ -1116,6 +1122,7 @@ export async function getVirtualShopFullData(params: {
       videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
       videoDurationSec: r.videoDurationSec != null ? Number(r.videoDurationSec) : null,
       videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
+        videoSortOrder: r.videoSortOrder != null ? Number(r.videoSortOrder) : null,
       createdAt: r.createdAt ? new Date(r.createdAt).toISOString() : null,
       thumbnailUrl: thumbnailMap.get(iid) ?? null,
       firstPhotoUrl: firstPhotoMap.get(iid) ?? null,
@@ -1218,7 +1225,7 @@ export async function getVirtualShopCaseDetails(params: {
     pool.execute(
       `SELECT id, name, isTestItem, status, soldVisibility, infoText, priceUnit,
               conditionText, certificateText, flawText, handoverText,
-              viewCount, videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes
+              viewCount, videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes, videoSortOrder
        FROM virtual_shop_items WHERE caseId = ? ORDER BY sortOrder ASC, itemNumber ASC, id ASC`,
       [params.caseId]
     ),
@@ -1256,6 +1263,7 @@ export async function getVirtualShopCaseDetails(params: {
       videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
       videoDurationSec: r.videoDurationSec != null ? Number(r.videoDurationSec) : null,
       videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
+        videoSortOrder: r.videoSortOrder != null ? Number(r.videoSortOrder) : null,
       photos: [],
     };
   }
@@ -1334,7 +1342,7 @@ export async function getVirtualShopItemDetail(params: {
     pool.execute(
       `SELECT i.id, i.shopId, i.name, i.isTestItem, i.priceUnit, i.conditionText,
               i.certificateText, i.flawText, i.handoverText, i.status, i.soldVisibility, i.infoText, i.viewCount,
-              i.videoUrl, i.videoPosterUrl, i.videoDurationSec, i.videoSizeBytes,
+              i.videoUrl, i.videoPosterUrl, i.videoDurationSec, i.videoSizeBytes, i.videoSortOrder,
               vs.merchantUserId
        FROM virtual_shop_items i
        INNER JOIN virtual_shops vs ON vs.id = i.shopId
@@ -1382,6 +1390,7 @@ export async function getVirtualShopItemDetail(params: {
     videoPosterUrl: itemRow.videoPosterUrl ? toVirtualShopCdnUrl(String(itemRow.videoPosterUrl)) : null,
     videoDurationSec: itemRow.videoDurationSec != null ? Number(itemRow.videoDurationSec) : null,
     videoSizeBytes: itemRow.videoSizeBytes != null ? Number(itemRow.videoSizeBytes) : null,
+      videoSortOrder: itemRow.videoSortOrder != null ? Number(itemRow.videoSortOrder) : null,
     photos,
   };
   _itemDetailCache.set(params.itemId, {
@@ -2414,6 +2423,30 @@ export async function updateVirtualShopItemDotPosition(params: {
  * 原解像度無損上載單張相片至 S3，經同源 /vs-media/ CDN 派送。
  * 不壓縮、不縮放、不降低解像度。
  */
+export async function setVirtualShopItemVideoSortOrder(params: {
+  itemId: number;
+  videoSortOrder: number | null;
+  user: { id: number; role?: string | null };
+}): Promise<
+  | { ok: true; itemId: number; videoSortOrder: number | null }
+  | { ok: false; code: "NOT_FOUND" | "FORBIDDEN" | "BAD_REQUEST"; message: string }
+> {
+  const pos = params.videoSortOrder;
+  if (pos != null && (!Number.isInteger(pos) || pos < 0 || pos > 100)) {
+    return { ok: false, code: "BAD_REQUEST", message: "影片位置不正確" };
+  }
+  const auth = await assertCanManageVirtualShopItem(params.itemId, params.user);
+  if (!auth.ok) return auth;
+  await ensureVirtualShopTables();
+  const pool = await getRawPool();
+  await pool.execute(
+    `UPDATE virtual_shop_items SET videoSortOrder = ? WHERE id = ? AND shopId = ?`,
+    [pos, auth.itemId, auth.shopId]
+  );
+  invalidateVirtualShopCache(auth.shopId);
+  return { ok: true, itemId: auth.itemId, videoSortOrder: pos };
+}
+
 export async function uploadVirtualShopItemPhoto(params: {
   itemId: number;
   base64Data: string;
@@ -5409,7 +5442,7 @@ export async function getPublicItemByToken(params: {
     `SELECT l.id AS linkId, l.itemId, l.shopId, l.merchantUserId, l.expiresAt, l.revokedAt,
             i.name, i.category, i.priceType, i.price, i.salePrice, i.priceDisplay,
             i.isMerged, i.isDualPrice, i.status, i.soldVisibility, i.infoText,
-            i.videoUrl, i.videoPosterUrl, i.videoDurationSec,
+            i.videoUrl, i.videoPosterUrl, i.videoDurationSec, i.videoSortOrder,
             vs.shopName, vs.whatsapp, vs.messengerUrl, vs.stockNotice
      FROM virtual_shop_item_links l
      INNER JOIN virtual_shop_items i ON i.id = l.itemId AND i.shopId = l.shopId
@@ -5487,6 +5520,7 @@ export async function getPublicItemByToken(params: {
         videoUrl: row.videoUrl ? String(row.videoUrl) : null,
         videoPosterUrl: row.videoPosterUrl ? toVirtualShopCdnUrl(String(row.videoPosterUrl)) : null,
         videoDurationSec: row.videoDurationSec != null ? Number(row.videoDurationSec) : null,
+      videoSortOrder: row.videoSortOrder != null ? Number(row.videoSortOrder) : null,
         photos: photoRows.map((p: any) => ({
           id: Number(p.id),
           photoUrl: toVirtualShopCdnUrl(String(p.photoUrl)),

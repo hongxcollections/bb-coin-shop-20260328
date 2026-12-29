@@ -83,6 +83,11 @@ function formatPriceText(item: {
   return "查詢";
 }
 
+function clampVideoPos(pos: number | null | undefined, photoCount: number): number {
+  if (pos == null || !Number.isFinite(pos)) return photoCount;
+  return Math.min(Math.max(Math.trunc(pos), 0), photoCount);
+}
+
 export default function PublicItemView() {
   const [, params] = useRoute("/v/:token");
   const token = (params?.token || "").trim();
@@ -371,7 +376,7 @@ export default function PublicItemView() {
                 const isActive = activeMediaKind === "photo" && safePhotoIdx === idx;
                 return (
                   <button
-                    key={p.id}
+                    key={p.id} data-position={idx < clampVideoPos(item.videoSortOrder, photos.length) ? idx : idx + 1} style={{ order: idx < clampVideoPos(item.videoSortOrder, photos.length) ? idx : idx + 1 }}
                     type="button"
                     data-testid={`public-item-thumb-${idx}`}
                     onClick={() => {
@@ -391,7 +396,7 @@ export default function PublicItemView() {
               {hasVideo && (
                 <button
                   type="button"
-                  data-testid="public-item-video-thumb"
+                  data-testid="public-item-video-thumb" data-position={clampVideoPos(item.videoSortOrder, photos.length)} style={{ order: clampVideoPos(item.videoSortOrder, photos.length) }}
                   onClick={() => {
                     setActiveMediaKind("video");
                     setVideoActivated(false);

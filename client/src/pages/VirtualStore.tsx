@@ -145,6 +145,11 @@ type ItemEditConflict = {
   photos: ShopPhoto[];
 };
 
+function clampVideoPos(pos: number | null | undefined, photoCount: number): number {
+  if (pos == null || !Number.isFinite(pos)) return photoCount;
+  return Math.min(Math.max(Math.trunc(pos), 0), photoCount);
+}
+
 interface ShopItem {
   id: number;
   shopId: number;
@@ -178,6 +183,7 @@ interface ShopItem {
   videoPosterUrl?: string | null;
   videoDurationSec?: number | null;
   videoSizeBytes?: number | null;
+  videoSortOrder?: number | null;
   createdAt?: string | null;
   thumbnailUrl?: string | null;
   photos: ShopPhoto[];
@@ -585,6 +591,7 @@ interface MerchantVideoPatch {
   videoPosterUrl: string | null;
   videoDurationSec: number | null;
   videoSizeBytes: number | null;
+  videoSortOrder?: number | null;
 }
 
 function formatVideoDuration(sec: number | null | undefined): string {
@@ -779,11 +786,13 @@ function PhotoManagerSheet({
 
   // 貨品影片 state（每件限 1 條；上載／更換／刪除即時生效並保留舊片防失敗）
   const [videoState, setVideoState] = useState<MerchantVideoPatch>(initialVideo);
+  const [videoPos, setVideoPos] = useState<number | null>(initialVideo.videoSortOrder ?? item.videoSortOrder ?? null);
   const [videoUploadState, setVideoUploadState] = useState<{
     phase: "uploading" | "processing";
     pct: number;
   } | null>(null);
   const deleteVideoMutation = trpc.virtualShop.deleteItemVideo.useMutation();
+  const setVideoPosMutation = trpc.virtualShop.setItemVideoSortOrder.useMutation();
 
   // 標題編輯 state
   const [titleDraft, setTitleDraft] = useState<string>(item.name);
@@ -1366,7 +1375,14 @@ function PhotoManagerSheet({
 
         if (photosChanged) {
           await trpcUtils.virtualShop.getItemDetail.invalidate({ itemId: item.id });
-          const freshDetail = await trpcUtils.virtualShop.getItemDetail.fetch({ itemId: item.id });
+          if (videoState?.videoUrl) {
+        await setVideoPosMutation.mutateAsync({
+          itemId: item.id,
+          videoSortOrder: clampVideoPos(videoPos, drafts.filter((d) => d.photoType !== "presenter").length),
+        });
+        onVideoChanged({ ...videoState, videoSortOrder: clampVideoPos(videoPos, drafts.length) });
+      }
+      const freshDetail = await trpcUtils.virtualShop.getItemDetail.fetch({ itemId: item.id });
           freshPhotos = freshDetail.photos ?? [];
           const sentMatchesSaved = photoCollectionsMatch(drafts, savedPhotos, {
             origin: window.location.origin,
@@ -2193,7 +2209,7 @@ function PhotoManagerSheet({
               )}
             </button>
 
-            <div className="space-y-2.5">
+            <div className="flex flex-col gap-2.5">
           {drafts.length === 0 ? (
             <div className="py-12 text-center text-gray-400 text-xs">
               暫無相片，請按上方「上載新相」從手機揀選相片。
@@ -2204,7 +2220,7 @@ function PhotoManagerSheet({
               const isLast = idx === drafts.length - 1;
               return (
                 <div
-                  key={photo.localKey}
+                  key={photo.localKey} style={{ order: idx < clampVideoPos(videoPos, drafts.length) ? idx : idx + 1 }}
                   className={`flex items-center gap-3 p-2.5 rounded-xl border ${
                     isFirst
                       ? "bg-[#FFF8FA] border-[#D81B60]/50"
@@ -2288,7 +2304,19 @@ function PhotoManagerSheet({
               );
             })
           )}
-            </div>
+            
+{videoState?.videoUrl && (
+<div data-testid="editor-video-card" data-position={clampVideoPos(videoPos, drafts.length)} style={{ order: clampVideoPos(videoPos, drafts.length) }} className="flex items-center gap-3 rounded-xl border-2 border-pink-300 bg-pink-50/60 p-2.5">
+<div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-black">
+{videoState.videoPosterUrl ? <img src={videoState.videoPosterUrl} alt="貨品影片" className="h-full w-full object-cover" /> : null}
+<span className="absolute inset-0 flex items-center justify-center text-white"><Play className="h-7 w-7 fill-white" /></span>
+</div>
+<div className="min-w-0 flex-1"><p className="text-sm font-bold text-slate-800">貨品影片</p><p className="text-xs text-slate-500">相簿第 {clampVideoPos(videoPos, drafts.length) + 1} 位 / 共 {drafts.length + 1} 項，用上下掣同相片一齊排位</p></div>
+<div className="flex shrink-0 flex-col gap-2">
+<button type="button" aria-label="影片上移" data-testid="video-move-up" disabled={isBusy || clampVideoPos(videoPos, drafts.length) === 0} onClick={() => setVideoPos(Math.max(0, clampVideoPos(videoPos, drafts.length) - 1))} className="flex min-h-[48px] min-w-[92px] items-center justify-center gap-1 rounded-lg bg-white px-3 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-slate-200 disabled:opacity-40"><ArrowUp className="h-5 w-5" />上移</button>
+<button type="button" aria-label="影片下移" data-testid="video-move-down" disabled={isBusy || clampVideoPos(videoPos, drafts.length) >= drafts.length} onClick={() => setVideoPos(Math.min(drafts.length, clampVideoPos(videoPos, drafts.length) + 1))} className="flex min-h-[48px] min-w-[92px] items-center justify-center gap-1 rounded-lg bg-white px-3 text-sm font-bold text-slate-700 shadow-sm ring-1 ring-slate-200 disabled:opacity-40"><ArrowDown className="h-5 w-5" />下移</button>
+</div></div>)}
+</div>
           </div>
 
           {/* 5. 貨品影片管理（每件限 1 條，自動壓縮至 720p H.264/AAC ≤15MB） */}
@@ -3735,6 +3763,7 @@ function ItemDetailSheet({
     videoPosterUrl?: string | null;
     videoDurationSec?: number | null;
     videoSizeBytes?: number | null;
+  videoSortOrder?: number | null;
     photos: ShopPhoto[];
   } | null;
   guestToken?: string;
@@ -3797,7 +3826,7 @@ function ItemDetailSheet({
   const [publicLinksOpen, setPublicLinksOpen] = useState(false);
   const [promoPostOpen, setPromoPostOpen] = useState(false);
   const [shareMenuOpen, setShareMenuOpen] = useState(false);
-  const [activeMediaKind, setActiveMediaKind] = useState<"photo" | "video">("photo");
+  const [activeMediaKind, setActiveMediaKind] = useState<"photo" | "video">(item.videoUrl && item.videoSortOrder === 0 ? "video" : "photo");
   const itemVideoRef = useRef<HTMLVideoElement | null>(null);
   useBodyScrollLock(shareMenuOpen);
   const fallbackCrop: CabinetCropFallback | null = useMemo(
@@ -3851,7 +3880,12 @@ function ItemDetailSheet({
       prefetchedDetail?.videoSizeBytes ??
       detailQuery.data?.videoSizeBytes ??
       null;
-    return { videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes };
+    const videoSortOrder =
+      item.videoSortOrder ??
+      prefetchedDetail?.videoSortOrder ??
+      detailQuery.data?.videoSortOrder ??
+      null;
+    return { videoUrl, videoPosterUrl, videoDurationSec, videoSizeBytes, videoSortOrder };
   }, [localVideo, item, prefetchedDetail, detailQuery.data]);
 
   // 切換至相片、切換貨品或關閉詳情時強制暫停影片
@@ -4340,7 +4374,7 @@ function ItemDetailSheet({
                 const active = activeMediaKind === "photo" && idx === activePhotoIdx;
                 return (
                   <button
-                    key={p.id}
+                    key={p.id} data-testid="detail-photo-thumb" data-position={idx < clampVideoPos(resolvedVideo.videoSortOrder, orderedPhotos.length) ? idx : idx + 1} style={{ order: idx < clampVideoPos(resolvedVideo.videoSortOrder, orderedPhotos.length) ? idx : idx + 1 }}
                     type="button"
                     onClick={() => {
                       if (itemVideoRef.current && !itemVideoRef.current.paused) {
@@ -4374,7 +4408,7 @@ function ItemDetailSheet({
               {resolvedVideo.videoUrl && (
                 <button
                   type="button"
-                  data-testid="detail-video-thumb"
+                  data-testid="detail-video-thumb" data-position={clampVideoPos(resolvedVideo.videoSortOrder, orderedPhotos.length)} style={{ order: clampVideoPos(resolvedVideo.videoSortOrder, orderedPhotos.length) }}
                   aria-label="觀看貨品影片"
                   onClick={() => {
                     setActiveMediaKind("video");
