@@ -659,7 +659,13 @@ async function dispatchProxyNotifications(
       .filter(Boolean);
     for (const n of filterUnnotified(planned, doneKeys)) {
       const sent = await sendProxyUserNotification(auction, n);
-      await logFbProxyEvent(Number(auction.id), n.userId, NOTIFY_COPY[n.kind].eventType, { price: n.price });
+      await logFbProxyEvent(Number(auction.id), n.userId, NOTIFY_COPY[n.kind].eventType, {
+        price: n.price,
+        prevPrice: n.prevPrice ?? null,
+        causeKind: n.causeKind ?? null,
+        causeAmount: n.causeAmount ?? null,
+        competingProxyCount: n.competingProxyCount ?? null,
+      });
       await logFbProxyEvent(Number(auction.id), n.userId, "proxy_notified", {
         kind: n.kind, price: n.price, dedupeKey: n.dedupeKey, push: sent.push, email: sent.email,
       });
@@ -685,6 +691,10 @@ export async function myProxyTimeline(auctionId: number, userId: number) {
       maxAmount: detail?.maxAmount ?? null,
       price: detail?.price ?? null,
       bindingPrice: detail?.bindingPrice ?? null,
+      prevPrice: detail?.prevPrice ?? null,
+      causeKind: detail?.causeKind ?? null,
+      causeAmount: detail?.causeAmount ?? null,
+      competingProxyCount: detail?.competingProxyCount ?? null,
       createdAt: new Date(e.createdAt).toISOString(),
     };
   });
@@ -728,7 +738,7 @@ export async function executeProxyOutcome(input: {
     outcome.leader?.kind === "proxy" ? regs.find((r) => r.userId === outcome.leader?.userId) : undefined;
   let comment: { text: string; status: string } | null = null;
   if (leaderReg && needsProxyComment(leaderReg, outcome.price) && outcome.price != null) {
-    const text = proxyCommentText(leaderReg.facebookName, outcome.price, Number(auction.bidIncrement ?? 30));
+    const text = proxyCommentText(leaderReg.facebookName, outcome.price, Number(auction.bidIncrement ?? 30), outcome.competingProxyCount);
     if (input.phase !== "live") {
       // 倒數／截標後唔遲到留言，保留紀錄結算
       await logFbProxyEvent(input.auctionId, leaderReg.userId, "comment_reconcile_at_close", { text, price: outcome.price });
@@ -866,6 +876,33 @@ export async function executeProxyNow(auctionId: number, now: Date = new Date(),
     await logFbProxyEvent(auctionId, null, "immediate_execution_failed", { error: String(e?.message ?? e).slice(0, 500) });
     return { outcome: null, comment: null, executionError: String(e?.message ?? e) };
   }
+}
+
+/**
+ * 結標後計價依據（只俾登記過代理嘅參加者）：匿名第二高金額＋競投人數，
+ * 令得標者可以自己驗算領先價點計出嚟；競投期間唔公開第二高。
+ */
+export async function settlementBasis(auctionId: number, userId: number, now = new Date()) {
+  const auction: any = await getAuctionById(auctionId);
+  if (!auction || now.getTime() < new Date(auction.endTime).getTime()) return null;
+  const regs = await listRegistrations(auctionId);
+  if (!regs.some((r) => r.userId === userId)) return null;
+  const last = await getLastRecordedOutcome(auctionId);
+  const outcome = computeOutcome({
+    startingPrice: Number(auction.startingPrice),
+    increment: Number(auction.bidIncrement ?? 30),
+    proxies: regs,
+    manualBids: last?.manualBids ?? [],
+  });
+  return {
+    proxyCount: regs.filter((r) => r.status === "active").length,
+    leaderName: outcome.leader?.name ?? auction.leaderName ?? null,
+    leaderKind: outcome.leader?.kind ?? null,
+    price: outcome.price ?? Number(auction.currentPrice ?? 0),
+    secondKind: outcome.secondKind,
+    secondAmount: outcome.secondAmount,
+    increment: Number(auction.bidIncrement ?? 30),
+  };
 }
 
 async function createCommentJob(
