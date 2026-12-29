@@ -709,7 +709,7 @@ export function toVirtualShopCdnUrl(rawUrl: string): string {
   const s = (rawUrl || "").trim();
   if (!s) return s;
   if (s.startsWith("/vs-media/")) return s;
-  const match = s.match(/^https?:\/\/[^/]+\/(?:[^/]+\/)?(virtual-shop\/.+\.(?:webp|jpg|jpeg|png))(?:\?.*)?$/i);
+  const match = s.match(/^https?:\/\/[^/]+\/(?:[^/]+\/)?(virtual-shop\/.+\.(?:webp|jpg|jpeg|png|mp4|mov|webm))(?:\?.*)?$/i);
   if (match?.[1]) {
     return `/vs-media/${match[1]}`;
   }
@@ -1118,7 +1118,7 @@ export async function getVirtualShopFullData(params: {
       editVersion: Number(r.editVersion ?? 0),
       sortOrder: Number(r.sortOrder ?? 0),
       viewCount: Number(r.viewCount ?? 0),
-      videoUrl: r.videoUrl ? String(r.videoUrl) : null,
+      videoUrl: r.videoUrl ? toVirtualShopCdnUrl(String(r.videoUrl)) : null,
       videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
       videoDurationSec: r.videoDurationSec != null ? Number(r.videoDurationSec) : null,
       videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
@@ -1259,7 +1259,7 @@ export async function getVirtualShopCaseDetails(params: {
       flawText: r.flawText ?? null,
       handoverText: r.handoverText ?? null,
       viewCount: Number(r.viewCount ?? 0),
-      videoUrl: r.videoUrl ? String(r.videoUrl) : null,
+      videoUrl: r.videoUrl ? toVirtualShopCdnUrl(String(r.videoUrl)) : null,
       videoPosterUrl: r.videoPosterUrl ? toVirtualShopCdnUrl(String(r.videoPosterUrl)) : null,
       videoDurationSec: r.videoDurationSec != null ? Number(r.videoDurationSec) : null,
       videoSizeBytes: r.videoSizeBytes != null ? Number(r.videoSizeBytes) : null,
@@ -1386,7 +1386,7 @@ export async function getVirtualShopItemDetail(params: {
     handoverText: itemRow.handoverText ?? null,
     infoText: itemRow.infoText ? String(itemRow.infoText) : null,
     viewCount: Number(itemRow.viewCount ?? 0),
-    videoUrl: itemRow.videoUrl ? String(itemRow.videoUrl) : null,
+    videoUrl: itemRow.videoUrl ? toVirtualShopCdnUrl(String(itemRow.videoUrl)) : null,
     videoPosterUrl: itemRow.videoPosterUrl ? toVirtualShopCdnUrl(String(itemRow.videoPosterUrl)) : null,
     videoDurationSec: itemRow.videoDurationSec != null ? Number(itemRow.videoDurationSec) : null,
     videoSizeBytes: itemRow.videoSizeBytes != null ? Number(itemRow.videoSizeBytes) : null,
@@ -5517,7 +5517,7 @@ export async function getPublicItemByToken(params: {
         isDualPrice: Boolean(row.isDualPrice),
         status: (row.status || "available") as VirtualShopItemStatus, soldVisibility: normalizeSoldVisibility(row.soldVisibility),
         infoText: row.infoText ? String(row.infoText) : null,
-        videoUrl: row.videoUrl ? String(row.videoUrl) : null,
+        videoUrl: row.videoUrl ? toVirtualShopCdnUrl(String(row.videoUrl)) : null,
         videoPosterUrl: row.videoPosterUrl ? toVirtualShopCdnUrl(String(row.videoPosterUrl)) : null,
         videoDurationSec: row.videoDurationSec != null ? Number(row.videoDurationSec) : null,
       videoSortOrder: row.videoSortOrder != null ? Number(row.videoSortOrder) : null,

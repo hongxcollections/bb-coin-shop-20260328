@@ -2281,7 +2281,7 @@ Output ONLY the JSON, nothing else.`;
     vsMediaLruBytes += entry.buf.length;
   };
 
-  app.get(/^\/vs-media\/(virtual-shop\/.+\.(?:webp|jpg|jpeg|png))$/i, async (req, res) => {
+  app.get(/^\/vs-media\/(virtual-shop\/.+\.(?:webp|jpg|jpeg|png|mp4|mov|webm))$/i, async (req, res) => {
     const rawKey = req.params[0] || "";
     if (!rawKey || rawKey.includes("..") || rawKey.includes("\\") || /[\x00-\x1f]/.test(rawKey)) {
       res.status(400).send("Invalid media key");
@@ -2325,24 +2325,31 @@ Output ONLY the JSON, nothing else.`;
         : `https://${bucket}.s3.ap-southeast-1.amazonaws.com/${encodedKey}`;
 
     try {
-      const upstream = await fetch(upstreamUrl);
+      const upstream = await fetch(upstreamUrl, req.headers.range ? { headers: { Range: req.headers.range } } : undefined);
       if (!upstream.ok) {
         res.status(upstream.status === 404 ? 404 : 502).send("Media not found");
         return;
       }
       const ext = rawKey.split(".").pop()?.toLowerCase();
       const fallbackCt =
-        ext === "webp" ? "image/webp" : ext === "png" ? "image/png" : "image/jpeg";
+        ext === "mp4" ? "video/mp4" : ext === "mov" ? "video/quicktime" : ext === "webm" ? "video/webm" : ext === "webp" ? "image/webp" : ext === "png" ? "image/png" : "image/jpeg";
       const contentType = upstream.headers.get("content-type") || fallbackCt;
       const buf = Buffer.from(await upstream.arrayBuffer());
       const etag = upstream.headers.get("etag") || `"vs-${buf.length}-${rawKey.slice(-16)}"`;
-      vsMediaPutLru(rawKey, { buf, contentType, etag });
+      if (upstream.status === 200) vsMediaPutLru(rawKey, { buf, contentType, etag });
       setImmutableHeaders(contentType, etag, buf.length);
       if (req.headers["if-none-match"] === etag) {
         res.status(304).end();
         return;
       }
-      res.status(200).send(buf);
+      res.setHeader("Accept-Ranges", "bytes");
+    if (upstream.status === 206) {
+      const cr = upstream.headers.get("content-range");
+      if (cr) res.setHeader("Content-Range", cr);
+      res.status(206).send(buf);
+      return;
+    }
+    res.status(200).send(buf);
     } catch {
       res.status(502).send("Upstream fetch failed");
     }
