@@ -1,0 +1,26 @@
+name: probe-sources
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: uat
+      - run: python3 research/probe_sources.py
+
+
+
+
+
+
+
+
+
+
+
+
+
