@@ -112,7 +112,7 @@ export default function FbProxySwitchesDialog({
             <Badge className={globalEnabled ? "bg-red-600 text-white" : "bg-gray-500 text-white"}>
               {globalEnabled ? "全部開緊" : "全部關閉（暫停）"}
             </Badge>
-            <span style={{ fontSize: 12, fontWeight: 700 }}>開：{onCount}｜關：{offCount}</span>
+            <span style={{ fontSize: 10, fontWeight: 700 }}>開：{onCount}｜關：{offCount}</span>
             <span style={{ flex: 1 }} />
             <Button
               size="sm"
@@ -123,12 +123,12 @@ export default function FbProxySwitchesDialog({
               {globalEnabled ? "全部關" : "全部開"}
             </Button>
           </div>
-          <p style={{ fontSize: 12, lineHeight: "20px", wordBreak: "break-word", minWidth: 0, width: "100%", marginTop: 12 }} className="text-muted-foreground">
+          <p style={{ fontSize: 10, lineHeight: "20px", wordBreak: "break-word", minWidth: 0, width: "100%", marginTop: 12 }} className="text-muted-foreground">
             每帖 Facebook 拍賣預設開代理出價；下面每帖可以自己開關。全部關會即刻暫停所有帖嘅新登記同自動追價，已執行嘅價錢仍然有效；全部開只解除全域暫停，你逐帖關閉嘅帖會維持關閉。
           </p>
           <div className="divide-y" style={{ minWidth: 0, width: "100%", marginTop: 8 }}>
-            {states.isLoading && <p style={{ fontSize: 12, padding: "8px 0" }}>載入中…</p>}
-            {states.error && <p style={{ fontSize: 12, padding: "8px 0" }} className="text-red-600">{states.error.message}</p>}
+            {states.isLoading && <p style={{ fontSize: 10, padding: "8px 0" }}>載入中…</p>}
+            {states.error && <p style={{ fontSize: 10, padding: "8px 0" }} className="text-red-600">{states.error.message}</p>}
             {posts.map((p: any) => {
               const perPostEnabled = p.perPostEnabled ?? true;
               return (
@@ -146,12 +146,12 @@ export default function FbProxySwitchesDialog({
                   }}
                 >
                   <div style={{ minWidth: 0, overflow: "hidden" }}>
-                    <div style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12, lineHeight: "16px" }}>#{p.auctionId} {p.title}</div>
+                    <div style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 10, lineHeight: "16px" }}>#{p.auctionId} {p.title}</div>
                     {(p.registrantCount ?? 0) > 0 && (
-                      <div style={{ fontSize: 12, lineHeight: "16px" }} className="text-red-600">🔥 {p.registrantCount}人登記</div>
+                      <div style={{ fontSize: 10, lineHeight: "16px" }} className="text-red-600">🔥 {p.registrantCount}人登記</div>
                     )}
                   </div>
-                  <span style={{ fontSize: 12, whiteSpace: "nowrap" }} className="text-muted-foreground">
+                  <span style={{ fontSize: 10, whiteSpace: "nowrap" }} className="text-muted-foreground">
                     {!globalEnabled ? "全域暫停" : perPostEnabled ? "開" : "已關"}
                   </span>
                   <Switch
@@ -165,7 +165,7 @@ export default function FbProxySwitchesDialog({
               );
             })}
             {!states.isLoading && !states.error && posts.length === 0 && (
-              <p style={{ fontSize: 12, padding: "8px 0" }} className="text-muted-foreground">暫時未有未結標 Facebook 展示帖</p>
+              <p style={{ fontSize: 10, padding: "8px 0" }} className="text-muted-foreground">暫時未有未結標 Facebook 展示帖</p>
             )}
           </div>
         </DialogContent>
