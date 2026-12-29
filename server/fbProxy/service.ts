@@ -233,11 +233,14 @@ export async function setCampaign(input: { auctionId: number; enabled: boolean; 
 /** 商戶後台拍賣頁：自己所有展示帖狀態 + 全域開關（頂部全部開關＋逐行開關） */
 export async function merchantProxyStates(userId: number, isAdmin: boolean) {
   await ensureFbProxyTables();
-  const r = await rows(sql`SELECT a.id, a.title, a.endTime, a.status, c.enabled AS campaignEnabled,
+  const r = await rows(sql`SELECT a.id, a.title, a.endTime, a.status, a.displayStatus, c.enabled AS campaignEnabled,
       (SELECT COUNT(*) FROM fbProxyRegistrations r WHERE r.auctionId = a.id AND r.status = 'active') AS registrantCount
     FROM auctions a LEFT JOIN fbProxyCampaigns c ON c.auctionId = a.id
     WHERE a.isDisplayOnly = 1 AND (${isAdmin ? 1 : 0} = 1 OR a.createdBy = ${userId})
-    ORDER BY a.endTime DESC LIMIT 100`);
+      AND a.endTime > NOW()
+      AND (a.status IS NULL OR a.status NOT IN ('sold','unsold','ended','closed','cancelled'))
+      AND (a.displayStatus IS NULL OR a.displayStatus NOT IN ('sold','unsold','ended','closed','cancelled'))
+    ORDER BY a.endTime ASC LIMIT 100`);
   const globalEnabled = await getGlobalProxyEnabled();
   return {
     globalEnabled,
