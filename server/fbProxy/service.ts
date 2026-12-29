@@ -789,6 +789,40 @@ export async function executeProxyOutcome(input: {
   return { outcome, comment };
 }
 
+/**
+ * 更正「自己代理追自己人手出價」事故（watcher 密鑰授權，商戶指示先用）：
+ * 將該登記嘅 executedPrice／floorAmount 改返事故前數值，再以 reconcile
+ * 模式重算，令 display 現價／領先者回復人手領先。唔改上限、唔取消登記。
+ */
+export async function correctSelfChase(input: {
+  auctionId: number;
+  facebookName: string;
+  executedPrice: number;
+  floorAmount: number;
+  manualBids: ManualBid[];
+}) {
+  await ensureFbProxyTables();
+  const regs = await listRegistrations(input.auctionId);
+  const reg = regs.find(
+    (r) => r.status === "active" && r.facebookName.trim().toLowerCase() === input.facebookName.trim().toLowerCase(),
+  );
+  if (!reg) throw new Error("找不到該用戶嘅代理登記");
+  await exec(sql`UPDATE fbProxyRegistrations SET executedPrice = ${input.executedPrice}, floorAmount = ${input.floorAmount}
+    WHERE id = ${reg.id}`);
+  await logFbProxyEvent(input.auctionId, reg.userId, "self_chase_corrected", {
+    facebookName: input.facebookName,
+    executedPrice: input.executedPrice,
+    floorAmount: input.floorAmount,
+  });
+  const { outcome, comment } = await executeProxyOutcome({
+    auctionId: input.auctionId,
+    manualBids: input.manualBids,
+    phase: "live",
+    displaySyncMode: "reconcile",
+  });
+  return { correctedRegistrationId: reg.id, outcome, comment };
+}
+
 /** 上次已記錄 outcome（推導人手基準、防重複留言用） */
 export async function getLastRecordedOutcome(auctionId: number): Promise<RecordedOutcome | null> {
   await ensureFbProxyTables();
