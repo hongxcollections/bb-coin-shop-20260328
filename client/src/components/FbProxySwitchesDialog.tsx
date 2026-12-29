@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +43,49 @@ export default function FbProxySwitchesDialog({
   const visible = !!isAdmin || ownsDisplayPost;
   const [open, setOpen] = useState(false);
   const [confirmGlobal, setConfirmGlobal] = useState<boolean | null>(null);
+  // 彈窗開住時鎖死背景頁（Yee 2026-12-29：手指上下拉只郁彈窗入面清單，
+  // 後面背景唔准轉動）。同 VirtualShopIntroSheet 同一套鎖法：body fixed
+  // 定住原本捲動位置，關閉時無跳位還原；清單本身 overscroll contain，
+  // 拉到頂／底都唔會傳去背景。
+  useEffect(() => {
+    if (!open) return;
+    const savedScrollY =
+      window.scrollY || window.pageYOffset || document.documentElement.scrollTop || 0;
+    const html = document.documentElement;
+    const body = document.body;
+    const prev = {
+      htmlOverflow: html.style.overflow,
+      htmlOverscroll: html.style.overscrollBehavior,
+      bodyOverflow: body.style.overflow,
+      bodyOverscroll: body.style.overscrollBehavior,
+      bodyPosition: body.style.position,
+      bodyTop: body.style.top,
+      bodyLeft: body.style.left,
+      bodyRight: body.style.right,
+      bodyWidth: body.style.width,
+    };
+    html.style.overflow = "hidden";
+    html.style.overscrollBehavior = "none";
+    body.style.overflow = "hidden";
+    body.style.overscrollBehavior = "none";
+    body.style.position = "fixed";
+    body.style.top = `-${savedScrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    return () => {
+      html.style.overflow = prev.htmlOverflow;
+      html.style.overscrollBehavior = prev.htmlOverscroll;
+      body.style.overflow = prev.bodyOverflow;
+      body.style.overscrollBehavior = prev.bodyOverscroll;
+      body.style.position = prev.bodyPosition;
+      body.style.top = prev.bodyTop;
+      body.style.left = prev.bodyLeft;
+      body.style.right = prev.bodyRight;
+      body.style.width = prev.bodyWidth;
+      window.scrollTo({ top: savedScrollY, left: 0, behavior: "instant" as ScrollBehavior });
+    };
+  }, [open]);
   const utils = trpc.useUtils();
   const states = trpc.fbProxy.merchantProxyStates.useQuery(undefined, {
     enabled: visible && open,
@@ -98,17 +141,18 @@ export default function FbProxySwitchesDialog({
             width: "min(420px, calc(100vw - 24px))",
             maxWidth: "min(420px, calc(100vw - 24px))",
             boxSizing: "border-box",
-            overflowX: "hidden",
-            overflowY: "auto",
+            overflow: "hidden",
+            overscrollBehavior: "contain",
             maxHeight: "90dvh",
             padding: 16,
-            display: "block",
+            display: "flex",
+            flexDirection: "column",
           }}
         >
-          <DialogHeader style={{ minWidth: 0, width: "100%" }}>
+          <DialogHeader style={{ minWidth: 0, width: "100%", flexShrink: 0 }}>
             <DialogTitle style={{ fontSize: 16, textAlign: "left" }}>FB代理出價開關</DialogTitle>
           </DialogHeader>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, minWidth: 0, width: "100%", marginTop: 12 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, minWidth: 0, width: "100%", marginTop: 12, flexShrink: 0 }}>
             <Badge className={globalEnabled ? "bg-red-600 text-white" : "bg-gray-500 text-white"}>
               {globalEnabled ? "全部開緊" : "全部關閉（暫停）"}
             </Badge>
@@ -123,10 +167,10 @@ export default function FbProxySwitchesDialog({
               {globalEnabled ? "全部關" : "全部開"}
             </Button>
           </div>
-          <p style={{ fontSize: 10, lineHeight: "20px", wordBreak: "break-word", minWidth: 0, width: "100%", marginTop: 12 }} className="text-muted-foreground">
+          <p style={{ fontSize: 10, lineHeight: "20px", wordBreak: "break-word", minWidth: 0, width: "100%", marginTop: 12, flexShrink: 0 }} className="text-muted-foreground">
             每帖 Facebook 拍賣預設開代理出價；下面每帖可以自己開關。全部關會即刻暫停所有帖嘅新登記同自動追價，已執行嘅價錢仍然有效；全部開只解除全域暫停，你逐帖關閉嘅帖會維持關閉。
           </p>
-          <div className="divide-y" style={{ minWidth: 0, width: "100%", marginTop: 8 }}>
+          <div className="divide-y" style={{ minWidth: 0, width: "100%", marginTop: 8, flex: "1 1 auto", minHeight: 0, overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain", WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}>
             {states.isLoading && <p style={{ fontSize: 10, padding: "8px 0" }}>載入中…</p>}
             {states.error && <p style={{ fontSize: 10, padding: "8px 0" }} className="text-red-600">{states.error.message}</p>}
             {posts.map((p: any) => {
