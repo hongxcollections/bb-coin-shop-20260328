@@ -18,6 +18,7 @@ import {
   myProxyTimeline,
   registerProxy,
   reevaluateProxy,
+  settlementBasis,
   unbindIdentity,
   setCampaign,
   verifyCommentCode,
@@ -68,6 +69,7 @@ export const fbProxyRouter = router({
           // 已用電話註冊可預填，仍要收碼確認一次
           prefillPhone: (ctx.user as any).phone ?? identity?.phone ?? null,
           myTimeline: await myProxyTimeline(input.auctionId, ctx.user.id),
+          settlementBasis: await settlementBasis(input.auctionId, ctx.user.id),
           myRegistration: mine
             ? {
                 maxAmount: mine.maxAmount,
