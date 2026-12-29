@@ -22,6 +22,7 @@ import { parseCategories } from "@/lib/categories";
 import { ShareMenu } from "@/components/ShareMenu";
 import { QuickBidPopover } from "@/components/QuickBidPopover";
 import { AuctionCard } from "@/components/AuctionCard";
+import FbProxySwitchesDialog from "@/components/FbProxySwitchesDialog";
 import { AuctionCardFb } from "@/components/AuctionCardFb";
 import Header from "@/components/Header";
 import { GroupAuctionLiveBanner } from "@/components/GroupAuctionLiveBanner";
@@ -96,8 +97,8 @@ export default function Auctions() {
   const { data: auctions, isLoading } = trpc.auctions.list.useQuery(
     { limit: 100, offset: 0 },
     {
-      refetchInterval: 5000, refetchIntervalInBackground: true, // 每 5 秒自動輪詢，確保價格和最高出價者即時更新
-      staleTime: 0,
+      refetchInterval: 5000, refetchIntervalInBackground: true, staleTime: 0, // 每 5 秒自動輪詢
+      staleTime: 3000, // 3 秒內視為新鮮資料
     }
   );
 
@@ -350,6 +351,13 @@ export default function Auctions() {
               </Button>
             )}
             </div>
+
+            {/* 商戶專用：FB代理出價開關（全部／逐帖），一般用戶唔會見到 */}
+            <FbProxySwitchesDialog
+              auctions={(auctions ?? []) as any[]}
+              currentUserId={user?.id}
+              isAdmin={user?.role === "admin"}
+            />
           </div>
 
           {/* Expanded Category Panel - flex-wrap with counts */}
