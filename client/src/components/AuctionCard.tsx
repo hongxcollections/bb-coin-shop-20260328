@@ -5,8 +5,19 @@ import { Badge } from "@/components/ui/badge";
 import { ShareMenu } from "@/components/ShareMenu";
 import { QuickBidPopover } from "@/components/QuickBidPopover";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { FbProxyPanel } from "@/components/FbProxyPanel";
 import { trpc } from "@/lib/trpc";
+import { toast } from "sonner";
 
 function getCurrencySymbol(currency?: string | null): string {
   const map: Record<string, string> = {
@@ -137,8 +148,31 @@ export function AuctionCard({
   const curr = getCurrencySymbol(currency);
   const [proxyOpen, setProxyOpen] = useState(false);
   const [merchantProxyOpen, setMerchantProxyOpen] = useState(false);
-  // 貨品所屬商戶先見到「睇代理名單」掣；後端 merchantView 再驗證 owner/admin，查閱留紀錄
-  const isItemMerchant = !!fbProxyEnabled && !!currentUserId && !!createdBy && currentUserId === createdBy;
+  const [confirmToggle, setConfirmToggle] = useState<boolean | null>(null);
+  // 貨品所屬商戶先見到「睇代理名單」同逐帖開關掣（Yee 2026-12-29 14:44 HKT）；
+  // 用擁有權判斷，唔用 fbProxyEnabled——逐帖關閉後 fbProxyEnabled 會變 false，
+  // 商戶仍然要見到開關掣先開得返。後端再驗證 owner/admin。
+  const isItemMerchant = !!isDisplayOnly && !!currentUserId && !!createdBy && currentUserId === createdBy;
+  const utils = trpc.useUtils();
+  const merchantStates = trpc.fbProxy.merchantProxyStates.useQuery(undefined, {
+    enabled: isItemMerchant,
+    refetchInterval: 15000,
+    refetchIntervalInBackground: true,
+  });
+  const myPostState = merchantStates.data?.posts?.find((p: any) => p.auctionId === auctionId);
+  const perPostEnabled = myPostState?.perPostEnabled ?? true;
+  const globalEnabled = merchantStates.data?.globalEnabled ?? true;
+  const setCampaign = trpc.fbProxy.setCampaign.useMutation({
+    onSuccess: (r) => {
+      toast.success(r.enabled ? "呢帖代理出價已開" : "呢帖代理出價已關（已執行價保留）");
+      setConfirmToggle(null);
+      utils.fbProxy.merchantProxyStates.invalidate();
+      utils.fbProxy.merchantView.invalidate();
+      utils.fbProxy.publicState.invalidate();
+      utils.auctions.list.invalidate();
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const merchantProxyView = trpc.fbProxy.merchantView.useQuery(
     { auctionId },
     { enabled: isItemMerchant && merchantProxyOpen, refetchInterval: merchantProxyOpen ? 5000 : false, refetchIntervalInBackground: true, staleTime: 0 },
@@ -146,13 +180,13 @@ export function AuctionCard({
   // 本人代理上限（只俾本人，經 protected registrationInfo 攞；公開資料唔帶上限）
   const myProxy = trpc.fbProxy.registrationInfo.useQuery(
     { auctionId },
-    { enabled: !!fbProxyEnabled && !!currentUserId && !isEnded, refetchInterval: 5000, refetchOnWindowFocus: true, refetchIntervalInBackground: true, staleTime: 0 },
+    { enabled: !!fbProxyEnabled && !!currentUserId && !isEnded, refetchInterval: 5000, refetchIntervalInBackground: true, refetchOnWindowFocus: true, staleTime: 0 },
   );
   const myProxyReg = myProxy.data?.myRegistration;
   // 代理帖以 publicState 為準顯示現價/領先者/下一口，popup 改價後即時更新，唔等列表刷新
   const proxyState = trpc.fbProxy.publicState.useQuery(
     { auctionId },
-    { enabled: !!fbProxyEnabled && !isEnded, refetchInterval: 5000, refetchOnWindowFocus: true, refetchIntervalInBackground: true, staleTime: 0 },
+    { enabled: !!fbProxyEnabled && !isEnded, refetchInterval: 5000, refetchIntervalInBackground: true, refetchOnWindowFocus: true, staleTime: 0 },
   );
   const proxyAuction: any = proxyState.data?.auction;
   const effLeaderName = proxyAuction ? proxyAuction.leaderName : leaderName;
@@ -201,7 +235,7 @@ export function AuctionCard({
 
   const badgeCls = "rounded-full border-transparent text-[10px] leading-none px-2 py-1 font-bold shadow-sm shrink-0 whitespace-nowrap";
   const hasMeta = (!!fbProxyEnabled && !isEnded && effNextBid != null) || Boolean(isDisplayOnly);
-  const hasActions = isFbDisplay || (!!fbProxyEnabled && !isEnded);
+  const hasActions = isFbDisplay || (!!fbProxyEnabled && !isEnded) || isItemMerchant;
 
   const card = (
       <div className={`mb-[3px] flex flex-col gap-3 p-3 rounded-2xl cursor-pointer transition-all border relative overflow-hidden shadow-[0_2px_12px_rgba(217,119,6,0.10)] ${cardBg}`}>
@@ -357,13 +391,27 @@ export function AuctionCard({
               </div>
             )}
             {isItemMerchant && (
-              <div
-                className="flex w-full items-center justify-center rounded-xl bg-amber-950 px-3 py-3 text-sm font-bold leading-none text-amber-50 shadow-sm"
-                onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMerchantProxyOpen(true); }}
-                role="button"
-                aria-label="商戶睇代理名單"
-              >
-                商戶睇代理名單（{proxyState.data?.registrantCount ?? fbProxyCount ?? 0}人）
+              <div className="flex w-full gap-2">
+                <div
+                  className="flex min-w-0 flex-1 items-center justify-center rounded-xl bg-amber-950 px-2 py-3 text-sm font-bold leading-none text-amber-50 shadow-sm whitespace-nowrap"
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMerchantProxyOpen(true); }}
+                  role="button"
+                  aria-label="商戶睇代理名單"
+                >
+                  商戶睇代理名單（{myPostState?.registrantCount ?? proxyState.data?.registrantCount ?? fbProxyCount ?? 0}人）
+                </div>
+                <div
+                  className={`flex w-[104px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 py-3 text-sm font-bold leading-none shadow-sm whitespace-nowrap ${
+                    perPostEnabled && globalEnabled
+                      ? "bg-red-600 text-white"
+                      : "bg-gray-200 text-gray-600"
+                  }`}
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!setCampaign.isPending) setConfirmToggle(!perPostEnabled); }}
+                  role="button"
+                  aria-label={`呢帖代理出價開關，而家${perPostEnabled ? "開" : "關"}`}
+                >
+                  代理：{!globalEnabled ? "全域暫停" : perPostEnabled ? "開 ●" : "關 ○"}
+                </div>
               </div>
             )}
           </div>
@@ -421,6 +469,34 @@ export function AuctionCard({
               </div>
             </DialogContent>
           </Dialog>
+        )}
+        {isItemMerchant && (
+          <AlertDialog open={confirmToggle != null} onOpenChange={(o) => !o && setConfirmToggle(null)}>
+            <AlertDialogContent onClick={(e) => e.stopPropagation()}>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{confirmToggle ? "開呢帖代理出價？" : "關呢帖代理出價？"}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {title}
+                  {confirmToggle
+                    ? " — 開返之後，用戶可以登記代理上限，系統會自動追價。"
+                    : " — 關咗之後，呢帖唔再收新代理登記同自動追價；已執行嘅代理價錢仍然有效，Facebook 帖照常人手出價。"}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel onClick={(e) => e.stopPropagation()}>取消</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={setCampaign.isPending}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (confirmToggle != null) setCampaign.mutate({ auctionId, enabled: confirmToggle });
+                  }}
+                >
+                  {confirmToggle ? "開代理" : "關代理"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
     </div>
   );
