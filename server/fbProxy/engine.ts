@@ -106,8 +106,18 @@ function effectiveCandidates(
     });
   }
   for (const p of proxies) {
-    // 同一個人已經用人手出價領先，佢自己嘅代理唔可以同自己競價推高價錢
-    if (p.status === "active" && !p.used && ((manualLeader?.facebookId && p.facebookId === manualLeader.facebookId) || p.facebookName === manualLeader?.name)) {
+    // 同一個人已經用人手出價領先，佢自己嘅代理唔可以同自己競價推高價錢。
+    // 就算代理之前已執行過（used／有 executedPrice）都一樣：只保留已執行下限，
+    // 唔可以用上限再追自己個人手出價（2026-12-29 Hong Helen 手動 $650 被自己代理追到 $700 事故）。
+    const samePersonAsManualLeader =
+      manualLeader != null &&
+      ((manualLeader.facebookId && p.facebookId === manualLeader.facebookId) ||
+        p.facebookName.trim().toLowerCase() === manualLeader.name.trim().toLowerCase());
+    if (p.status === "active" && samePersonAsManualLeader) {
+      const bindingFloor = Math.max(p.executedPrice ?? 0, p.floorAmount ?? 0);
+      if (bindingFloor > 0) {
+        out.push({ kind: "proxy", amount: bindingFloor, at: p.priorityAt, name: p.facebookName, facebookId: p.facebookId, userId: p.userId, proxyId: p.id });
+      }
       continue;
     }
     if (p.status === "active") {
