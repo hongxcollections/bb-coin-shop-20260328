@@ -136,6 +136,13 @@ export function AuctionCard({
 }: AuctionCardProps) {
   const curr = getCurrencySymbol(currency);
   const [proxyOpen, setProxyOpen] = useState(false);
+  const [merchantProxyOpen, setMerchantProxyOpen] = useState(false);
+  // 貨品所屬商戶先見到「睇代理名單」掣；後端 merchantView 再驗證 owner/admin，查閱留紀錄
+  const isItemMerchant = !!fbProxyEnabled && !!currentUserId && !!createdBy && currentUserId === createdBy;
+  const merchantProxyView = trpc.fbProxy.merchantView.useQuery(
+    { auctionId },
+    { enabled: isItemMerchant && merchantProxyOpen, refetchInterval: merchantProxyOpen ? 5000 : false, refetchIntervalInBackground: true, staleTime: 0 },
+  );
   // 本人代理上限（只俾本人，經 protected registrationInfo 攞；公開資料唔帶上限）
   const myProxy = trpc.fbProxy.registrationInfo.useQuery(
     { auctionId },
@@ -349,6 +356,16 @@ export function AuctionCard({
                 代理 出價／修改
               </div>
             )}
+            {isItemMerchant && (
+              <div
+                className="flex w-full items-center justify-center rounded-xl bg-amber-950 px-3 py-3 text-sm font-bold leading-none text-amber-50 shadow-sm"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); setMerchantProxyOpen(true); }}
+                role="button"
+                aria-label="商戶睇代理名單"
+              >
+                商戶睇代理名單（{proxyState.data?.registrantCount ?? fbProxyCount ?? 0}人）
+              </div>
+            )}
           </div>
         )}
         {!!fbProxyEnabled && (
@@ -361,6 +378,47 @@ export function AuctionCard({
                 <DialogTitle>代理出價／修改</DialogTitle>
               </DialogHeader>
               {proxyOpen && <FbProxyPanel auctionId={auctionId} />}
+            </DialogContent>
+          </Dialog>
+        )}
+        {isItemMerchant && (
+          <Dialog open={merchantProxyOpen} onOpenChange={setMerchantProxyOpen}>
+            <DialogContent
+              className="w-[calc(100vw-2rem)] max-w-md max-h-[90dvh] overflow-y-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <DialogHeader>
+                <DialogTitle>代理出價名單（商戶）</DialogTitle>
+              </DialogHeader>
+              <div className="text-sm">
+                <div className="font-semibold">{title}</div>
+                <div className="mt-1 text-xs text-muted-foreground">現價 ${effCurrentPrice.toLocaleString()}{effLeaderName ? `｜領先 ${effLeaderName}${effLeaderKind === "proxy" ? "（代理）" : ""}` : ""}｜下一口 ${effNextBid?.toLocaleString() ?? "-"}+</div>
+                {merchantProxyView.isLoading ? (
+                  <p className="mt-3">載入中…</p>
+                ) : merchantProxyView.data ? (
+                  <div className="mt-3 space-y-2">
+                    {merchantProxyView.data.registrations.length === 0 && <p className="text-muted-foreground">暫時未有人登記代理</p>}
+                    {[...merchantProxyView.data.registrations]
+                      .sort((a, b) => (a.status === b.status ? b.maxAmount - a.maxAmount : a.status === "active" ? -1 : 1))
+                      .map((r) => (
+                        <div key={r.id} className="rounded-lg bg-amber-50 ring-1 ring-amber-200/70 p-3">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="font-bold min-w-0 truncate">{r.facebookName}</span>
+                            <span className="shrink-0 font-extrabold text-red-700">上限 $${Number(r.maxAmount).toLocaleString()}</span>
+                          </div>
+                          <div className="mt-1 text-xs text-gray-600">
+                            {r.status === "active" ? "生效中" : "已取消"}
+                            {r.executedPrice ? `｜已執行 $${Number(r.executedPrice).toLocaleString()}` : r.used ? "｜已使用" : "｜未使用"}
+                            {r.phone ? `｜${r.phone}` : ""}
+                          </div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">登記／改價：{new Date(r.priorityAt).toLocaleString("zh-HK")}</div>
+                        </div>
+                      ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-red-600">{merchantProxyView.error?.message}</p>
+                )}
+              </div>
             </DialogContent>
           </Dialog>
         )}
