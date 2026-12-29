@@ -1374,15 +1374,12 @@ function PhotoManagerSheet({
           }
         }
 
-        if (photosChanged) {
-          await trpcUtils.virtualShop.getItemDetail.invalidate({ itemId: item.id });
-          if (videoState?.videoUrl) {
-        await setVideoPosMutation.mutateAsync({
-          itemId: item.id,
-          videoSortOrder: clampVideoPos(videoPos, drafts.filter((d) => d.photoType !== "presenter").length),
-        });
+        if (videoState?.videoUrl) {
+        await setVideoPosMutation.mutateAsync({ itemId: item.id, videoSortOrder: clampVideoPos(videoPos, drafts.length) });
         onVideoChanged({ ...videoState, videoSortOrder: clampVideoPos(videoPos, drafts.length) });
       }
+      if (photosChanged) {
+          await trpcUtils.virtualShop.getItemDetail.invalidate({ itemId: item.id });
       const freshDetail = await trpcUtils.virtualShop.getItemDetail.fetch({ itemId: item.id });
           freshPhotos = freshDetail.photos ?? [];
           const sentMatchesSaved = photoCollectionsMatch(drafts, savedPhotos, {
