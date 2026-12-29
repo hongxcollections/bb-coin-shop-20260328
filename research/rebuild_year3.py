@@ -1,4 +1,4 @@
-import urllib.request,ssl,re,html,json,time,collections,datetime
+import urllib.request,ssl,re,html,json,time,collections,datetime,urllib.parse
 ctx=ssl._create_unverified_context();H={'User-Agent':'Mozilla/5.0'}
 def get(u):
  for i in range(3):
@@ -19,6 +19,7 @@ for kw in ['silver+dollar+Year+3+1914','Yuan+Shih+Kai+dollar+1914','triangle+Yua
   print('search',kw,p,len(new),len(codes),flush=True)
   if not new:break
   time.sleep(.3)
+MONTHS='January|February|March|April|May|June|July|August|September|October|November|December'
 adates={}
 def adate(code):
  auc=code[:-6]
@@ -26,8 +27,9 @@ def adate(code):
   d=''
   try:
    t=text(get('https://spink.com/auction/'+auc))
-   m=re.search(r'Date & Time\s+\w+\s+(\d{1,2})(?:st|nd|rd|th)?\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+(20\d{2})',t)
-   if m:d=datetime.datetime.strptime(m.group(1)+' '+m.group(2)+' '+m.group(3),'%d %B %Y').strftime('%Y-%m-%d')
+   ms=re.findall(r'(\d{1,2})(?:st|nd|rd|th)?\s+('+MONTHS+r')\s+(20\d{2})',t)
+   for day,mon,yr in ms:
+    if 2006<=int(yr)<=2026:d=datetime.datetime.strptime(day+' '+mon+' '+yr,'%d %B %Y').strftime('%Y-%m-%d');break
   except Exception as e:print('adate err',auc,e)
   adates[auc]=d;time.sleep(.2)
  return adates[auc]
@@ -35,14 +37,14 @@ recs=[];skip=collections.Counter()
 for code in codes:
  try:s=get('https://spink.com/lot/'+code)
  except:skip['fetch']+=1;continue
- t=text(s);m=re.search(r'<title[^>]*>(.*?)</title>',s,re.S|re.I);title=text(m.group(1)) if m else ''
+ t=text(s);hm=re.search(r'<h1[^>]*>(.*?)</h1>',s,re.S|re.I);title=text(hm.group(1)) if hm else ''
  if '1914' not in title:skip['not1914']+=1;continue
  if any(b in title.lower() for b in BAD):skip['bad']+=1;continue
- pm=re.search(r'Sold\s+for\s+(HK\$|US\$|\$|£)\s*([0-9][0-9,]*)',t) or re.search(r'(HK\$|US\$|£)\s*([0-9][0-9,]*)\s+SOLD',t)
+ pm=re.search(r'Sold\s+for\s+(HK\$|US\$|\$|£)\s*([0-9][0-9,]*)',t)
  if not pm:skip['noprice']+=1;continue
  cur={'HK$':'HKD','US$':'USD','$':'USD','£':'GBP'}[pm.group(1)];amt=int(pm.group(2).replace(',',''))
  d=adate(code)
- if not d or not(2006<=int(d[:4])<=2026):skip['date'+d]+=1;continue
+ if not d:skip['nodate']+=1;continue
  gm=re.search(r'(PCGS|NGC|ANACS|ICG|GBCA|ACG)\s*[- ]?\s*(MS|AU|XF|VF|EF|UNC|SP|PR|F|G)\s?(\d{2})?',title,re.I)
  grade=(gm.group(1).upper()+' '+gm.group(2).upper()+(gm.group(3) or '')) if gm else '未評級'
  var='普通版'
@@ -50,13 +52,13 @@ for code in codes:
   if any(k in title.lower() for k in keys):var=name;break
  if var=='普通版' and any(k in title.lower() for k in ['variety','variant','bold','tick','error']):skip['uncertain']+=1;continue
  imgs=[]
- for u in re.findall(r'https?://[^"\' ]+\.(?:jpg|jpeg|png)',s,re.I):
-  u=html.unescape(u)
-  if code in u and u not in imgs:imgs.append(u)
+ for u in re.findall(r'[^"\'<> ]*'+code+r'[^"\'<> ]*\.(?:jpg|jpeg|png)',s,re.I):
+  u=urllib.parse.urljoin('https://spink.com/lot/'+code,html.unescape(u))
+  if u not in imgs:imgs.append(u)
  hkd=round(amt*{'HKD':1,'USD':7.8,'GBP':10}[cur])
  recs.append({'variety':var,'grade':grade,'house':'Spink','lot':str(int(code[-6:])),'url':'https://spink.com/lot/'+code,'date':d,'published_price':amt,'currency':cur,'hammer_hkd':hkd,'price':hkd,'photos':imgs,'photo':imgs[0] if imgs else '','note':'Spink Sold for；'+title[:180]})
  time.sleep(.25)
-print('spink',len(recs),dict(skip));print(collections.Counter(r['variety'] for r in recs));print(collections.Counter(r['date'][:4] for r in recs))
+print('spink',len(recs),dict(skip));print(collections.Counter(r['variety'] for r in recs));print(collections.Counter(r['date'][:4] for r in recs));print('photos',sum(len(r['photos']) for r in recs))
 json.dump(recs,open('research/year3_spink.json','w'),ensure_ascii=False,indent=1)
 try:manual=json.load(open('research/year3_manual.json'))
 except:manual=[]
