@@ -117,6 +117,24 @@ describe("fbProxy 競價計算", () => {
     expect(o.price).toBe(700);
   });
 
+  it("三個代理同上限 $1000：最早領先去到上限，留言寫明另有2位競投", () => {
+    const o = computeOutcome({
+      startingPrice: 100, increment: 50,
+      proxies: [
+        reg({ id: 1, userId: 1, facebookName: "A", maxAmount: 1000, priorityAt: 1000 }),
+        reg({ id: 2, userId: 2, facebookName: "B", facebookId: "fb-b", maxAmount: 1000, priorityAt: 2000 }),
+        reg({ id: 3, userId: 3, facebookName: "C", facebookId: "fb-c", maxAmount: 1000, priorityAt: 3000 }),
+      ],
+      manualBids: [],
+    });
+    expect(o.leader?.name).toBe("A");
+    expect(o.price).toBe(1000);
+    expect(o.competingProxyCount).toBe(2);
+    expect(o.secondKind).toBe("proxy");
+    expect(o.secondAmount).toBe(1000);
+    expect(proxyCommentText("A", o.price!, 50, o.competingProxyCount)).toBe("代理出價：A $1000（網站委託）｜下口 $1050+｜另有2位代理競投");
+  });
+
   it("上限要跟加價階梯", () => {
     expect(() => validateMaxAmount(505, 50, 10)).toThrow(/階梯/);
     expect(() => validateMaxAmount(40, 50, 10)).toThrow(/起拍價/);
@@ -177,7 +195,7 @@ describe("fbProxy 用戶通知計劃同去重", () => {
   it("代理新領先 → leading 通知；同一領先同價重複計算唔再通知", () => {
     const planned = planProxyNotifications({ auctionId: 187, phase: "live", prev: null, outcome: outcomeA, proxies });
     expect(planned).toEqual([
-      { userId: 11, kind: "leading", price: outcomeA.price, dedupeKey: `187:leading:11:${outcomeA.price}` },
+      { userId: 11, kind: "leading", price: outcomeA.price, dedupeKey: `187:leading:11:${outcomeA.price}`, prevPrice: null, causeKind: "proxy", causeAmount: null, competingProxyCount: 1 },
     ]);
     expect(planProxyNotifications({ auctionId: 187, phase: "live", prev: prevA, outcome: outcomeA, proxies })).toEqual([]);
   });
