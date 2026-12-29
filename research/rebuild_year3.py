@@ -37,7 +37,7 @@ recs=[];skip=collections.Counter()
 for code in codes:
  try:s=get('https://spink.com/lot/'+code)
  except:skip['fetch']+=1;continue
- t=text(s);hm=re.search(r'<h1[^>]*>(.*?)</h1>',s,re.S|re.I);title=text(hm.group(1)) if hm else ''
+ t=text(s);hm=re.search(r'<title[^>]*>(.*?)</title>',s,re.S|re.I);title=text(hm.group(1)) if hm else ''
  if '1914' not in title:skip['not1914']+=1;continue
  if any(b in title.lower() for b in BAD):skip['bad']+=1;continue
  pm=re.search(r'Sold\s+for\s+(HK\$|US\$|\$|£)\s*([0-9][0-9,]*)',t)
