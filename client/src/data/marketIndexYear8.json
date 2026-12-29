@@ -273,7 +273,15 @@
           "hammer_hkd": 156000,
           "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-8-1919-ms63-pcgs-/a/3100-34135.s",
           "price_source_url": "https://numisbids.com/pr/5834",
-          "note": "HA拍品頁核對年份與PCGS MS63；NumisBids該場成交頁列US$20,000並明示不含佣，按USD1=HKD7.8換算。"
+          "note": "HA拍品頁核對年份與PCGS MS63；NumisBids該場成交頁列US$20,000並明示不含佣，按USD1=HKD7.8換算。",
+          "photos": [
+            "https://dyn1.heritagestatic.com/ha?p=2-6-0-6-1-26061510&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=2-6-0-6-1-26061518&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=2-5-8-3-9-25839801&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=2-5-8-3-9-25839802&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=2-6-0-3-8-26038410&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=2-6-0-3-8-26038411&w=612&h=600&it=product"
+          ]
         },
         {
           "date": "2024-11-06",
@@ -360,7 +368,15 @@
           "hammer_hkd": 171600,
           "url": "https://coins.ha.com/itm/china/republic-yuan-shih-kai-dollar-year-8-1919-ms64-pcgs-/a/3134-33085.s",
           "price_source_url": "https://numisbids.com/pr/10753",
-          "note": "HA拍品頁核對民國八年PCGS MS64；NumisBids該場成交頁明示價格不含買家佣金，US$22,000直接作落槌。"
+          "note": "HA拍品頁核對民國八年PCGS MS64；NumisBids該場成交頁明示價格不含買家佣金，US$22,000直接作落槌。",
+          "photos": [
+            "https://dyn1.heritagestatic.com/ha?p=3-4-4-5-7-34457276&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=3-4-4-5-7-34457277&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=3-4-3-4-9-34349957&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=3-4-3-4-9-34349958&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=3-4-4-2-8-34428638&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=3-4-4-2-8-34428639&w=612&h=600&it=product"
+          ]
         },
         {
           "date": "2020-12-18",
@@ -382,7 +398,13 @@
           "hammer_hkd": 234000,
           "url": "https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-8-1919-ms64-pcgs-/a/3087-30207.s",
           "price_source_url": "https://numisbids.com/pr/4343",
-          "note": "HA與NumisBids lot 30207頁核對Year 8、PCGS MS64及US$30,000；NumisBids Prices Realized明示不含買家佣金，故直接作落槌。"
+          "note": "HA與NumisBids lot 30207頁核對Year 8、PCGS MS64及US$30,000；NumisBids Prices Realized明示不含買家佣金，故直接作落槌。",
+          "photos": [
+            "https://dyn1.heritagestatic.com/ha?p=2-3-1-4-2-23142040&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=2-3-1-4-2-23142041&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=2-3-2-0-8-23208372&w=612&h=600&it=product",
+            "https://dyn1.heritagestatic.com/ha?p=2-3-2-0-8-23208373&w=612&h=600&it=product"
+          ]
         }
       ],
       "count": 2
