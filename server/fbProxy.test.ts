@@ -91,6 +91,32 @@ describe("fbProxy 競價計算", () => {
     expect(o.price).toBe(200);
   });
 
+  it("已執行代理嘅本人再人手出價：唔追自己，價錢係人手出價（Helen $650 事故）", () => {
+    const o = computeOutcome({
+      startingPrice: 100, increment: 50,
+      proxies: [reg({ facebookName: "Hong Helen", facebookId: null, maxAmount: 700, executedPrice: 600, floorAmount: 600, used: true })],
+      manualBids: [{ facebookId: "100054913295867", name: "Hong Helen", amount: 650, at: 2000 }],
+    });
+    expect(o.leader?.kind).toBe("manual");
+    expect(o.leader?.name).toBe("Hong Helen");
+    expect(o.price).toBe(650);
+    expect(o.nextBid).toBe(700);
+  });
+
+  it("本人人手領先時，其他人代理照追", () => {
+    const o = computeOutcome({
+      startingPrice: 100, increment: 50,
+      proxies: [
+        reg({ id: 1, userId: 1, facebookName: "Hong Helen", facebookId: null, maxAmount: 700, executedPrice: 600, floorAmount: 600, used: true }),
+        reg({ id: 2, userId: 2, facebookName: "李小明", facebookId: "fb-b", maxAmount: 800 }),
+      ],
+      manualBids: [{ facebookId: "100054913295867", name: "Hong Helen", amount: 650, at: 2000 }],
+    });
+    expect(o.leader?.kind).toBe("proxy");
+    expect(o.leader?.name).toBe("李小明");
+    expect(o.price).toBe(700);
+  });
+
   it("上限要跟加價階梯", () => {
     expect(() => validateMaxAmount(505, 50, 10)).toThrow(/階梯/);
     expect(() => validateMaxAmount(40, 50, 10)).toThrow(/起拍價/);
