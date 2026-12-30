@@ -31,3 +31,4 @@ for(const r of bad)md+='- ['+r.audit+'/'+r.kind+'] '+r.file.split('/').pop()+' |
 md+='\n## TS 額外連結 ('+tsExtra.length+')\n\n';for(const u of tsExtra)md+='- '+u.url+'\n  - ctx: '+u.ctx.replace(/\s+/g,' ').slice(-420)+'\n';
 fs.writeFileSync('research/market-index-audit-full.md',md);
 console.log(JSON.stringify(summary,null,2));
+if((process.argv[2]||'').startsWith('year3')){await import('./year3-all.mjs');process.exit(0)}
