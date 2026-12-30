@@ -1,73 +1,63 @@
-import urllib.request,ssl,re,html,json,time,collections,datetime,urllib.parse
-ctx=ssl._create_unverified_context();H={'User-Agent':'Mozilla/5.0'}
-def get(u):
- for i in range(3):
-  try:
-   req=urllib.request.Request(u,headers=H)
-   with urllib.request.urlopen(req,timeout=15,context=ctx) as r:return r.read().decode('utf-8','ignore')
-  except Exception:
-   if i==2:raise
-   time.sleep(2)
-def text(s):return html.unescape(re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',s)))
-VAR=[('三角圓',['triangle']),('修肩',['recut']),('大星',['large star','big star']),('中星',['medium star']),('雙O版',['double o']),('淺O',['shallow o']),('竹節花',['bamboo']),('山東大扣',['shandong']),('新疆版',['sinkiang','xinjiang']),('大耳朵',['large ear','big ear']),('湖南捲髮',['hunan']),('甘肅加字版',['kansu','gansu']),('軍閥',['military']),('開口貝',['open shell']),('福建版',['fukien','fujian']),('雲南版',['yunnan']),('武昌版',['wuchang']),('燕子版',['bird reverse','swallow']),('三年八背',['open leaf']),('小嘉禾',['small grain']),('簽字版樣幣',['giorgi','pattern']),('七分臉',['plumed hat']),('蘇維埃加蓋',['soviet']),('半精制',['prooflike','specimen'])]
-BAD=['detail','group of','pair of','set of','lot of','50 cents','20 cents','10 cents','5 cents']
-codes=[]
-for kw in ['silver+dollar+Year+3+1914','Yuan+Shih+Kai+dollar+1914','triangle+Yuan']:
- for p in range(1,16):
-  s=get(f'https://spink.com/search/index?keyword={kw}&dp-1-page={p}')
-  found=re.findall(r'/lot/([A-Z]{2,4}[0-9]{2,3}[A-Z]?[0-9]{6})',s);new=[c for c in dict.fromkeys(found) if c not in codes];codes+=new
-  print('search',kw,p,len(new),len(codes),flush=True)
-  if not new:break
-  time.sleep(.3)
-MONTHS='January|February|March|April|May|June|July|August|September|October|November|December'
-adates={}
-def adate(code):
- auc=code[:-6]
- if auc not in adates:
-  d=''
-  try:
-   t=text(get('https://spink.com/auction/'+auc))
-   ms=re.findall(r'(\d{1,2})(?:st|nd|rd|th)?\s+('+MONTHS+r')\s+(20\d{2})',t)
-   for day,mon,yr in ms:
-    if 2006<=int(yr)<=2026:d=datetime.datetime.strptime(day+' '+mon+' '+yr,'%d %B %Y').strftime('%Y-%m-%d');break
-  except Exception as e:print('adate err',auc,e)
-  adates[auc]=d;time.sleep(.2)
- return adates[auc]
-recs=[];skip=collections.Counter()
-for code in codes:
- try:s=get('https://spink.com/lot/'+code)
- except:skip['fetch']+=1;continue
- t=text(s);hm=re.search(r'<title[^>]*>(.*?)</title>',s,re.S|re.I);title=text(hm.group(1)) if hm else ''
- if '1914' not in title:skip['not1914']+=1;continue
- if any(b in title.lower() for b in BAD):skip['bad']+=1;continue
- pm=re.search(r'Sold\s+for\s+(HK\$|US\$|\$|£)\s*([0-9][0-9,]*)',t)
- if not pm:skip['noprice']+=1;continue
- cur={'HK$':'HKD','US$':'USD','$':'USD','£':'GBP'}[pm.group(1)];amt=int(pm.group(2).replace(',',''))
- d=adate(code)
- if not d:skip['nodate']+=1;continue
- gm=re.search(r'(PCGS|NGC|ANACS|ICG|GBCA|ACG)\s*[- ]?\s*(MS|AU|XF|VF|EF|UNC|SP|PR|F|G)\s?(\d{2})?',title,re.I)
- grade=(gm.group(1).upper()+' '+gm.group(2).upper()+(gm.group(3) or '')) if gm else '未評級'
- var='普通版'
- for name,keys in VAR:
-  if any(k in title.lower() for k in keys):var=name;break
- if var=='普通版' and any(k in title.lower() for k in ['variety','variant','bold','tick','error']):skip['uncertain']+=1;continue
- imgs=[]
- for u in re.findall(r'[^"\'<> ]*'+code+r'[^"\'<> ]*\.(?:jpg|jpeg|png)',s,re.I):
-  u=urllib.parse.urljoin('https://spink.com/lot/'+code,html.unescape(u))
-  if u not in imgs:imgs.append(u)
- hkd=round(amt*{'HKD':1,'USD':7.8,'GBP':10}[cur])
- recs.append({'variety':var,'grade':grade,'house':'Spink','lot':str(int(code[-6:])),'url':'https://spink.com/lot/'+code,'date':d,'published_price':amt,'currency':cur,'hammer_hkd':hkd,'price':hkd,'photos':imgs,'photo':imgs[0] if imgs else '','note':'Spink Sold for；'+title[:180]})
- time.sleep(.25)
-print('spink',len(recs),dict(skip));print(collections.Counter(r['variety'] for r in recs));print(collections.Counter(r['date'][:4] for r in recs));print('photos',sum(len(r['photos']) for r in recs))
-json.dump(recs,open('research/year3_spink.json','w'),ensure_ascii=False,indent=1)
-try:manual=json.load(open('research/year3_manual.json'))
-except:manual=[]
-seen={}
-for r in recs+manual:seen[r['url']]=r
-allr=sorted(seen.values(),key=lambda r:r['date'],reverse=True)
-normal=[r for r in allr if r['variety']=='普通版'];varieties=[r for r in allr if r['variety']!='普通版']
-grades={}
-for r in normal:grades.setdefault(r['grade'],{'records':[]})['records'].append(r)
-json.dump({'grades':grades},open('client/src/data/marketIndexData.json','w'),ensure_ascii=False,indent=1)
-json.dump({'records':varieties},open('client/src/data/marketIndexYear3Varieties.json','w'),ensure_ascii=False,indent=1)
-print('total',len(allr),'normal',len(normal),'varieties',len(varieties),collections.Counter(r['house'] for r in allr))
+import json, re, collections, os
+# 袁大頭3年 UAT 重建（現有基礎補齊）：八大行、版別肯定、直接Lot、相價日期評級同一單、
+# 全部相載入、冇相照入、Details/組合都入、落槌價、結果頁顯示。非八大/唔肯定/唔同單/核實唔到唔入。
+HOUSES=['Spink',"Stack's",'Heritage','阿城哥','泓盛','嘉德','誠軒','保利']
+VAR33=['普通版','三角圓','修肩','大星','中星','O版','雙O版','淺O','竹節花','山東大扣','新疆版','大耳版','湖南捲髮','甘肅版','甘肅曲筆民','甘肅加字版','甘肃-落叶版','軍閥','開口貝','福建版','挑华','雲南版','武昌版','燕子版','三年八背','小嘉禾','T字邊','鷹洋邊','簽字版樣幣','七分臉','蘇維埃加蓋','錯體','半精制']
+def ha(i):
+ s=str(i); return f"https://dyn1.heritagestatic.com/ha?p={s[0]}-{s[1]}-{s[2]}-{s[3]}-{s[4]}-{s}&w=850&h=600&it=product"
+# --- 修 36156 / 34092：相片ID以 Heritage 原頁同一 Lot 核實（2026-12-30）---
+FIX={'36156':{'photos':[ha(x) for x in [35406275,35406283,35340925,35425242,35425243]],'variety':'三角圓','grade':'PCGS MS65','house':'Heritage','date':'2026-12-07','hammerUSD':4800,'priceHKD':37440,'url':'https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-dollar-year-3-1914-ms65-pcgs-/a/3137-36156.s'},
+'34092':{'photos':[ha(x) for x in [34169603,34169604,33373039,34556729,34556730]],'variety':'簽字版樣幣','grade':'PCGS SP63','house':'Heritage','date':'2026-06-17','hammerUSD':440000,'priceHKD':3432000,'url':'https://coins.ha.com/itm/china/china-republic-yuan-shih-kai-silver-specimen-pattern-l-giorgi-dollar-year-3-1914-sp63-pcgs-/a/3134-34092.s'}}
+p='client/src/data/marketIndexYear3Varieties.json'
+data=json.load(open(p))
+recs=data if isinstance(data,list) else data.get('records',[])
+seen=set()
+for r in recs:
+ lot=str(r.get('lot',''))
+ if lot in FIX:
+  seen.add(lot); f=FIX[lot]
+  r['photos']=f['photos']; r['variety']=f['variety']; r['grade']=f['grade']; r['house']=f['house']
+  r['date']=f['date']; r['url']=f['url']
+  if 'hammerUSD' in r or True: r['hammerUSD']=f['hammerUSD']
+  r['priceHKD']=f['priceHKD']
+  if 'price' in r: r['price']=f['priceHKD']
+for lot,f in FIX.items():
+ if lot not in seen:
+  recs.append({'variety':f['variety'],'grade':f['grade'],'house':f['house'],'lot':lot,'url':f['url'],'date':f['date'],'hammerUSD':f['hammerUSD'],'priceHKD':f['priceHKD'],'price':f['priceHKD'],'photos':f['photos'],'title':'China Republic Yuan Shih-kai Dollar Year 3 (1914) '+f['grade']})
+# 非八大行唔入（只清呢個版別檔，唔清零其他資料）
+before=len(recs)
+recs=[r for r in recs if any(h.lower() in str(r.get('house','')).lower() for h in HOUSES) or str(r.get('house','')) in HOUSES]
+print('varieties file',before,'->',len(recs),'fixed',sorted(seen))
+json.dump(recs if isinstance(data,list) else {**data,'records':recs},open(p,'w'),ensure_ascii=False,indent=1)
+# --- 修 34092 顯示：server 只認 MS，SP63 被篩走；擴至 AU/XF/VF/SP/PF/PR ---
+sp='server/marketIndexRecords.ts'; s=open(sp).read()
+s2=s.replace(r"match(/MS\d+\+?/)",r"match(/(?:MS|AU|XF|VF|SP|PF|PR)\d+\+?/)")
+print('server grade regex changed',s2!=s); open(sp,'w').write(s2)
+# --- 審計33版別覆蓋（現有全部資料來源）---
+KEY={'三角圓':['triangle','三角'],'修肩':['recut','修肩'],'大星':['large star','big star','大星'],'中星':['medium star','中星'],'O版':['o mint','o版'],'雙O版':['double o','雙o'],'淺O':['shallow o','淺o'],'竹節花':['bamboo','竹節'],'山東大扣':['shandong','山東'],'新疆版':['sinkiang','xinjiang','新疆'],'大耳版':['large ear','大耳'],'湖南捲髮':['hunan','湖南'],'甘肅版':['kansu','gansu','甘肅','甘肃'],'甘肅曲筆民':['curved','曲筆'],'甘肅加字版':['extra character','加字'],'甘肃-落叶版':['extra leaf','落叶','落葉'],'軍閥':['military issue','軍閥'],'開口貝':['open shell','開口貝'],'福建版':['fukien','fujian','福建'],'挑华':['weak patch','挑华','挑華'],'雲南版':['yunnan','雲南'],'武昌版':['wuchang','武昌'],'燕子版':['bird reverse','燕子'],'三年八背':['open leaf','八背'],'小嘉禾':['small grain','小嘉禾'],'T字邊':['t edge','t字'],'鷹洋邊':['eagle','鷹洋'],'簽字版樣幣':['giorgi','簽字'],'七分臉':['3/4 facing','七分'],'蘇維埃加蓋':['soviet','蘇維埃'],'錯體':['error','錯體'],'半精制':['prooflike','semi-proof','半精制']}
+counts=collections.Counter(); houses=collections.defaultdict(collections.Counter); total=0; sources={}
+def walk(o,src):
+ global total
+ if isinstance(o,dict):
+  t=str(o.get('title',''))+' '+str(o.get('variety',''))+' '+str(o.get('name',''))
+  if ('1914' in t or 'Year 3' in t or o.get('variety') in VAR33) and ('lot' in o or 'url' in o):
+   total+=1; sources[src]=sources.get(src,0)+1
+   v=o.get('variety') if o.get('variety') in VAR33 else None
+   if not v:
+    low=t.lower()
+    for name,ks in KEY.items():
+     if any(k in low for k in ks): v=name; break
+   v=v or '普通版'; counts[v]+=1; houses[v][str(o.get('house','?'))]+=1
+   return
+  for x in o.values(): walk(x,src)
+ elif isinstance(o,list):
+  for x in o: walk(x,src)
+for fp in ['client/src/data/marketIndexData.json','client/src/data/marketIndexYear3Varieties.json','research/year3_manual.json','research/year3_spink.json']:
+ if os.path.exists(fp):
+  try: walk(json.load(open(fp)),fp)
+  except Exception as e: print('audit skip',fp,e)
+lines=['# 袁大頭3年 UAT 重建審計（2026-12-30）','','八大行：'+'、'.join(HOUSES),'過去20年，2024-2026優先；Details/組合都入；冇相照入；落槌價。','',f'審計到 Year3 紀錄（資料檔）共 {total} 條，來源：{sources}','','|版別|紀錄數|拍賣行分佈|','|---|---:|---|']
+for v in VAR33: lines.append(f"|{v}|{counts.get(v,0)}|{dict(houses.get(v,{}))}|")
+lines+=['','## 修復','- Lot 36156 Heritage 三角圓 PCGS MS65：五幅相換回原頁同一Lot真相ID（35406275,35406283,35340925,35425242,35425243），落槌 US$4,800，2026-12-07。','- Lot 34092 Heritage 簽字版樣幣 PCGS SP63：五幅相換回原頁同一Lot真相ID（34169603,34169604,33373039,34556729,34556730），落槌 US$440,000（連佣 US$536,800），2026-06-17；server 分數篩選由只認 MS 擴至 SP 等，令結果頁顯示。','','空版別（資料檔審計為0，需抽查確認係咪真係冇八大行成交）：'+('、'.join([v for v in VAR33 if counts.get(v,0)==0]) or '無')]
+open('research/year3-rebuild-audit.md','w').write('\n'.join(lines)+'\n')
+print('\n'.join(lines))
