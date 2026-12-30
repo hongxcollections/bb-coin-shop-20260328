@@ -330,17 +330,18 @@ export function AuctionCard({
             {/* 下一口／每口／結標：收埋喺同一塊軟底資料格，唔再散落卡外 */}
             {hasMeta && (
               <div className="mt-auto rounded-lg bg-white/75 ring-1 ring-amber-200/60 px-2 py-1.5 text-xs leading-snug text-gray-700">
-                <div className="flex items-baseline justify-between gap-2 whitespace-nowrap">
-                  {!!fbProxyEnabled && !isEnded && effNextBid != null && (
-                    <span className="min-w-0">
-                      <span className="text-gray-500">下一口 </span>
-                      <span className="font-bold text-gray-800">${effNextBid.toLocaleString()}+</span>
-                    </span>
-                  )}
+                <div className="flex items-baseline gap-1.5 whitespace-nowrap">
                   <span className="shrink-0">
                     <span className="text-gray-500">每口 </span>
                     <span className="font-bold text-gray-800">${effBidIncrement.toLocaleString()}+</span>
                   </span>
+                  {!!fbProxyEnabled && !isEnded && effNextBid != null && (
+                    <span className="min-w-0">
+                      <span className="text-gray-400">| </span>
+                      <span className="text-gray-500">下一口 </span>
+                      <span className="font-bold text-gray-800">${effNextBid.toLocaleString()}+</span>
+                    </span>
+                  )}
                 </div>
                 {Boolean(isDisplayOnly) && (
                   <div className="mt-1 flex items-center gap-1 min-w-0 border-t border-amber-100 pt-1">
