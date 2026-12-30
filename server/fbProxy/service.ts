@@ -485,6 +485,62 @@ export async function bindWithPhoneOtp(input: { userId: number; facebookName: st
   return getIdentity(input.userId);
 }
 
+/** 管理員後台查某用戶代理綁定狀態 */
+export async function adminGetBinding(userId: number) {
+  await ensureFbProxyTables();
+  const identity = await getIdentity(userId);
+  const bound = !!identity && !String(identity.facebookId).startsWith("pending_");
+  const active = await rows(sql`SELECT COUNT(*) AS c FROM fbProxyRegistrations WHERE userId = ${userId} AND status = 'active'`);
+  return {
+    bound,
+    facebookName: bound ? identity.facebookName ?? null : null,
+    phone: bound ? identity.phone ?? null : null,
+    method: bound ? identity.method ?? null : null,
+    activeRegistrationCount: Number(active[0]?.c ?? 0),
+  };
+}
+
+/**
+ * 管理員後台代登記代理出價綁定（Yee 2026-12-30）：超級管理員喺會員管理
+ * 只輸入 Facebook 用戶名就幫該用戶綁定，唔使手機驗證碼；用戶有註冊電話
+ * 就一併用嗰個電話（衝突就報錯唔綁），冇電話就用 admin:<userId> 佔位。
+ * 用戶名全站唯一（唔分大小寫），已綁俾其他用戶就報錯。已綁定嘅用戶
+ * 再登記新名即係管理員改名。
+ */
+export async function adminBindIdentity(input: { userId: number; facebookName: string; actorId: number; userPhone?: string | null }) {
+  await ensureFbProxyTables();
+  const name = normalizeFbUsername(input.facebookName ?? "");
+  if (name.length < 1 || name.length > 100) throw new Error("請輸入 Facebook 用戶名");
+  let phone: string | null = null;
+  if (input.userPhone) {
+    const normalized = normalizePhone(input.userPhone);
+    if (!validatePhoneE164(normalized)) phone = normalized;
+  }
+  const all = await rows(sql`SELECT userId, facebookName, phone FROM fbProxyIdentities
+    WHERE facebookId NOT LIKE 'pending_%'`);
+  for (const r of all) {
+    if (Number(r.userId) === input.userId) continue;
+    if (r.facebookName && normalizeFbUsername(r.facebookName).toLowerCase() === name.toLowerCase()) {
+      throw new Error("呢個 Facebook 用戶名已經綁定另一個網站帳戶");
+    }
+    if (phone && r.phone && normalizePhone(r.phone) === phone) {
+      throw new Error("呢個用戶嘅電話已經綁定另一個網站帳戶，唔可以代登記");
+    }
+  }
+  const existing = await getIdentity(input.userId);
+  const wasBound = !!existing && !String(existing.facebookId).startsWith("pending_");
+  const oldName = wasBound ? existing.facebookName : null;
+  const facebookId = phone ? `phone:${phone}` : `admin:${input.userId}`;
+  await exec(sql`INSERT INTO fbProxyIdentities (userId, facebookId, facebookName, phone, method, identityStatus)
+    VALUES (${input.userId}, ${facebookId}, ${name}, ${phone}, 'admin', 'matched')
+    ON DUPLICATE KEY UPDATE facebookId = ${facebookId}, facebookName = ${name}, phone = ${phone},
+      method = 'admin', identityStatus = 'matched', pendingFacebookName = NULL, pendingPhone = NULL`);
+  await logFbProxyEvent(null, input.userId, wasBound && oldName !== name ? "identity_username_changed" : "identity_bound", {
+    method: "admin", facebookName: name, oldName, phone, actorId: input.actorId,
+  });
+  return adminGetBinding(input.userId);
+}
+
 /**
  * 取消綁定 Facebook 用戶：有生效中代理登記唔再擋住，一併取消已登記
  * 嘅代理出價（跟現有取消規則：已執行價保留有效、只停未來追價，
