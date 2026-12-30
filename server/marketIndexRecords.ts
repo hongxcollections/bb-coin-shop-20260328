@@ -22,7 +22,7 @@ function scoreCondition(scores: string[]) {
   if (plan.includeXfOrBelow) {
     clauses.push(sql`score REGEXP ${MARKET_INDEX_XF_OR_BELOW_SCORE_PATTERN}`);
   }
-  if (plan.exactScores.length) {
+  if (plan.exactScores.includes('樣幣')) clauses.push(sql`score LIKE 'SP%'`); if (plan.exactScores.includes('PF')) clauses.push(sql`score LIKE 'PF%'`); if (plan.exactScores.length) {
     clauses.push(sql`score IN (${sql.join(plan.exactScores.map((score) => sql`${score}`), sql`, `)})`);
   }
   return clauses.length ? sql`(${sql.join(clauses, sql` OR `)})` : sql`1 = 0`;
