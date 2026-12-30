@@ -137,8 +137,8 @@ describe("fbProxy 競價計算", () => {
     expect(proxyCommentText("A", o.price!, 50, o.competingProxyCount)).toBe("代理出價：A $1000（網站委託）｜下口 $1050+｜另有2位代理競投");
   });
 
-  it("上限要跟加價階梯", () => {
-    expect(() => validateMaxAmount(505, 50, 10)).toThrow(/階梯/);
+  it("上限任意金額唔使跟階梯", () => {
+    expect(() => validateMaxAmount(505, 50, 10)).not.toThrow();
     expect(() => validateMaxAmount(40, 50, 10)).toThrow(/起拍價/);
     expect(() => validateMaxAmount(500, 50, 10)).not.toThrow();
   });
