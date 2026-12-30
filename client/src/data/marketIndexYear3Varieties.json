@@ -12,14 +12,16 @@
    "hammer_hkd": 37440,
    "price": 37440,
    "photos": [
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F7%2F3%2F7%2F9%2F47379005%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F7%2F3%2F7%2F9%2F47379006%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F7%2F3%2F7%2F9%2F47379007%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F7%2F3%2F7%2F9%2F47379008%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F7%2F3%2F7%2F9%2F47379009%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D"
+    "https://dyn1.heritagestatic.com/ha?p=3-5-4-0-6-35406275&w=850&h=600&it=product",
+    "https://dyn1.heritagestatic.com/ha?p=3-5-4-0-6-35406283&w=850&h=600&it=product",
+    "https://dyn1.heritagestatic.com/ha?p=3-5-3-4-0-35340925&w=850&h=600&it=product",
+    "https://dyn1.heritagestatic.com/ha?p=3-5-4-2-5-35425242&w=850&h=600&it=product",
+    "https://dyn1.heritagestatic.com/ha?p=3-5-4-2-5-35425243&w=850&h=600&it=product"
    ],
    "photo": "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F7%2F3%2F7%2F9%2F47379005%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-   "note": "Heritage Sold incl. BP US$5,856；落槌 US$4,800（÷1.22）"
+   "note": "Heritage Sold incl. BP US$5,856；落槌 US$4,800（÷1.22）",
+   "hammerUSD": 4800,
+   "priceHKD": 37440
   },
   {
    "variety": "甘肅加字版",
@@ -48,14 +50,16 @@
    "hammer_hkd": 3432000,
    "price": 3432000,
    "photos": [
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F6%2F8%2F2%2F1%2F46821517%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F6%2F8%2F2%2F1%2F46821518%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F6%2F8%2F2%2F1%2F46821519%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F6%2F8%2F2%2F1%2F46821520%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-    "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F6%2F8%2F2%2F1%2F46821521%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D"
+    "https://dyn1.heritagestatic.com/ha?p=3-4-1-6-9-34169603&w=850&h=600&it=product",
+    "https://dyn1.heritagestatic.com/ha?p=3-4-1-6-9-34169604&w=850&h=600&it=product",
+    "https://dyn1.heritagestatic.com/ha?p=3-3-3-7-3-33373039&w=850&h=600&it=product",
+    "https://dyn1.heritagestatic.com/ha?p=3-4-5-5-6-34556729&w=850&h=600&it=product",
+    "https://dyn1.heritagestatic.com/ha?p=3-4-5-5-6-34556730&w=850&h=600&it=product"
    ],
    "photo": "https://dyn1.heritagestatic.com/lf?set=path%5B4%2F6%2F8%2F2%2F1%2F46821517%5D%2Csizedata%5B850x850%5D&call=url%5Bfile%3Aproduct.chain%5D",
-   "note": "Heritage Sold incl. BP US$536,800；落槌 US$440,000（÷1.22）"
+   "note": "Heritage Sold incl. BP US$536,800；落槌 US$440,000（÷1.22）",
+   "hammerUSD": 440000,
+   "priceHKD": 3432000
   },
   {
    "variety": "甘肅加字版",

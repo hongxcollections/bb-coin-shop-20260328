@@ -43,7 +43,7 @@ function seedRows(): Row[] {
     data: r,
   });
   for (const [score, g] of Object.entries((dataY3 as any).grades)) for (const r of (g as any).records) push("袁大頭3年", /三角[圓圆]/.test((r.variety || "") + "|" + (r.title || "") + "|" + (r.title_zh || "")) ? "三角圓" : "普通版", score, r);
-  for (const r of (dataVar as any).records) { const m = String(r.grade || "").match(/MS\d+\+?/); if (m) push("袁大頭3年", classifyYear3Variety(r), m[0], r); }
+  for (const r of (dataVar as any).records) { const m = String(r.grade || "").match(/(?:MS|AU|XF|VF|SP|PF|PR)\d+\+?/); if (m) push("袁大頭3年", classifyYear3Variety(r), m[0], r); }
   for (const [score, g] of Object.entries((dataY8 as any).grades)) {
     for (const r of (g as any).records) {
       for (const variety of classifyYear8Varieties(r)) push("袁大頭8年", variety, score, r);
