@@ -73,3 +73,31 @@ old="if (plan.exactScores.length) {"
 new="if (plan.exactScores.includes('樣幣')) clauses.push(sql`score LIKE 'SP%'`); if (plan.exactScores.includes('PF')) clauses.push(sql`score LIKE 'PF%'`); if (plan.exactScores.length) {"
 if 'SP%' not in s: s=s.replace(old,new,1)
 open(sp,'w').write(s); print('34092 variety + SP/PF score clause patched')
+
+# 版別 key 還原為 YEAR3_VARIETIES 嘅「簽字版樣幣」（label 先係簽字樣幣）
+data=json.load(open(p))
+for r in data.get('records',[]):
+ if str(r.get('lot',''))=='34092': r['variety']='簽字版樣幣'
+json.dump(data,open(p,'w'),ensure_ascii=False,indent=1)
+# 準確審計：marketIndexData.json grades[].records + 版別檔，按 classify 關鍵字
+RULES=[('簽字版樣幣',['giorgi','簽字']),('三角圓',['triangle','三角']),('修肩',['recut','修肩']),('大星',['large star','大星']),('中星',['medium star','中星']),('雙O版',['double o','雙o']),('淺O',['shallow o','淺o']),('O版',['o mint','o版']),('竹節花',['bamboo','竹節']),('山東大扣',['shandong','山東']),('新疆版',['sinkiang','xinjiang','新疆']),('大耳版',['large ear','大耳']),('湖南捲髮',['hunan','湖南']),('甘肅曲筆民',['curved','曲筆']),('甘肅加字版',['extra character','加字']),('甘肃-落叶版',['extra leaf','落叶','落葉']),('甘肅版',['kansu','gansu','甘肅','甘肃']),('軍閥',['military issue','軍閥']),('開口貝',['open shell','開口貝']),('福建版',['fukien','fujian','福建']),('挑华',['weak patch','挑华','挑華']),('雲南版',['yunnan','雲南']),('武昌版',['wuchang','武昌']),('燕子版',['bird reverse','燕子']),('三年八背',['open leaf','八背']),('小嘉禾',['small grain','小嘉禾']),('T字邊',['t edge','t字']),('鷹洋邊',['eagle','鷹洋']),('七分臉',['3/4 facing','七分']),('蘇維埃加蓋',['soviet','蘇維埃']),('錯體',['error','錯體']),('半精制',['prooflike','semi-proof','半精制'])]
+c2=collections.Counter(); h2=collections.defaultdict(collections.Counter); tot2=0; yrs=collections.Counter()
+md=json.load(open('client/src/data/marketIndexData.json'))
+allrec=[]
+def collect(o):
+ if isinstance(o,dict):
+  if 'records' in o and isinstance(o['records'],list): allrec.extend(o['records'])
+  for x in o.values(): collect(x)
+ elif isinstance(o,list):
+  for x in o: collect(x)
+collect(md); allrec.extend(data.get('records',[]))
+for r in allrec:
+ if not isinstance(r,dict): continue
+ t=(str(r.get('title',''))+' '+str(r.get('variety',''))).lower()
+ if '1914' not in t and 'year 3' not in t and r.get('variety') not in VAR33: continue
+ tot2+=1; v=r.get('variety') if r.get('variety') in VAR33 else next((n for n,ks in RULES if any(k in t for k in ks)),'普通版')
+ c2[v]+=1; h2[v][str(r.get('house','?'))]+=1; yrs[str(r.get('date',''))[:4]]+=1
+L=['# 袁大頭3年 UAT 重建審計（2026-12-30）','','八大行：Spink、Stack\'s、Heritage、阿城哥、泓盛、嘉德、誠軒、保利。過去20年，2024-2026優先；Details/組合都入；冇相照入；落槌價；相價日期評級同一Lot。','',f'資料檔 Year3 紀錄共 {tot2} 條；年份分佈 {dict(sorted(yrs.items()))}','','|版別|紀錄數|拍賣行|','|---|---:|---|']
+for v in VAR33: L.append(f"|{v}|{c2.get(v,0)}|{dict(h2.get(v,{}))}|")
+L+=['','## 修復','- 36156 Heritage 三角圓 PCGS MS65 五幅真相ID 35406275/35406283/35340925/35425242/35425243，落槌US$4,800，2026-12-07。','- 34092 Heritage 簽字版樣幣 PCGS SP63 五幅真相ID 34169603/34169604/33373039/34556729/34556730，落槌US$440,000，2026-06-17；server認SP、樣幣段對SP*，結果頁顯示。','','資料檔為0版別：'+('、'.join(v for v in VAR33 if c2.get(v,0)==0) or '無')+'（DB seed 另有手入紀錄，抽查以UAT結果頁為準）']
+open('research/year3-rebuild-audit.md','w').write('\n'.join(L)+'\n'); print('\n'.join(L))
