@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { publicProcedure, protectedProcedure, router } from "../_core/trpc";
-import { getAuctionById } from "../db";
+import { publicProcedure, protectedProcedure, adminProcedure, router } from "../_core/trpc";
+import { getAuctionById, getUserById } from "../db";
 import { MERCHANT_VISIBILITY_NOTICE, reminderProxyLine } from "./engine";
 import {
+  adminBindIdentity,
+  adminGetBinding,
   bindWithPhoneOtp,
   sendPhoneBindOtp,
   cancelProxy,
@@ -103,6 +105,32 @@ export const fbProxyRouter = router({
         return { bound: true, facebookName: identity?.facebookName ?? input.facebookName, phone: identity?.phone ?? input.phone };
       }),
     ),
+
+  /** 超級管理員後台：查某會員代理綁定狀態 */
+  adminBinding: adminProcedure
+    .input(z.object({ userId: z.number().int().positive() }))
+    .query(({ input }) => wrap(() => adminGetBinding(input.userId))),
+
+  /** 超級管理員後台：只輸入 Facebook 用戶名代會員登記代理出價綁定（唔使驗證碼） */
+  adminBind: adminProcedure
+    .input(z.object({ userId: z.number().int().positive(), facebookName: z.string().min(1).max(100) }))
+    .mutation(({ input, ctx }) =>
+      wrap(async () => {
+        const target: any = await getUserById(input.userId);
+        if (!target) throw new Error("找不到用戶");
+        return adminBindIdentity({
+          userId: input.userId,
+          facebookName: input.facebookName,
+          actorId: ctx.user.id,
+          userPhone: target.phone ?? null,
+        });
+      }),
+    ),
+
+  /** 超級管理員後台：取消某會員代理登記綁定（生效中代理一併取消，已執行價保留） */
+  adminUnbind: adminProcedure
+    .input(z.object({ userId: z.number().int().positive() }))
+    .mutation(({ input }) => wrap(() => unbindIdentity({ userId: input.userId }))),
 
   /** 取消綁定 Facebook 用戶：有生效中代理登記會一併取消（已執行價仍然有效） */
   unbind: protectedProcedure.mutation(({ ctx }) => wrap(() => unbindIdentity({ userId: ctx.user.id }))),
