@@ -35,20 +35,12 @@
    "hammer_hkd": 14000,
    "price": 14000,
    "photos": [
-    "https://spink.com/img/spink-text.png",
     "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1343_1.jpg",
     "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1343_2.jpg",
     "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1343_3.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1343_4.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS128B/CSS128B_1343_1.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS128B/CSS128B_1343_2.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS128B/CSS128B_1343_3.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS128B/CSS128B_1343_4.jpg",
-    "https://spink.com/img/spink-live-image.png",
-    "https://spink.com/img/coins-foot.png",
-    "https://spink.com/img/itunes.png"
+    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1343_4.jpg"
    ],
-   "photo": "https://spink.com/img/spink-text.png",
+   "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS128B/CSS128B_1343_1.jpg",
    "note": "Spink Sold for；1343 - China, Republic, [PCGS XF45] silver dollar, Year 3 (1914), Kansu..."
   },
   {
@@ -86,20 +78,12 @@
    "hammer_hkd": 55000,
    "price": 55000,
    "photos": [
-    "https://spink.com/img/spink-text.png",
     "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1330_1.jpg",
     "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1330_2.jpg",
     "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1330_3.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1330_4.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1330_1.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1330_2.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1330_3.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1330_4.jpg",
-    "https://spink.com/img/spink-live-image.png",
-    "https://spink.com/img/coins-foot.png",
-    "https://spink.com/img/itunes.png"
+    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1330_4.jpg"
    ],
-   "photo": "https://spink.com/img/spink-text.png",
+   "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1330_1.jpg",
    "note": "Spink Sold for；1330 - China, Republic, [PCGS MS 62] silver dollar, Year 3(1914), Kansu..."
   },
   {
@@ -114,20 +98,12 @@
    "hammer_hkd": 5000,
    "price": 5000,
    "photos": [
-    "https://spink.com/img/spink-text.png",
     "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1331_1.jpg",
     "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1331_2.jpg",
     "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1331_3.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1331_4.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1331_1.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1331_2.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1331_3.jpg",
-    "https://d3ums4016ncdkp.cloudfront.net/auction/large/CSS123B/CSS123B_1331_4.jpg",
-    "https://spink.com/img/spink-live-image.png",
-    "https://spink.com/img/coins-foot.png",
-    "https://spink.com/img/itunes.png"
+    "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1331_4.jpg"
    ],
-   "photo": "https://spink.com/img/spink-text.png",
+   "photo": "https://d3ums4016ncdkp.cloudfront.net/auction/main/CSS123B/CSS123B_1331_1.jpg",
    "note": "Spink Sold for；1331 - China, Republic, [PCGS AU55] silver dollar, Year 3 (1914), Kansu..."
   },
   {
@@ -141,10 +117,7 @@
    "currency": "USD",
    "hammer_hkd": 9360,
    "price": 9360,
-   "photos": [
-    "https://dyn1.heritagestatic.com/ha?p=1-6-0-5-4-16054601&w=850&h=600&it=product"
-   ],
-   "photo": "https://dyn1.heritagestatic.com/ha?p=1-6-0-5-4-16054601&w=850&h=600&it=product",
+   "photos": ["https://dyn1.heritagestatic.com/ha?p=1-6-0-5-4-16054601&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-6-0-5-4-16054615&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-6-0-5-2-16052866&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-6-0-5-2-16052867&w=850&h=600&it=product"], "photo": "https://dyn1.heritagestatic.com/ha?p=1-6-0-5-4-16054601&w=850&h=600&it=product",
    "note": "Heritage Sold incl. BP US$1440；落槌 US$1200（÷1.2，BP20%）相價同一Lot，版別見Lot標題/描述",
    "hammerUSD": 1200,
    "priceHKD": 9360
@@ -160,8 +133,7 @@
    "currency": "USD",
    "hammer_hkd": 18720,
    "price": 18720,
-   "photos": [],
-   "photo": "",
+   "photos": ["https://dyn1.heritagestatic.com/ha?p=1-5-8-1-4-15814128&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-8-1-4-15814135&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-8-7-9-15879865&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-8-7-9-15879866&w=850&h=600&it=product"], "photo": "https://dyn1.heritagestatic.com/ha?p=1-5-8-1-4-15814128&w=850&h=600&it=product",
    "note": "Heritage Sold incl. BP US$2880；落槌 US$2400（÷1.2，BP20%）相價同一Lot，版別見Lot標題/描述",
    "hammerUSD": 2400,
    "priceHKD": 18720
@@ -177,8 +149,7 @@
    "currency": "USD",
    "hammer_hkd": 4680,
    "price": 4680,
-   "photos": [],
-   "photo": "",
+   "photos": ["https://dyn1.heritagestatic.com/ha?p=1-6-0-2-4-16024810&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-6-0-2-4-16024808&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-8-8-3-15883654&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-8-8-3-15883655&w=850&h=600&it=product"], "photo": "https://dyn1.heritagestatic.com/ha?p=1-6-0-2-4-16024810&w=850&h=600&it=product",
    "note": "Heritage Sold incl. BP US$720；落槌 US$600（÷1.2，BP20%）相價同一Lot，版別見Lot標題/描述",
    "hammerUSD": 600,
    "priceHKD": 4680
@@ -194,8 +165,7 @@
    "currency": "USD",
    "hammer_hkd": 13260,
    "price": 13260,
-   "photos": [],
-   "photo": "",
+   "photos": ["https://dyn1.heritagestatic.com/ha?p=1-6-0-2-4-16024823&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-6-0-2-4-16024841&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-8-8-3-15883638&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-8-8-3-15883639&w=850&h=600&it=product"], "photo": "https://dyn1.heritagestatic.com/ha?p=1-6-0-2-4-16024823&w=850&h=600&it=product",
    "note": "Heritage Sold incl. BP US$2040；落槌 US$1700（÷1.2，BP20%）相價同一Lot，版別見Lot標題/描述",
    "hammerUSD": 1700,
    "priceHKD": 13260
@@ -211,8 +181,7 @@
    "currency": "USD",
    "hammer_hkd": 13260,
    "price": 13260,
-   "photos": [],
-   "photo": "",
+   "photos": ["https://dyn1.heritagestatic.com/ha?p=1-5-9-9-3-15993392&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-9-9-3-15993390&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-6-0-1-8-16018572&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-6-0-1-8-16018573&w=850&h=600&it=product"], "photo": "https://dyn1.heritagestatic.com/ha?p=1-5-9-9-3-15993392&w=850&h=600&it=product",
    "note": "Heritage Sold incl. BP US$2040；落槌 US$1700（÷1.2，BP20%）相價同一Lot，版別見Lot標題/描述",
    "hammerUSD": 1700,
    "priceHKD": 13260
@@ -228,8 +197,7 @@
    "currency": "USD",
    "hammer_hkd": 10140,
    "price": 10140,
-   "photos": [],
-   "photo": "",
+   "photos": ["https://dyn1.heritagestatic.com/ha?p=1-6-0-2-4-16024827&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-6-0-2-4-16024828&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-8-8-3-15883642&w=850&h=600&it=product", "https://dyn1.heritagestatic.com/ha?p=1-5-8-8-3-15883643&w=850&h=600&it=product"], "photo": "https://dyn1.heritagestatic.com/ha?p=1-6-0-2-4-16024827&w=850&h=600&it=product",
    "note": "Heritage Sold incl. BP US$1560；落槌 US$1300（÷1.2，BP20%）相價同一Lot，版別見Lot標題/描述",
    "hammerUSD": 1300,
    "priceHKD": 10140
