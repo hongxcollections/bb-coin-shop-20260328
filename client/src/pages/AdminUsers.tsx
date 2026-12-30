@@ -1016,6 +1016,8 @@ export default function AdminUsers() {
 
   const [editState, setEditState] = useState<EditState | null>(null);
   const [pwDialog, setPwDialog] = useState<{ userId: number; name: string } | null>(null);
+  const [proxyDialog, setProxyDialog] = useState<{ userId: number; name: string } | null>(null);
+  const [proxyFbName, setProxyFbName] = useState("");
   const [adminPwInput, setAdminPwInput] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
   const [expandedCardId, setExpandedCardId] = useState<number | null>(null);
@@ -1060,6 +1062,27 @@ export default function AdminUsers() {
   const adminUpdateSubQuota = trpc.subscriptions.adminUpdateQuota.useMutation({
     onSuccess: () => { refetch(); },
     onError: (err) => toast.error(`更新發佈數目失敗：${err.message}`),
+  });
+
+  // ─── 代理出價登記（管理員代登記，只輸入 Facebook 用戶名） ───
+  const proxyBinding = trpc.fbProxy.adminBinding.useQuery(
+    { userId: proxyDialog?.userId ?? 0 },
+    { enabled: !!proxyDialog },
+  );
+  const adminProxyBind = trpc.fbProxy.adminBind.useMutation({
+    onSuccess: (data) => {
+      toast.success(`已登記代理出價綁定：${data.facebookName ?? ""}`);
+      proxyBinding.refetch();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+  const adminProxyUnbind = trpc.fbProxy.adminUnbind.useMutation({
+    onSuccess: (data: any) => {
+      toast.success(`已取消代理登記綁定${data?.cancelledRegistrationCount ? `，一併取消 ${data.cancelledRegistrationCount} 個生效中代理登記` : ""}`);
+      setProxyFbName("");
+      proxyBinding.refetch();
+    },
+    onError: (err) => toast.error(err.message),
   });
 
   const adminSetPassword = trpc.users.adminSetPassword.useMutation({
@@ -1461,6 +1484,14 @@ export default function AdminUsers() {
                       <Button
                         size="sm"
                         variant="outline"
+                        className="h-8 px-2.5 border-red-300 text-red-700 hover:bg-red-50"
+                        onClick={() => { setProxyDialog({ userId: u.id, name: u.name ?? "此用戶" }); setProxyFbName(""); }}
+                      >
+                        🔥 代理登記
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
                         className="h-8 px-2.5 border-red-200 text-red-600 hover:bg-red-50"
                         onClick={() => setDeleteTarget({ id: u.id, name: u.name ?? "此用戶" })}
                       >
@@ -1654,6 +1685,66 @@ export default function AdminUsers() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* 代理出價登記 Dialog（管理員代登記，只輸入 Facebook 用戶名） */}
+      <Dialog open={!!proxyDialog} onOpenChange={(open) => { if (!open) { setProxyDialog(null); setProxyFbName(""); } }}>
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-sm">
+          <DialogHeader>
+            <DialogTitle>🔥 代理出價登記</DialogTitle>
+          </DialogHeader>
+          {proxyDialog && (
+            <div className="space-y-4 py-1">
+              <p className="text-sm text-muted-foreground">
+                為 <span className="font-semibold text-foreground">{proxyDialog.name}</span> 登記代理出價綁定，只需輸入佢嘅 Facebook 用戶名，唔使驗證碼；綁定一次之後佢每次登記代理出價直接通行。
+              </p>
+              <div className="rounded-lg bg-amber-50 ring-1 ring-amber-200/70 px-3 py-2.5 text-sm">
+                {proxyBinding.isLoading ? (
+                  <span className="text-muted-foreground">載入中…</span>
+                ) : proxyBinding.data?.bound ? (
+                  <span>而家已綁定：<span className="font-bold">{proxyBinding.data.facebookName}</span>
+                    {proxyBinding.data.activeRegistrationCount > 0 ? `（生效中代理登記 ${proxyBinding.data.activeRegistrationCount} 個）` : ""}</span>
+                ) : (
+                  <span className="text-muted-foreground">而家未綁定</span>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label>Facebook 用戶名</Label>
+                <Input
+                  value={proxyFbName}
+                  onChange={(e) => setProxyFbName(e.target.value)}
+                  placeholder="輸入 Facebook 用戶名"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  className="flex-1 bg-red-600 hover:bg-red-700 text-white"
+                  disabled={!proxyFbName.trim() || adminProxyBind.isPending}
+                  onClick={() => proxyDialog && adminProxyBind.mutate({ userId: proxyDialog.userId, facebookName: proxyFbName.trim() })}
+                >
+                  {adminProxyBind.isPending ? "登記中…" : proxyBinding.data?.bound ? "改名登記" : "登記"}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1 border-red-200 text-red-600 hover:bg-red-50"
+                  disabled={!proxyBinding.data?.bound || adminProxyUnbind.isPending}
+                  onClick={async () => {
+                    if (!proxyDialog) return;
+                    const ok = await confirmDialog({
+                      title: "取消代理登記？",
+                      description: `取消 ${proxyDialog.name} 嘅代理出價綁定；佢生效中嘅代理登記會一併取消，已執行嘅價錢仍然有效。`,
+                      confirmText: "取消登記",
+                      cancelText: "唔取消",
+                    });
+                    if (ok) adminProxyUnbind.mutate({ userId: proxyDialog.userId });
+                  }}
+                >
+                  {adminProxyUnbind.isPending ? "取消中…" : "取消登記"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* 修改密碼 Dialog */}
       <Dialog open={!!pwDialog} onOpenChange={(open) => { if (!open) { setPwDialog(null); setAdminPwInput(""); } }}>
