@@ -459,7 +459,7 @@ export function AuctionCard({
                             {r.executedPrice ? `｜已執行 $${Number(r.executedPrice).toLocaleString()}` : r.used ? "｜已使用" : "｜未使用"}
                             {r.phone ? `｜${r.phone}` : ""}
                           </div>
-                          <div className="mt-0.5 text-xs text-muted-foreground">登記／改價：{new Date(r.priorityAt).toLocaleString("zh-HK")}</div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">登記／改價：{(() => { const d = new Date(r.priorityAt); return `${d.toLocaleDateString("zh-HK")} (星期${"日一二三四五六"[d.getDay()]})${d.toLocaleTimeString("zh-HK")}`; })()}</div>
                         </div>
                       ))}
                   </div>
