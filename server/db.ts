@@ -206,11 +206,12 @@ export async function getAuctions(limit = 20, offset = 0, category?: string) {
 
     const orderBy = [
       sql`CASE WHEN ${auctions.status} = 'active' THEN 0 ELSE 1 END`,
-      // 有代理登記嘅貨優先顯示（推廣）
+      // 結標時間早嘅排先（Yee 2026-12-30：就快結標唔好俾代理登記遮住）
+      sql`CASE WHEN ${auctions.status} = 'active' THEN ${auctions.endTime} ELSE NULL END`,
+      // 同一結標時間，有代理登記嘅貨優先顯示（推廣）
       ...(process.env.FB_PROXY_ENABLED === 'true'
         ? [sql`CASE WHEN (COALESCE(${auctions.isDisplayOnly}, 0) = 1 AND NOT EXISTS (SELECT 1 FROM fbProxyCampaigns c WHERE c.auctionId = ${auctions.id} AND c.enabled = 0) AND NOT EXISTS (SELECT 1 FROM fbProxySettings s WHERE s.id = 1 AND s.globalEnabled = 0)) AND EXISTS (SELECT 1 FROM fbProxyRegistrations r WHERE r.auctionId = ${auctions.id} AND r.status = 'active') THEN 0 ELSE 1 END`]
         : []),
-      sql`CASE WHEN ${auctions.status} = 'active' THEN ${auctions.endTime} ELSE NULL END`,
       desc(auctions.createdAt),
     ] as const;
 
