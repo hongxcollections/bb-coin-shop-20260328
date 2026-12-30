@@ -182,7 +182,7 @@ export function FbProxyPanel({ auctionId }: { auctionId: number }) {
             </p>
           )}
           <label className="block text-sm font-medium" htmlFor="fb-proxy-max">
-            代理上限（跟加價階梯：起拍 ${auction.startingPrice}，每口 ${auction.bidIncrement}）
+            代理上限（任意金額，唔使跟階梯；起拍 ${auction.startingPrice}，每口 ${auction.bidIncrement}）
           </label>
           <Input
             id="fb-proxy-max"

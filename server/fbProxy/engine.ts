@@ -3,7 +3,7 @@
  *
  * 已定設計（Yee 2026-12-28）：
  * - 多個代理喺系統內部競價，Facebook 只出最後領先者同領先價，唔逐口洗版。
- * - 只加到領先，唔跳到上限；同額早登記者優先；上限跟加價階梯。
+ * - 只加到領先，唔跳到上限；同額早登記者優先；上限任意金額唔使跟階梯（Yee 2026-12-30）。
  * - 未用過可降低或取消；已執行價有效唔可取消；內部競價已推高領先價都算已用。
  * - 改價用新時間排先後。
  * - 22:00 截標帖：代理登記／改價／取消 21:30 停止（即截標前半小時）。
@@ -103,13 +103,10 @@ export function assertRegistrationOpen(now: Date, endTime: Date): void {
   }
 }
 
-/** 上限必須跟加價階梯：由起拍價起，每口加幅一格 */
+/** 上限任意金額，唔使跟加價階梯（Yee 2026-12-30，eBay 式）；只唔可以低過起拍價 */
 export function validateMaxAmount(maxAmount: number, startingPrice: number, increment: number): void {
   if (!Number.isFinite(maxAmount) || maxAmount < startingPrice) {
     throw new Error(`代理上限唔可以低過起拍價 $${startingPrice}`);
-  }
-  if (increment > 0 && (maxAmount - startingPrice) % increment !== 0) {
-    throw new Error(`代理上限要跟加價階梯（起拍 $${startingPrice}，每口 $${increment}）`);
   }
 }
 
