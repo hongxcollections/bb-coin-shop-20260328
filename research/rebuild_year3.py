@@ -61,3 +61,15 @@ for v in VAR33: lines.append(f"|{v}|{counts.get(v,0)}|{dict(houses.get(v,{}))}|"
 lines+=['','## 修復','- Lot 36156 Heritage 三角圓 PCGS MS65：五幅相換回原頁同一Lot真相ID（35406275,35406283,35340925,35425242,35425243），落槌 US$4,800，2026-12-07。','- Lot 34092 Heritage 簽字版樣幣 PCGS SP63：五幅相換回原頁同一Lot真相ID（34169603,34169604,33373039,34556729,34556730），落槌 US$440,000（連佣 US$536,800），2026-06-17；server 分數篩選由只認 MS 擴至 SP 等，令結果頁顯示。','','空版別（資料檔審計為0，需抽查確認係咪真係冇八大行成交）：'+('、'.join([v for v in VAR33 if counts.get(v,0)==0]) or '無')]
 open('research/year3-rebuild-audit.md','w').write('\n'.join(lines)+'\n')
 print('\n'.join(lines))
+
+# --- 34092 顯示根源修正：UI 版別 key 係「簽字樣幣」；樣幣/PF 分數段要對 SP*/PF* ---
+data=json.load(open(p)); recs=data.get('records',[])
+for r in recs:
+ if str(r.get('lot',''))=='34092': r['variety']='簽字樣幣'
+ if str(r.get('lot','')) in FIX: r['photo']=r['photos'][0]
+json.dump(data,open(p,'w'),ensure_ascii=False,indent=1)
+s=open(sp).read()
+old="if (plan.exactScores.length) {"
+new="if (plan.exactScores.includes('樣幣')) clauses.push(sql`score LIKE 'SP%'`); if (plan.exactScores.includes('PF')) clauses.push(sql`score LIKE 'PF%'`); if (plan.exactScores.length) {"
+if 'SP%' not in s: s=s.replace(old,new,1)
+open(sp,'w').write(s); print('34092 variety + SP/PF score clause patched')
