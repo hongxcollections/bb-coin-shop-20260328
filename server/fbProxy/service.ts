@@ -1070,9 +1070,9 @@ async function createCommentJob(
   meta?: { leaderName: string; price: number; nextBid: number },
 ) {
   await ensureFbProxyTables();
-  // 同一帖同一文字已有待發 job：唔重複建
+  // 同一帖同一文字已有待發或已出 job：唔重複建（2026-12-31 #698 同價代理留言重複事故）
   const dup = await rows(sql`SELECT id FROM fbProxyCommentJobs
-    WHERE auctionId = ${auctionId} AND commentText = ${text} AND status IN ('pending','retry_scheduled') ORDER BY id DESC LIMIT 1`);
+    WHERE auctionId = ${auctionId} AND commentText = ${text} AND status IN ('pending','retry_scheduled','posted','already_exists') ORDER BY id DESC LIMIT 1`);
   if (dup[0]) return { id: Number(dup[0].id), auctionId, fbPostId, commentText: text, attempt: 0 };
   // 舊待發 job 被最新領先價取代，只留最新一則要出
   await exec(sql`UPDATE fbProxyCommentJobs SET status = 'superseded'
