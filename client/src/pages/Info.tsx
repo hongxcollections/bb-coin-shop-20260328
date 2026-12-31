@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Link } from "wouter";
 import { CalendarDays, ExternalLink, MessageCircle, Sparkles } from "lucide-react";
-import { getInfoEventStatus, sortedInfoEvents, type InfoEvent } from "@/data/infoEvents";
+import { getInfoEventStatus, infoCategories, sortedInfoEvents, type InfoCategory, type InfoEvent } from "@/data/infoEvents";
 
 const WHATSAPP_NUMBER = "85297927793";
 
@@ -28,7 +29,7 @@ function EventCard({ event }: { event: InfoEvent }) {
       <div className="bg-gradient-to-r from-red-950 via-red-800 to-red-700 px-5 py-4">
         <div className="flex items-start justify-between gap-3">
           <h2 className="text-lg sm:text-xl font-bold leading-snug text-amber-100">{event.title}</h2>
-          <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${statusClass(status)}`}>{status}</span>
+          <span className="flex shrink-0 flex-col items-end gap-1"><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-red-900">{event.category}</span><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusClass(status)}`}>{status}</span></span>
         </div>
         <p className="mt-1 text-sm text-amber-200/90">{event.issuer}・{event.denominations}</p>
       </div>
@@ -55,7 +56,8 @@ function EventCard({ event }: { event: InfoEvent }) {
 }
 
 export default function Info() {
-  const events = sortedInfoEvents();
+  const [category, setCategory] = useState<"全部" | InfoCategory>("全部");
+  const events = sortedInfoEvents().filter((e) => category === "全部" || e.category === category);
   return (
     <div className="min-h-screen bg-amber-50 pb-24">
       <header className="bg-gradient-to-r from-red-950 via-red-800 to-amber-700 text-amber-50">
@@ -65,12 +67,17 @@ export default function Info() {
             <Sparkles className="w-7 h-7" /> 最新發行資訊
           </h1>
           <p className="mt-2 flex items-center gap-2 text-sm text-amber-100/90">
-            <CalendarDays className="w-4 h-4" /> 紀念鈔・紀念幣預約同兌換日期，一欄睇晒。
+            <CalendarDays className="w-4 h-4" /> 錢幣、龍珠卡、Pokemon、One Piece 官方公告，一欄睇晒。
           </p>
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6">
-        {events.map((event) => <EventCard key={event.id} event={event} />)}
+        <div className="flex flex-wrap gap-2" role="group" aria-label="分類篩選">
+          {(["全部", ...infoCategories] as const).map((c) => (
+            <button key={c} type="button" onClick={() => setCategory(c)} aria-pressed={category === c} className={`rounded-full px-4 py-2 text-sm font-bold ring-1 ${category === c ? "bg-red-800 text-amber-100 ring-red-800" : "bg-white text-red-900 ring-amber-300"}`}>{c}</button>
+          ))}
+        </div>
+        {events.length === 0 ? <p className="rounded-2xl bg-white px-5 py-8 text-center text-stone-600 ring-1 ring-amber-200">暫時未有{category}公告，敬請留意。</p> : events.map((event) => <EventCard key={event.id} event={event} />)}
       </main>
     </div>
   );

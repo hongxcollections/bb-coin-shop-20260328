@@ -1,6 +1,10 @@
 // 最新發行資訊：加新事件 = 喺 infoEvents 陣列加一個物件。
+// 分類包括錢幣官方公告，以及龍珠卡、Pokemon、One Piece 官方公告（新彈發售、抽選預訂、官方活動）。
+export type InfoCategory = "錢幣" | "龍珠卡" | "Pokemon" | "One Piece";
+export const infoCategories: InfoCategory[] = ["錢幣", "龍珠卡", "Pokemon", "One Piece"];
 export interface InfoEvent {
   id: string;
+  category: InfoCategory;
   title: string;
   issuer: string;
   denominations: string;
@@ -19,6 +23,7 @@ export interface InfoEvent {
 export const infoEvents: InfoEvent[] = [
   {
     id: "2027-goat-new-year-note-coin",
+    category: "錢幣",
     title: "2027年賀歲紀念鈔20元＋賀歲幣10元（羊年）",
     issuer: "中國人民銀行",
     denominations: "紀念鈔20元・紀念幣10元",
