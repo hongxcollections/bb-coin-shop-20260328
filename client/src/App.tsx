@@ -106,6 +106,7 @@ const ChatRoom = lazy(() => import("./pages/ChatRoom"));
 const PublicGallery = lazy(() => import("./pages/PublicGallery"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 const Guides = lazy(() => import("./pages/Guides"));
+const Info = lazy(() => import("./pages/Info"));
 const GuideDetail = lazy(() => import("./pages/GuideDetail"));
 const AdminArticles = lazy(() => import("./pages/AdminArticles"));
 
@@ -264,6 +265,7 @@ function Router() {
         <Route path={"/admin/pm001-scraper"} component={AdminPm001Scraper} />
         <Route path={"/admin/articles"} component={AdminArticles} />
         <Route path={"/guides"} component={Guides} />
+        <Route path={"/info"} component={Info} />
         <Route path={"/guides/:slug"} component={GuideDetail} />
         <Route path={"/records"} component={AuctionSearch} />
         <Route path={"/virtual-store"} component={VirtualStore} />

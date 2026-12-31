@@ -232,6 +232,10 @@ export default function BottomNav() {
                   {/* More menu popup */}
                   {showMore && (
                     <div className="bottom-nav-more-menu">
+          <Link href="/info" onClick={() => setShowMore(false)} className="bottom-nav-more-item">
+            <Sparkles className="w-4 h-4" />
+            <span>發行資訊</span>
+          </Link>
                       {isAuthenticated ? (
                         <>
                           <Link

@@ -1,0 +1,77 @@
+import { Link } from "wouter";
+import { CalendarDays, ExternalLink, MessageCircle, Sparkles } from "lucide-react";
+import { getInfoEventStatus, sortedInfoEvents, type InfoEvent } from "@/data/infoEvents";
+
+const WHATSAPP_NUMBER = "85297927793";
+
+function statusClass(status: string) {
+  if (status === "即將兌換") return "bg-red-700 text-amber-100";
+  if (status === "進行中") return "bg-green-700 text-white";
+  return "bg-stone-500 text-white";
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex gap-3 py-2 border-b border-amber-100 last:border-0">
+      <dt className="w-20 shrink-0 font-semibold text-red-900">{label}</dt>
+      <dd className="flex-1 text-stone-800 leading-relaxed">{children}</dd>
+    </div>
+  );
+}
+
+function EventCard({ event }: { event: InfoEvent }) {
+  const status = getInfoEventStatus(event);
+  const now = new Date(); const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`; const reserveEnded = today > event.reserveEnd;
+  const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(event.whatsappText)}`;
+  return (
+    <article className="w-full rounded-2xl bg-white shadow-md ring-1 ring-amber-200 overflow-hidden">
+      <div className="bg-gradient-to-r from-red-950 via-red-800 to-red-700 px-5 py-4">
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-lg sm:text-xl font-bold leading-snug text-amber-100">{event.title}</h2>
+          <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${statusClass(status)}`}>{status}</span>
+        </div>
+        <p className="mt-1 text-sm text-amber-200/90">{event.issuer}・{event.denominations}</p>
+      </div>
+      <dl className="px-5 py-3 text-sm sm:text-base">
+        <Row label="預約">{event.reserveStart} 至 {event.reserveEnd}{reserveEnded ? "（已完結）" : ""}</Row>
+        <Row label="兌換">{event.exchangeStart} 至 {event.exchangeEnd}，承辦銀行網點</Row>
+        <Row label="限額">{event.limit}</Row>
+        <Row label="發行量">{event.mintage}</Row>
+        <Row label="點攞">{event.howTo}</Row>
+      </dl>
+      <div className="mx-5 mb-4 rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 text-sm leading-relaxed text-stone-800">
+        <span className="font-bold text-red-900">店主提示：</span>{event.ownerTip}
+      </div>
+      <div className="px-5 pb-5 flex flex-col gap-3">
+        <a href={whatsappUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-full bg-green-600 px-5 py-3 font-bold text-white hover:bg-green-700">
+          <MessageCircle className="w-5 h-5" /> WhatsApp 查詢
+        </a>
+        <a href={event.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1 text-sm font-medium text-red-800 underline underline-offset-4">
+          來源 <ExternalLink className="w-4 h-4" />
+        </a>
+      </div>
+    </article>
+  );
+}
+
+export default function Info() {
+  const events = sortedInfoEvents();
+  return (
+    <div className="min-h-screen bg-amber-50 pb-24">
+      <header className="bg-gradient-to-r from-red-950 via-red-800 to-amber-700 text-amber-50">
+        <div className="mx-auto w-full max-w-2xl px-4 py-8">
+          <Link href="/" className="text-sm text-amber-200 hover:text-white">← 返回首頁</Link>
+          <h1 className="mt-3 flex items-center gap-2 text-2xl sm:text-3xl font-bold text-amber-100">
+            <Sparkles className="w-7 h-7" /> 最新發行資訊
+          </h1>
+          <p className="mt-2 flex items-center gap-2 text-sm text-amber-100/90">
+            <CalendarDays className="w-4 h-4" /> 紀念鈔・紀念幣預約同兌換日期，一欄睇晒。
+          </p>
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6">
+        {events.map((event) => <EventCard key={event.id} event={event} />)}
+      </main>
+    </div>
+  );
+}

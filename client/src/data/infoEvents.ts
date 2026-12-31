@@ -1,0 +1,64 @@
+// 最新發行資訊：加新事件 = 喺 infoEvents 陣列加一個物件。
+export interface InfoEvent {
+  id: string;
+  title: string;
+  issuer: string;
+  denominations: string;
+  reserveStart: string; // YYYY-MM-DD
+  reserveEnd: string;
+  exchangeStart: string;
+  exchangeEnd: string;
+  limit: string;
+  mintage: string;
+  howTo: string;
+  ownerTip: string;
+  sourceUrl: string;
+  whatsappText: string;
+}
+
+export const infoEvents: InfoEvent[] = [
+  {
+    id: "2027-goat-new-year-note-coin",
+    title: "2027年賀歲紀念鈔20元＋賀歲幣10元（羊年）",
+    issuer: "中國人民銀行",
+    denominations: "紀念鈔20元・紀念幣10元",
+    reserveStart: "2026-12-22",
+    reserveEnd: "2026-12-23",
+    exchangeStart: "2027-01-05",
+    exchangeEnd: "2027-01-11",
+    limit: "每人10張/10枚，代領最多2人",
+    mintage: "各1億",
+    howTo: "須第二代居民身份證預約及兌換；兌換地點：承辦銀行網點",
+    ownerTip:
+      "香港用戶冇內地身份證預約唔到，兌換後先有市價，想入手可向大BB錢幣店查詢，唔好幫襯聲稱代預約嘅陌生人。",
+    sourceUrl: "https://daily.hstong.com/news/hk/detail/26121317051325613",
+    whatsappText: "你好，我想查詢 2027年羊年賀歲鈔 謝謝",
+  },
+];
+
+export type InfoEventStatus = "即將兌換" | "進行中" | "已完結";
+
+function todayKey(now = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function getInfoEventStatus(event: InfoEvent, now = new Date()): InfoEventStatus {
+  const today = todayKey(now);
+  if (today < event.exchangeStart) return "即將兌換";
+  if (today > event.exchangeEnd) return "已完結";
+  return "進行中";
+}
+
+// 未完結在前（按兌換開始日），已完結沉底。
+export function sortedInfoEvents(events: InfoEvent[] = infoEvents): InfoEvent[] {
+  return [...events].sort((a, b) => {
+    const aDone = getInfoEventStatus(a) === "已完結";
+    const bDone = getInfoEventStatus(b) === "已完結";
+    if (aDone !== bDone) return aDone ? 1 : -1;
+    if (aDone) return b.exchangeEnd.localeCompare(a.exchangeEnd);
+    return a.exchangeStart.localeCompare(b.exchangeStart);
+  });
+}
