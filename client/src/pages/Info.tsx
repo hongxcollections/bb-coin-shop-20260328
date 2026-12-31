@@ -55,9 +55,29 @@ function EventCard({ event }: { event: InfoEvent }) {
   );
 }
 
-export default function Info() {
+export function InfoSection() {
   const [category, setCategory] = useState<"全部" | InfoCategory>("全部");
   const events = sortedInfoEvents().filter((e) => category === "全部" || e.category === category);
+  return (
+    <section aria-label="最新發行資訊" className="flex w-full flex-col gap-4">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-xl font-bold text-red-900"><Sparkles className="w-5 h-5" /> 最新發行資訊</h2>
+          <p className="mt-1 text-sm text-stone-600">錢幣、龍珠卡、Pokemon、One Piece 官方公告</p>
+        </div>
+        <Link href="/info" className="shrink-0 text-sm font-semibold text-red-800 underline underline-offset-4">分享頁</Link>
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="分類篩選">
+        {(["全部", ...infoCategories] as const).map((c) => (
+          <button key={c} type="button" onClick={() => setCategory(c)} aria-pressed={category === c} className={`rounded-full px-4 py-2 text-sm font-bold ring-1 ${category === c ? "bg-red-800 text-amber-100 ring-red-800" : "bg-white text-red-900 ring-amber-300"}`}>{c}</button>
+        ))}
+      </div>
+      {events.length === 0 ? <p className="rounded-2xl bg-white px-5 py-8 text-center text-stone-600 ring-1 ring-amber-200">暫時未有{category}公告，敬請留意。</p> : events.map((event) => <EventCard key={event.id} event={event} />)}
+    </section>
+  );
+}
+
+export default function Info() {
   return (
     <div className="min-h-screen bg-amber-50 pb-24">
       <header className="bg-gradient-to-r from-red-950 via-red-800 to-amber-700 text-amber-50">
@@ -71,13 +91,8 @@ export default function Info() {
           </p>
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="分類篩選">
-          {(["全部", ...infoCategories] as const).map((c) => (
-            <button key={c} type="button" onClick={() => setCategory(c)} aria-pressed={category === c} className={`rounded-full px-4 py-2 text-sm font-bold ring-1 ${category === c ? "bg-red-800 text-amber-100 ring-red-800" : "bg-white text-red-900 ring-amber-300"}`}>{c}</button>
-          ))}
-        </div>
-        {events.length === 0 ? <p className="rounded-2xl bg-white px-5 py-8 text-center text-stone-600 ring-1 ring-amber-200">暫時未有{category}公告，敬請留意。</p> : events.map((event) => <EventCard key={event.id} event={event} />)}
+      <main className="mx-auto w-full max-w-2xl px-4 py-6">
+        <InfoSection />
       </main>
     </div>
   );

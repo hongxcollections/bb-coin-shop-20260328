@@ -1,3 +1,4 @@
+import { InfoSection } from "./Info";
 import { useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { trpc } from "@/lib/trpc";
@@ -84,6 +85,11 @@ export default function CollectionSquare() {
       </div>
 
       <div className="max-w-5xl mx-auto px-4 -mt-5 relative">
+        {/* 最新發行資訊（置頂，社區原有內容喺下面） */}
+        <div className="mb-5 rounded-3xl bg-amber-50/80 p-3 ring-1 ring-amber-200 sm:p-4">
+          <InfoSection />
+        </div>
+
         {/* 由卡牌交易跳轉時顯示 banner */}
         {tagFilter === "卡牌" && (
           <div className="mb-4 px-3 py-2.5 rounded-2xl flex items-center justify-between gap-2" style={{ background: "#fffbeb", border: "1px solid #fde68a" }}>
