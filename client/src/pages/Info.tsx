@@ -44,6 +44,17 @@ function EventCard({ event }: { event: InfoEvent }) {
   async function copyLink() {
     try { await navigator.clipboard.writeText(INFO_SHARE_URL); setCopied(true); } catch { setCopied(false); }
   }
+  // 跟網站 ShareMenu 同一套平台：Facebook / Messenger / WhatsApp / Threads / 複製
+  const shareText = `${event.title}\n兌換：${event.exchangeStart} 至 ${event.exchangeEnd}\n${INFO_SHARE_URL}`;
+  const [copiedText, setCopiedText] = useState(false);
+  async function copyShareText() {
+    try { await navigator.clipboard.writeText(shareText); setCopiedText(true); } catch { setCopiedText(false); }
+  }
+  async function shareToMessenger() {
+    try { await navigator.clipboard.writeText(shareText); } catch { /* ignore */ }
+    const isMobile = /iPhone|iPad|Android/i.test(navigator.userAgent);
+    window.open(isMobile ? "fb-messenger://share" : "https://www.messenger.com/", "_blank");
+  }
   const now = new Date(); const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`; const reserveEnded = today > event.reserveEnd;
   const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(event.whatsappText)}`;
   return (
@@ -75,10 +86,17 @@ function EventCard({ event }: { event: InfoEvent }) {
         {shareImageUrl && (
           <div className="flex flex-col gap-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
             <img src={shareImageUrl} alt={`${event.title} 精要圖`} className="w-full rounded-xl" />
+            <button type="button" onClick={handleShare} className="flex items-center justify-center gap-2 rounded-full bg-red-800 px-4 py-2.5 font-bold text-amber-100"><Share2 className="w-4 h-4" /> 系統分享（精要圖＋連結）</button>
+            <div className="grid grid-cols-2 gap-2">
+              <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(INFO_SHARE_URL)}&quote=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center rounded-full bg-[#1877f2] px-4 py-2.5 font-bold text-white">Facebook</a>
+              <button type="button" onClick={shareToMessenger} className="flex items-center justify-center rounded-full bg-gradient-to-r from-[#00c6ff] to-[#a033ff] px-4 py-2.5 font-bold text-white">Messenger</button>
+              <a href={`https://wa.me/?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center rounded-full bg-[#25d366] px-4 py-2.5 font-bold text-white">WhatsApp</a>
+              <a href={`https://www.threads.net/intent/post?text=${encodeURIComponent(shareText)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center rounded-full bg-black px-4 py-2.5 font-bold text-white">Threads</a>
+            </div>
             <a href={shareImageUrl} download={`${event.id}.png`} className="flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 font-bold text-red-900 ring-1 ring-amber-300"><Download className="w-4 h-4" /> 下載圖片</a>
+            <button type="button" onClick={copyShareText} className="flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 font-bold text-red-900 ring-1 ring-amber-300"><Link2 className="w-4 h-4" /> {copiedText ? "已複製分享文字" : "複製分享文字"}</button>
             <button type="button" onClick={copyLink} className="flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 font-bold text-red-900 ring-1 ring-amber-300"><Link2 className="w-4 h-4" /> {copied ? "已複製連結" : "複製連結"}</button>
-            <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(INFO_SHARE_URL)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-full bg-[#1877f2] px-4 py-2.5 font-bold text-white">分享去 Facebook</a>
-            <p className="text-center text-xs text-stone-500">下載精要圖後，可連同連結一齊貼去 Facebook。</p>
+            <p className="text-center text-xs text-stone-500">平台連結會帶文字同網站連結；精要圖可下載後一齊貼上，手機用「系統分享」可直接帶圖。</p>
           </div>
         )}
         <a href={event.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1 text-sm font-medium text-red-800 underline underline-offset-4">
