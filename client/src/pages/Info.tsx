@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import Header from "@/components/Header";
-import { CalendarDays, ExternalLink, MessageCircle, Sparkles } from "lucide-react";
+import { createInfoShareImage, INFO_SHARE_URL } from "@/lib/shareInfoImage";
+import { CalendarDays, Download, ExternalLink, Link2, MessageCircle, Share2, Sparkles } from "lucide-react";
 import { getInfoEventStatus, infoCategories, sortedInfoEvents, type InfoCategory, type InfoEvent } from "@/data/infoEvents";
 
 const WHATSAPP_NUMBER = "85297927793";
@@ -22,7 +23,27 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function EventCard({ event }: { event: InfoEvent }) {
+  const [sharing, setSharing] = useState(false);
+  const [shareImageUrl, setShareImageUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const status = getInfoEventStatus(event);
+  async function handleShare() {
+    setSharing(true); setCopied(false);
+    try {
+      const blob = await createInfoShareImage(event);
+      const file = new File([blob], `${event.id}.png`, { type: "image/png" });
+      const shareData = { title: event.title, text: `${event.title}｜詳情：${INFO_SHARE_URL}`, url: INFO_SHARE_URL, files: [file] };
+      if (navigator.canShare?.(shareData)) { await navigator.share(shareData); return; }
+      setShareImageUrl(URL.createObjectURL(blob));
+    } catch (err) {
+      if ((err as Error)?.name !== "AbortError") {
+        try { setShareImageUrl(URL.createObjectURL(await createInfoShareImage(event))); } catch { /* ignore */ }
+      }
+    } finally { setSharing(false); }
+  }
+  async function copyLink() {
+    try { await navigator.clipboard.writeText(INFO_SHARE_URL); setCopied(true); } catch { setCopied(false); }
+  }
   const now = new Date(); const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`; const reserveEnded = today > event.reserveEnd;
   const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(event.whatsappText)}`;
   return (
@@ -48,6 +69,18 @@ function EventCard({ event }: { event: InfoEvent }) {
         <a href={whatsappUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-full bg-green-600 px-5 py-3 font-bold text-white hover:bg-green-700">
           <MessageCircle className="w-5 h-5" /> WhatsApp 查詢
         </a>
+        <button type="button" onClick={handleShare} disabled={sharing} className="flex items-center justify-center gap-2 rounded-full bg-red-800 px-5 py-3 font-bold text-amber-100 ring-1 ring-amber-300 hover:bg-red-700 disabled:opacity-60">
+          <Share2 className="w-5 h-5" /> {sharing ? "生成精要圖中…" : "分享"}
+        </button>
+        {shareImageUrl && (
+          <div className="flex flex-col gap-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
+            <img src={shareImageUrl} alt={`${event.title} 精要圖`} className="w-full rounded-xl" />
+            <a href={shareImageUrl} download={`${event.id}.png`} className="flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 font-bold text-red-900 ring-1 ring-amber-300"><Download className="w-4 h-4" /> 下載圖片</a>
+            <button type="button" onClick={copyLink} className="flex items-center justify-center gap-2 rounded-full bg-white px-4 py-2.5 font-bold text-red-900 ring-1 ring-amber-300"><Link2 className="w-4 h-4" /> {copied ? "已複製連結" : "複製連結"}</button>
+            <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(INFO_SHARE_URL)}`} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-full bg-[#1877f2] px-4 py-2.5 font-bold text-white">分享去 Facebook</a>
+            <p className="text-center text-xs text-stone-500">下載精要圖後，可連同連結一齊貼去 Facebook。</p>
+          </div>
+        )}
         <a href={event.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-1 text-sm font-medium text-red-800 underline underline-offset-4">
           來源 <ExternalLink className="w-4 h-4" />
         </a>
