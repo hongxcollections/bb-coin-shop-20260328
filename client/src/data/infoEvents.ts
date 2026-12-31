@@ -1,4 +1,5 @@
 // 最新發行資訊：加新事件 = 喺 infoEvents 陣列加一個物件。
+// 官方公告文案規則：唔提「想入手聯繫乜乜」，直接寫「詳情可聯繫大BB錢幣店」（ownerTip 顯示為「網站提示」）。
 // 分類包括錢幣官方公告，以及龍珠卡、Pokemon、One Piece 官方公告（新彈發售、抽選預訂、官方活動）。
 export type InfoCategory = "錢幣" | "龍珠卡" | "Pokemon" | "One Piece";
 export const infoCategories: InfoCategory[] = ["錢幣", "龍珠卡", "Pokemon", "One Piece"];
@@ -35,8 +36,8 @@ export const infoEvents: InfoEvent[] = [
     mintage: "各1億",
     howTo: "須第二代居民身份證預約及兌換；兌換地點：承辦銀行網點",
     ownerTip:
-      "香港用戶冇內地身份證預約唔到，兌換後先有市價，想入手可向大BB錢幣店查詢，唔好幫襯聲稱代預約嘅陌生人。",
-    sourceUrl: "https://daily.hstong.com/news/hk/detail/26121317051325613",
+      "香港用戶冇內地身份證預約唔到，兌換後先有市價，詳情可向大BB錢幣店查詢。",
+    sourceUrl: "https://news.china.com/socialgd/10000169/20261223/50077360.html",
     whatsappText: "你好，我想查詢 2027年羊年賀歲鈔 謝謝",
   },
 ];

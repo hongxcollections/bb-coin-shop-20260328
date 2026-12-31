@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "wouter";
+import Header from "@/components/Header";
 import { CalendarDays, ExternalLink, MessageCircle, Sparkles } from "lucide-react";
 import { getInfoEventStatus, infoCategories, sortedInfoEvents, type InfoCategory, type InfoEvent } from "@/data/infoEvents";
 
@@ -41,7 +42,7 @@ function EventCard({ event }: { event: InfoEvent }) {
         <Row label="點攞">{event.howTo}</Row>
       </dl>
       <div className="mx-5 mb-4 rounded-xl bg-amber-50 ring-1 ring-amber-200 px-4 py-3 text-sm leading-relaxed text-stone-800">
-        <span className="font-bold text-red-900">店主提示：</span>{event.ownerTip}
+        <span className="font-bold text-red-900">網站提示：</span>{event.ownerTip}
       </div>
       <div className="px-5 pb-5 flex flex-col gap-3">
         <a href={whatsappUrl} target="_blank" rel="noreferrer" className="flex items-center justify-center gap-2 rounded-full bg-green-600 px-5 py-3 font-bold text-white hover:bg-green-700">
@@ -80,6 +81,7 @@ export function InfoSection({ showHeading = true }: { showHeading?: boolean }) {
 export default function Info() {
   return (
     <div className="min-h-screen bg-amber-50 pb-24">
+      <Header />
       <header className="bg-gradient-to-r from-red-950 via-red-800 to-amber-700 text-amber-50">
         <div className="mx-auto w-full max-w-2xl px-4 py-8">
           <Link href="/" className="text-sm text-amber-200 hover:text-white">← 返回首頁</Link>
