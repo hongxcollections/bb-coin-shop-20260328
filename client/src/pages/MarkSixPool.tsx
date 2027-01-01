@@ -373,8 +373,8 @@ export default function MarkSixPool() {
       <main className="max-w-xl mx-auto p-4 space-y-4 pb-24 pt-20 relative z-10">
         <header className="text-center pt-4">
           <div className="text-4xl">🍀</div>
-          <h1 className="text-2xl font-bold text-amber-800">大BB六合彩夾份團</h1>
-          <p className="text-sm text-gray-500">歡迎參與，開獎前公開 飛相/參與名單</p>
+          <h1 className="text-2xl font-bold text-orange-500" style={{ WebkitTextStroke: "1.5px #fff", paintOrder: "stroke fill", textShadow: "0 0 3px #fff, 0 0 6px #fff" }}>大BB六合彩夾份團</h1>
+          <p className="text-sm font-bold text-white" style={{ WebkitTextStroke: "1px #000", paintOrder: "stroke fill", textShadow: "0 0 3px #000, 0 0 6px #000" }}>歡迎參與，開獎前公開 飛相/參與名單</p>
         </header>
 
         {q.isLoading && <p className="text-center text-sm text-gray-400">載入中…</p>}
