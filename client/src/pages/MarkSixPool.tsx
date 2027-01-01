@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import Header from "@/components/Header";
@@ -19,6 +19,113 @@ function deadlineText(deadline: string) {
   const base = String(deadline ?? "").slice(0, 16);
   const d = new Date(`${base.slice(0, 10)}T12:00:00+08:00`);
   return isNaN(d.getTime()) ? base : `${base.slice(0, 10)}（${WEEKDAYS[d.getDay()]}）${base.slice(10)}`;
+}
+
+
+export function normalizePhoneInput(raw: string): string {
+  const v = raw.replace(/[\s-]/g, "");
+  if (!v) return "";
+  if (v.startsWith("+")) return v;
+  if (/^(852|86|853)\d+$/.test(v)) return `+${v}`;
+  return `+852${v}`;
+}
+
+function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuccess: () => void }) {
+  const [phoneInput, setPhoneInput] = useState("");
+  const [code, setCode] = useState("");
+  const [sent, setSent] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const t = setTimeout(() => setCountdown(c => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [countdown]);
+
+  const post = async (url: string, body: any) => {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || "操作失敗，請稍後再試");
+    return data;
+  };
+
+  const sendCode = async () => {
+    setError(""); setMsg("");
+    const phone = normalizePhoneInput(phoneInput);
+    if (!/^\+\d{8,15}$/.test(phone)) return setError("請輸入正確手機號碼");
+    setBusy(true);
+    try {
+      await post("/api/auth/send-login-otp", { phone });
+      setSent(true);
+      setCountdown(60);
+      setMsg(`驗證碼已發送去 ${phone}，請查收短訊。`);
+    } catch (e: any) { setError(e.message); }
+    finally { setBusy(false); }
+  };
+
+  const confirm = async () => {
+    setError(""); setMsg("");
+    const phone = normalizePhoneInput(phoneInput);
+    if (!/^\d{6}$/.test(code.trim())) return setError("請輸入6位驗證碼");
+    setBusy(true);
+    try {
+      await post("/api/auth/phone-otp-login", { phone, otpCode: code.trim() });
+      onSuccess();
+    } catch (e: any) { setError(e.message); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-4"
+      onClick={onClose}>
+      <div className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-3 shadow-xl"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-lg">📱 手機+驗證碼登入</h3>
+          <button type="button" onClick={onClose} aria-label="關閉"
+            className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 font-bold">✕</button>
+        </div>
+        <label className="block text-sm font-bold">手機號碼
+          <div className="mt-1 flex items-center border rounded-xl overflow-hidden">
+            <span className="px-3 py-2 bg-gray-50 text-gray-500 font-normal">+852</span>
+            <input value={phoneInput} inputMode="tel" autoComplete="tel"
+              onChange={(e) => setPhoneInput(e.target.value)}
+              placeholder="8位香港號碼（其他地區打全號）"
+              className="flex-1 px-3 py-2 font-normal outline-none" />
+          </div>
+        </label>
+        <button type="button" onClick={sendCode} disabled={busy || countdown > 0}
+          className="w-full bg-amber-100 disabled:opacity-50 text-orange-700 font-bold rounded-full py-2.5">
+          {countdown > 0 ? `重新發送（${countdown}秒）` : sent ? "重新發送驗證碼" : "發送驗證碼"}
+        </button>
+        {sent && (
+          <>
+            <label className="block text-sm font-bold">驗證碼
+              <input value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="輸入短訊收到嘅6位驗證碼"
+                className="mt-1 w-full border rounded-xl px-3 py-2 font-normal tracking-[0.3em] text-center text-lg" />
+            </label>
+            <button type="button" onClick={confirm} disabled={busy}
+              className="w-full bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">
+              {busy ? "確認中…" : "確認登入"}
+            </button>
+          </>
+        )}
+        {msg && <p className="text-sm text-emerald-600">{msg}</p>}
+        {error && <p className="text-sm text-red-600 font-bold">{error}</p>}
+        <p className="text-xs text-gray-400">唔使記密碼；第一次用呢個號碼會自動開戶。</p>
+      </div>
+    </div>
+  );
 }
 
 function RoundInfo({ round }: { round: any }) {
@@ -127,6 +234,7 @@ export default function MarkSixPool() {
   const [receiptName, setReceiptName] = useState("");
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
+  const [showLogin, setShowLogin] = useState(false);
 
   const round: any = q.data?.current;
   const entries: any[] = q.data?.entries ?? [];
@@ -188,12 +296,11 @@ export default function MarkSixPool() {
               <p className="text-sm text-gray-400">載入登入狀態…</p>
             ) : !isAuthenticated ? (
               <div className="space-y-2">
-                <p className="text-sm text-gray-600">登記同改提名號碼要先用手機號碼驗證登入，唔使記密碼。</p>
-                <a href="/login?returnTo=/mark-six-pool"
-                  className="block text-center bg-orange-500 text-white font-bold rounded-full py-3">
-                  📱 手機登入
-                </a>
-                <p className="text-xs text-gray-400">登入後會自動跳返嚟呢頁。</p>
+                <p className="text-sm text-gray-600">登記同改提名號碼要先用手機+驗證碼登入，唔使記密碼。</p>
+                <button type="button" onClick={() => setShowLogin(true)}
+                  className="block w-full text-center bg-orange-500 text-white font-bold rounded-full py-3">
+                  📱 手機+驗證碼登入
+                </button>
               </div>
             ) : myQ.data?.entry ? (
               <div className="space-y-2 text-sm">
@@ -288,6 +395,12 @@ export default function MarkSixPool() {
               </div>
             ))}
           </section>
+        )}
+        {showLogin && (
+          <PhoneOtpLoginModal
+            onClose={() => setShowLogin(false)}
+            onSuccess={() => { setShowLogin(false); utils.auth.me.invalidate(); }}
+          />
         )}
       </main>
     </div>
