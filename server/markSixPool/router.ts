@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
   addManualEntry, addTicketImages, deleteEntry, deleteRound, generateFillNumbers, isOperator, myEntry, operatorMarkSix,
-  publicMarkSix, registerEntry, saveRound, setEntryStatus, setPayoutDone,
+  pendingPaymentCount, publicMarkSix, registerEntry, saveRound, setEntryStatus, setPayoutDone,
   setResult, updateNomination,
 } from "./service";
 
@@ -61,6 +61,8 @@ export const markSixPoolRouter = router({
     .mutation(({ ctx, input }) =>
       wrap(() => updateNomination(ctx.user.id, input.entryId, input.nominatedNumber))),
 
+  /** 操作員待核對付款人數（全站頂部提示用；非操作員 FORBIDDEN） */
+  pendingCount: operatorProcedure.query(() => wrap(() => pendingPaymentCount())),
   operatorList: operatorProcedure.query(() => wrap(() => operatorMarkSix())),
   saveRound: operatorProcedure
     .input(z.object({

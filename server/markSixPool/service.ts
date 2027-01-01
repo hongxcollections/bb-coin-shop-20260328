@@ -178,6 +178,32 @@ export function entryPayout(totalPrize: number, totalConfirmedShares: number, sh
 export function isPublicRound(status: string): boolean { return status !== "cancelled"; }
 export function canDeleteRound(status: string): boolean { return status === "cancelled"; }
 
+/** 待核對付款：登記 pending＋已上載單據＋期數進行中（open／closed 未開獎） */
+export function isPendingPaymentEntry(e: {
+  status: string;
+  receiptImage?: string | null; receipt_image?: string | null;
+  roundStatus?: string | null; round_status?: string | null;
+}): boolean {
+  const receipt = String(e.receiptImage ?? e.receipt_image ?? "").trim();
+  const roundStatus = String(e.roundStatus ?? e.round_status ?? "");
+  return e.status === "pending" && receipt.length > 0 &&
+    (roundStatus === "open" || roundStatus === "closed");
+}
+export function countPendingPayments(entries: Parameters<typeof isPendingPaymentEntry>[0][]): number {
+  return entries.filter(isPendingPaymentEntry).length;
+}
+
+/** 操作員待核對付款人數（只回數字，唔回單據／電話） */
+export async function pendingPaymentCount(): Promise<{ count: number }> {
+  await ensureMarkSixTables();
+  const r = await rows(sql`SELECT COUNT(*) AS c FROM mark_six_entries e
+    JOIN mark_six_rounds r ON r.id = e.round_id
+    WHERE e.status = 'pending'
+      AND e.receipt_image IS NOT NULL AND e.receipt_image <> ''
+      AND r.status IN ('open', 'closed')`);
+  return { count: Number(r[0]?.c ?? 0) || 0 };
+}
+
 export function canTransitionEntry(from: string, to: string): boolean {
   const allowed: Record<string, string[]> = {
     pending: ["confirmed", "rejected", "refunded", "cancelled"],
