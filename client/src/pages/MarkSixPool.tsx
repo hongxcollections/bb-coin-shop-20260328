@@ -334,6 +334,7 @@ export default function MarkSixPool() {
   }, [showHelp]);
   const [showRules, setShowRules] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
+  const [showPayment, setShowPayment] = useState(false);
 
   const round: any = q.data?.current;
   const entries: any[] = q.data?.entries ?? [];
@@ -381,11 +382,19 @@ export default function MarkSixPool() {
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 className="font-bold">參與登記</h2>
-            {isAuthenticated && round.paymentInfo && (
+            {isAuthenticated && round.paymentInfo && !myQ.isLoading && !myQ.data?.entry && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm space-y-1">
-                <p className="font-bold">💳 收款方法</p>
-                <PaymentInfoLines text={round.paymentInfo} />
-                <p className="text-xs text-gray-500">過數後上載單據相，店主核對後確認。</p>
+                <button type="button" onClick={() => setShowPayment((v) => !v)} aria-expanded={showPayment}
+                  className="w-full flex items-center justify-between font-bold text-left text-orange-600">
+                  <span>💳 收款方法</span>
+                  <span aria-hidden="true">{showPayment ? "▴" : "▾"}</span>
+                </button>
+                {showPayment && (
+                  <>
+                    <PaymentInfoLines text={round.paymentInfo} />
+                    <p className="text-xs text-gray-500">過數後上載單據相，店主核對後確認。</p>
+                  </>
+                )}
               </div>
             )}
             {authLoading ? (
