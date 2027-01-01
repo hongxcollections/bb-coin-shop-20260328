@@ -336,7 +336,7 @@ export default function MarkSixPool() {
   }, [showHelp]);
   const [showRules, setShowRules] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
-  const [showPayment, setShowPayment] = useState(false);
+  const [showPayment, setShowPayment] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
 
   const round: any = q.data?.current;
@@ -413,7 +413,7 @@ export default function MarkSixPool() {
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 className="font-bold">參與登記</h2>
-            {isAuthenticated && round.paymentInfo && !myQ.isLoading && myQ.data?.entry?.status === "pending" && (
+            {isAuthenticated && round.paymentInfo && !myQ.isLoading && myQ.data?.entry?.status !== "confirmed" && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm space-y-1">
                 <button type="button" onClick={() => setShowPayment((v) => !v)} aria-expanded={showPayment}
                   className="w-full flex items-center justify-between font-bold text-left text-orange-600">
@@ -501,7 +501,8 @@ export default function MarkSixPool() {
                   我確認已年滿18歲，明白夾份規則
                 </label>
                 {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
-                <button type="button" onClick={submit} disabled={register.isPending}
+                {!receipt && <p className="text-sm text-gray-500">跟上面收款方法過數，上載過數單據相之後先可以提交登記。</p>}
+                <button type="button" onClick={submit} disabled={register.isPending || !receipt}
                   className="w-full bg-orange-500 disabled:opacity-30 text-white font-bold rounded-full py-3">
                   {register.isPending ? "提交中…" : "提交登記"}
                 </button>
