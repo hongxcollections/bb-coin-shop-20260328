@@ -1,23 +1,40 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
+import Header from "@/components/Header";
 
 const STATUS_TEXT: Record<string, string> = {
   draft: "未開放登記", open: "開放登記中", closed: "已截止",
   cancelled: "已取消（全數退款）", drawn: "已開獎", completed: "已完成派彩",
 };
 
+const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+function withWeekday(dateStr: string) {
+  const d = new Date(`${String(dateStr).slice(0, 10)}T12:00:00+08:00`);
+  return isNaN(d.getTime()) ? dateStr : `${String(dateStr).slice(0, 10)}（${WEEKDAYS[d.getDay()]}）`;
+}
+function deadlineText(deadline: string) {
+  const base = String(deadline ?? "").slice(0, 16);
+  const d = new Date(`${base.slice(0, 10)}T12:00:00+08:00`);
+  return isNaN(d.getTime()) ? base : `${base.slice(0, 10)}（${WEEKDAYS[d.getDay()]}）${base.slice(10)}`;
+}
+
 function RoundInfo({ round }: { round: any }) {
   return (
     <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
       <h2 className="font-bold text-lg">{round.title}</h2>
+      {String(round.drawDate).slice(0, 10) === "2027-01-02" && (
+        <div className="bg-gradient-to-r from-amber-400 to-yellow-300 rounded-xl px-3 py-2 text-center">
+          <span className="font-bold text-red-700">金多寶 HK$9,500萬 · 估計頭獎基金 HK$1.28億</span>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">開獎日期</div><div className="font-bold">{round.drawDate}</div></div>
+        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">開獎日期</div><div className="font-bold">{withWeekday(round.drawDate)}</div></div>
         <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">狀態</div><div className="font-bold">{STATUS_TEXT[round.status] ?? round.status}</div></div>
         <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">每份</div><div className="font-bold">HK${round.sharePrice}</div></div>
         <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">份數</div><div className="font-bold">共{round.totalShares}份 · 剩{round.remainingShares}份</div></div>
       </div>
-      <p className="text-sm">截止登記：<b>{String(round.deadline ?? "").slice(0, 16)}</b></p>
+      <p className="text-sm">截止登記：<b>{deadlineText(round.deadline)}</b></p>
       {round.ticketPlan && <p className="text-sm">買法：{round.ticketPlan}</p>}
       {round.fbPostUrl && (
         <p className="text-sm"><a className="text-orange-600 break-all" href={round.fbPostUrl} target="_blank" rel="noreferrer">Facebook 帖文</a></p>
@@ -122,7 +139,8 @@ export default function MarkSixPool() {
 
   return (
     <div className="min-h-screen bg-amber-50">
-      <main className="max-w-xl mx-auto p-4 space-y-4 pb-24">
+      <Header />
+      <main className="max-w-xl mx-auto p-4 space-y-4 pb-24 pt-20">
         <header className="text-center pt-4">
           <div className="text-4xl">🍀</div>
           <h1 className="text-2xl font-bold text-orange-600">大BB六合彩夾份團</h1>
