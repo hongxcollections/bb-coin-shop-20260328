@@ -1,6 +1,6 @@
 import { getInfoEventStatus, type InfoEvent } from "@/data/infoEvents";
 
-export const INFO_SHARE_URL = "https://hongxcollections.com/info";
+export const INFO_SHARE_URL = "https://hongxcollections.com/collection-square";
 
 const FONT = '"Noto Sans TC","PingFang HK","Microsoft JhengHei",sans-serif';
 
