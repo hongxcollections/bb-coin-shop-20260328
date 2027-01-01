@@ -29,7 +29,7 @@ const operatorProcedure = protectedProcedure.use(async (opts) => {
  * 管理批核喺公開頁操作員區，唔設後台頁。
  */
 export const markSixPoolRouter = router({
-  public: publicProcedure.query(({ ctx }) => wrap(() => publicMarkSix(!!ctx.user))),
+  public: publicProcedure.query(({ ctx }) => wrap(() => publicMarkSix(!!ctx.user, ctx.user?.id ?? null))),
 
   /** 登入用戶係咪操作員（只回 boolean，唔回任何單據／電話） */
   operatorCheck: protectedProcedure.query(async ({ ctx }) => ({

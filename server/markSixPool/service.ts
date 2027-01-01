@@ -112,6 +112,24 @@ export function parseFillNumbers(text: string | null | undefined): number[] {
   } catch { return []; }
 }
 
+/**
+ * 公開頁半私隱遮掩 FB 名（Yee 2027-01-01）：唔好全名顯示喺公開頁。
+ * 有空格逐段留首字 + ***（Chan Alex → C*** A***）；
+ * 中文名無空格留首字 + **（陳大文 → 陳**）；單字留字 + ***。
+ * 操作員名單同本人「我嘅登記」唔經呢度遮掩，保留全名。
+ */
+export function maskFbName(name: string | null | undefined): string {
+  const trimmed = String(name ?? "").trim().replace(/\s+/g, " ");
+  if (!trimmed) return "***";
+  const firstChar = (t: string) => Array.from(t)[0] ?? "";
+  const tokens = trimmed.split(" ");
+  if (tokens.length > 1) return tokens.map((t) => `${firstChar(t)}***`).join(" ");
+  const chars = Array.from(trimmed);
+  if (chars.length === 1) return `${trimmed}***`;
+  if (/[\u3400-\u9fff\uf900-\ufaff]/.test(trimmed)) return `${chars[0]}**`;
+  return `${chars[0]}***`;
+}
+
 /** 每份派彩：總獎金 ÷ 已確認總份數，向下捨入到分（餘數留團，唔超派） */
 export function perSharePayout(totalPrize: number, totalConfirmedShares: number): number {
   if (!(totalPrize > 0) || !(totalConfirmedShares > 0)) return 0;
@@ -329,11 +347,13 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false) {
   };
 }
 
-/** 公開名單：只有 FB 名、份數、提名號碼、狀態、派彩——絕無單據／電話 */
-function mapPublicEntry(e: any) {
+/** 公開名單：FB 名半私隱遮掩、份數、提名號碼、狀態、派彩——絕無單據／電話 */
+function mapPublicEntry(e: any, viewerUserId?: number | null) {
+  const isOwn = viewerUserId != null && e.user_id != null && Number(e.user_id) === Number(viewerUserId);
   return {
     id: Number(e.id),
-    fbName: e.fb_name,
+    // 自己嗰行全名，其他人半私隱遮掩
+    fbName: isOwn ? e.fb_name : maskFbName(e.fb_name),
     shares: Number(e.shares),
     nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
     status: e.status as EntryStatus,
@@ -353,7 +373,7 @@ async function getEntries(roundId: number): Promise<any[]> {
 }
 
 /** 公開頁：最新一期（草稿都顯示為未開放，方便試行）＋歷史期數 */
-export async function publicMarkSix(includePaymentInfo = false) {
+export async function publicMarkSix(includePaymentInfo = false, viewerUserId?: number | null) {
   await ensureMarkSixTables();
   const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 20`);
   if (!rounds.length) return { current: null, entries: [], history: [] };
@@ -362,11 +382,11 @@ export async function publicMarkSix(includePaymentInfo = false) {
   const history = [];
   for (const r of rounds.slice(1)) {
     const es = await getEntries(Number(r.id));
-    history.push({ ...mapRound(r, es, includePaymentInfo), entries: es.map(mapPublicEntry) });
+    history.push({ ...mapRound(r, es, includePaymentInfo), entries: es.map((e) => mapPublicEntry(e, viewerUserId)) });
   }
   return {
     current: mapRound(currentRow, entries, includePaymentInfo),
-    entries: entries.map(mapPublicEntry),
+    entries: entries.map((e) => mapPublicEntry(e, viewerUserId)),
     history,
   };
 }
@@ -423,6 +443,7 @@ export async function operatorMarkSix() {
       ...mapRound(r, entries, true),
       entries: entries.map((e) => ({
         ...mapPublicEntry(e),
+        fbName: e.fb_name,
         phoneLast4: e.phone_last4,
         phone: e.phone ?? null,
         userId: e.user_id == null ? null : Number(e.user_id),
@@ -610,6 +631,7 @@ export async function myEntry(userId: number) {
   return {
     entry: {
       ...mapPublicEntry(mine),
+      fbName: mine.fb_name,
       amount: Number(mine.amount),
       roundId: Number(round.id),
     },
