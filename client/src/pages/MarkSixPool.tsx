@@ -3,6 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import Header from "@/components/Header";
 import MarkSixOperatorPanel from "@/components/MarkSixOperatorPanel";
+import { NumberPickerModal, SharesPickerModal } from "@/components/MarkSixPickers";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 const STATUS_TEXT: Record<string, string> = {
@@ -148,7 +149,7 @@ function RoundInfo({ round }: { round: any }) {
         <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">開獎日期</div><div className="font-bold">{withWeekday(round.drawDate)}</div></div>
         <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">狀態</div><div className="font-bold">{STATUS_TEXT[round.status] ?? round.status}</div></div>
         <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">每份</div><div className="font-bold">HK${round.sharePrice}</div></div>
-        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">份數</div><div className="font-bold">共{round.totalShares}份 · 剩{round.remainingShares}份</div></div>
+        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">份數</div><div className="font-bold">共{round.totalShares}份 · 剩{round.remainingShares}份</div><div className="text-xs text-gray-500">每人最多夾{round.maxSharesPerUser ?? 1}份</div></div>
       </div>
       <p className="text-sm">截止登記：<b>{deadlineText(round.deadline)}</b></p>
       {round.ticketPlan && <p className="text-sm">買法：{round.ticketPlan}</p>}
@@ -231,11 +232,13 @@ export default function MarkSixPool() {
       setEditMsg("✅ 提名號碼已更新");
     },
   });
-  const [editNumber, setEditNumber] = useState("");
   const [editMsg, setEditMsg] = useState("");
   const [fbName, setFbName] = useState("");
   const [shares, setShares] = useState(1);
-  const [nominated, setNominated] = useState("");
+  const [nominated, setNominated] = useState<number | null>(null);
+  const [showSharesPicker, setShowSharesPicker] = useState(false);
+  const [showNumberPicker, setShowNumberPicker] = useState(false);
+  const [showEditPicker, setShowEditPicker] = useState(false);
   const [adult, setAdult] = useState(false);
   const [receipt, setReceipt] = useState("");
   const [receiptName, setReceiptName] = useState("");
@@ -261,7 +264,7 @@ export default function MarkSixPool() {
     setErr("");
     if (!fbName.trim()) return setErr("請填 Facebook 名");
     const n = Number(nominated);
-    if (!Number.isInteger(n) || n < 1 || n > 49) return setErr("提名號碼要1至49");
+    if (!Number.isInteger(n) || n < 1 || n > 49) return setErr("請揀提名號碼");
     if (!receipt) return setErr("請上載過數單據相");
     if (!adult) return setErr("請確認你已年滿18歲");
     register.mutate({
@@ -312,20 +315,11 @@ export default function MarkSixPool() {
                 <p>{myQ.data.entry.fbName} · {myQ.data.entry.shares}份 · HK${myQ.data.entry.amount} ·
                   提名 <b>{myQ.data.entry.nominatedNumber}</b> · {myQ.data.entry.statusLabel}</p>
                 {myQ.data.canEdit ? (
-                  <div className="flex gap-2">
-                    <input type="number" min={1} max={49} value={editNumber}
-                      onChange={(e) => setEditNumber(e.target.value)} placeholder="新提名號碼（1-49）"
-                      className="flex-1 border rounded-xl px-3 py-2" />
-                    <button type="button" disabled={updateNom.isPending}
-                      className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2"
-                      onClick={() => {
-                        setEditMsg("");
-                        const n = Number(editNumber);
-                        if (!Number.isInteger(n) || n < 1 || n > 49) return setEditMsg("提名號碼要1至49");
-                        updateNom.mutate({ entryId: myQ.data!.entry!.id, nominatedNumber: n },
-                          { onError: (e) => setEditMsg(e.message) });
-                      }}>儲存</button>
-                  </div>
+                  <button type="button" disabled={updateNom.isPending}
+                    className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2"
+                    onClick={() => { setEditMsg(""); setShowEditPicker(true); }}>
+                    {updateNom.isPending ? "更新中…" : "更改提名號碼"}
+                  </button>
                 ) : (
                   <p className="text-gray-500">{myQ.data.editLockReason ?? "號碼已鎖定，唔可以再改。"}</p>
                 )}
@@ -347,16 +341,19 @@ export default function MarkSixPool() {
                     className="mt-1 w-full border rounded-xl px-3 py-2 font-normal" placeholder="同 Facebook 一樣嘅名" />
                 </label>
                 <div className="grid grid-cols-2 gap-3">
-                  <label className="block text-sm font-bold">夾幾多份（每份 ${round.sharePrice}）
-                    <input type="number" min={1} max={round.remainingShares} value={shares}
-                      onChange={(e) => setShares(Math.max(1, Number(e.target.value) || 1))}
-                      className="mt-1 w-full border rounded-xl px-3 py-2 font-normal" />
-                  </label>
-                  <label className="block text-sm font-bold">提名號碼（1-49）
-                    <input type="number" min={1} max={49} value={nominated}
-                      onChange={(e) => setNominated(e.target.value)}
-                      className="mt-1 w-full border rounded-xl px-3 py-2 font-normal" placeholder="幸運號碼" />
-                  </label>
+                  <div className="block text-sm font-bold">夾幾多份（每份 ${round.sharePrice}）
+                    <button type="button" onClick={() => setShowSharesPicker(true)}
+                      className="mt-1 w-full border rounded-xl px-3 py-2.5 font-normal text-left bg-white flex items-center justify-between">
+                      <span><b>{shares}</b> 份</span><span className="text-gray-400">揀 ▾</span>
+                    </button>
+                    <span className="text-xs font-normal text-gray-400">每人最多{round.maxSharesPerUser ?? 1}份</span>
+                  </div>
+                  <div className="block text-sm font-bold">提名號碼
+                    <button type="button" onClick={() => setShowNumberPicker(true)}
+                      className="mt-1 w-full border rounded-xl px-3 py-2.5 font-normal text-left bg-white flex items-center justify-between">
+                      <span>{nominated ? <><b>{nominated}</b> 號</> : "揀幸運號碼"}</span><span className="text-gray-400">揀 ▾</span>
+                    </button>
+                  </div>
                 </div>
                 <p className="text-sm">應付金額：<b className="text-orange-600">HK${(round.sharePrice * shares).toFixed(2)}</b>
                   <span className="text-gray-500">（跟上面收款方法過數）</span></p>
@@ -415,6 +412,22 @@ export default function MarkSixPool() {
             onClose={() => setShowLogin(false)}
             onSuccess={() => { setShowLogin(false); utils.auth.me.invalidate(); utils.markSixPool.public.invalidate(); }}
           />
+        )}
+        {showSharesPicker && round && (
+          <SharesPickerModal
+            max={Math.max(1, Math.min(round.maxSharesPerUser ?? 1, round.remainingShares || 1))}
+            value={shares} onPick={setShares} onClose={() => setShowSharesPicker(false)} />
+        )}
+        {showNumberPicker && (
+          <NumberPickerModal value={nominated} onPick={setNominated}
+            onClose={() => setShowNumberPicker(false)} />
+        )}
+        {showEditPicker && myQ.data?.entry && (
+          <NumberPickerModal value={myQ.data.entry.nominatedNumber}
+            onPick={(n) => updateNom.mutate(
+              { entryId: myQ.data!.entry!.id, nominatedNumber: n },
+              { onError: (e) => setEditMsg(e.message) })}
+            onClose={() => setShowEditPicker(false)} />
         )}
       </main>
     </div>
