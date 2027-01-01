@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
-import { NumberPickerModal } from "@/components/MarkSixPickers";
+import { NumberPickerModal, SharesPickerModal } from "@/components/MarkSixPickers";
 
 const ROUND_STATUS = [
   ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
@@ -86,6 +86,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const [manualShares, setManualShares] = useState(1);
   const [manualNumber, setManualNumber] = useState<number | null>(null);
   const [showManualPicker, setShowManualPicker] = useState(false);
+  const [showManualSharesPicker, setShowManualSharesPicker] = useState(false);
   const [drawn, setDrawn] = useState(round.drawnNumbers ?? "");
   const [extra, setExtra] = useState(round.extraNumber ?? "");
   const [prize, setPrize] = useState(round.totalPrize ?? "");
@@ -204,10 +205,13 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
             <input value={manualName} onChange={(e) => setManualName(e.target.value)}
               placeholder="同 Facebook 一樣嘅名"
               className="mt-1 w-full border rounded-xl px-3 py-2 text-sm font-normal" /></label>
-          <label className="text-xs font-bold">份數（剩{round.remainingShares}份）
-            <input type="number" min={1} max={round.remainingShares} value={manualShares}
-              onChange={(e) => setManualShares(Math.max(1, Number(e.target.value) || 1))}
-              className="mt-1 w-full border rounded-xl px-3 py-2 text-sm font-normal" /></label>
+          <div className="text-xs font-bold">份數（剩{round.remainingShares}份）
+            <button type="button" onClick={() => setShowManualSharesPicker(true)}
+              disabled={round.remainingShares < 1}
+              className="mt-1 w-full border rounded-xl px-3 py-2 text-sm font-normal text-left bg-white disabled:opacity-50 flex items-center justify-between">
+              <span><b>{manualShares}</b> 份</span><span className="text-gray-400">揀 ▾</span>
+            </button>
+          </div>
           <div className="text-xs font-bold">提名號碼
             <button type="button" onClick={() => setShowManualPicker(true)}
               className="mt-1 w-full border rounded-xl px-3 py-2 text-sm font-normal text-left bg-white flex items-center justify-between">
@@ -230,6 +234,11 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         {showManualPicker && (
           <NumberPickerModal value={manualNumber} onPick={setManualNumber}
             onClose={() => setShowManualPicker(false)} />
+        )}
+        {showManualSharesPicker && (
+          <SharesPickerModal max={round.remainingShares} value={manualShares}
+            onPick={setManualShares} onClose={() => setShowManualSharesPicker(false)}
+            note={`剩餘${round.remainingShares}份，手動加入唔受每人上限限制。`} />
         )}
       </div>
 

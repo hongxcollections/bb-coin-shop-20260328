@@ -30,8 +30,8 @@ function PickerModal({ title, onClose, children }: {
 }
 
 /** 夾幾多份：1..max 數字掣，撳即揀即閂 */
-export function SharesPickerModal({ max, value, onPick, onClose }: {
-  max: number; value: number; onPick: (n: number) => void; onClose: () => void;
+export function SharesPickerModal({ max, value, onPick, onClose, note }: {
+  max: number; value: number; onPick: (n: number) => void; onClose: () => void; note?: string;
 }) {
   const options = Array.from({ length: Math.max(1, max) }, (_, i) => i + 1);
   return (
@@ -48,7 +48,7 @@ export function SharesPickerModal({ max, value, onPick, onClose }: {
           </button>
         ))}
       </div>
-      <p className="text-xs text-gray-400">每人最多夾{Math.max(1, max)}份。</p>
+      <p className="text-xs text-gray-400">{note ?? `每人最多夾${Math.max(1, max)}份。`}</p>
     </PickerModal>
   );
 }
