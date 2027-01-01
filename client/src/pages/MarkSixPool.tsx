@@ -336,7 +336,8 @@ export default function MarkSixPool() {
   }, [showHelp]);
   const [showRules, setShowRules] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
-  const [showPayment, setShowPayment] = useState(false);
+  const [showPayment, setShowPayment] = useState(true);
+  const [showHistory, setShowHistory] = useState(false);
 
   const round: any = q.data?.current;
   const entries: any[] = q.data?.entries ?? [];
@@ -367,7 +368,7 @@ export default function MarkSixPool() {
 
   return (
     <div className="min-h-screen bg-amber-50 relative">
-      <img src="/mark-six-joa-bg-v3.png" alt="" aria-hidden="true"
+      <img src="/mark-six-joa-bg-v4.png" alt="" aria-hidden="true"
         className="fixed right-0 top-0 h-full w-auto max-w-[92vw] object-contain object-right-top opacity-100 pointer-events-none select-none z-0" />
       <Header />
       <main className="max-w-xl mx-auto p-4 space-y-4 pb-24 pt-20 relative z-10">
@@ -383,9 +384,36 @@ export default function MarkSixPool() {
         {round && <RoundInfo round={round} />}
 
         {round && (
+          <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
+            <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
+            <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers}
+              emptyText="暫時未有提名"
+              rightAction={
+                <button type="button" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
+                  className="shrink-0 bg-orange-500 text-white text-xs font-bold rounded-full px-4 py-1.5">
+                  買法 {showPlan ? "▴" : "▾"}
+                </button>
+              } />
+            {showPlan && (
+              <div className="text-sm space-y-1.5 bg-amber-50 rounded-xl p-3">
+                {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
+                {round.multipleNumbers?.length > 0 && (
+                  <p>複式號碼：<b>{round.multipleNumbers.join(" · ")}</b>
+                    {round.multipleNumbers.length < 8 && (
+                      <span className="block text-gray-500 text-[0.8em]">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
+            <EntryList entries={entries} />
+          </section>
+        )}
+
+        {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 className="font-bold">參與登記</h2>
-            {isAuthenticated && round.paymentInfo && !myQ.isLoading && myQ.data?.entry?.status === "pending" && (
+            {isAuthenticated && round.paymentInfo && !myQ.isLoading && myQ.data?.entry?.status !== "confirmed" && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm space-y-1">
                 <button type="button" onClick={() => setShowPayment((v) => !v)} aria-expanded={showPayment}
                   className="w-full flex items-center justify-between font-bold text-left text-orange-600">
@@ -473,39 +501,13 @@ export default function MarkSixPool() {
                   我確認已年滿18歲，明白夾份規則
                 </label>
                 {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
-                <button type="button" onClick={submit} disabled={register.isPending}
+                {!receipt && <p className="text-sm text-gray-500">跟上面收款方法過數，上載過數單據相之後先可以提交登記。</p>}
+                <button type="button" onClick={submit} disabled={register.isPending || !receipt}
                   className="w-full bg-orange-500 disabled:opacity-30 text-white font-bold rounded-full py-3">
                   {register.isPending ? "提交中…" : "提交登記"}
                 </button>
               </>
             )}
-          </section>
-        )}
-
-        {round && (
-          <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
-            <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
-            <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers}
-              emptyText="暫時未有提名"
-              rightAction={
-                <button type="button" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
-                  className="shrink-0 bg-orange-500 text-white text-xs font-bold rounded-full px-4 py-1.5">
-                  買法 {showPlan ? "▴" : "▾"}
-                </button>
-              } />
-            {showPlan && (
-              <div className="text-sm space-y-1.5 bg-amber-50 rounded-xl p-3">
-                {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
-                {round.multipleNumbers?.length > 0 && (
-                  <p>複式號碼：<b>{round.multipleNumbers.join(" · ")}</b>
-                    {round.multipleNumbers.length < 8 && (
-                      <span className="block text-gray-500 text-[0.8em]">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
-                    )}
-                  </p>
-                )}
-              </div>
-            )}
-            <EntryList entries={entries} />
           </section>
         )}
 
@@ -531,8 +533,12 @@ export default function MarkSixPool() {
 
         {history.length > 0 && (
           <section className="space-y-3">
-            <h2 className="font-bold">過往期數</h2>
-            {history.map((h: any) => (
+            <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}
+              className="w-full flex items-center justify-between font-bold text-left text-orange-600 bg-white rounded-2xl px-4 py-3 shadow-sm">
+              <span>過往期數（{history.length}期）</span>
+              <span aria-hidden="true">{showHistory ? "▴ 收起" : "▾ 拉開"}</span>
+            </button>
+            {showHistory && history.map((h: any) => (
               <div key={h.id} className="space-y-2">
                 <RoundInfo round={h} />
                 <div className="bg-white rounded-2xl p-4 shadow-sm"><EntryList entries={h.entries} /></div>
