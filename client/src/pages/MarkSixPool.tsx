@@ -366,9 +366,11 @@ export default function MarkSixPool() {
   };
 
   return (
-    <div className="min-h-screen bg-amber-50">
+    <div className="min-h-screen bg-amber-50 relative">
+      <img src="/mark-six-joa-bg.png" alt="" aria-hidden="true"
+        className="fixed right-0 top-0 h-full w-auto max-w-none object-cover object-right opacity-50 pointer-events-none select-none z-0" />
       <Header />
-      <main className="max-w-xl mx-auto p-4 space-y-4 pb-24 pt-20">
+      <main className="max-w-xl mx-auto p-4 space-y-4 pb-24 pt-20 relative z-10">
         <header className="text-center pt-4">
           <div className="text-4xl">🍀</div>
           <h1 className="text-2xl font-bold text-amber-800">大BB六合彩夾份團</h1>
