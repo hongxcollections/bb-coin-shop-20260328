@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Link } from "wouter";
 import Header from "@/components/Header";
 import { createInfoShareImage, INFO_SHARE_URL } from "@/lib/shareInfoImage";
-import { CalendarDays, Download, ExternalLink, Link2, MessageCircle, Share2, Sparkles } from "lucide-react";
+import { CalendarDays, ChevronDown, Download, ExternalLink, Link2, MessageCircle, Share2, Sparkles } from "lucide-react";
 import { getInfoEventStatus, infoCategories, sortedInfoEvents, type InfoCategory, type InfoEvent } from "@/data/infoEvents";
 
 const WHATSAPP_NUMBER = "85297927793";
@@ -23,7 +23,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-function EventCard({ event }: { event: InfoEvent }) {
+function EventCard({ event, expanded, onToggle }: { event: InfoEvent; expanded: boolean; onToggle: () => void }) {
   const [sharing, setSharing] = useState(false);
   const [shareImageUrl, setShareImageUrl] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
@@ -100,15 +100,20 @@ function EventCard({ event }: { event: InfoEvent }) {
   const now = new Date(); const today = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`; const reserveEnded = today > event.reserveEnd;
   const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(event.whatsappText)}`;
   return (
-    <article className="w-full rounded-2xl bg-white shadow-md ring-1 ring-amber-200 overflow-hidden">
-      <div className="bg-gradient-to-r from-red-950 via-red-800 to-red-700 px-5 py-4">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="text-lg sm:text-xl font-bold leading-snug text-amber-100">{event.title}</h2>
-          <span className="flex shrink-0 flex-col items-end gap-1"><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-red-900">{event.category}</span><span className={`rounded-full px-3 py-1 text-xs font-bold ${statusClass(status)}`}>{status}</span></span>
-        </div>
-        <p className="mt-1 text-sm text-amber-200/90">{event.issuer}・{event.denominations}</p>
-      </div>
-      <dl className="px-5 py-3 text-sm sm:text-base">
+    <article className="w-full overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-amber-200">
+      <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex w-full items-center gap-2 px-4 py-3 text-left transition-colors hover:bg-amber-50">
+        <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-red-900">{event.category}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold leading-snug text-stone-900 sm:text-base">{event.title}</span>
+          <span className="mt-0.5 block text-xs text-stone-500">{event.exchangeLabel ?? "兌換"} {event.exchangeStart}</span>
+        </span>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${statusClass(status)}`}>{status}</span>
+        <ChevronDown className={`h-5 w-5 shrink-0 text-red-800 transition-transform ${expanded ? "rotate-180" : ""}`} />
+      </button>
+      {expanded && (
+        <>
+          <p className="border-t border-amber-100 px-5 pt-4 text-sm text-stone-600">{event.issuer}・{event.denominations}</p>
+          <dl className="px-5 py-3 text-sm sm:text-base">
         <Row label={event.reserveLabel ?? "預約"}>{event.reserveText ?? `${event.reserveStart} 至 ${event.reserveEnd}${reserveEnded ? "（已完結）" : ""}`}</Row>
         <Row label={event.exchangeLabel ?? "兌換"}>{event.exchangeText ?? `${event.exchangeStart} 至 ${event.exchangeEnd}，承辦銀行網點`}</Row>
         <Row label="限額">{event.limit}</Row>
@@ -145,12 +150,15 @@ function EventCard({ event }: { event: InfoEvent }) {
           來源 <ExternalLink className="w-4 h-4" />
         </a>
       </div>
+            </>
+      )}
     </article>
   );
 }
 
 export function InfoSection({ showHeading = true }: { showHeading?: boolean }) {
   const [category, setCategory] = useState<"全部" | InfoCategory>("全部");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const events = sortedInfoEvents().filter((e) => category === "全部" || e.category === category);
   return (
     <section aria-label="最新發行資訊" className="flex w-full flex-col gap-4">
@@ -163,10 +171,10 @@ export function InfoSection({ showHeading = true }: { showHeading?: boolean }) {
       </div>)}
       <div className="flex flex-wrap gap-2" role="group" aria-label="分類篩選">
         {(["全部", ...infoCategories] as const).map((c) => (
-          <button key={c} type="button" onClick={() => setCategory(c)} aria-pressed={category === c} className={`rounded-full px-4 py-2 text-sm font-bold ring-1 ${category === c ? "bg-red-800 text-amber-100 ring-red-800" : "bg-white text-red-900 ring-amber-300"}`}>{c}</button>
+          <button key={c} type="button" onClick={() => { setCategory(c); setExpandedId(null); }} aria-pressed={category === c} className={`rounded-full px-4 py-2 text-sm font-bold ring-1 ${category === c ? "bg-red-800 text-amber-100 ring-red-800" : "bg-white text-red-900 ring-amber-300"}`}>{c}</button>
         ))}
       </div>
-      {events.length === 0 ? <p className="rounded-2xl bg-white px-5 py-8 text-center text-stone-600 ring-1 ring-amber-200">暫時未有{category}公告，敬請留意。</p> : events.map((event) => <EventCard key={event.id} event={event} />)}
+      {events.length === 0 ? <p className="rounded-2xl bg-white px-5 py-8 text-center text-stone-600 ring-1 ring-amber-200">暫時未有{category}公告，敬請留意。</p> : <div className="flex flex-col gap-2">{events.map((event) => <EventCard key={event.id} event={event} expanded={expandedId === event.id} onToggle={() => setExpandedId(expandedId === event.id ? null : event.id)} />)}</div>}
     </section>
   );
 }
