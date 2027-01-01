@@ -282,6 +282,30 @@ export default function MarkSixPool() {
   const [err, setErr] = useState("");
   const [showLogin, setShowLogin] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [helpCopied, setHelpCopied] = useState(false);
+  const openMessengerHelp = () => {
+    const text = "你好，我想參與六合彩夾份，請協助登記。";
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch { /* ignore */ }
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+    setHelpCopied(true);
+    window.setTimeout(() => setHelpCopied(false), 4000);
+    window.open("https://m.me/davis.yee", "_blank", "noopener,noreferrer");
+  };
   useEffect(() => {
     if (!showHelp) return;
     const prev = document.body.style.overflow;
@@ -475,20 +499,23 @@ export default function MarkSixPool() {
             <div className="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3 max-h-[90dvh] overflow-y-auto overscroll-contain touch-auto"
               onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between">
-                <h2 className="font-bold text-lg">聯繫店主協助登記</h2>
+                <h2 className="font-bold text-lg">聯繫協助登記</h2>
                 <button type="button" onClick={() => setShowHelp(false)}
                   className="w-9 h-9 rounded-full bg-gray-100 font-bold">✕</button>
               </div>
-              <p className="text-sm text-gray-600">唔識登記？撳下面聯繫店主，店主可以喺管理畫面幫你登記。</p>
+              <p className="text-sm text-gray-600">唔識登記要求協助？撳下面聯繫即可。</p>
               <a href={`https://wa.me/85297927793?text=${encodeURIComponent("你好，我想參與六合彩夾份，請協助登記。")}`}
                 target="_blank" rel="noreferrer"
                 className="block w-full text-center bg-emerald-500 text-white font-bold rounded-full py-3">
-                💬 WhatsApp 聯繫店主
+                WhatsApp
               </a>
-              <a href="https://m.me/davis.yee" target="_blank" rel="noreferrer"
+              <button type="button" onClick={openMessengerHelp}
                 className="block w-full text-center bg-blue-500 text-white font-bold rounded-full py-3">
-                💬 Messenger 聯繫店主
-              </a>
+                Messenger
+              </button>
+              {helpCopied && (
+                <p className="text-sm font-bold text-emerald-600 text-center">已複製訊息，去Messenger貼上即可</p>
+              )}
             </div>
           </div>
         )}
