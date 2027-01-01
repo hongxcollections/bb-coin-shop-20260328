@@ -132,7 +132,7 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
           </div>
         </label>
         <button type="button" onClick={sendCode} disabled={busy || countdown > 0}
-          className="w-full bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-2.5">
+          className="w-full bg-orange-500 disabled:opacity-30 text-white font-bold rounded-full py-2.5">
           {countdown > 0 ? `重新發送（${countdown}秒）` : sent ? "重新發送驗證碼" : "發送驗證碼"}
         </button>
         {sent && (
@@ -145,7 +145,7 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
                 className="mt-1 w-full border rounded-xl px-3 py-2 font-normal tracking-[0.3em] text-center text-lg" />
             </label>
             <button type="button" onClick={confirm} disabled={busy}
-              className="w-full bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">
+              className="w-full bg-orange-500 disabled:opacity-30 text-white font-bold rounded-full py-3">
               {busy ? "確認中…" : "確認登入"}
             </button>
           </>
@@ -368,7 +368,7 @@ export default function MarkSixPool() {
   return (
     <div className="min-h-screen bg-amber-50 relative">
       <img src="/mark-six-joa-bg.png" alt="" aria-hidden="true"
-        className="fixed right-0 top-0 h-full w-auto max-w-none object-cover object-right opacity-50 pointer-events-none select-none z-0" />
+        className="fixed right-0 top-0 h-full w-auto max-w-[92vw] object-contain object-right-top opacity-30 pointer-events-none select-none z-0" />
       <Header />
       <main className="max-w-xl mx-auto p-4 space-y-4 pb-24 pt-20 relative z-10">
         <header className="text-center pt-4">
@@ -418,7 +418,7 @@ export default function MarkSixPool() {
                   提名 <b>{myQ.data.entry.nominatedNumber}</b> · {myQ.data.entry.statusLabel}</p>
                 {myQ.data.canEdit ? (
                   <button type="button" disabled={updateNom.isPending}
-                    className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2"
+                    className="bg-orange-500 disabled:opacity-30 text-white font-bold rounded-full px-5 py-2"
                     onClick={() => { setEditMsg(""); setShowEditPicker(true); }}>
                     {updateNom.isPending ? "更新中…" : "更改提名號碼"}
                   </button>
@@ -475,7 +475,7 @@ export default function MarkSixPool() {
                 </label>
                 {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
                 <button type="button" onClick={submit} disabled={register.isPending}
-                  className="w-full bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">
+                  className="w-full bg-orange-500 disabled:opacity-30 text-white font-bold rounded-full py-3">
                   {register.isPending ? "提交中…" : "提交登記"}
                 </button>
               </>
