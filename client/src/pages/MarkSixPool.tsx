@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import Header from "@/components/Header";
@@ -35,6 +35,7 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   const [phoneInput, setPhoneInput] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  const [sentCount, setSentCount] = useState(0);
   const [countdown, setCountdown] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -73,23 +74,43 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
     try {
       await post("/api/auth/send-login-otp", { phone });
       setSent(true);
+      setSentCount(c => c + 1);
       setCountdown(60);
       setMsg(`驗證碼已發送去 ${phone}，請查收短訊。`);
     } catch (e: any) { setError(e.message); }
     finally { setBusy(false); }
   };
 
-  const confirm = async () => {
+  const confirmWith = async (codeValue: string) => {
     setError(""); setMsg("");
     const phone = normalizePhoneInput(phoneInput);
-    if (!/^\d{6}$/.test(code.trim())) return setError("請輸入6位驗證碼");
+    if (!/^\d{6}$/.test(codeValue.trim())) return setError("請輸入6位驗證碼");
     setBusy(true);
     try {
-      await post("/api/auth/phone-otp-login", { phone, otpCode: code.trim() });
+      await post("/api/auth/phone-otp-login", { phone, otpCode: codeValue.trim() });
       onSuccess();
     } catch (e: any) { setError(e.message); }
     finally { setBusy(false); }
   };
+
+  const confirm = () => confirmWith(code);
+
+  // WebOTP：支援嘅 Android Chrome 會自動讀短訊驗證碼填入＋自動確認；
+  // 唔支援／短訊格式唔啱就靜默失敗，唔影響手動輸入同鍵盤建議。
+  useEffect(() => {
+    if (!sent) return;
+    if (!("OTPCredential" in window) || !navigator.credentials?.get) return;
+    const ac = new AbortController();
+    (navigator.credentials.get as any)({
+      otp: { transport: ["sms"] },
+      signal: ac.signal,
+    }).then((cred: any) => {
+      const c = String(cred?.code ?? "").replace(/\D/g, "").slice(0, 6);
+      if (/^\d{6}$/.test(c)) { setCode(c); confirmWith(c); }
+    }).catch(() => { /* 靜默忽略，手動輸入照常 */ });
+    return () => ac.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sent, sentCount]);
 
   return (
     <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4 overscroll-none touch-none"
@@ -117,7 +138,8 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
         {sent && (
           <>
             <label className="block text-sm font-bold">驗證碼
-              <input value={code} inputMode="numeric" autoComplete="one-time-code" maxLength={6}
+              <input value={code} name="one-time-code" inputMode="numeric" pattern="[0-9]*"
+                autoComplete="one-time-code" maxLength={6} autoFocus
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="輸入短訊收到嘅6位驗證碼"
                 className="mt-1 w-full border rounded-xl px-3 py-2 font-normal tracking-[0.3em] text-center text-lg" />
@@ -242,6 +264,7 @@ export default function MarkSixPool() {
   const [adult, setAdult] = useState(false);
   const [receipt, setReceipt] = useState("");
   const [receiptName, setReceiptName] = useState("");
+  const receiptInputRef = useRef<HTMLInputElement>(null);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
   const [showLogin, setShowLogin] = useState(false);
@@ -357,10 +380,14 @@ export default function MarkSixPool() {
                 </div>
                 <p className="text-sm">應付金額：<b className="text-orange-600">HK${(round.sharePrice * shares).toFixed(2)}</b>
                   <span className="text-gray-500">（跟上面收款方法過數）</span></p>
-                <label className="block text-sm font-bold">過數單據相（只限店主睇，唔公開）
-                  <input type="file" accept="image/*" onChange={(e) => onReceipt(e.target.files?.[0])}
-                    className="mt-1 w-full text-sm font-normal" />
-                </label>
+                <div className="block text-sm font-bold">過數單據相（只限店主睇，唔公開）
+                  <input ref={receiptInputRef} type="file" accept="image/*" className="hidden"
+                    onChange={(e) => { onReceipt(e.target.files?.[0]); e.target.value = ""; }} />
+                  <button type="button" onClick={() => receiptInputRef.current?.click()}
+                    className={`mt-1 w-full rounded-full py-3 font-bold border-2 border-dashed ${receipt ? "bg-emerald-50 border-emerald-400 text-emerald-700" : "bg-amber-50 border-orange-400 text-orange-700"}`}>
+                    {receipt ? "✅ 已揀單據相（撳再換）" : "📷 上載過數單據相"}
+                  </button>
+                </div>
                 {receipt && <img src={receipt} alt="單據預覽" className="w-full max-h-64 object-contain rounded-xl border" />}
                 {receiptName && <p className="text-xs text-gray-400">{receiptName}</p>}
                 <label className="flex items-center gap-2 text-sm">
