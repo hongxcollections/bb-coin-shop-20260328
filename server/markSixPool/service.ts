@@ -1,0 +1,670 @@
+import { sql } from "drizzle-orm";
+import { getDb } from "../db";
+
+/**
+ * 六合彩夾份團（Yee 2027-01-01）：熟客夾份買六合彩，小編 Joa 亦陪玩夾1份。
+ * - 網站收登記同過數單據，Facebook 出帖招募，兩邊運作。
+ * - 單據相只存資料庫、只限操作員（超級管理員／大BB錢幣店商戶）喺公開頁管理區睇，公開 API 絕不回傳單據／電話。
+ * - 份數：待確認即預留（reserve），拒絕／退款即釋放；確認咗先計派彩。
+ * - 時間一律 Asia/Hong_Kong 牆鐘 'YYYY-MM-DD HH:mm:ss' 存 datetime。
+ */
+
+export type RoundStatus = "draft" | "open" | "closed" | "cancelled" | "drawn" | "completed";
+export type EntryStatus = "pending" | "confirmed" | "rejected" | "refunded" | "cancelled";
+
+export const ENTRY_STATUS_LABEL: Record<EntryStatus, string> = {
+  pending: "待確認", confirmed: "已確認", rejected: "已拒絕", refunded: "已退款", cancelled: "已取消",
+};
+
+/** 香港而家牆鐘時間 'YYYY-MM-DD HH:mm:ss' */
+export function nowHktWall(): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+  }).formatToParts(new Date());
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "00";
+  const hour = get("hour") === "24" ? "00" : get("hour");
+  return `${get("year")}-${get("month")}-${get("day")} ${hour}:${get("minute")}:${get("second")}`;
+}
+
+/** 已預留份數：待確認 + 已確認（拒絕／退款釋放） */
+export function reservedShares(entries: { shares: number; status: string }[]): number {
+  return entries
+    .filter((e) => e.status === "pending" || e.status === "confirmed")
+    .reduce((sum, e) => sum + (Number(e.shares) || 0), 0);
+}
+
+export function confirmedShares(entries: { shares: number; status: string }[]): number {
+  return entries
+    .filter((e) => e.status === "confirmed")
+    .reduce((sum, e) => sum + (Number(e.shares) || 0), 0);
+}
+
+export interface RegisterCheck { ok: boolean; reason?: string; remaining: number }
+
+/** 登記檢查（純函數）：狀態、截止、份數上限 */
+export function checkRegistration(
+  round: { status: string; totalShares: number; deadline: string; maxSharesPerUser?: number },
+  entries: { shares: number; status: string }[],
+  wantShares: number,
+  nowWall: string,
+): RegisterCheck {
+  const remaining = Math.max(0, round.totalShares - reservedShares(entries));
+  if (round.status !== "open") return { ok: false, reason: "呢期未開放登記", remaining };
+  if (nowWall >= round.deadline) return { ok: false, reason: "已過截止時間", remaining };
+  if (!Number.isInteger(wantShares) || wantShares < 1) return { ok: false, reason: "份數最少1份", remaining };
+  const maxPerUser = Math.max(1, Math.floor(Number(round.maxSharesPerUser) || 1));
+  if (wantShares > maxPerUser) return { ok: false, reason: `每人最多夾${maxPerUser}份`, remaining };
+  if (wantShares > remaining) {
+    return { ok: false, reason: remaining === 0 ? "呢期已經滿額" : `只剩${remaining}份`, remaining };
+  }
+  return { ok: true, remaining };
+}
+
+/**
+ * 提名號碼統計：只計待確認＋已確認。
+ * 排序：票數 desc → 首次提名先後（seq 細先，seq 用登記 id／次序）→ 號碼 asc；頭8個入複式。
+ * 同票爭第8位以提名先後為準（Yee 2027-01-01）。
+ */
+export function tallyNominations(
+  entries: { nominatedNumber: number | null; status: string; shares: number; seq?: number }[],
+): { number: number; votes: number; inMultiple: boolean }[] {
+  const map = new Map<number, { votes: number; firstSeq: number }>();
+  entries.forEach((e, idx) => {
+    if (e.status !== "pending" && e.status !== "confirmed") return;
+    const n = Number(e.nominatedNumber);
+    if (!Number.isInteger(n) || n < 1 || n > 49) return;
+    const seq = Number.isFinite(Number(e.seq)) ? Number(e.seq) : idx;
+    const cur = map.get(n);
+    if (cur) { cur.votes += 1; cur.firstSeq = Math.min(cur.firstSeq, seq); }
+    else map.set(n, { votes: 1, firstSeq: seq });
+  });
+  return Array.from(map.entries())
+    .map(([number, v]) => ({ number, votes: v.votes, firstSeq: v.firstSeq, inMultiple: false }))
+    .sort((a, b) => b.votes - a.votes || a.firstSeq - b.firstSeq || a.number - b.number)
+    .map((r, i) => ({ number: r.number, votes: r.votes, inMultiple: i < 8 }));
+}
+
+/**
+ * 電腦隨機補號（Yee 2027-01-01）：唔夠8個唔同提名號碼時，
+ * 由1-49入面未被提名嘅號碼隨機抽 count 個補足。rng 可注入方便測試。
+ */
+export function randomFillNumbers(
+  existing: number[], count: number, rng: () => number = Math.random,
+): number[] {
+  if (!Number.isInteger(count) || count <= 0) return [];
+  const taken = new Set(existing.filter((n) => Number.isInteger(n) && n >= 1 && n <= 49));
+  const pool = Array.from({ length: 49 }, (_, i) => i + 1).filter((n) => !taken.has(n));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(rng() * (i + 1)));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.min(count, pool.length)).sort((a, b) => a - b);
+}
+
+/** fill_numbers 欄位（JSON array text）解析，唔啱格式回空 */
+export function parseFillNumbers(text: string | null | undefined): number[] {
+  try {
+    const arr = text ? JSON.parse(text) : [];
+    if (!Array.isArray(arr)) return [];
+    return Array.from(new Set(arr.map(Number)
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= 49))).sort((a, b) => a - b);
+  } catch { return []; }
+}
+
+/**
+ * 公開頁半私隱遮掩 FB 名（Yee 2027-01-01）：唔好全名顯示喺公開頁。
+ * 有空格逐段留首字 + ***（Chan Alex → C*** A***）；
+ * 中文名無空格留首字 + **（陳大文 → 陳**）；單字留字 + ***。
+ * 操作員名單同本人「我嘅登記」唔經呢度遮掩，保留全名。
+ */
+export function maskFbName(name: string | null | undefined): string {
+  const trimmed = String(name ?? "").trim().replace(/\s+/g, " ");
+  if (!trimmed) return "***";
+  // 每個 token 只顯示一個字，顯示邊個位置由姓名 hash 決定（同一姓名永遠同一遮法，
+  // 唔係永遠頭一個字，避免太易估中全名）。
+  const hash = (str: string) => {
+    let h = 0x811c9dc5;
+    for (const ch of str) {
+      h ^= ch.codePointAt(0) ?? 0;
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h;
+  };
+  return trimmed
+    .split(" ")
+    .map((token, i) => {
+      const chars = Array.from(token);
+      if (chars.length <= 1) return "*";
+      const reveal = hash(`${trimmed}#${i}#${token}`) % chars.length;
+      return chars.map((c, j) => (j === reveal ? c : "*")).join("");
+    })
+    .join(" ");
+}
+
+/** 每份派彩：總獎金 ÷ 已確認總份數，向下捨入到分（餘數留團，唔超派） */
+export function perSharePayout(totalPrize: number, totalConfirmedShares: number): number {
+  if (!(totalPrize > 0) || !(totalConfirmedShares > 0)) return 0;
+  return Math.floor((totalPrize / totalConfirmedShares) * 100) / 100;
+}
+
+export function entryPayout(totalPrize: number, totalConfirmedShares: number, shares: number): number {
+  return Math.round(perSharePayout(totalPrize, totalConfirmedShares) * shares * 100) / 100;
+}
+
+/** 狀態轉換守衛 */
+export function canTransitionEntry(from: string, to: string): boolean {
+  const allowed: Record<string, string[]> = {
+    pending: ["confirmed", "rejected", "refunded", "cancelled"],
+    confirmed: ["refunded", "cancelled"],
+    rejected: ["refunded", "cancelled"],
+    refunded: [],
+    cancelled: [],
+  };
+  return (allowed[from] ?? []).includes(to);
+}
+
+/** 操作員：超級管理員，或已批准且商戶名含「大BB錢幣店」嘅商戶 */
+export function isOperatorUser(
+  user: { role?: string | null } | null | undefined,
+  approvedMerchantNames: (string | null | undefined)[],
+): boolean {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  return approvedMerchantNames.some((n) => String(n ?? "").includes("大BB錢幣店"));
+}
+
+/** 改提名號碼：截止前、未開獎／未取消先得 */
+export function canEditNomination(
+  round: { status: string; deadline: string }, nowWall: string,
+): { ok: boolean; reason?: string } {
+  if (round.status === "drawn" || round.status === "completed" || round.status === "cancelled") {
+    return { ok: false, reason: "呢期已開獎／取消，唔可以改號碼" };
+  }
+  if (nowWall >= round.deadline) return { ok: false, reason: "已過截止時間，號碼已鎖定" };
+  return { ok: true };
+}
+
+/** 同一用戶同一期只可以有一筆有效登記（拒絕／退款／取消後可再登記） */
+export function hasActiveEntry(
+  entries: { userId?: number | null; user_id?: number | null; status: string }[],
+  userId: number,
+): boolean {
+  return entries.some((e) =>
+    Number(e.userId ?? e.user_id) === userId &&
+    (e.status === "pending" || e.status === "confirmed"));
+}
+
+export function parseDrawnNumbers(text: string): number[] {
+  const nums = String(text || "").split(/[^0-9]+/).filter(Boolean).map(Number);
+  const uniq = Array.from(new Set(nums));
+  if (uniq.length !== 6 || uniq.some((n) => n < 1 || n > 49)) {
+    throw new Error("開獎號碼要6個唔同號碼（1-49）");
+  }
+  return uniq.sort((a, b) => a - b);
+}
+
+let ensured = false;
+export async function ensureMarkSixTables(): Promise<void> {
+  if (ensured) return;
+  const db: any = await getDb();
+  if (!db) return;
+  const stmts = [
+    `CREATE TABLE IF NOT EXISTS mark_six_rounds (
+      id int AUTO_INCREMENT PRIMARY KEY,
+      title varchar(255) NOT NULL,
+      draw_date date NOT NULL,
+      share_price decimal(10,2) NOT NULL DEFAULT 20,
+      total_shares int NOT NULL DEFAULT 20,
+      max_shares_per_user int NOT NULL DEFAULT 1,
+      deadline datetime NOT NULL,
+      ticket_plan varchar(500) NULL,
+      payment_info text NULL,
+      fb_post_url varchar(500) NULL,
+      status varchar(16) NOT NULL DEFAULT 'draft',
+      drawn_numbers varchar(64) NULL,
+      extra_number int NULL,
+      total_prize decimal(14,2) NULL,
+      ticket_images longtext NULL,
+      fill_numbers text NULL,
+      created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_ms_round_status (status),
+      INDEX idx_ms_round_draw (draw_date)
+    )`,
+    `CREATE TABLE IF NOT EXISTS mark_six_entries (
+      id int AUTO_INCREMENT PRIMARY KEY,
+      round_id int NOT NULL,
+      fb_name varchar(255) NOT NULL,
+      phone_last4 varchar(4) NOT NULL,
+      shares int NOT NULL DEFAULT 1,
+      nominated_number int NULL,
+      amount decimal(10,2) NOT NULL DEFAULT 0,
+      status varchar(16) NOT NULL DEFAULT 'pending',
+      receipt_image longtext NULL,
+      payout_amount decimal(14,2) NULL,
+      payout_done int NOT NULL DEFAULT 0,
+      payout_at datetime NULL,
+      created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_ms_entry_round (round_id, status)
+    )`,
+  ];
+  for (const s of stmts) await db.execute(sql.raw(s));
+  // 手機登入綁定欄位（舊表冇就加，冪等）
+  const cols: any = await db.execute(sql.raw(
+    `SELECT COLUMN_NAME AS c FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mark_six_entries'`));
+  const colRows = (Array.isArray(cols) ? cols[0] : cols) ?? [];
+  const have = new Set(colRows.map((r: any) => String(r.c ?? r.COLUMN_NAME)));
+  if (!have.has("user_id")) await db.execute(sql.raw(`ALTER TABLE mark_six_entries ADD COLUMN user_id int NULL, ADD INDEX idx_ms_entry_user (round_id, user_id)`));
+  if (!have.has("phone")) await db.execute(sql.raw(`ALTER TABLE mark_six_entries ADD COLUMN phone varchar(32) NULL`));
+  // 收款資料欄位（登入後先顯示，舊表冇就加，冪等）
+  const rcols: any = await db.execute(sql.raw(
+    `SELECT COLUMN_NAME AS c FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mark_six_rounds'`));
+  const rcolRows = (Array.isArray(rcols) ? rcols[0] : rcols) ?? [];
+  const rhave = new Set(rcolRows.map((r: any) => String(r.c ?? r.COLUMN_NAME)));
+  if (!rhave.has("payment_info")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN payment_info text NULL`));
+  if (!rhave.has("max_shares_per_user")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN max_shares_per_user int NOT NULL DEFAULT 1`));
+  if (!rhave.has("fill_numbers")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN fill_numbers text NULL`));
+  // 第一期草稿（只喺完全未有任何期數時建立，唔會覆蓋已有資料）
+  const existing: any = await db.execute(sql.raw(`SELECT COUNT(*) AS c FROM mark_six_rounds`));
+  const count = Number((Array.isArray(existing) ? existing[0] : existing)?.[0]?.c ?? 0);
+  if (count === 0) {
+    await db.execute(sql`INSERT INTO mark_six_rounds
+      (title, draw_date, share_price, total_shares, deadline, ticket_plan, status)
+      VALUES (${"2027年1月2日新年金多寶"}, ${"2027-01-02"}, ${20}, ${20},
+       ${"2027-01-02 18:00:00"}, ${"8個號碼複式（$280）＋12注電腦單式（$120）"}, ${"draft"})`);
+  }
+  ensured = true;
+}
+
+async function rows(q: any): Promise<any[]> {
+  const db: any = await getDb();
+  if (!db) throw new Error("資料庫未就緒");
+  const res: any = await db.execute(q);
+  return (Array.isArray(res) ? res[0] : res) ?? [];
+}
+async function exec(q: any): Promise<any> {
+  const db: any = await getDb();
+  if (!db) throw new Error("資料庫未就緒");
+  return db.execute(q);
+}
+function insertId(res: any): number {
+  const header = Array.isArray(res) ? res[0] : res;
+  return Number(header.insertId);
+}
+function fmtDateTime(v: any): string | null {
+  if (!v) return null;
+  if (v instanceof Date) {
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())} ${p(v.getHours())}:${p(v.getMinutes())}:${p(v.getSeconds())}`;
+  }
+  return String(v).replace("T", " ").slice(0, 19);
+}
+function fmtDate(v: any): string {
+  if (v instanceof Date) {
+    const p = (n: number) => String(n).padStart(2, "0");
+    return `${v.getFullYear()}-${p(v.getMonth() + 1)}-${p(v.getDate())}`;
+  }
+  return String(v ?? "").slice(0, 10);
+}
+
+function mapRound(r: any, entries: any[], includePaymentInfo = false) {
+  const totalShares = Number(r.total_shares);
+  const reserved = reservedShares(entries);
+  const confirmed = confirmedShares(entries);
+  const totalPrize = r.total_prize == null ? null : Number(r.total_prize);
+  let ticketImages: string[] = [];
+  try { ticketImages = r.ticket_images ? JSON.parse(r.ticket_images) : []; } catch { ticketImages = []; }
+  const nominations = tallyNominations(entries.map((e) => ({
+    nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
+    status: e.status, shares: Number(e.shares), seq: Number(e.id),
+  })));
+  // 電腦隨機補號：只喺唔夠8個唔同提名時先計，唔同提名重複，補足至8個
+  const fillNeed = Math.max(0, 8 - nominations.length);
+  const nominatedSet = new Set(nominations.map((t) => t.number));
+  const fillNumbers = fillNeed === 0 ? []
+    : parseFillNumbers(r.fill_numbers).filter((n) => !nominatedSet.has(n)).slice(0, fillNeed);
+  // 複式8個號碼 = 提名頭8 + 電腦補號（未補齊就少過8個）
+  const multipleNumbers = [
+    ...nominations.filter((t) => t.inMultiple).map((t) => t.number),
+    ...fillNumbers,
+  ].sort((a, b) => a - b);
+  return {
+    id: Number(r.id),
+    title: r.title,
+    drawDate: fmtDate(r.draw_date),
+    sharePrice: Number(r.share_price),
+    totalShares,
+    maxSharesPerUser: Math.max(1, Math.floor(Number(r.max_shares_per_user) || 1)),
+    deadline: fmtDateTime(r.deadline),
+    ticketPlan: r.ticket_plan ?? null,
+    // 收款資料只畀登入用戶／操作員，未登入絕不回傳
+    paymentInfo: includePaymentInfo ? (r.payment_info ?? null) : null,
+    fbPostUrl: r.fb_post_url ?? null,
+    status: r.status as RoundStatus,
+    drawnNumbers: r.drawn_numbers ?? null,
+    extraNumber: r.extra_number == null ? null : Number(r.extra_number),
+    totalPrize,
+    ticketImages,
+    reservedShares: reserved,
+    confirmedShares: confirmed,
+    remainingShares: Math.max(0, totalShares - reserved),
+    perSharePayout: totalPrize == null ? null : perSharePayout(totalPrize, confirmed),
+    nominations,
+    fillNumbers,
+    multipleNumbers,
+  };
+}
+
+/** 公開名單：FB 名半私隱遮掩、份數、提名號碼、狀態、派彩——絕無單據／電話 */
+function mapPublicEntry(e: any, viewerUserId?: number | null) {
+  const isOwn = viewerUserId != null && e.user_id != null && Number(e.user_id) === Number(viewerUserId);
+  return {
+    id: Number(e.id),
+    // 自己嗰行全名，其他人半私隱遮掩
+    fbName: isOwn ? e.fb_name : maskFbName(e.fb_name),
+    shares: Number(e.shares),
+    nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
+    status: e.status as EntryStatus,
+    statusLabel: ENTRY_STATUS_LABEL[e.status as EntryStatus] ?? e.status,
+    payoutAmount: e.payout_amount == null ? null : Number(e.payout_amount),
+    payoutDone: Number(e.payout_done) === 1,
+  };
+}
+
+async function getRoundRow(id: number): Promise<any> {
+  const r = await rows(sql`SELECT * FROM mark_six_rounds WHERE id = ${id} LIMIT 1`);
+  if (!r.length) throw new Error("搵唔到呢期");
+  return r[0];
+}
+async function getEntries(roundId: number): Promise<any[]> {
+  return rows(sql`SELECT * FROM mark_six_entries WHERE round_id = ${roundId} ORDER BY id ASC`);
+}
+
+/** 公開頁：最新一期（草稿都顯示為未開放，方便試行）＋歷史期數 */
+export async function publicMarkSix(includePaymentInfo = false, viewerUserId?: number | null) {
+  await ensureMarkSixTables();
+  const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 20`);
+  if (!rounds.length) return { current: null, entries: [], history: [] };
+  const currentRow = rounds[0];
+  const entries = await getEntries(Number(currentRow.id));
+  const history = [];
+  for (const r of rounds.slice(1)) {
+    const es = await getEntries(Number(r.id));
+    history.push({ ...mapRound(r, es, includePaymentInfo), entries: es.map((e) => mapPublicEntry(e, viewerUserId)) });
+  }
+  return {
+    current: mapRound(currentRow, entries, includePaymentInfo),
+    entries: entries.map((e) => mapPublicEntry(e, viewerUserId)),
+    history,
+  };
+}
+
+export interface RegisterInput {
+  roundId: number;
+  userId: number;
+  phone: string;
+  fbName: string;
+  shares: number;
+  nominatedNumber: number;
+  receiptImage: string;
+}
+
+export async function registerEntry(input: RegisterInput) {
+  await ensureMarkSixTables();
+  const fbName = String(input.fbName || "").trim();
+  if (!fbName) throw new Error("請填 Facebook 名");
+  const phone = String(input.phone || "").trim();
+  if (!phone) throw new Error("請用手機號碼驗證登入先登記");
+  const phoneLast4 = phone.replace(/\D/g, "").slice(-4);
+  if (!/^\d{4}$/.test(phoneLast4)) throw new Error("登入手機號碼唔完整，請重新手機登入");
+  const nominated = Number(input.nominatedNumber);
+  if (!Number.isInteger(nominated) || nominated < 1 || nominated > 49) throw new Error("提名號碼要1至49");
+  const receipt = String(input.receiptImage || "");
+  if (!receipt.startsWith("data:image/")) throw new Error("請上載過數單據相");
+  if (receipt.length > 3_000_000) throw new Error("單據相太大，請影細啲再上載");
+
+  const round = await getRoundRow(input.roundId);
+  const entries = await getEntries(input.roundId);
+  const check = checkRegistration(
+    { status: round.status, totalShares: Number(round.total_shares), maxSharesPerUser: Number(round.max_shares_per_user) || 1, deadline: fmtDateTime(round.deadline) ?? "" },
+    entries.map((e) => ({ shares: Number(e.shares), status: e.status })),
+    input.shares, nowHktWall());
+  if (!check.ok) throw new Error(check.reason);
+  if (hasActiveEntry(entries, input.userId)) throw new Error("你已經登記咗呢期，喺「我嘅登記」改提名號碼就得");
+
+  const amount = Math.round(Number(round.share_price) * input.shares * 100) / 100;
+  const res = await exec(sql`INSERT INTO mark_six_entries
+    (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
+    VALUES (${input.roundId}, ${input.userId}, ${phone}, ${fbName}, ${phoneLast4}, ${input.shares}, ${nominated},
+     ${amount}, ${"pending"}, ${receipt})`);
+  return { entryId: insertId(res), amount, status: "pending" as EntryStatus };
+}
+
+/** 操作員管理區：全部期數＋登記（連單據／電話，只限操作員經 router 呼叫） */
+export async function operatorMarkSix() {
+  await ensureMarkSixTables();
+  const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 50`);
+  const out = [];
+  for (const r of rounds) {
+    const entries = await getEntries(Number(r.id));
+    out.push({
+      ...mapRound(r, entries, true),
+      entries: entries.map((e) => ({
+        ...mapPublicEntry(e),
+        fbName: e.fb_name,
+        phoneLast4: e.phone_last4,
+        phone: e.phone ?? null,
+        userId: e.user_id == null ? null : Number(e.user_id),
+        amount: Number(e.amount),
+        receiptImage: e.receipt_image ?? null,
+        createdAt: fmtDateTime(e.created_at),
+      })),
+    });
+  }
+  return { rounds: out };
+}
+
+export interface RoundInput {
+  id?: number;
+  title: string;
+  drawDate: string;
+  sharePrice: number;
+  totalShares: number;
+  maxSharesPerUser?: number;
+  deadline: string;
+  ticketPlan?: string | null;
+  paymentInfo?: string | null;
+  fbPostUrl?: string | null;
+  status: RoundStatus;
+}
+
+export async function saveRound(input: RoundInput) {
+  await ensureMarkSixTables();
+  if (!input.title.trim()) throw new Error("請填期數標題");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.drawDate)) throw new Error("開獎日期格式要 YYYY-MM-DD");
+  if (!(input.sharePrice > 0)) throw new Error("每份金額要大過0");
+  if (!Number.isInteger(input.totalShares) || input.totalShares < 1) throw new Error("總份數最少1份");
+  const maxSharesPerUser = input.maxSharesPerUser == null ? 1 : Number(input.maxSharesPerUser);
+  if (!Number.isInteger(maxSharesPerUser) || maxSharesPerUser < 1) throw new Error("每人最多份數最少1份");
+  const deadline = input.deadline.replace("T", " ");
+  const deadlineFull = deadline.length === 16 ? `${deadline}:00` : deadline;
+  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(deadlineFull)) throw new Error("截止時間格式唔啱");
+
+  if (input.id) {
+    const entries = await getEntries(input.id);
+    const reserved = reservedShares(entries.map((e) => ({ shares: Number(e.shares), status: e.status })));
+    if (input.totalShares < reserved) throw new Error(`總份數唔可以少過已預留嘅${reserved}份`);
+    await exec(sql`UPDATE mark_six_rounds SET title = ${input.title.trim()}, draw_date = ${input.drawDate},
+      share_price = ${input.sharePrice}, total_shares = ${input.totalShares}, max_shares_per_user = ${maxSharesPerUser}, deadline = ${deadlineFull},
+      ticket_plan = ${input.ticketPlan ?? null}, payment_info = ${input.paymentInfo?.trim() ? input.paymentInfo.trim() : null}, fb_post_url = ${input.fbPostUrl ?? null}, status = ${input.status}
+      WHERE id = ${input.id}`);
+    return { id: input.id };
+  }
+  const res = await exec(sql`INSERT INTO mark_six_rounds
+    (title, draw_date, share_price, total_shares, max_shares_per_user, deadline, ticket_plan, payment_info, fb_post_url, status)
+    VALUES (${input.title.trim()}, ${input.drawDate}, ${input.sharePrice}, ${input.totalShares}, ${maxSharesPerUser},
+     ${deadlineFull}, ${input.ticketPlan ?? null}, ${input.paymentInfo?.trim() ? input.paymentInfo.trim() : null}, ${input.fbPostUrl ?? null}, ${input.status})`);
+  return { id: insertId(res) };
+}
+
+export async function setEntryStatus(entryId: number, to: EntryStatus) {
+  await ensureMarkSixTables();
+  const r = await rows(sql`SELECT * FROM mark_six_entries WHERE id = ${entryId} LIMIT 1`);
+  if (!r.length) throw new Error("搵唔到呢個登記");
+  const from = r[0].status as string;
+  if (from === to) return { ok: true };
+  if (!canTransitionEntry(from, to)) throw new Error(`狀態唔可以由「${ENTRY_STATUS_LABEL[from as EntryStatus] ?? from}」轉去「${ENTRY_STATUS_LABEL[to]}」`);
+  await exec(sql`UPDATE mark_six_entries SET status = ${to} WHERE id = ${entryId}`);
+  return { ok: true };
+}
+
+export async function deleteEntry(entryId: number) {
+  await ensureMarkSixTables();
+  await exec(sql`DELETE FROM mark_six_entries WHERE id = ${entryId}`);
+  return { ok: true };
+}
+
+/** 操作員手動加入 Facebook 用戶（無單據／電話／戶口，預設已確認；只受剩餘份數限制） */
+export async function addManualEntry(input: {
+  roundId: number; fbName: string; shares: number; nominatedNumber: number;
+}) {
+  await ensureMarkSixTables();
+  const fbName = String(input.fbName || "").trim();
+  if (!fbName) throw new Error("請填 Facebook 名");
+  if (!Number.isInteger(input.shares) || input.shares < 1) throw new Error("份數最少1份");
+  const nominated = Number(input.nominatedNumber);
+  if (!Number.isInteger(nominated) || nominated < 1 || nominated > 49) throw new Error("提名號碼要1至49");
+  const round = await getRoundRow(input.roundId);
+  const entries = await getEntries(input.roundId);
+  const remaining = Math.max(0, Number(round.total_shares) -
+    reservedShares(entries.map((e) => ({ shares: Number(e.shares), status: e.status }))));
+  if (input.shares > remaining) {
+    throw new Error(remaining === 0 ? "呢期已經滿額" : `只剩${remaining}份`);
+  }
+  const amount = Math.round(Number(round.share_price) * input.shares * 100) / 100;
+  const res = await exec(sql`INSERT INTO mark_six_entries
+    (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
+    VALUES (${input.roundId}, ${null}, ${null}, ${fbName}, ${""}, ${input.shares}, ${nominated},
+     ${amount}, ${"confirmed"}, ${null})`);
+  return { entryId: insertId(res), amount, status: "confirmed" as EntryStatus };
+}
+
+export async function addTicketImages(roundId: number, images: string[]) {
+  await ensureMarkSixTables();
+  const round = await getRoundRow(roundId);
+  let existing: string[] = [];
+  try { existing = round.ticket_images ? JSON.parse(round.ticket_images) : []; } catch { existing = []; }
+  for (const img of images) {
+    if (!String(img).startsWith("data:image/")) throw new Error("飛相格式唔啱");
+    if (String(img).length > 3_000_000) throw new Error("飛相太大");
+  }
+  const all = [...existing, ...images].slice(0, 10);
+  await exec(sql`UPDATE mark_six_rounds SET ticket_images = ${JSON.stringify(all)} WHERE id = ${roundId}`);
+  return { count: all.length };
+}
+
+/**
+ * 操作員撳「電腦隨機補號」：唔夠8個唔同提名號碼先補，開獎前可重新抽。
+ * 已有8個或以上唔同提名就唔使補（同時清走舊補號）。
+ */
+export async function generateFillNumbers(roundId: number) {
+  await ensureMarkSixTables();
+  const round = await getRoundRow(roundId);
+  if (round.status === "drawn" || round.status === "completed" || round.status === "cancelled") {
+    throw new Error("呢期已開獎／取消，唔可以再補號");
+  }
+  const entries = await getEntries(roundId);
+  const tally = tallyNominations(entries.map((e) => ({
+    nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
+    status: e.status, shares: Number(e.shares), seq: Number(e.id),
+  })));
+  if (tally.length >= 8) {
+    await exec(sql`UPDATE mark_six_rounds SET fill_numbers = ${null} WHERE id = ${roundId}`);
+    return { fillNumbers: [] as number[], distinctNominated: tally.length, need: 0 };
+  }
+  const need = 8 - tally.length;
+  const fill = randomFillNumbers(tally.map((t) => t.number), need);
+  await exec(sql`UPDATE mark_six_rounds SET fill_numbers = ${JSON.stringify(fill)} WHERE id = ${roundId}`);
+  return { fillNumbers: fill, distinctNominated: tally.length, need };
+}
+
+export async function setResult(roundId: number, drawnNumbersText: string, extraNumber: number | null, totalPrize: number) {
+  await ensureMarkSixTables();
+  const nums = parseDrawnNumbers(drawnNumbersText);
+  if (extraNumber != null && (!Number.isInteger(extraNumber) || extraNumber < 1 || extraNumber > 49 || nums.includes(extraNumber))) {
+    throw new Error("特別號碼要1至49，唔可以同開獎號碼重複");
+  }
+  if (!(totalPrize >= 0)) throw new Error("總獎金唔可以係負數");
+  const entries = await getEntries(roundId);
+  const confirmed = confirmedShares(entries.map((e) => ({ shares: Number(e.shares), status: e.status })));
+  if (totalPrize > 0 && confirmed === 0) throw new Error("未有已確認份數，計唔到派彩");
+  await exec(sql`UPDATE mark_six_rounds SET drawn_numbers = ${nums.join(",")},
+    extra_number = ${extraNumber}, total_prize = ${totalPrize}, status = ${"drawn"} WHERE id = ${roundId}`);
+  for (const e of entries) {
+    const payout = e.status === "confirmed" ? entryPayout(totalPrize, confirmed, Number(e.shares)) : null;
+    await exec(sql`UPDATE mark_six_entries SET payout_amount = ${payout} WHERE id = ${e.id}`);
+  }
+  return { drawnNumbers: nums, perSharePayout: perSharePayout(totalPrize, confirmed), confirmedShares: confirmed };
+}
+
+export async function setPayoutDone(entryId: number, done: boolean) {
+  await ensureMarkSixTables();
+  await exec(sql`UPDATE mark_six_entries SET payout_done = ${done ? 1 : 0},
+    payout_at = ${done ? nowHktWall() : null} WHERE id = ${entryId}`);
+  return { ok: true };
+}
+
+/** 操作員身份（server-side 查 merchantApplications，唔信 client） */
+export async function isOperator(user: { id: number; role?: string | null } | null | undefined): Promise<boolean> {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  await ensureMarkSixTables();
+  const r = await rows(sql`SELECT merchantName FROM merchantApplications
+    WHERE userId = ${user.id} AND status = 'approved'`);
+  return isOperatorUser(user, r.map((x: any) => x.merchantName));
+}
+
+/** 我嘅登記（最新一期，自己嗰筆） */
+export async function myEntry(userId: number) {
+  await ensureMarkSixTables();
+  const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 1`);
+  if (!rounds.length) return { entry: null, canEdit: false };
+  const round = rounds[0];
+  const entries = await getEntries(Number(round.id));
+  const mine = entries.filter((e) => Number(e.user_id) === userId &&
+    (e.status === "pending" || e.status === "confirmed")).pop();
+  if (!mine) return { entry: null, canEdit: false };
+  const edit = canEditNomination(
+    { status: round.status, deadline: fmtDateTime(round.deadline) ?? "" }, nowHktWall());
+  return {
+    entry: {
+      ...mapPublicEntry(mine),
+      fbName: mine.fb_name,
+      amount: Number(mine.amount),
+      roundId: Number(round.id),
+    },
+    canEdit: edit.ok,
+    editLockReason: edit.ok ? null : edit.reason,
+  };
+}
+
+/** 改提名號碼：只限本人、截止前 */
+export async function updateNomination(userId: number, entryId: number, nominatedNumber: number) {
+  await ensureMarkSixTables();
+  const n = Number(nominatedNumber);
+  if (!Number.isInteger(n) || n < 1 || n > 49) throw new Error("提名號碼要1至49");
+  const r = await rows(sql`SELECT * FROM mark_six_entries WHERE id = ${entryId} LIMIT 1`);
+  if (!r.length) throw new Error("搵唔到呢個登記");
+  if (Number(r[0].user_id) !== userId) throw new Error("只可以改自己嘅提名號碼");
+  if (r[0].status !== "pending" && r[0].status !== "confirmed") throw new Error("呢筆登記已拒絕／退款／取消，唔可以改號碼");
+  const round = await getRoundRow(Number(r[0].round_id));
+  const edit = canEditNomination(
+    { status: round.status, deadline: fmtDateTime(round.deadline) ?? "" }, nowHktWall());
+  if (!edit.ok) throw new Error(edit.reason);
+  await exec(sql`UPDATE mark_six_entries SET nominated_number = ${n} WHERE id = ${entryId}`);
+  return { ok: true, nominatedNumber: n };
+}
