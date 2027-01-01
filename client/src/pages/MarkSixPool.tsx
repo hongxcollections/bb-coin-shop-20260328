@@ -337,6 +337,7 @@ export default function MarkSixPool() {
   const [showRules, setShowRules] = useState(false);
   const [showPlan, setShowPlan] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
 
   const round: any = q.data?.current;
   const entries: any[] = q.data?.entries ?? [];
@@ -531,8 +532,12 @@ export default function MarkSixPool() {
 
         {history.length > 0 && (
           <section className="space-y-3">
-            <h2 className="font-bold">過往期數</h2>
-            {history.map((h: any) => (
+            <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}
+              className="w-full flex items-center justify-between font-bold text-left text-orange-600 bg-white rounded-2xl px-4 py-3 shadow-sm">
+              <span>過往期數（{history.length}期）</span>
+              <span aria-hidden="true">{showHistory ? "▴ 收起" : "▾ 拉開"}</span>
+            </button>
+            {showHistory && history.map((h: any) => (
               <div key={h.id} className="space-y-2">
                 <RoundInfo round={h} />
                 <div className="bg-white rounded-2xl p-4 shadow-sm"><EntryList entries={h.entries} /></div>
