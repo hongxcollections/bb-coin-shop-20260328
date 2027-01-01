@@ -113,7 +113,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         <span className="text-xs bg-amber-100 text-amber-700 rounded-full px-2 py-1 font-bold">
           {ROUND_STATUS.find(([v]) => v === round.status)?.[1] ?? round.status}
         </span>
-        <button type="button" className={`${btn} bg-gray-50`} onClick={() => setEditing(!editing)}>
+        <button type="button" className={`${btn} bg-orange-500 text-white border-orange-500`} onClick={() => setEditing(!editing)}>
           {editing ? "收起" : "編輯期數"}
         </button>
       </div>
@@ -138,20 +138,20 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
             {drawn ? (
               <span className="text-gray-500">已開獎／取消，唔可以再補號。</span>
             ) : round.fillNumbers?.length > 0 && !confirmFill ? (
-              <button type="button" className={`${btn} bg-sky-500 text-white border-sky-500`}
+              <button type="button" className={`${btn} bg-orange-500 text-white border-orange-500`}
                 onClick={() => setConfirmFill(true)}>
                 🎲 重新電腦隨機補號（現補：{round.fillNumbers.join("、")}）
               </button>
             ) : (
               <>
                 <button type="button" disabled={genFill.isPending}
-                  className={`${btn} bg-sky-500 text-white border-sky-500 disabled:opacity-50`}
+                  className={`${btn} bg-orange-500 text-white border-orange-500 disabled:opacity-50`}
                   onClick={() => { setErr(""); setConfirmFill(false);
                     genFill.mutate({ roundId: round.id }, { onError: onErr }); }}>
                   {genFill.isPending ? "抽緊…" : confirmFill ? "確定重新抽過？" : "🎲 電腦隨機補號"}
                 </button>
                 {confirmFill && (
-                  <button type="button" className={`${btn} bg-white`} onClick={() => setConfirmFill(false)}>唔抽</button>
+                  <button type="button" className={`${btn} bg-white text-orange-600 border-orange-500`} onClick={() => setConfirmFill(false)}>唔抽</button>
                 )}
               </>
             )}
@@ -163,9 +163,9 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
 
       <div className="space-y-2">
         <button type="button" aria-expanded={showEntries} onClick={() => setShowEntries(!showEntries)}
-          className="w-full flex items-center gap-2 text-left">
+          className="w-full flex items-center gap-2 text-left text-orange-600">
           <span className="font-bold text-sm">登記名單（單據只限操作員睇）</span>
-          <span className="bg-orange-500 text-white text-xs font-bold rounded-full px-2 py-0.5">{round.entries.length}</span>
+          <span className="bg-teal-600 text-white text-xs font-bold rounded-full px-2 py-0.5">{round.entries.length}</span>
           <span className="ml-auto text-gray-500">{showEntries ? "▴" : "▾"}</span>
         </button>
         {showEntries && round.entries.length === 0 && <p className="text-sm text-gray-400">未有人登記。</p>}
@@ -185,24 +185,24 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {e.receiptImage && (
-                <button type="button" className={`${btn} bg-white`} onClick={() => setShowReceipt(showReceipt === e.id ? null : e.id)}>
+                <button type="button" className={`${btn} bg-white text-orange-600 border-orange-500`} onClick={() => setShowReceipt(showReceipt === e.id ? null : e.id)}>
                   {showReceipt === e.id ? "收起單據" : "睇單據"}
                 </button>
               )}
               {e.status === "pending" && (
                 <>
-                  <button type="button" className={`${btn} bg-emerald-500 text-white border-emerald-500`}
+                  <button type="button" className={`${btn} bg-orange-500 text-white border-orange-500`}
                     onClick={() => setStatus.mutate({ entryId: e.id, status: "confirmed" }, { onError: onErr })}>確認收款</button>
                   <button type="button" className={`${btn} bg-white text-red-600`}
                     onClick={() => setStatus.mutate({ entryId: e.id, status: "rejected" }, { onError: onErr })}>拒絕</button>
                 </>
               )}
               {(e.status === "confirmed" || e.status === "rejected" || e.status === "pending") && (
-                <button type="button" className={`${btn} bg-white`}
+                <button type="button" className={`${btn} bg-white text-orange-600 border-orange-500`}
                   onClick={() => setStatus.mutate({ entryId: e.id, status: "refunded" }, { onError: onErr })}>標記已退款</button>
               )}
               {e.payoutAmount != null && e.status === "confirmed" && (
-                <button type="button" className={`${btn} ${e.payoutDone ? "bg-emerald-100 text-emerald-700" : "bg-white"}`}
+                <button type="button" className={`${btn} ${e.payoutDone ? "bg-orange-500 text-white border-orange-500" : "bg-white text-orange-600 border-orange-500"}`}
                   onClick={() => setPayout.mutate({ entryId: e.id, done: !e.payoutDone }, { onError: onErr })}>
                   {e.payoutDone ? "✅ 已派彩" : "標記已派彩"}
                 </button>
@@ -212,7 +212,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
                   <>
                     <button type="button" className={`${btn} bg-red-600 text-white border-red-600`}
                       onClick={() => { setConfirmCancel(null); setStatus.mutate({ entryId: e.id, status: "cancelled" }, { onError: onErr }); }}>確定取消登記？</button>
-                    <button type="button" className={`${btn} bg-white`} onClick={() => setConfirmCancel(null)}>唔取消</button>
+                    <button type="button" className={`${btn} bg-white text-orange-600 border-orange-500`} onClick={() => setConfirmCancel(null)}>唔取消</button>
                   </>
                 ) : (
                   <button type="button" className={`${btn} bg-white text-red-600`}
@@ -223,7 +223,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
                 <>
                   <button type="button" className={`${btn} bg-red-600 text-white border-red-600`}
                     onClick={() => { setConfirmDel(null); del.mutate({ entryId: e.id }, { onError: onErr }); }}>確定刪除？</button>
-                  <button type="button" className={`${btn} bg-white`} onClick={() => setConfirmDel(null)}>取消</button>
+                  <button type="button" className={`${btn} bg-white text-orange-600 border-orange-500`} onClick={() => setConfirmDel(null)}>取消</button>
                 </>
               ) : (
                 <button type="button" className={`${btn} bg-white text-gray-500`}
@@ -247,19 +247,19 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
           <div className="text-xs font-bold">份數（剩{round.remainingShares}份）
             <button type="button" onClick={() => setShowManualSharesPicker(true)}
               disabled={round.remainingShares < 1}
-              className="mt-1 w-full border rounded-xl px-3 py-2 text-sm font-normal text-left bg-white disabled:opacity-50 flex items-center justify-between">
+              className="mt-1 w-full border-2 border-orange-500 rounded-xl px-3 py-2 text-sm font-normal text-left bg-white text-orange-700 disabled:opacity-50 flex items-center justify-between">
               <span><b>{manualShares}</b> 份</span><span className="text-gray-400">揀 ▾</span>
             </button>
           </div>
           <div className="text-xs font-bold">提名號碼
             <button type="button" onClick={() => setShowManualPicker(true)}
-              className="mt-1 w-full border rounded-xl px-3 py-2 text-sm font-normal text-left bg-white flex items-center justify-between">
+              className="mt-1 w-full border-2 border-orange-500 rounded-xl px-3 py-2 text-sm font-normal text-left bg-white text-orange-700 flex items-center justify-between">
               <span>{manualNumber ? <><b>{manualNumber}</b> 號</> : "揀號碼"}</span><span className="text-gray-400">揀 ▾</span>
             </button>
           </div>
         </div>
         <button type="button" disabled={addManual.isPending}
-          className="bg-emerald-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
+          className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
           onClick={() => {
             setErr("");
             if (!manualName.trim()) return setErr("請填 Facebook 名");
@@ -303,7 +303,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
               className="mt-1 w-full border rounded-xl px-2 py-2 text-sm font-normal" /></label>
         </div>
         {round.perSharePayout != null && (
-          <p className="text-sm">每份派 <b className="text-orange-600">HK${round.perSharePayout}</b>（按已確認{round.confirmedShares}份計）</p>
+          <p className="text-sm">每份派 <b className="text-amber-800">HK${round.perSharePayout}</b>（按已確認{round.confirmedShares}份計）</p>
         )}
         <button type="button" disabled={setResult.isPending}
           className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
@@ -330,8 +330,8 @@ export default function MarkSixOperatorPanel() {
   const rounds: any[] = q.data?.rounds ?? [];
 
   return (
-    <section className="space-y-4 border-t-4 border-orange-300 pt-4">
-      <h2 className="text-lg font-bold text-orange-600">🔐 管理批核（只限超級管理員／大BB錢幣店商戶）</h2>
+    <section className="space-y-4 border-t-4 border-amber-300 pt-4">
+      <h2 className="text-lg font-bold text-amber-800">🔐 管理批核（只限超級管理員／大BB錢幣店商戶）</h2>
       <p className="text-sm text-gray-500">單據相同電話只喺呢度睇，公開名單唔會顯示。</p>
       {q.isLoading && <p className="text-sm text-gray-400">載入中…</p>}
       {q.error && <p className="text-sm text-red-600 font-bold">{q.error.message}</p>}

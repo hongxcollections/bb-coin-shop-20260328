@@ -34,7 +34,7 @@ function PickerModal({ title, onClose, children }: {
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-lg">{title}</h3>
           <button type="button" onClick={onClose} aria-label="關閉"
-            className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 font-bold">✕</button>
+            className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold">✕</button>
         </div>
         {children}
       </div>
@@ -56,7 +56,7 @@ export function SharesPickerModal({ max, value, onPick, onClose, note }: {
             className={`rounded-2xl py-3 text-lg font-bold border ${
               n === value
                 ? "bg-orange-500 text-white border-orange-500"
-                : "bg-amber-50 text-orange-700 border-amber-200"}`}>
+                 : "bg-white text-gray-700 border-gray-300"}`}>
             {n}
           </button>
         ))}
@@ -97,25 +97,27 @@ export function NumberPickerModal({ value, onPick, onClose }: {
 }
 
 /** 提名前列號碼（入複式）：兩行顯示，標題 badge + 號碼(票數) chips，連電腦隨機補 */
-export function NominationBadges({ nominations, fillNumbers, emptyText }: {
+export function NominationBadges({ nominations, fillNumbers, emptyText, rightAction }: {
   nominations?: { number: number; votes: number; inMultiple: boolean }[] | null;
   fillNumbers?: number[] | null;
   emptyText?: string;
+  rightAction?: React.ReactNode;
 }) {
   const top = (nominations ?? []).filter((n) => n.inMultiple);
   const fills = fillNumbers ?? [];
   return (
     <div className="space-y-1.5 text-sm">
-      <div>
-        <span className="inline-block rounded-full bg-orange-500 text-white text-xs font-bold px-2.5 py-1">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-block rounded-full bg-teal-600 text-white text-xs font-bold px-2.5 py-1">
           提名前列號碼（入複式）
         </span>
+        {rightAction}
       </div>
       {top.length > 0 || fills.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {top.map((n) => (
             <span key={n.number}
-              className="rounded-full bg-amber-100 border border-orange-300 text-orange-700 px-2.5 py-1 text-xs font-bold">
+              className="rounded-full bg-amber-100 border border-amber-300 text-amber-800 px-2.5 py-1 text-xs font-bold">
               {n.number}<span className="text-[0.67em]">({n.votes}票)</span>
             </span>
           ))}
