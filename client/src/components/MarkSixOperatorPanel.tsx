@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
+import { NumberPickerModal } from "@/components/MarkSixPickers";
 
 const ROUND_STATUS = [
   ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
@@ -13,6 +14,7 @@ function RoundEditor({ round, onSaved }: { round: any | null; onSaved: () => voi
   const [drawDate, setDrawDate] = useState(round?.drawDate ?? "");
   const [sharePrice, setSharePrice] = useState(round?.sharePrice ?? 20);
   const [totalShares, setTotalShares] = useState(round?.totalShares ?? 20);
+  const [maxSharesPerUser, setMaxSharesPerUser] = useState(round?.maxSharesPerUser ?? 1);
   const [deadline, setDeadline] = useState(String(round?.deadline ?? "").slice(0, 16).replace(" ", "T"));
   const [ticketPlan, setTicketPlan] = useState(round?.ticketPlan ?? "");
   const [paymentInfo, setPaymentInfo] = useState(round?.paymentInfo ?? "");
@@ -24,7 +26,8 @@ function RoundEditor({ round, onSaved }: { round: any | null; onSaved: () => voi
     setErr("");
     save.mutate({
       id: round?.id, title, drawDate, sharePrice: Number(sharePrice),
-      totalShares: Number(totalShares), deadline, ticketPlan: ticketPlan || null,
+      totalShares: Number(totalShares), maxSharesPerUser: Number(maxSharesPerUser) || 1,
+      deadline, ticketPlan: ticketPlan || null,
       paymentInfo: paymentInfo.trim() || null,
       fbPostUrl: fbPostUrl || null, status,
     }, { onError: (e) => setErr(e.message) });
@@ -46,6 +49,8 @@ function RoundEditor({ round, onSaved }: { round: any | null; onSaved: () => voi
           <input type="number" value={sharePrice} onChange={(e) => setSharePrice(e.target.value)} className={inputCls} /></label>
         <label className="block text-sm font-bold">總份數
           <input type="number" value={totalShares} onChange={(e) => setTotalShares(e.target.value)} className={inputCls} /></label>
+        <label className="block text-sm font-bold">每人最多夾幾多份
+          <input type="number" min={1} value={maxSharesPerUser} onChange={(e) => setMaxSharesPerUser(e.target.value)} className={inputCls} /></label>
       </div>
       <label className="block text-sm font-bold">截止登記時間
         <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} className={inputCls} /></label>
@@ -72,9 +77,15 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const addTicket = trpc.markSixPool.addTicketImages.useMutation({ onSuccess: refresh });
   const setResult = trpc.markSixPool.setResult.useMutation({ onSuccess: refresh });
   const setPayout = trpc.markSixPool.setPayoutDone.useMutation({ onSuccess: refresh });
+  const addManual = trpc.markSixPool.addManualEntry.useMutation({ onSuccess: refresh });
   const [editing, setEditing] = useState(false);
   const [showReceipt, setShowReceipt] = useState<number | null>(null);
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState<number | null>(null);
+  const [manualName, setManualName] = useState("");
+  const [manualShares, setManualShares] = useState(1);
+  const [manualNumber, setManualNumber] = useState<number | null>(null);
+  const [showManualPicker, setShowManualPicker] = useState(false);
   const [drawn, setDrawn] = useState(round.drawnNumbers ?? "");
   const [extra, setExtra] = useState(round.extraNumber ?? "");
   const [prize, setPrize] = useState(round.totalPrize ?? "");
@@ -104,7 +115,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
       </div>
       <p className="text-sm text-gray-600">
         開獎 {round.drawDate} · 每份 ${round.sharePrice} · 共{round.totalShares}份 ·
-        已預留{round.reservedShares}份（已確認{round.confirmedShares}份）· 剩{round.remainingShares}份 ·
+        已預留{round.reservedShares}份（已確認{round.confirmedShares}份）· 剩{round.remainingShares}份 · 每人最多{round.maxSharesPerUser ?? 1}份 ·
         截止 {String(round.deadline ?? "").slice(0, 16)}
       </p>
       {round.nominations?.length > 0 && (
@@ -122,7 +133,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
           <div key={e.id} className="bg-gray-50 rounded-xl p-3 text-sm space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold break-all">{e.fbName}</span>
-              <span className="text-gray-500">{e.phone ?? `尾${e.phoneLast4}`}</span>
+              <span className="text-gray-500">{e.phone ?? (e.phoneLast4 ? `尾${e.phoneLast4}` : "手動加入")}</span>
               <span>{e.shares}份 ${e.amount}</span>
               <span className="text-gray-500">提名 {e.nominatedNumber ?? "-"}</span>
               <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
@@ -156,6 +167,18 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
                   {e.payoutDone ? "✅ 已派彩" : "標記已派彩"}
                 </button>
               )}
+              {(e.status === "pending" || e.status === "confirmed") && (
+                confirmCancel === e.id ? (
+                  <>
+                    <button type="button" className={`${btn} bg-red-600 text-white border-red-600`}
+                      onClick={() => { setConfirmCancel(null); setStatus.mutate({ entryId: e.id, status: "cancelled" }, { onError: onErr }); }}>確定取消登記？</button>
+                    <button type="button" className={`${btn} bg-white`} onClick={() => setConfirmCancel(null)}>唔取消</button>
+                  </>
+                ) : (
+                  <button type="button" className={`${btn} bg-white text-red-600`}
+                    onClick={() => setConfirmCancel(e.id)}>取消登記</button>
+                )
+              )}
               {confirmDel === e.id ? (
                 <>
                   <button type="button" className={`${btn} bg-red-600 text-white border-red-600`}
@@ -172,6 +195,42 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
             )}
           </div>
         ))}
+      </div>
+
+      <div className="space-y-2 border-t pt-3">
+        <h3 className="font-bold text-sm">手動加入 Facebook 用戶（預設已確認，唔使單據）</h3>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs font-bold col-span-2">Facebook 名
+            <input value={manualName} onChange={(e) => setManualName(e.target.value)}
+              placeholder="同 Facebook 一樣嘅名"
+              className="mt-1 w-full border rounded-xl px-3 py-2 text-sm font-normal" /></label>
+          <label className="text-xs font-bold">份數（剩{round.remainingShares}份）
+            <input type="number" min={1} max={round.remainingShares} value={manualShares}
+              onChange={(e) => setManualShares(Math.max(1, Number(e.target.value) || 1))}
+              className="mt-1 w-full border rounded-xl px-3 py-2 text-sm font-normal" /></label>
+          <div className="text-xs font-bold">提名號碼
+            <button type="button" onClick={() => setShowManualPicker(true)}
+              className="mt-1 w-full border rounded-xl px-3 py-2 text-sm font-normal text-left bg-white flex items-center justify-between">
+              <span>{manualNumber ? <><b>{manualNumber}</b> 號</> : "揀號碼"}</span><span className="text-gray-400">揀 ▾</span>
+            </button>
+          </div>
+        </div>
+        <button type="button" disabled={addManual.isPending}
+          className="bg-emerald-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
+          onClick={() => {
+            setErr("");
+            if (!manualName.trim()) return setErr("請填 Facebook 名");
+            if (!manualNumber) return setErr("請揀提名號碼");
+            addManual.mutate(
+              { roundId: round.id, fbName: manualName.trim(), shares: manualShares, nominatedNumber: manualNumber },
+              { onError: onErr, onSuccess: () => { setManualName(""); setManualShares(1); setManualNumber(null); } });
+          }}>
+          {addManual.isPending ? "加入中…" : "加入名單"}
+        </button>
+        {showManualPicker && (
+          <NumberPickerModal value={manualNumber} onPick={setManualNumber}
+            onClose={() => setShowManualPicker(false)} />
+        )}
       </div>
 
       <div className="space-y-2 border-t pt-3">
