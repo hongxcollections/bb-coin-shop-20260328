@@ -78,6 +78,8 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const setResult = trpc.markSixPool.setResult.useMutation({ onSuccess: refresh });
   const setPayout = trpc.markSixPool.setPayoutDone.useMutation({ onSuccess: refresh });
   const addManual = trpc.markSixPool.addManualEntry.useMutation({ onSuccess: refresh });
+  const genFill = trpc.markSixPool.generateFillNumbers.useMutation({ onSuccess: refresh });
+  const [confirmFill, setConfirmFill] = useState(false);
   const [editing, setEditing] = useState(false);
   const [showReceipt, setShowReceipt] = useState<number | null>(null);
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
@@ -122,8 +124,44 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
       {round.nominations?.length > 0 && (
         <p className="text-sm">提名頭8（入複式）：
           <b>{round.nominations.filter((n: any) => n.inMultiple).map((n: any) => `${n.number}(${n.votes})`).join("、")}</b>
+          {round.fillNumbers?.length > 0 && (
+            <> ＋電腦隨機補：<b>{round.fillNumbers.join("、")}</b></>
+          )}
         </p>
       )}
+      {(() => {
+        const distinct = round.nominations?.length ?? 0;
+        const need = Math.max(0, 8 - distinct);
+        const drawn = ["drawn", "completed", "cancelled"].includes(round.status);
+        if (need === 0) {
+          return <p className="text-sm text-gray-500">提名已有{distinct}個唔同號碼，夠8個，唔使電腦補號。</p>;
+        }
+        return (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span>提名得{distinct}個唔同號碼，差{need}個先夠8個複式。</span>
+            {drawn ? (
+              <span className="text-gray-500">已開獎／取消，唔可以再補號。</span>
+            ) : round.fillNumbers?.length > 0 && !confirmFill ? (
+              <button type="button" className={`${btn} bg-sky-500 text-white border-sky-500`}
+                onClick={() => setConfirmFill(true)}>
+                🎲 重新電腦隨機補號（現補：{round.fillNumbers.join("、")}）
+              </button>
+            ) : (
+              <>
+                <button type="button" disabled={genFill.isPending}
+                  className={`${btn} bg-sky-500 text-white border-sky-500 disabled:opacity-50`}
+                  onClick={() => { setErr(""); setConfirmFill(false);
+                    genFill.mutate({ roundId: round.id }, { onError: onErr }); }}>
+                  {genFill.isPending ? "抽緊…" : confirmFill ? "確定重新抽過？" : "🎲 電腦隨機補號"}
+                </button>
+                {confirmFill && (
+                  <button type="button" className={`${btn} bg-white`} onClick={() => setConfirmFill(false)}>唔抽</button>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })()}
       {editing && <RoundEditor round={round} onSaved={() => { setEditing(false); refresh(); }} />}
       {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
 
