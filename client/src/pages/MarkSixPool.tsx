@@ -3,7 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import Header from "@/components/Header";
 import MarkSixOperatorPanel from "@/components/MarkSixOperatorPanel";
-import { NominationBadges, NumberPickerModal, SharesPickerModal } from "@/components/MarkSixPickers";
+import { NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 const STATUS_TEXT: Record<string, string> = {
@@ -161,7 +161,7 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
 function RoundInfo({ round }: { round: any }) {
   return (
     <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
-      <h2 className="font-bold text-lg">{round.title}</h2>
+      <h2 className="font-bold text-lg">{roundTitleWithWeekday(round.title, round.drawDate)}</h2>
       {String(round.drawDate).slice(0, 10) === "2027-01-02" && (
         <div className="bg-gradient-to-r from-amber-400 to-yellow-300 rounded-xl px-3 py-2 text-center">
           <span className="font-bold text-red-700">金多寶 HK$9,500萬 · 估計頭獎基金 HK$1.28億</span>
@@ -200,7 +200,7 @@ function RoundInfo({ round }: { round: any }) {
             {(round.nominations ?? []).map((n: any) => (
               <span key={n.number}
                 className={`rounded-full px-2.5 py-1 text-xs font-bold ${n.inMultiple ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600"}`}>
-                {n.number}（{n.votes}票）
+                {n.number}<span className="text-[0.67em]">({n.votes}票)</span>
               </span>
             ))}
             {(round.fillNumbers ?? []).map((n: number) => (
@@ -281,6 +281,13 @@ export default function MarkSixPool() {
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
   const [showLogin, setShowLogin] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  useEffect(() => {
+    if (!showHelp) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, [showHelp]);
   const [showRules, setShowRules] = useState(false);
 
   const round: any = q.data?.current;
@@ -317,7 +324,7 @@ export default function MarkSixPool() {
         <header className="text-center pt-4">
           <div className="text-4xl">🍀</div>
           <h1 className="text-2xl font-bold text-orange-600">大BB六合彩夾份團</h1>
-          <p className="text-sm text-gray-500">熟客夾份玩吓，開獎前公開飛相同名單</p>
+          <p className="text-sm text-gray-500">歡迎參與，開獎前公開 飛相/參與名單</p>
         </header>
 
         {q.isLoading && <p className="text-center text-sm text-gray-400">載入中…</p>}
@@ -457,6 +464,33 @@ export default function MarkSixPool() {
               </div>
             ))}
           </section>
+        )}
+        <button type="button" onClick={() => setShowHelp(true)}
+          className="fixed bottom-24 right-4 z-40 bg-red-500 text-white font-bold rounded-full px-5 py-3 shadow-lg">
+          🆘 協助登記
+        </button>
+        {showHelp && (
+          <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4 overscroll-none touch-none"
+            onClick={() => setShowHelp(false)}>
+            <div className="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3 max-h-[90dvh] overflow-y-auto overscroll-contain touch-auto"
+              onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between">
+                <h2 className="font-bold text-lg">聯繫店主協助登記</h2>
+                <button type="button" onClick={() => setShowHelp(false)}
+                  className="w-9 h-9 rounded-full bg-gray-100 font-bold">✕</button>
+              </div>
+              <p className="text-sm text-gray-600">唔識登記？撳下面聯繫店主，店主可以喺管理畫面幫你登記。</p>
+              <a href={`https://wa.me/85297927793?text=${encodeURIComponent("你好，我想參與六合彩夾份，請協助登記。")}`}
+                target="_blank" rel="noreferrer"
+                className="block w-full text-center bg-emerald-500 text-white font-bold rounded-full py-3">
+                💬 WhatsApp 聯繫店主
+              </a>
+              <a href="https://m.me/davis.yee" target="_blank" rel="noreferrer"
+                className="block w-full text-center bg-blue-500 text-white font-bold rounded-full py-3">
+                💬 Messenger 聯繫店主
+              </a>
+            </div>
+          </div>
         )}
         {showLogin && (
           <PhoneOtpLoginModal
