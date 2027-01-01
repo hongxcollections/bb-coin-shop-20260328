@@ -151,6 +151,7 @@ export async function ensureMarkSixTables(): Promise<void> {
       total_shares int NOT NULL DEFAULT 20,
       deadline datetime NOT NULL,
       ticket_plan varchar(500) NULL,
+      payment_info text NULL,
       fb_post_url varchar(500) NULL,
       status varchar(16) NOT NULL DEFAULT 'draft',
       drawn_numbers varchar(64) NULL,
@@ -189,6 +190,13 @@ export async function ensureMarkSixTables(): Promise<void> {
   const have = new Set(colRows.map((r: any) => String(r.c ?? r.COLUMN_NAME)));
   if (!have.has("user_id")) await db.execute(sql.raw(`ALTER TABLE mark_six_entries ADD COLUMN user_id int NULL, ADD INDEX idx_ms_entry_user (round_id, user_id)`));
   if (!have.has("phone")) await db.execute(sql.raw(`ALTER TABLE mark_six_entries ADD COLUMN phone varchar(32) NULL`));
+  // 收款資料欄位（登入後先顯示，舊表冇就加，冪等）
+  const rcols: any = await db.execute(sql.raw(
+    `SELECT COLUMN_NAME AS c FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mark_six_rounds'`));
+  const rcolRows = (Array.isArray(rcols) ? rcols[0] : rcols) ?? [];
+  const rhave = new Set(rcolRows.map((r: any) => String(r.c ?? r.COLUMN_NAME)));
+  if (!rhave.has("payment_info")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN payment_info text NULL`));
   // 第一期草稿（只喺完全未有任何期數時建立，唔會覆蓋已有資料）
   const existing: any = await db.execute(sql.raw(`SELECT COUNT(*) AS c FROM mark_six_rounds`));
   const count = Number((Array.isArray(existing) ? existing[0] : existing)?.[0]?.c ?? 0);
@@ -232,7 +240,7 @@ function fmtDate(v: any): string {
   return String(v ?? "").slice(0, 10);
 }
 
-function mapRound(r: any, entries: any[]) {
+function mapRound(r: any, entries: any[], includePaymentInfo = false) {
   const totalShares = Number(r.total_shares);
   const reserved = reservedShares(entries);
   const confirmed = confirmedShares(entries);
@@ -247,6 +255,8 @@ function mapRound(r: any, entries: any[]) {
     totalShares,
     deadline: fmtDateTime(r.deadline),
     ticketPlan: r.ticket_plan ?? null,
+    // 收款資料只畀登入用戶／操作員，未登入絕不回傳
+    paymentInfo: includePaymentInfo ? (r.payment_info ?? null) : null,
     fbPostUrl: r.fb_post_url ?? null,
     status: r.status as RoundStatus,
     drawnNumbers: r.drawn_numbers ?? null,
@@ -288,7 +298,7 @@ async function getEntries(roundId: number): Promise<any[]> {
 }
 
 /** 公開頁：最新一期（草稿都顯示為未開放，方便試行）＋歷史期數 */
-export async function publicMarkSix() {
+export async function publicMarkSix(includePaymentInfo = false) {
   await ensureMarkSixTables();
   const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 20`);
   if (!rounds.length) return { current: null, entries: [], history: [] };
@@ -297,10 +307,10 @@ export async function publicMarkSix() {
   const history = [];
   for (const r of rounds.slice(1)) {
     const es = await getEntries(Number(r.id));
-    history.push({ ...mapRound(r, es), entries: es.map(mapPublicEntry) });
+    history.push({ ...mapRound(r, es, includePaymentInfo), entries: es.map(mapPublicEntry) });
   }
   return {
-    current: mapRound(currentRow, entries),
+    current: mapRound(currentRow, entries, includePaymentInfo),
     entries: entries.map(mapPublicEntry),
     history,
   };
@@ -355,7 +365,7 @@ export async function operatorMarkSix() {
   for (const r of rounds) {
     const entries = await getEntries(Number(r.id));
     out.push({
-      ...mapRound(r, entries),
+      ...mapRound(r, entries, true),
       entries: entries.map((e) => ({
         ...mapPublicEntry(e),
         phoneLast4: e.phone_last4,
@@ -378,6 +388,7 @@ export interface RoundInput {
   totalShares: number;
   deadline: string;
   ticketPlan?: string | null;
+  paymentInfo?: string | null;
   fbPostUrl?: string | null;
   status: RoundStatus;
 }
@@ -398,14 +409,14 @@ export async function saveRound(input: RoundInput) {
     if (input.totalShares < reserved) throw new Error(`總份數唔可以少過已預留嘅${reserved}份`);
     await exec(sql`UPDATE mark_six_rounds SET title = ${input.title.trim()}, draw_date = ${input.drawDate},
       share_price = ${input.sharePrice}, total_shares = ${input.totalShares}, deadline = ${deadlineFull},
-      ticket_plan = ${input.ticketPlan ?? null}, fb_post_url = ${input.fbPostUrl ?? null}, status = ${input.status}
+      ticket_plan = ${input.ticketPlan ?? null}, payment_info = ${input.paymentInfo?.trim() ? input.paymentInfo.trim() : null}, fb_post_url = ${input.fbPostUrl ?? null}, status = ${input.status}
       WHERE id = ${input.id}`);
     return { id: input.id };
   }
   const res = await exec(sql`INSERT INTO mark_six_rounds
-    (title, draw_date, share_price, total_shares, deadline, ticket_plan, fb_post_url, status)
+    (title, draw_date, share_price, total_shares, deadline, ticket_plan, payment_info, fb_post_url, status)
     VALUES (${input.title.trim()}, ${input.drawDate}, ${input.sharePrice}, ${input.totalShares},
-     ${deadlineFull}, ${input.ticketPlan ?? null}, ${input.fbPostUrl ?? null}, ${input.status})`);
+     ${deadlineFull}, ${input.ticketPlan ?? null}, ${input.paymentInfo?.trim() ? input.paymentInfo.trim() : null}, ${input.fbPostUrl ?? null}, ${input.status})`);
   return { id: insertId(res) };
 }
 

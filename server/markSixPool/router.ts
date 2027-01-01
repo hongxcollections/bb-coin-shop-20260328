@@ -29,7 +29,7 @@ const operatorProcedure = protectedProcedure.use(async (opts) => {
  * 管理批核喺公開頁操作員區，唔設後台頁。
  */
 export const markSixPoolRouter = router({
-  public: publicProcedure.query(() => wrap(() => publicMarkSix())),
+  public: publicProcedure.query(({ ctx }) => wrap(() => publicMarkSix(!!ctx.user))),
 
   /** 登入用戶係咪操作員（只回 boolean，唔回任何單據／電話） */
   operatorCheck: protectedProcedure.query(async ({ ctx }) => ({
@@ -71,6 +71,7 @@ export const markSixPoolRouter = router({
       totalShares: z.number().int().min(1).max(10000),
       deadline: z.string(),
       ticketPlan: z.string().max(500).nullish(),
+      paymentInfo: z.string().max(2000).nullish(),
       fbPostUrl: z.string().max(500).nullish(),
       status: z.enum(["draft", "open", "closed", "cancelled", "drawn", "completed"]),
     }))
