@@ -174,6 +174,10 @@ export function entryPayout(totalPrize: number, totalConfirmedShares: number, sh
 }
 
 /** 狀態轉換守衛 */
+/** 已取消期數唔公開展示；只限已取消先可以永久刪除 */
+export function isPublicRound(status: string): boolean { return status !== "cancelled"; }
+export function canDeleteRound(status: string): boolean { return status === "cancelled"; }
+
 export function canTransitionEntry(from: string, to: string): boolean {
   const allowed: Record<string, string[]> = {
     pending: ["confirmed", "rejected", "refunded", "cancelled"],
@@ -415,7 +419,7 @@ async function getEntries(roundId: number): Promise<any[]> {
 /** 公開頁：最新一期（草稿都顯示為未開放，方便試行）＋歷史期數 */
 export async function publicMarkSix(includePaymentInfo = false, viewerUserId?: number | null) {
   await ensureMarkSixTables();
-  const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 20`);
+  const rounds = await rows(sql`SELECT * FROM mark_six_rounds WHERE status <> 'cancelled' ORDER BY draw_date DESC, id DESC LIMIT 20`);
   if (!rounds.length) return { current: null, entries: [], history: [] };
   const currentRow = rounds[0];
   const entries = await getEntries(Number(currentRow.id));
@@ -581,6 +585,16 @@ export async function deleteEntry(entryId: number) {
   return { ok: true };
 }
 
+/** 永久刪除已取消期數（連登記一齊刪，唔可以還原） */
+export async function deleteRound(roundId: number) {
+  await ensureMarkSixTables();
+  const round = await getRoundRow(roundId);
+  if (!canDeleteRound(round.status)) throw new Error("只可以永久刪除已取消嘅期數");
+  await exec(sql`DELETE FROM mark_six_entries WHERE round_id = ${roundId}`);
+  await exec(sql`DELETE FROM mark_six_rounds WHERE id = ${roundId}`);
+  return { ok: true };
+}
+
 /** 操作員手動加入 Facebook 用戶（無單據／電話／戶口，預設已確認；只受剩餘份數限制） */
 export async function addManualEntry(input: {
   roundId: number; fbName: string; shares: number; nominatedNumber: number;
@@ -684,7 +698,7 @@ export async function isOperator(user: { id: number; role?: string | null } | nu
 /** 我嘅登記（最新一期，自己嗰筆） */
 export async function myEntry(userId: number) {
   await ensureMarkSixTables();
-  const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 1`);
+  const rounds = await rows(sql`SELECT * FROM mark_six_rounds WHERE status <> 'cancelled' ORDER BY draw_date DESC, id DESC LIMIT 1`);
   if (!rounds.length) return { entry: null, canEdit: false };
   const round = rounds[0];
   const entries = await getEntries(Number(round.id));
