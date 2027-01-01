@@ -286,16 +286,6 @@ export default function MarkSixPool() {
 
         {round && <RoundInfo round={round} />}
 
-        <section className="bg-white rounded-2xl p-4 space-y-1.5 shadow-sm text-sm">
-          <h2 className="font-bold">玩法規則</h2>
-          <p>・小編 Joa 亦陪玩夾1份。</p>
-          <p>・只限18歲以上參加，量力而為，唔好沉迷。</p>
-          <p>・唔夠份數成團、或者買唔到飛，全數退款。</p>
-          <p>・中獎按份數比例分，開獎後3日內派彩；細獎照分，唔撥下一期。</p>
-          <p>・登記即預留份數，店主核對單據後確認；單據相只限店主睇，唔會公開。</p>
-          <p>・複式號碼揀最多人提名嘅8個。</p>
-        </section>
-
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 className="font-bold">登記夾份</h2>
@@ -396,6 +386,16 @@ export default function MarkSixPool() {
             <EntryList entries={entries} />
           </section>
         )}
+
+        <section className="bg-white rounded-2xl p-4 space-y-1.5 shadow-sm text-sm">
+          <h2 className="font-bold">玩法規則</h2>
+          <p>・小編 Joa 亦陪玩夾1份。</p>
+          <p>・只限18歲以上參加，量力而為，唔好沉迷。</p>
+          <p>・唔夠份數成團、或者買唔到飛，全數退款。</p>
+          <p>・中獎按份數比例分，開獎後3日內派彩；細獎照分，唔撥下一期。</p>
+          <p>・登記即預留份數，店主核對單據後確認；單據相只限店主睇，唔會公開。</p>
+          <p>・複式號碼揀最多人提名嘅8個。</p>
+        </section>
 
         {isAuthenticated && opQ.data?.isOperator && <MarkSixOperatorPanel />}
 
