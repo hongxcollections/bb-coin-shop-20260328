@@ -159,6 +159,8 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
 }
 
 function RoundInfo({ round }: { round: any }) {
+  const [showPlan, setShowPlan] = useState(false);
+  const hasPlanBlock = Boolean(round.ticketPlan) || round.nominations?.length > 0 || round.fillNumbers?.length > 0;
   return (
     <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
       <h2 className="font-bold text-lg">{roundTitleWithWeekday(round.title, round.drawDate)}</h2>
@@ -174,7 +176,6 @@ function RoundInfo({ round }: { round: any }) {
         <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">份數</div><div className="font-bold">共{round.totalShares}份 · 剩{round.remainingShares}份</div><div className="text-xs text-gray-500">每人最多夾{round.maxSharesPerUser ?? 1}份</div></div>
       </div>
       <p className="text-sm">截止登記：<b>{deadlineText(round.deadline)}</b></p>
-      {round.ticketPlan && <p className="text-sm">買法：{round.ticketPlan}</p>}
       {round.fbPostUrl && (
         <p className="text-sm"><a className="text-orange-600 break-all" href={round.fbPostUrl} target="_blank" rel="noreferrer">Facebook 帖文</a></p>
       )}
@@ -193,8 +194,23 @@ function RoundInfo({ round }: { round: any }) {
           ))}
         </div>
       )}
-      {(round.nominations?.length > 0 || round.fillNumbers?.length > 0) && (
+      {hasPlanBlock && (
         <div className="text-sm">
+          <button type="button" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
+            className="w-full flex items-center justify-between gap-2 text-left">
+            <span className="font-bold">買法及提名號碼</span>
+            <span className="flex items-center gap-1.5 shrink-0">
+              <span className="inline-block rounded-full bg-orange-500 text-white text-xs font-bold px-2.5 py-1">
+                提名前列號碼（入複式）
+              </span>
+              <span aria-hidden="true">{showPlan ? "▴" : "▾"}</span>
+            </span>
+          </button>
+          {showPlan && (
+          <div className="mt-2 space-y-1.5">
+          {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
+          {(round.nominations?.length > 0 || round.fillNumbers?.length > 0) && (
+          <>
           <p className="font-bold mb-1">提名號碼（頭8個入複式）</p>
           <div className="flex flex-wrap gap-1.5">
             {(round.nominations ?? []).map((n: any) => (
@@ -210,12 +226,16 @@ function RoundInfo({ round }: { round: any }) {
               </span>
             ))}
           </div>
+          </>
+          )}
           {round.multipleNumbers?.length > 0 && (
             <p className="mt-1.5">複式號碼：<b>{round.multipleNumbers.join(" · ")}</b>
               {round.multipleNumbers.length < 8 && (
                 <span className="text-gray-500">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
               )}
             </p>
+          )}
+          </div>
           )}
         </div>
       )}
@@ -359,7 +379,7 @@ export default function MarkSixPool() {
 
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
-            <h2 className="font-bold">登記夾份</h2>
+            <h2 className="font-bold">參與登記</h2>
             {isAuthenticated && round.paymentInfo && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm space-y-1">
                 <p className="font-bold">💳 收款方法</p>
@@ -451,7 +471,7 @@ export default function MarkSixPool() {
 
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
-            <h2 className="font-bold">參加者名單</h2>
+            <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
             <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers}
               emptyText="暫時未有提名" />
             <EntryList entries={entries} />
