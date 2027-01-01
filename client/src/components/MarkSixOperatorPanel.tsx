@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
-import { NumberPickerModal, SharesPickerModal } from "@/components/MarkSixPickers";
+import { NominationBadges, NumberPickerModal, SharesPickerModal } from "@/components/MarkSixPickers";
 
 const ROUND_STATUS = [
   ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
@@ -81,6 +81,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const genFill = trpc.markSixPool.generateFillNumbers.useMutation({ onSuccess: refresh });
   const [confirmFill, setConfirmFill] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [showEntries, setShowEntries] = useState(false);
   const [showReceipt, setShowReceipt] = useState<number | null>(null);
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<number | null>(null);
@@ -121,13 +122,8 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         已預留{round.reservedShares}份（已確認{round.confirmedShares}份）· 剩{round.remainingShares}份 · 每人最多{round.maxSharesPerUser ?? 1}份 ·
         截止 {String(round.deadline ?? "").slice(0, 16)}
       </p>
-      {round.nominations?.length > 0 && (
-        <p className="text-sm">提名頭8（入複式）：
-          <b>{round.nominations.filter((n: any) => n.inMultiple).map((n: any) => `${n.number}(${n.votes})`).join("、")}</b>
-          {round.fillNumbers?.length > 0 && (
-            <> ＋電腦隨機補：<b>{round.fillNumbers.join("、")}</b></>
-          )}
-        </p>
+      {(round.nominations?.length > 0 || round.fillNumbers?.length > 0) && (
+        <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers} />
       )}
       {(() => {
         const distinct = round.nominations?.length ?? 0;
@@ -166,9 +162,14 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
       {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
 
       <div className="space-y-2">
-        <h3 className="font-bold text-sm">登記名單（單據只限操作員睇）</h3>
-        {round.entries.length === 0 && <p className="text-sm text-gray-400">未有人登記。</p>}
-        {round.entries.map((e: any) => (
+        <button type="button" aria-expanded={showEntries} onClick={() => setShowEntries(!showEntries)}
+          className="w-full flex items-center gap-2 text-left">
+          <span className="font-bold text-sm">登記名單（單據只限操作員睇）</span>
+          <span className="bg-orange-500 text-white text-xs font-bold rounded-full px-2 py-0.5">{round.entries.length}</span>
+          <span className="ml-auto text-gray-500">{showEntries ? "▴" : "▾"}</span>
+        </button>
+        {showEntries && round.entries.length === 0 && <p className="text-sm text-gray-400">未有人登記。</p>}
+        {showEntries && round.entries.map((e: any) => (
           <div key={e.id} className="bg-gray-50 rounded-xl p-3 text-sm space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-bold break-all">{e.fbName}</span>
