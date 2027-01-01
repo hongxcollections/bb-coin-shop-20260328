@@ -1,0 +1,236 @@
+import { useState } from "react";
+import { trpc } from "@/lib/trpc";
+import { fileToCompressedDataUrl } from "@/lib/imageData";
+
+const ROUND_STATUS = [
+  ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
+  ["cancelled", "已取消"], ["drawn", "已開獎"], ["completed", "已完成派彩"],
+] as const;
+
+function RoundEditor({ round, onSaved }: { round: any | null; onSaved: () => void }) {
+  const save = trpc.markSixPool.saveRound.useMutation({ onSuccess: onSaved });
+  const [title, setTitle] = useState(round?.title ?? "");
+  const [drawDate, setDrawDate] = useState(round?.drawDate ?? "");
+  const [sharePrice, setSharePrice] = useState(round?.sharePrice ?? 20);
+  const [totalShares, setTotalShares] = useState(round?.totalShares ?? 20);
+  const [deadline, setDeadline] = useState(String(round?.deadline ?? "").slice(0, 16).replace(" ", "T"));
+  const [ticketPlan, setTicketPlan] = useState(round?.ticketPlan ?? "");
+  const [fbPostUrl, setFbPostUrl] = useState(round?.fbPostUrl ?? "");
+  const [status, setStatus] = useState(round?.status ?? "draft");
+  const [err, setErr] = useState("");
+
+  const submit = () => {
+    setErr("");
+    save.mutate({
+      id: round?.id, title, drawDate, sharePrice: Number(sharePrice),
+      totalShares: Number(totalShares), deadline, ticketPlan: ticketPlan || null,
+      fbPostUrl: fbPostUrl || null, status,
+    }, { onError: (e) => setErr(e.message) });
+  };
+
+  const inputCls = "mt-1 w-full border rounded-xl px-3 py-2 font-normal text-sm";
+  return (
+    <div className="space-y-3">
+      <label className="block text-sm font-bold">標題
+        <input value={title} onChange={(e) => setTitle(e.target.value)} className={inputCls} placeholder="例如 2027年1月2日新年金多寶" /></label>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm font-bold">開獎日期
+          <input type="date" value={drawDate} onChange={(e) => setDrawDate(e.target.value)} className={inputCls} /></label>
+        <label className="block text-sm font-bold">狀態
+          <select value={status} onChange={(e) => setStatus(e.target.value)} className={inputCls}>
+            {ROUND_STATUS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select></label>
+        <label className="block text-sm font-bold">每份金額 HK$
+          <input type="number" value={sharePrice} onChange={(e) => setSharePrice(e.target.value)} className={inputCls} /></label>
+        <label className="block text-sm font-bold">總份數
+          <input type="number" value={totalShares} onChange={(e) => setTotalShares(e.target.value)} className={inputCls} /></label>
+      </div>
+      <label className="block text-sm font-bold">截止登記時間
+        <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} className={inputCls} /></label>
+      <label className="block text-sm font-bold">買法
+        <input value={ticketPlan} onChange={(e) => setTicketPlan(e.target.value)} className={inputCls}
+          placeholder="8個號碼複式（$280）＋12注電腦單式（$120）" /></label>
+      <label className="block text-sm font-bold">Facebook 帖文連結
+        <input value={fbPostUrl} onChange={(e) => setFbPostUrl(e.target.value)} className={inputCls} placeholder="https://www.facebook.com/…" /></label>
+      {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
+      <button type="button" onClick={submit} disabled={save.isPending}
+        className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-6 py-2.5 text-sm">
+        {save.isPending ? "儲存中…" : round ? "儲存呢期" : "建立新一期"}
+      </button>
+    </div>
+  );
+}
+
+function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
+  const setStatus = trpc.markSixPool.setEntryStatus.useMutation({ onSuccess: refresh });
+  const del = trpc.markSixPool.deleteEntry.useMutation({ onSuccess: refresh });
+  const addTicket = trpc.markSixPool.addTicketImages.useMutation({ onSuccess: refresh });
+  const setResult = trpc.markSixPool.setResult.useMutation({ onSuccess: refresh });
+  const setPayout = trpc.markSixPool.setPayoutDone.useMutation({ onSuccess: refresh });
+  const [editing, setEditing] = useState(false);
+  const [showReceipt, setShowReceipt] = useState<number | null>(null);
+  const [confirmDel, setConfirmDel] = useState<number | null>(null);
+  const [drawn, setDrawn] = useState(round.drawnNumbers ?? "");
+  const [extra, setExtra] = useState(round.extraNumber ?? "");
+  const [prize, setPrize] = useState(round.totalPrize ?? "");
+  const [err, setErr] = useState("");
+  const onErr = (e: any) => setErr(e.message);
+
+  const onTicketFiles = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setErr("");
+    try {
+      const images = await Promise.all(Array.from(files).slice(0, 10).map((f) => fileToCompressedDataUrl(f)));
+      addTicket.mutate({ roundId: round.id, images }, { onError: onErr });
+    } catch (e: any) { setErr(e.message); }
+  };
+
+  const btn = "rounded-full px-3 py-1.5 text-xs font-bold border";
+  return (
+    <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-bold flex-1">{round.title}</h2>
+        <span className="text-xs bg-amber-100 text-amber-700 rounded-full px-2 py-1 font-bold">
+          {ROUND_STATUS.find(([v]) => v === round.status)?.[1] ?? round.status}
+        </span>
+        <button type="button" className={`${btn} bg-gray-50`} onClick={() => setEditing(!editing)}>
+          {editing ? "收起" : "編輯期數"}
+        </button>
+      </div>
+      <p className="text-sm text-gray-600">
+        開獎 {round.drawDate} · 每份 ${round.sharePrice} · 共{round.totalShares}份 ·
+        已預留{round.reservedShares}份（已確認{round.confirmedShares}份）· 剩{round.remainingShares}份 ·
+        截止 {String(round.deadline ?? "").slice(0, 16)}
+      </p>
+      {round.nominations?.length > 0 && (
+        <p className="text-sm">提名頭8（入複式）：
+          <b>{round.nominations.filter((n: any) => n.inMultiple).map((n: any) => `${n.number}(${n.votes})`).join("、")}</b>
+        </p>
+      )}
+      {editing && <RoundEditor round={round} onSaved={() => { setEditing(false); refresh(); }} />}
+      {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
+
+      <div className="space-y-2">
+        <h3 className="font-bold text-sm">登記名單（單據只限操作員睇）</h3>
+        {round.entries.length === 0 && <p className="text-sm text-gray-400">未有人登記。</p>}
+        {round.entries.map((e: any) => (
+          <div key={e.id} className="bg-gray-50 rounded-xl p-3 text-sm space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold break-all">{e.fbName}</span>
+              <span className="text-gray-500">{e.phone ?? `尾${e.phoneLast4}`}</span>
+              <span>{e.shares}份 ${e.amount}</span>
+              <span className="text-gray-500">提名 {e.nominatedNumber ?? "-"}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+                e.status === "confirmed" ? "bg-emerald-100 text-emerald-700"
+                : e.status === "pending" ? "bg-amber-100 text-amber-700" : "bg-gray-200 text-gray-500"}`}>
+                {e.statusLabel}
+              </span>
+              {e.payoutAmount != null && <span className="text-xs">派彩 ${e.payoutAmount}</span>}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {e.receiptImage && (
+                <button type="button" className={`${btn} bg-white`} onClick={() => setShowReceipt(showReceipt === e.id ? null : e.id)}>
+                  {showReceipt === e.id ? "收起單據" : "睇單據"}
+                </button>
+              )}
+              {e.status === "pending" && (
+                <>
+                  <button type="button" className={`${btn} bg-emerald-500 text-white border-emerald-500`}
+                    onClick={() => setStatus.mutate({ entryId: e.id, status: "confirmed" }, { onError: onErr })}>確認收款</button>
+                  <button type="button" className={`${btn} bg-white text-red-600`}
+                    onClick={() => setStatus.mutate({ entryId: e.id, status: "rejected" }, { onError: onErr })}>拒絕</button>
+                </>
+              )}
+              {(e.status === "confirmed" || e.status === "rejected" || e.status === "pending") && (
+                <button type="button" className={`${btn} bg-white`}
+                  onClick={() => setStatus.mutate({ entryId: e.id, status: "refunded" }, { onError: onErr })}>標記已退款</button>
+              )}
+              {e.payoutAmount != null && e.status === "confirmed" && (
+                <button type="button" className={`${btn} ${e.payoutDone ? "bg-emerald-100 text-emerald-700" : "bg-white"}`}
+                  onClick={() => setPayout.mutate({ entryId: e.id, done: !e.payoutDone }, { onError: onErr })}>
+                  {e.payoutDone ? "✅ 已派彩" : "標記已派彩"}
+                </button>
+              )}
+              {confirmDel === e.id ? (
+                <>
+                  <button type="button" className={`${btn} bg-red-600 text-white border-red-600`}
+                    onClick={() => { setConfirmDel(null); del.mutate({ entryId: e.id }, { onError: onErr }); }}>確定刪除？</button>
+                  <button type="button" className={`${btn} bg-white`} onClick={() => setConfirmDel(null)}>取消</button>
+                </>
+              ) : (
+                <button type="button" className={`${btn} bg-white text-gray-500`}
+                  onClick={() => setConfirmDel(e.id)}>刪除</button>
+              )}
+            </div>
+            {showReceipt === e.id && e.receiptImage && (
+              <img src={e.receiptImage} alt="過數單據" className="w-full max-h-96 object-contain rounded-xl border bg-white" />
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-2 border-t pt-3">
+        <h3 className="font-bold text-sm">彩票相（公開喺登記頁）</h3>
+        {round.ticketImages?.map((src: string, i: number) => (
+          <img key={i} src={src} alt={`彩票 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border" />
+        ))}
+        <input type="file" accept="image/*" multiple onChange={(e) => onTicketFiles(e.target.files)} className="text-sm" />
+      </div>
+
+      <div className="space-y-2 border-t pt-3">
+        <h3 className="font-bold text-sm">開獎結果同派彩</h3>
+        <div className="grid grid-cols-3 gap-2">
+          <label className="text-xs font-bold">開獎號碼（6個）
+            <input value={drawn} onChange={(e) => setDrawn(e.target.value)} placeholder="1,5,9,20,33,49"
+              className="mt-1 w-full border rounded-xl px-2 py-2 text-sm font-normal" /></label>
+          <label className="text-xs font-bold">特別號碼
+            <input type="number" value={extra} onChange={(e) => setExtra(e.target.value)}
+              className="mt-1 w-full border rounded-xl px-2 py-2 text-sm font-normal" /></label>
+          <label className="text-xs font-bold">總獎金 HK$
+            <input type="number" value={prize} onChange={(e) => setPrize(e.target.value)}
+              className="mt-1 w-full border rounded-xl px-2 py-2 text-sm font-normal" /></label>
+        </div>
+        {round.perSharePayout != null && (
+          <p className="text-sm">每份派 <b className="text-orange-600">HK${round.perSharePayout}</b>（按已確認{round.confirmedShares}份計）</p>
+        )}
+        <button type="button" disabled={setResult.isPending}
+          className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
+          onClick={() => setResult.mutate({
+            roundId: round.id, drawnNumbers: String(drawn),
+            extraNumber: extra === "" ? null : Number(extra), totalPrize: Number(prize) || 0,
+          }, { onError: onErr })}>
+          儲存結果，自動計派彩
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export default function MarkSixOperatorPanel() {
+  const utils = trpc.useUtils();
+  const q = trpc.markSixPool.operatorList.useQuery();
+  const [creating, setCreating] = useState(false);
+  const refresh = () => {
+    utils.markSixPool.operatorList.invalidate();
+    utils.markSixPool.public.invalidate();
+    utils.markSixPool.myEntry.invalidate();
+  };
+  const rounds: any[] = q.data?.rounds ?? [];
+
+  return (
+    <section className="space-y-4 border-t-4 border-orange-300 pt-4">
+      <h2 className="text-lg font-bold text-orange-600">🔐 管理批核（只限超級管理員／大BB錢幣店商戶）</h2>
+      <p className="text-sm text-gray-500">單據相同電話只喺呢度睇，公開名單唔會顯示。</p>
+      {q.isLoading && <p className="text-sm text-gray-400">載入中…</p>}
+      {q.error && <p className="text-sm text-red-600 font-bold">{q.error.message}</p>}
+      <section className="bg-white rounded-2xl p-4 shadow-sm space-y-3">
+        <button type="button" onClick={() => setCreating(!creating)}
+          className="bg-orange-500 text-white font-bold rounded-full px-5 py-2 text-sm">
+          {creating ? "收起" : "＋ 建立新一期"}
+        </button>
+        {creating && <RoundEditor round={null} onSaved={() => { setCreating(false); refresh(); }} />}
+      </section>
+      {rounds.map((r) => <RoundAdmin key={r.id} round={r} refresh={refresh} />)}
+    </section>
+  );
+}
