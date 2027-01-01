@@ -302,8 +302,8 @@ function Router() {
         <Route path={"/messages"} component={Messages} />
         <Route path={"/messages/:roomId"} component={ChatRoom} />
         <Route path={"/404"} component={NotFound} />
-        <Route component={NotFound} />
-              <Route path="/mark-six-pool" component={MarkSixPool} />
+        <Route path="/mark-six-pool" component={MarkSixPool} />
+              <Route component={NotFound} />
       </Switch>
     </Suspense>
   );
