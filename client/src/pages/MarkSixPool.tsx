@@ -490,7 +490,7 @@ export default function MarkSixPool() {
           </section>
         )}
         <button type="button" onClick={() => setShowHelp(true)}
-          className="fixed bottom-24 right-4 z-40 bg-red-500 text-white font-bold rounded-full px-5 py-3 shadow-lg">
+          className="fixed top-[72px] right-4 z-40 bg-red-500 text-white font-bold rounded-full px-5 py-3 shadow-lg">
           🆘 協助登記
         </button>
         {showHelp && (
