@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
-  addManualEntry, addTicketImages, deleteEntry, isOperator, myEntry, operatorMarkSix,
+  addManualEntry, addTicketImages, deleteEntry, generateFillNumbers, isOperator, myEntry, operatorMarkSix,
   publicMarkSix, registerEntry, saveRound, setEntryStatus, setPayoutDone,
   setResult, updateNomination,
 } from "./service";
@@ -108,6 +108,9 @@ export const markSixPoolRouter = router({
       totalPrize: z.number().min(0),
     }))
     .mutation(({ input }) => wrap(() => setResult(input.roundId, input.drawnNumbers, input.extraNumber, input.totalPrize))),
+  generateFillNumbers: operatorProcedure
+    .input(z.object({ roundId: z.number().int().positive() }))
+    .mutation(({ input }) => wrap(() => generateFillNumbers(input.roundId))),
   setPayoutDone: operatorProcedure
     .input(z.object({ entryId: z.number().int().positive(), done: z.boolean() }))
     .mutation(({ input }) => wrap(() => setPayoutDone(input.entryId, input.done))),

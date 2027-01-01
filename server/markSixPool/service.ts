@@ -61,21 +61,55 @@ export function checkRegistration(
   return { ok: true, remaining };
 }
 
-/** 提名號碼統計：只計待確認＋已確認，按票數 desc、號碼 asc；頭8個標記入複式 */
+/**
+ * 提名號碼統計：只計待確認＋已確認。
+ * 排序：票數 desc → 首次提名先後（seq 細先，seq 用登記 id／次序）→ 號碼 asc；頭8個入複式。
+ * 同票爭第8位以提名先後為準（Yee 2027-01-01）。
+ */
 export function tallyNominations(
-  entries: { nominatedNumber: number | null; status: string; shares: number }[],
+  entries: { nominatedNumber: number | null; status: string; shares: number; seq?: number }[],
 ): { number: number; votes: number; inMultiple: boolean }[] {
-  const map = new Map<number, number>();
-  for (const e of entries) {
-    if (e.status !== "pending" && e.status !== "confirmed") continue;
+  const map = new Map<number, { votes: number; firstSeq: number }>();
+  entries.forEach((e, idx) => {
+    if (e.status !== "pending" && e.status !== "confirmed") return;
     const n = Number(e.nominatedNumber);
-    if (!Number.isInteger(n) || n < 1 || n > 49) continue;
-    map.set(n, (map.get(n) ?? 0) + 1);
-  }
+    if (!Number.isInteger(n) || n < 1 || n > 49) return;
+    const seq = Number.isFinite(Number(e.seq)) ? Number(e.seq) : idx;
+    const cur = map.get(n);
+    if (cur) { cur.votes += 1; cur.firstSeq = Math.min(cur.firstSeq, seq); }
+    else map.set(n, { votes: 1, firstSeq: seq });
+  });
   return Array.from(map.entries())
-    .map(([number, votes]) => ({ number, votes, inMultiple: false }))
-    .sort((a, b) => b.votes - a.votes || a.number - b.number)
-    .map((r, i) => ({ ...r, inMultiple: i < 8 }));
+    .map(([number, v]) => ({ number, votes: v.votes, firstSeq: v.firstSeq, inMultiple: false }))
+    .sort((a, b) => b.votes - a.votes || a.firstSeq - b.firstSeq || a.number - b.number)
+    .map((r, i) => ({ number: r.number, votes: r.votes, inMultiple: i < 8 }));
+}
+
+/**
+ * 電腦隨機補號（Yee 2027-01-01）：唔夠8個唔同提名號碼時，
+ * 由1-49入面未被提名嘅號碼隨機抽 count 個補足。rng 可注入方便測試。
+ */
+export function randomFillNumbers(
+  existing: number[], count: number, rng: () => number = Math.random,
+): number[] {
+  if (!Number.isInteger(count) || count <= 0) return [];
+  const taken = new Set(existing.filter((n) => Number.isInteger(n) && n >= 1 && n <= 49));
+  const pool = Array.from({ length: 49 }, (_, i) => i + 1).filter((n) => !taken.has(n));
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.min(i, Math.floor(rng() * (i + 1)));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.min(count, pool.length)).sort((a, b) => a - b);
+}
+
+/** fill_numbers 欄位（JSON array text）解析，唔啱格式回空 */
+export function parseFillNumbers(text: string | null | undefined): number[] {
+  try {
+    const arr = text ? JSON.parse(text) : [];
+    if (!Array.isArray(arr)) return [];
+    return Array.from(new Set(arr.map(Number)
+      .filter((n) => Number.isInteger(n) && n >= 1 && n <= 49))).sort((a, b) => a - b);
+  } catch { return []; }
 }
 
 /** 每份派彩：總獎金 ÷ 已確認總份數，向下捨入到分（餘數留團，唔超派） */
@@ -162,6 +196,7 @@ export async function ensureMarkSixTables(): Promise<void> {
       extra_number int NULL,
       total_prize decimal(14,2) NULL,
       ticket_images longtext NULL,
+      fill_numbers text NULL,
       created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       INDEX idx_ms_round_status (status),
@@ -202,6 +237,7 @@ export async function ensureMarkSixTables(): Promise<void> {
   const rhave = new Set(rcolRows.map((r: any) => String(r.c ?? r.COLUMN_NAME)));
   if (!rhave.has("payment_info")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN payment_info text NULL`));
   if (!rhave.has("max_shares_per_user")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN max_shares_per_user int NOT NULL DEFAULT 1`));
+  if (!rhave.has("fill_numbers")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN fill_numbers text NULL`));
   // 第一期草稿（只喺完全未有任何期數時建立，唔會覆蓋已有資料）
   const existing: any = await db.execute(sql.raw(`SELECT COUNT(*) AS c FROM mark_six_rounds`));
   const count = Number((Array.isArray(existing) ? existing[0] : existing)?.[0]?.c ?? 0);
@@ -252,6 +288,20 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false) {
   const totalPrize = r.total_prize == null ? null : Number(r.total_prize);
   let ticketImages: string[] = [];
   try { ticketImages = r.ticket_images ? JSON.parse(r.ticket_images) : []; } catch { ticketImages = []; }
+  const nominations = tallyNominations(entries.map((e) => ({
+    nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
+    status: e.status, shares: Number(e.shares), seq: Number(e.id),
+  })));
+  // 電腦隨機補號：只喺唔夠8個唔同提名時先計，唔同提名重複，補足至8個
+  const fillNeed = Math.max(0, 8 - nominations.length);
+  const nominatedSet = new Set(nominations.map((t) => t.number));
+  const fillNumbers = fillNeed === 0 ? []
+    : parseFillNumbers(r.fill_numbers).filter((n) => !nominatedSet.has(n)).slice(0, fillNeed);
+  // 複式8個號碼 = 提名頭8 + 電腦補號（未補齊就少過8個）
+  const multipleNumbers = [
+    ...nominations.filter((t) => t.inMultiple).map((t) => t.number),
+    ...fillNumbers,
+  ].sort((a, b) => a - b);
   return {
     id: Number(r.id),
     title: r.title,
@@ -273,10 +323,9 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false) {
     confirmedShares: confirmed,
     remainingShares: Math.max(0, totalShares - reserved),
     perSharePayout: totalPrize == null ? null : perSharePayout(totalPrize, confirmed),
-    nominations: tallyNominations(entries.map((e) => ({
-      nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
-      status: e.status, shares: Number(e.shares),
-    }))),
+    nominations,
+    fillNumbers,
+    multipleNumbers,
   };
 }
 
@@ -483,6 +532,31 @@ export async function addTicketImages(roundId: number, images: string[]) {
   const all = [...existing, ...images].slice(0, 10);
   await exec(sql`UPDATE mark_six_rounds SET ticket_images = ${JSON.stringify(all)} WHERE id = ${roundId}`);
   return { count: all.length };
+}
+
+/**
+ * 操作員撳「電腦隨機補號」：唔夠8個唔同提名號碼先補，開獎前可重新抽。
+ * 已有8個或以上唔同提名就唔使補（同時清走舊補號）。
+ */
+export async function generateFillNumbers(roundId: number) {
+  await ensureMarkSixTables();
+  const round = await getRoundRow(roundId);
+  if (round.status === "drawn" || round.status === "completed" || round.status === "cancelled") {
+    throw new Error("呢期已開獎／取消，唔可以再補號");
+  }
+  const entries = await getEntries(roundId);
+  const tally = tallyNominations(entries.map((e) => ({
+    nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
+    status: e.status, shares: Number(e.shares), seq: Number(e.id),
+  })));
+  if (tally.length >= 8) {
+    await exec(sql`UPDATE mark_six_rounds SET fill_numbers = ${null} WHERE id = ${roundId}`);
+    return { fillNumbers: [] as number[], distinctNominated: tally.length, need: 0 };
+  }
+  const need = 8 - tally.length;
+  const fill = randomFillNumbers(tally.map((t) => t.number), need);
+  await exec(sql`UPDATE mark_six_rounds SET fill_numbers = ${JSON.stringify(fill)} WHERE id = ${roundId}`);
+  return { fillNumbers: fill, distinctNominated: tally.length, need };
 }
 
 export async function setResult(roundId: number, drawnNumbersText: string, extraNumber: number | null, totalPrize: number) {
