@@ -10,10 +10,10 @@ import { getDb } from "../db";
  */
 
 export type RoundStatus = "draft" | "open" | "closed" | "cancelled" | "drawn" | "completed";
-export type EntryStatus = "pending" | "confirmed" | "rejected" | "refunded";
+export type EntryStatus = "pending" | "confirmed" | "rejected" | "refunded" | "cancelled";
 
 export const ENTRY_STATUS_LABEL: Record<EntryStatus, string> = {
-  pending: "待確認", confirmed: "已確認", rejected: "已拒絕", refunded: "已退款",
+  pending: "待確認", confirmed: "已確認", rejected: "已拒絕", refunded: "已退款", cancelled: "已取消",
 };
 
 /** 香港而家牆鐘時間 'YYYY-MM-DD HH:mm:ss' */
@@ -44,7 +44,7 @@ export interface RegisterCheck { ok: boolean; reason?: string; remaining: number
 
 /** 登記檢查（純函數）：狀態、截止、份數上限 */
 export function checkRegistration(
-  round: { status: string; totalShares: number; deadline: string },
+  round: { status: string; totalShares: number; deadline: string; maxSharesPerUser?: number },
   entries: { shares: number; status: string }[],
   wantShares: number,
   nowWall: string,
@@ -53,6 +53,8 @@ export function checkRegistration(
   if (round.status !== "open") return { ok: false, reason: "呢期未開放登記", remaining };
   if (nowWall >= round.deadline) return { ok: false, reason: "已過截止時間", remaining };
   if (!Number.isInteger(wantShares) || wantShares < 1) return { ok: false, reason: "份數最少1份", remaining };
+  const maxPerUser = Math.max(1, Math.floor(Number(round.maxSharesPerUser) || 1));
+  if (wantShares > maxPerUser) return { ok: false, reason: `每人最多夾${maxPerUser}份`, remaining };
   if (wantShares > remaining) {
     return { ok: false, reason: remaining === 0 ? "呢期已經滿額" : `只剩${remaining}份`, remaining };
   }
@@ -89,10 +91,11 @@ export function entryPayout(totalPrize: number, totalConfirmedShares: number, sh
 /** 狀態轉換守衛 */
 export function canTransitionEntry(from: string, to: string): boolean {
   const allowed: Record<string, string[]> = {
-    pending: ["confirmed", "rejected", "refunded"],
-    confirmed: ["refunded"],
-    rejected: ["refunded"],
+    pending: ["confirmed", "rejected", "refunded", "cancelled"],
+    confirmed: ["refunded", "cancelled"],
+    rejected: ["refunded", "cancelled"],
     refunded: [],
+    cancelled: [],
   };
   return (allowed[from] ?? []).includes(to);
 }
@@ -118,7 +121,7 @@ export function canEditNomination(
   return { ok: true };
 }
 
-/** 同一用戶同一期只可以有一筆有效登記（拒絕／退款後可再登記） */
+/** 同一用戶同一期只可以有一筆有效登記（拒絕／退款／取消後可再登記） */
 export function hasActiveEntry(
   entries: { userId?: number | null; user_id?: number | null; status: string }[],
   userId: number,
@@ -149,6 +152,7 @@ export async function ensureMarkSixTables(): Promise<void> {
       draw_date date NOT NULL,
       share_price decimal(10,2) NOT NULL DEFAULT 20,
       total_shares int NOT NULL DEFAULT 20,
+      max_shares_per_user int NOT NULL DEFAULT 1,
       deadline datetime NOT NULL,
       ticket_plan varchar(500) NULL,
       payment_info text NULL,
@@ -197,6 +201,7 @@ export async function ensureMarkSixTables(): Promise<void> {
   const rcolRows = (Array.isArray(rcols) ? rcols[0] : rcols) ?? [];
   const rhave = new Set(rcolRows.map((r: any) => String(r.c ?? r.COLUMN_NAME)));
   if (!rhave.has("payment_info")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN payment_info text NULL`));
+  if (!rhave.has("max_shares_per_user")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN max_shares_per_user int NOT NULL DEFAULT 1`));
   // 第一期草稿（只喺完全未有任何期數時建立，唔會覆蓋已有資料）
   const existing: any = await db.execute(sql.raw(`SELECT COUNT(*) AS c FROM mark_six_rounds`));
   const count = Number((Array.isArray(existing) ? existing[0] : existing)?.[0]?.c ?? 0);
@@ -253,6 +258,7 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false) {
     drawDate: fmtDate(r.draw_date),
     sharePrice: Number(r.share_price),
     totalShares,
+    maxSharesPerUser: Math.max(1, Math.floor(Number(r.max_shares_per_user) || 1)),
     deadline: fmtDateTime(r.deadline),
     ticketPlan: r.ticket_plan ?? null,
     // 收款資料只畀登入用戶／操作員，未登入絕不回傳
@@ -343,7 +349,7 @@ export async function registerEntry(input: RegisterInput) {
   const round = await getRoundRow(input.roundId);
   const entries = await getEntries(input.roundId);
   const check = checkRegistration(
-    { status: round.status, totalShares: Number(round.total_shares), deadline: fmtDateTime(round.deadline) ?? "" },
+    { status: round.status, totalShares: Number(round.total_shares), maxSharesPerUser: Number(round.max_shares_per_user) || 1, deadline: fmtDateTime(round.deadline) ?? "" },
     entries.map((e) => ({ shares: Number(e.shares), status: e.status })),
     input.shares, nowHktWall());
   if (!check.ok) throw new Error(check.reason);
@@ -386,6 +392,7 @@ export interface RoundInput {
   drawDate: string;
   sharePrice: number;
   totalShares: number;
+  maxSharesPerUser?: number;
   deadline: string;
   ticketPlan?: string | null;
   paymentInfo?: string | null;
@@ -399,6 +406,8 @@ export async function saveRound(input: RoundInput) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.drawDate)) throw new Error("開獎日期格式要 YYYY-MM-DD");
   if (!(input.sharePrice > 0)) throw new Error("每份金額要大過0");
   if (!Number.isInteger(input.totalShares) || input.totalShares < 1) throw new Error("總份數最少1份");
+  const maxSharesPerUser = input.maxSharesPerUser == null ? 1 : Number(input.maxSharesPerUser);
+  if (!Number.isInteger(maxSharesPerUser) || maxSharesPerUser < 1) throw new Error("每人最多份數最少1份");
   const deadline = input.deadline.replace("T", " ");
   const deadlineFull = deadline.length === 16 ? `${deadline}:00` : deadline;
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(deadlineFull)) throw new Error("截止時間格式唔啱");
@@ -408,14 +417,14 @@ export async function saveRound(input: RoundInput) {
     const reserved = reservedShares(entries.map((e) => ({ shares: Number(e.shares), status: e.status })));
     if (input.totalShares < reserved) throw new Error(`總份數唔可以少過已預留嘅${reserved}份`);
     await exec(sql`UPDATE mark_six_rounds SET title = ${input.title.trim()}, draw_date = ${input.drawDate},
-      share_price = ${input.sharePrice}, total_shares = ${input.totalShares}, deadline = ${deadlineFull},
+      share_price = ${input.sharePrice}, total_shares = ${input.totalShares}, max_shares_per_user = ${maxSharesPerUser}, deadline = ${deadlineFull},
       ticket_plan = ${input.ticketPlan ?? null}, payment_info = ${input.paymentInfo?.trim() ? input.paymentInfo.trim() : null}, fb_post_url = ${input.fbPostUrl ?? null}, status = ${input.status}
       WHERE id = ${input.id}`);
     return { id: input.id };
   }
   const res = await exec(sql`INSERT INTO mark_six_rounds
-    (title, draw_date, share_price, total_shares, deadline, ticket_plan, payment_info, fb_post_url, status)
-    VALUES (${input.title.trim()}, ${input.drawDate}, ${input.sharePrice}, ${input.totalShares},
+    (title, draw_date, share_price, total_shares, max_shares_per_user, deadline, ticket_plan, payment_info, fb_post_url, status)
+    VALUES (${input.title.trim()}, ${input.drawDate}, ${input.sharePrice}, ${input.totalShares}, ${maxSharesPerUser},
      ${deadlineFull}, ${input.ticketPlan ?? null}, ${input.paymentInfo?.trim() ? input.paymentInfo.trim() : null}, ${input.fbPostUrl ?? null}, ${input.status})`);
   return { id: insertId(res) };
 }
@@ -435,6 +444,31 @@ export async function deleteEntry(entryId: number) {
   await ensureMarkSixTables();
   await exec(sql`DELETE FROM mark_six_entries WHERE id = ${entryId}`);
   return { ok: true };
+}
+
+/** 操作員手動加入 Facebook 用戶（無單據／電話／戶口，預設已確認；只受剩餘份數限制） */
+export async function addManualEntry(input: {
+  roundId: number; fbName: string; shares: number; nominatedNumber: number;
+}) {
+  await ensureMarkSixTables();
+  const fbName = String(input.fbName || "").trim();
+  if (!fbName) throw new Error("請填 Facebook 名");
+  if (!Number.isInteger(input.shares) || input.shares < 1) throw new Error("份數最少1份");
+  const nominated = Number(input.nominatedNumber);
+  if (!Number.isInteger(nominated) || nominated < 1 || nominated > 49) throw new Error("提名號碼要1至49");
+  const round = await getRoundRow(input.roundId);
+  const entries = await getEntries(input.roundId);
+  const remaining = Math.max(0, Number(round.total_shares) -
+    reservedShares(entries.map((e) => ({ shares: Number(e.shares), status: e.status }))));
+  if (input.shares > remaining) {
+    throw new Error(remaining === 0 ? "呢期已經滿額" : `只剩${remaining}份`);
+  }
+  const amount = Math.round(Number(round.share_price) * input.shares * 100) / 100;
+  const res = await exec(sql`INSERT INTO mark_six_entries
+    (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
+    VALUES (${input.roundId}, ${null}, ${null}, ${fbName}, ${""}, ${input.shares}, ${nominated},
+     ${amount}, ${"confirmed"}, ${null})`);
+  return { entryId: insertId(res), amount, status: "confirmed" as EntryStatus };
 }
 
 export async function addTicketImages(roundId: number, images: string[]) {
@@ -518,7 +552,7 @@ export async function updateNomination(userId: number, entryId: number, nominate
   const r = await rows(sql`SELECT * FROM mark_six_entries WHERE id = ${entryId} LIMIT 1`);
   if (!r.length) throw new Error("搵唔到呢個登記");
   if (Number(r[0].user_id) !== userId) throw new Error("只可以改自己嘅提名號碼");
-  if (r[0].status !== "pending" && r[0].status !== "confirmed") throw new Error("呢筆登記已拒絕／退款，唔可以改號碼");
+  if (r[0].status !== "pending" && r[0].status !== "confirmed") throw new Error("呢筆登記已拒絕／退款／取消，唔可以改號碼");
   const round = await getRoundRow(Number(r[0].round_id));
   const edit = canEditNomination(
     { status: round.status, deadline: fmtDateTime(round.deadline) ?? "" }, nowHktWall());

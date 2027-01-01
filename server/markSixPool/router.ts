@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
-  addTicketImages, deleteEntry, isOperator, myEntry, operatorMarkSix,
+  addManualEntry, addTicketImages, deleteEntry, isOperator, myEntry, operatorMarkSix,
   publicMarkSix, registerEntry, saveRound, setEntryStatus, setPayoutDone,
   setResult, updateNomination,
 } from "./service";
@@ -69,6 +69,7 @@ export const markSixPoolRouter = router({
       drawDate: z.string(),
       sharePrice: z.number().positive(),
       totalShares: z.number().int().min(1).max(10000),
+      maxSharesPerUser: z.number().int().min(1).max(10000).optional(),
       deadline: z.string(),
       ticketPlan: z.string().max(500).nullish(),
       paymentInfo: z.string().max(2000).nullish(),
@@ -79,9 +80,17 @@ export const markSixPoolRouter = router({
   setEntryStatus: operatorProcedure
     .input(z.object({
       entryId: z.number().int().positive(),
-      status: z.enum(["pending", "confirmed", "rejected", "refunded"]),
+      status: z.enum(["pending", "confirmed", "rejected", "refunded", "cancelled"]),
     }))
     .mutation(({ input }) => wrap(() => setEntryStatus(input.entryId, input.status))),
+  addManualEntry: operatorProcedure
+    .input(z.object({
+      roundId: z.number().int().positive(),
+      fbName: z.string().min(1).max(255),
+      shares: z.number().int().min(1).max(10000),
+      nominatedNumber: z.number().int().min(1).max(49),
+    }))
+    .mutation(({ input }) => wrap(() => addManualEntry(input))),
   deleteEntry: operatorProcedure
     .input(z.object({ entryId: z.number().int().positive() }))
     .mutation(({ input }) => wrap(() => deleteEntry(input.entryId))),
