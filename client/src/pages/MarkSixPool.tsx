@@ -3,7 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import Header from "@/components/Header";
 import MarkSixOperatorPanel from "@/components/MarkSixOperatorPanel";
-import { NumberPickerModal, SharesPickerModal } from "@/components/MarkSixPickers";
+import { NominationBadges, NumberPickerModal, SharesPickerModal } from "@/components/MarkSixPickers";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 const STATUS_TEXT: Record<string, string> = {
@@ -421,6 +421,8 @@ export default function MarkSixPool() {
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
             <h2 className="font-bold">參加者名單</h2>
+            <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers}
+              emptyText="暫時未有提名" />
             <EntryList entries={entries} />
           </section>
         )}
