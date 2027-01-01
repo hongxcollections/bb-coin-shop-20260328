@@ -367,8 +367,8 @@ export default function MarkSixPool() {
 
   return (
     <div className="min-h-screen bg-amber-50 relative">
-      <img src="/mark-six-joa-bg-v2.png" alt="" aria-hidden="true"
-        className="fixed right-0 top-0 h-full w-auto max-w-[92vw] object-contain object-right-top opacity-30 pointer-events-none select-none z-0" />
+      <img src="/mark-six-joa-bg-v3.png" alt="" aria-hidden="true"
+        className="fixed right-0 top-0 h-full w-auto max-w-[92vw] object-contain object-right-top opacity-100 pointer-events-none select-none z-0" />
       <Header />
       <main className="max-w-xl mx-auto p-4 space-y-4 pb-24 pt-20 relative z-10">
         <header className="text-center pt-4">
