@@ -46,6 +46,7 @@ const AdminDeposits = lazy(() => import("./pages/AdminDeposits"));
 const AdminSubscriptions = lazy(() => import("./pages/AdminSubscriptions"));
 const AdminMarketIndexOrders = lazy(() => import("./pages/AdminMarketIndexOrders"));
 const AdminFbAuctionAnalytics = lazy(() => import("./pages/AdminFbAuctionAnalytics"));
+const MarkSixPool = lazy(() => import("./pages/MarkSixPool"));
 const AdminMerchantCenter = lazy(() => import("./pages/AdminMerchantCenter"));
 const AdminLoyalty = lazy(() => import("./pages/AdminLoyalty"));
 const AdminDailyChallenge = lazy(() => import("./pages/AdminDailyChallenge"));
@@ -237,6 +238,7 @@ function Router() {
         <Route path={"/admin/subscriptions"} component={AdminSubscriptions} />
         <Route path="/admin/market-index-orders" component={AdminMarketIndexOrders} />
         <Route path="/admin/fb-auction-analytics" component={AdminFbAuctionAnalytics} />
+        <Route path="/mark-six-pool" component={MarkSixPool} />
         <Route path={"/admin/merchant-center"} component={AdminMerchantCenter} />
         <Route path={"/admin/loyalty"} component={AdminLoyalty} />
         <Route path={"/admin/daily-challenge"} component={AdminDailyChallenge} />
