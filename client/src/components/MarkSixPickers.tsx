@@ -82,3 +82,40 @@ export function NumberPickerModal({ value, onPick, onClose }: {
     </PickerModal>
   );
 }
+
+/** 提名前列號碼（入複式）：兩行顯示，標題 badge + 號碼(票數) chips，連電腦隨機補 */
+export function NominationBadges({ nominations, fillNumbers, emptyText }: {
+  nominations?: { number: number; votes: number; inMultiple: boolean }[] | null;
+  fillNumbers?: number[] | null;
+  emptyText?: string;
+}) {
+  const top = (nominations ?? []).filter((n) => n.inMultiple);
+  const fills = fillNumbers ?? [];
+  return (
+    <div className="space-y-1.5 text-sm">
+      <div>
+        <span className="inline-block rounded-full bg-orange-500 text-white text-xs font-bold px-2.5 py-1">
+          提名前列號碼（入複式）
+        </span>
+      </div>
+      {top.length > 0 || fills.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {top.map((n) => (
+            <span key={n.number}
+              className="rounded-full bg-amber-100 border border-orange-300 text-orange-700 px-2.5 py-1 text-xs font-bold">
+              {n.number}({n.votes})
+            </span>
+          ))}
+          {fills.map((n) => (
+            <span key={`fill-${n}`}
+              className="rounded-full bg-sky-500 text-white px-2.5 py-1 text-xs font-bold">
+              {n}（電腦隨機補）
+            </span>
+          ))}
+        </div>
+      ) : emptyText ? (
+        <p className="text-gray-400">{emptyText}</p>
+      ) : null}
+    </div>
+  );
+}
