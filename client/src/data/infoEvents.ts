@@ -1,11 +1,13 @@
 // 最新發行資訊：加新事件 = 喺 infoEvents 陣列加一個物件。
 // 官方公告文案規則：唔提「想入手聯繫乜乜」，直接寫「詳情可聯繫大BB錢幣店」（ownerTip 顯示為「網站提示」）。
 // 分類包括錢幣官方公告，以及龍珠卡、Pokemon、One Piece 官方公告（新彈發售、抽選預訂、官方活動）。
-export type InfoCategory = "錢幣" | "龍珠卡" | "Pokemon" | "One Piece";
-export const infoCategories: InfoCategory[] = ["錢幣", "龍珠卡", "Pokemon", "One Piece"];
+export type InfoCategory = "錢幣" | "卡牌";
+export type InfoSubCategory = "龍珠卡" | "Pokemon" | "One Piece";
+export const infoCategories: InfoCategory[] = ["錢幣", "卡牌"];
 export interface InfoEvent {
   id: string;
   category: InfoCategory;
+  subCategory?: InfoSubCategory;
   title: string;
   issuer: string;
   denominations: string;
@@ -47,7 +49,8 @@ export const infoEvents: InfoEvent[] = [
   },
   {
     id: "2027-pokemon-chaoqun-huakong",
-    category: "Pokemon",
+    category: "卡牌",
+    subCategory: "Pokemon",
     title: "寶可夢卡牌「超群划空」補充包 1月15日發售",
     issuer: "寶可夢官方（中國）",
     denominations: "補充包",
