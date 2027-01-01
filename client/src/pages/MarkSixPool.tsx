@@ -39,6 +39,13 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
+  // 彈窗開住鎖背景捲動，閂窗／卸載還原
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+
   useEffect(() => {
     if (countdown <= 0) return;
     const t = setTimeout(() => setCountdown(c => c - 1), 1000);
@@ -84,9 +91,9 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-4"
+    <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4 overscroll-none touch-none"
       onClick={onClose}>
-      <div className="bg-white rounded-3xl w-full max-w-sm p-5 space-y-3 shadow-xl"
+      <div className="bg-white rounded-3xl w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain touch-auto p-5 space-y-3 shadow-xl"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-lg">📱 手機+驗證碼登入</h3>
@@ -292,6 +299,13 @@ export default function MarkSixPool() {
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 className="font-bold">登記夾份</h2>
+            {isAuthenticated && round.paymentInfo && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm space-y-1">
+                <p className="font-bold">💳 收款方法</p>
+                <p className="whitespace-pre-wrap break-words">{round.paymentInfo}</p>
+                <p className="text-xs text-gray-500">過數後上載單據相，店主核對後確認。</p>
+              </div>
+            )}
             {authLoading ? (
               <p className="text-sm text-gray-400">載入登入狀態…</p>
             ) : !isAuthenticated ? (
@@ -355,7 +369,7 @@ export default function MarkSixPool() {
                   </label>
                 </div>
                 <p className="text-sm">應付金額：<b className="text-orange-600">HK${(round.sharePrice * shares).toFixed(2)}</b>
-                  <span className="text-gray-500">（收款方法睇 Facebook 帖文／私訊店主）</span></p>
+                  <span className="text-gray-500">（跟上面收款方法過數）</span></p>
                 <label className="block text-sm font-bold">過數單據相（只限店主睇，唔公開）
                   <input type="file" accept="image/*" onChange={(e) => onReceipt(e.target.files?.[0])}
                     className="mt-1 w-full text-sm font-normal" />
@@ -399,7 +413,7 @@ export default function MarkSixPool() {
         {showLogin && (
           <PhoneOtpLoginModal
             onClose={() => setShowLogin(false)}
-            onSuccess={() => { setShowLogin(false); utils.auth.me.invalidate(); }}
+            onSuccess={() => { setShowLogin(false); utils.auth.me.invalidate(); utils.markSixPool.public.invalidate(); }}
           />
         )}
       </main>
