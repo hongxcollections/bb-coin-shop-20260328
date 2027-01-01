@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  canTransitionEntry, checkRegistration, confirmedShares, entryPayout,
-  parseDrawnNumbers, perSharePayout, reservedShares, tallyNominations,
+  canEditNomination, canTransitionEntry, checkRegistration, confirmedShares,
+  entryPayout, hasActiveEntry, isOperatorUser, parseDrawnNumbers,
+  perSharePayout, reservedShares, tallyNominations,
 } from "./markSixPool/service";
 import { markSixPoolRouter } from "./markSixPool/router";
 
@@ -64,11 +65,38 @@ describe("markSixPool nominations and status", () => {
     expect(() => parseDrawnNumbers("1,1,2,3,4,5")).toThrow();
     expect(() => parseDrawnNumbers("1,2,3,4,5,50")).toThrow();
   });
-  it("router exposes public + admin procedures", () => {
+  it("router exposes public + operator procedures, no adminList", () => {
     const procs = Object.keys((markSixPoolRouter as any)._def.procedures ?? {});
     expect(procs).toEqual(expect.arrayContaining([
-      "public", "register", "adminList", "saveRound", "setEntryStatus",
+      "public", "register", "myEntry", "updateNomination", "operatorCheck",
+      "operatorList", "saveRound", "setEntryStatus", "deleteEntry",
       "addTicketImages", "setResult", "setPayoutDone",
     ]));
+    expect(procs).not.toContain("adminList");
+  });
+  it("operator = super admin or approved 大BB錢幣店 merchant only", () => {
+    expect(isOperatorUser({ role: "admin" }, [])).toBe(true);
+    expect(isOperatorUser({ role: "user" }, ["大BB錢幣店"])).toBe(true);
+    expect(isOperatorUser({ role: "user" }, ["大BB錢幣店™ hongX"])).toBe(true);
+    expect(isOperatorUser({ role: "user" }, ["其他商戶"])).toBe(false);
+    expect(isOperatorUser({ role: "user" }, [])).toBe(false);
+    expect(isOperatorUser(null, ["大BB錢幣店"])).toBe(false);
+  });
+  it("nomination editable before deadline, locked after / drawn / cancelled", () => {
+    expect(canEditNomination(round, before).ok).toBe(true);
+    expect(canEditNomination(round, "2027-01-02 18:00:00").ok).toBe(false);
+    expect(canEditNomination({ ...round, status: "drawn" }, before).ok).toBe(false);
+    expect(canEditNomination({ ...round, status: "cancelled" }, before).ok).toBe(false);
+  });
+  it("duplicate guard: one active entry per user per round", () => {
+    const entries = [
+      { user_id: 7, status: "pending" },
+      { user_id: 8, status: "rejected" },
+      { user_id: 9, status: "refunded" },
+    ];
+    expect(hasActiveEntry(entries, 7)).toBe(true);
+    expect(hasActiveEntry(entries, 8)).toBe(false);
+    expect(hasActiveEntry(entries, 9)).toBe(false);
+    expect(hasActiveEntry(entries, 10)).toBe(false);
   });
 });
