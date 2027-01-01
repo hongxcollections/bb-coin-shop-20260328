@@ -383,6 +383,33 @@ export default function MarkSixPool() {
         {round && <RoundInfo round={round} />}
 
         {round && (
+          <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
+            <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
+            <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers}
+              emptyText="暫時未有提名"
+              rightAction={
+                <button type="button" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
+                  className="shrink-0 bg-orange-500 text-white text-xs font-bold rounded-full px-4 py-1.5">
+                  買法 {showPlan ? "▴" : "▾"}
+                </button>
+              } />
+            {showPlan && (
+              <div className="text-sm space-y-1.5 bg-amber-50 rounded-xl p-3">
+                {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
+                {round.multipleNumbers?.length > 0 && (
+                  <p>複式號碼：<b>{round.multipleNumbers.join(" · ")}</b>
+                    {round.multipleNumbers.length < 8 && (
+                      <span className="block text-gray-500 text-[0.8em]">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
+            <EntryList entries={entries} />
+          </section>
+        )}
+
+        {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 className="font-bold">參與登記</h2>
             {isAuthenticated && round.paymentInfo && !myQ.isLoading && myQ.data?.entry?.status === "pending" && (
@@ -479,33 +506,6 @@ export default function MarkSixPool() {
                 </button>
               </>
             )}
-          </section>
-        )}
-
-        {round && (
-          <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
-            <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
-            <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers}
-              emptyText="暫時未有提名"
-              rightAction={
-                <button type="button" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
-                  className="shrink-0 bg-orange-500 text-white text-xs font-bold rounded-full px-4 py-1.5">
-                  買法 {showPlan ? "▴" : "▾"}
-                </button>
-              } />
-            {showPlan && (
-              <div className="text-sm space-y-1.5 bg-amber-50 rounded-xl p-3">
-                {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
-                {round.multipleNumbers?.length > 0 && (
-                  <p>複式號碼：<b>{round.multipleNumbers.join(" · ")}</b>
-                    {round.multipleNumbers.length < 8 && (
-                      <span className="block text-gray-500 text-[0.8em]">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
-                    )}
-                  </p>
-                )}
-              </div>
-            )}
-            <EntryList entries={entries} />
           </section>
         )}
 
