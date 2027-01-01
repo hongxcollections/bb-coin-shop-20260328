@@ -15,6 +15,7 @@ function RoundEditor({ round, onSaved }: { round: any | null; onSaved: () => voi
   const [totalShares, setTotalShares] = useState(round?.totalShares ?? 20);
   const [deadline, setDeadline] = useState(String(round?.deadline ?? "").slice(0, 16).replace(" ", "T"));
   const [ticketPlan, setTicketPlan] = useState(round?.ticketPlan ?? "");
+  const [paymentInfo, setPaymentInfo] = useState(round?.paymentInfo ?? "");
   const [fbPostUrl, setFbPostUrl] = useState(round?.fbPostUrl ?? "");
   const [status, setStatus] = useState(round?.status ?? "draft");
   const [err, setErr] = useState("");
@@ -24,6 +25,7 @@ function RoundEditor({ round, onSaved }: { round: any | null; onSaved: () => voi
     save.mutate({
       id: round?.id, title, drawDate, sharePrice: Number(sharePrice),
       totalShares: Number(totalShares), deadline, ticketPlan: ticketPlan || null,
+      paymentInfo: paymentInfo.trim() || null,
       fbPostUrl: fbPostUrl || null, status,
     }, { onError: (e) => setErr(e.message) });
   };
@@ -50,6 +52,9 @@ function RoundEditor({ round, onSaved }: { round: any | null; onSaved: () => voi
       <label className="block text-sm font-bold">買法
         <input value={ticketPlan} onChange={(e) => setTicketPlan(e.target.value)} className={inputCls}
           placeholder="8個號碼複式（$280）＋12注電腦單式（$120）" /></label>
+      <label className="block text-sm font-bold">收款資料（登入後先顯示）
+        <textarea value={paymentInfo} onChange={(e) => setPaymentInfo(e.target.value)} rows={4}
+          className={inputCls} placeholder="例如：轉數快 9XXX XXXX（大BB錢幣店）／銀行戶口… 未登入用戶唔會見到" /></label>
       <label className="block text-sm font-bold">Facebook 帖文連結
         <input value={fbPostUrl} onChange={(e) => setFbPostUrl(e.target.value)} className={inputCls} placeholder="https://www.facebook.com/…" /></label>
       {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
