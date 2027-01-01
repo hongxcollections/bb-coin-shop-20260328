@@ -19,6 +19,8 @@ import AdBanner from "./components/AdBanner";
 
 // 非首屏重型浮層／管理員通知改為 lazy chunk，減少初始首屏 JS 下載量
 const Chatbot = lazy(() => import("@/components/Chatbot").then((m) => ({ default: m.Chatbot })));
+const MarkSixPool = lazy(() => import("./pages/MarkSixPool"));
+const MarkSixPendingBanner = lazy(() => import("./components/MarkSixPendingBanner"));
 const AdminPendingNotice = lazy(() => import("./components/AdminPendingNotice"));
 const AdminRecentSignupsAutoPopup = lazy(() => import("./components/AdminRecentSignupsAutoPopup"));
 
@@ -46,7 +48,6 @@ const AdminDeposits = lazy(() => import("./pages/AdminDeposits"));
 const AdminSubscriptions = lazy(() => import("./pages/AdminSubscriptions"));
 const AdminMarketIndexOrders = lazy(() => import("./pages/AdminMarketIndexOrders"));
 const AdminFbAuctionAnalytics = lazy(() => import("./pages/AdminFbAuctionAnalytics"));
-const MarkSixPool = lazy(() => import("./pages/MarkSixPool"));
 const AdminMerchantCenter = lazy(() => import("./pages/AdminMerchantCenter"));
 const AdminLoyalty = lazy(() => import("./pages/AdminLoyalty"));
 const AdminDailyChallenge = lazy(() => import("./pages/AdminDailyChallenge"));
@@ -208,7 +209,8 @@ function PageLoader() {
 function Router() {
   return (
     <Suspense fallback={<PageLoader />}>
-    <Switch>
+    <Suspense fallback={null}><MarkSixPendingBanner /></Suspense>
+      <Switch>
         <Route path={"/"} component={Home} />
         <Route path={"/auctions"} component={Auctions} />
         <Route path={"/auctions/:id/proxy"} component={FbProxyRegister} />
@@ -238,7 +240,6 @@ function Router() {
         <Route path={"/admin/subscriptions"} component={AdminSubscriptions} />
         <Route path="/admin/market-index-orders" component={AdminMarketIndexOrders} />
         <Route path="/admin/fb-auction-analytics" component={AdminFbAuctionAnalytics} />
-        <Route path="/mark-six-pool" component={MarkSixPool} />
         <Route path={"/admin/merchant-center"} component={AdminMerchantCenter} />
         <Route path={"/admin/loyalty"} component={AdminLoyalty} />
         <Route path={"/admin/daily-challenge"} component={AdminDailyChallenge} />
@@ -302,6 +303,7 @@ function Router() {
         <Route path={"/messages/:roomId"} component={ChatRoom} />
         <Route path={"/404"} component={NotFound} />
         <Route component={NotFound} />
+              <Route path="/mark-six-pool" component={MarkSixPool} />
       </Switch>
     </Suspense>
   );
