@@ -193,17 +193,30 @@ function RoundInfo({ round }: { round: any }) {
           ))}
         </div>
       )}
-      {round.nominations?.length > 0 && (
+      {(round.nominations?.length > 0 || round.fillNumbers?.length > 0) && (
         <div className="text-sm">
           <p className="font-bold mb-1">提名號碼（頭8個入複式）</p>
           <div className="flex flex-wrap gap-1.5">
-            {round.nominations.map((n: any) => (
+            {(round.nominations ?? []).map((n: any) => (
               <span key={n.number}
                 className={`rounded-full px-2.5 py-1 text-xs font-bold ${n.inMultiple ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600"}`}>
                 {n.number}（{n.votes}票）
               </span>
             ))}
+            {(round.fillNumbers ?? []).map((n: number) => (
+              <span key={`fill-${n}`}
+                className="rounded-full px-2.5 py-1 text-xs font-bold bg-sky-500 text-white">
+                {n}（電腦隨機補）
+              </span>
+            ))}
           </div>
+          {round.multipleNumbers?.length > 0 && (
+            <p className="mt-1.5">複式號碼：<b>{round.multipleNumbers.join(" · ")}</b>
+              {round.multipleNumbers.length < 8 && (
+                <span className="text-gray-500">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
+              )}
+            </p>
+          )}
         </div>
       )}
     </section>
@@ -268,6 +281,7 @@ export default function MarkSixPool() {
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
   const [showLogin, setShowLogin] = useState(false);
+  const [showRules, setShowRules] = useState(false);
 
   const round: any = q.data?.current;
   const entries: any[] = q.data?.entries ?? [];
@@ -411,14 +425,22 @@ export default function MarkSixPool() {
           </section>
         )}
 
-        <section className="bg-white rounded-2xl p-4 space-y-1.5 shadow-sm text-sm">
-          <h2 className="font-bold">玩法規則</h2>
+        <section className="bg-white rounded-2xl p-4 shadow-sm text-sm">
+          <button type="button" onClick={() => setShowRules((v) => !v)} aria-expanded={showRules}
+            className="w-full flex items-center justify-between font-bold text-left">
+            <span>玩法規則</span>
+            <span aria-hidden="true">{showRules ? "▴" : "▾"}</span>
+          </button>
+          {showRules && (
+          <div className="space-y-1.5 mt-2">
           <p>・小編 Joa 亦陪玩夾1份。</p>
           <p>・只限18歲以上參加，量力而為，唔好沉迷。</p>
           <p>・唔夠份數成團、或者買唔到飛，全數退款。</p>
           <p>・中獎按份數比例分，開獎後3日內派彩；細獎照分，唔撥下一期。</p>
           <p>・登記即預留份數，店主核對單據後確認；單據相只限店主睇，唔會公開。</p>
-          <p>・複式號碼揀最多人提名嘅8個。</p>
+          <p>・複式號碼揀最多人提名嘅8個；唔夠8個唔同號碼，由電腦隨機補足8個，買飛前公開。同票爭入選以提名先後為準。</p>
+          </div>
+          )}
         </section>
 
         {isAuthenticated && opQ.data?.isOperator && <MarkSixOperatorPanel />}
