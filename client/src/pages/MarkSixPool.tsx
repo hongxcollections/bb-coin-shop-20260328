@@ -401,7 +401,7 @@ export default function MarkSixPool() {
               <p className="text-sm text-gray-400">載入登入狀態…</p>
             ) : !isAuthenticated ? (
               <div className="space-y-2">
-                <p className="text-sm text-gray-600">登記同改提名號碼要先用手機+驗證碼登入，唔使記密碼。</p>
+                <p className="text-sm text-gray-600">登記同改提名號碼要先用手機+驗證碼登入，唔使記密碼 或者 按上面的協助登記按鈕。</p>
                 <button type="button" onClick={() => setShowLogin(true)}
                   className="block w-full text-center bg-orange-500 text-white font-bold rounded-full py-3">
                   📱 手機+驗證碼登入
