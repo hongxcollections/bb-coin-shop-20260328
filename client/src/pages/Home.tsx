@@ -1792,6 +1792,17 @@ export default function Home() {
       <Header />
 
       <main>
+      {/* ── 六合彩夾份團橫額 ── */}
+      <div className="max-w-5xl mx-auto px-4 pt-3">
+        <Link href="/mark-six-pool" className="block">
+          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 px-4 py-3 text-center shadow-md">
+            <style>{`@keyframes markSixShine{0%{transform:translateX(-150%) skewX(-20deg)}60%{transform:translateX(250%) skewX(-20deg)}100%{transform:translateX(250%) skewX(-20deg)}}`}</style>
+            <span className="relative z-10 font-black text-red-700 text-sm md:text-base">🍀 六合彩夾份團・新年金多寶 估計頭獎1.28億 👉 參與登記</span>
+            <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent" style={{ animation: "markSixShine 2.8s ease-in-out infinite" }} />
+          </div>
+        </Link>
+      </div>
+
       {/* ── 商品拍賣主頁 Hero（深橙垂直漸變：頂部深 → 底部淺，無底線）── */}
       <div className="bg-gradient-to-b from-orange-500 via-orange-300 to-orange-100">
         <div className="max-w-5xl mx-auto px-4 pt-6 pb-7 relative">
