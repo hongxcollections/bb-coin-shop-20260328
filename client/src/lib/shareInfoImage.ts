@@ -27,7 +27,7 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 
 // 1080x1350 直向精要圖：深紅金字，跟資訊卡格調。
 export async function createInfoShareImage(event: InfoEvent): Promise<Blob> {
-  const W = 1080, H = 1350;
+  const W = 1080, H = event.exchangeText ? 1700 : 1350;
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d")!;
@@ -64,8 +64,8 @@ export async function createInfoShareImage(event: InfoEvent): Promise<Blob> {
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + maxW, y); ctx.stroke(); y += 64;
 
   const rows: Array<[string, string]> = [
-    ["預約", `${event.reserveStart} 至 ${event.reserveEnd}`],
-    ["兌換", `${event.exchangeStart} 至 ${event.exchangeEnd}，承辦銀行網點`],
+    [event.reserveLabel ?? "預約", event.reserveText ?? `${event.reserveStart} 至 ${event.reserveEnd}`],
+    [event.exchangeLabel ?? "兌換", event.exchangeText ?? `${event.exchangeStart} 至 ${event.exchangeEnd}，承辦銀行網點`],
     ["限額", event.limit],
     ["發行量", event.mintage],
   ];

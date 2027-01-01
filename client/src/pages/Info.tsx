@@ -9,7 +9,7 @@ import { getInfoEventStatus, infoCategories, sortedInfoEvents, type InfoCategory
 const WHATSAPP_NUMBER = "85297927793";
 
 function statusClass(status: string) {
-  if (status === "即將兌換") return "bg-red-700 text-amber-100";
+  if (status === "即將兌換" || status === "即將發售") return "bg-red-700 text-amber-100";
   if (status === "進行中") return "bg-green-700 text-white";
   return "bg-stone-500 text-white";
 }
@@ -76,7 +76,7 @@ function EventCard({ event }: { event: InfoEvent }) {
     try { await navigator.clipboard.writeText(INFO_SHARE_URL); setCopied(true); } catch { setCopied(false); }
   }
   // 跟網站 ShareMenu 同一套平台：Facebook / Messenger / WhatsApp / Threads / 複製
-  const shareText = `${event.title}\n兌換：${event.exchangeStart} 至 ${event.exchangeEnd}\n${INFO_SHARE_URL}`;
+  const shareText = `${event.title}\n${event.exchangeLabel ?? "兌換"}：${event.exchangeText ?? `${event.exchangeStart} 至 ${event.exchangeEnd}`}\n${INFO_SHARE_URL}`;
   const [copiedText, setCopiedText] = useState(false);
   async function copyShareText() {
     try { await navigator.clipboard.writeText(shareText); setCopiedText(true); } catch { setCopiedText(false); }
@@ -109,8 +109,8 @@ function EventCard({ event }: { event: InfoEvent }) {
         <p className="mt-1 text-sm text-amber-200/90">{event.issuer}・{event.denominations}</p>
       </div>
       <dl className="px-5 py-3 text-sm sm:text-base">
-        <Row label="預約">{event.reserveStart} 至 {event.reserveEnd}{reserveEnded ? "（已完結）" : ""}</Row>
-        <Row label="兌換">{event.exchangeStart} 至 {event.exchangeEnd}，承辦銀行網點</Row>
+        <Row label={event.reserveLabel ?? "預約"}>{event.reserveText ?? `${event.reserveStart} 至 ${event.reserveEnd}${reserveEnded ? "（已完結）" : ""}`}</Row>
+        <Row label={event.exchangeLabel ?? "兌換"}>{event.exchangeText ?? `${event.exchangeStart} 至 ${event.exchangeEnd}，承辦銀行網點`}</Row>
         <Row label="限額">{event.limit}</Row>
         <Row label="發行量">{event.mintage}</Row>
         <Row label="點攞">{event.howTo}</Row>
