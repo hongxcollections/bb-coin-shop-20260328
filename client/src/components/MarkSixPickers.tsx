@@ -1,0 +1,136 @@
+import { useEffect } from "react";
+
+const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+
+/** 期數標題顯示加星期幾：由 drawDate（YYYY-MM-DD）計，插喺標題日期之後，唔改儲存嘅 title */
+export function roundTitleWithWeekday(title: string, drawDate: string): string {
+  const t = String(title ?? "");
+  if (!t || t.includes("星期")) return t;
+  const m = String(drawDate ?? "").slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return t;
+  const weekday = WEEKDAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  const dateRe = /(\d{4}年\d{1,2}月\d{1,2}日|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}月\d{1,2}日)/;
+  return dateRe.test(t) ? t.replace(dateRe, `$1（${weekday}）`) : `${t}（${weekday}）`;
+}
+
+/** 彈窗開住鎖背景捲動，閂窗／卸載還原（同 OTP 彈窗一致） */
+function useScrollLock() {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+}
+
+function PickerModal({ title, onClose, children }: {
+  title: string; onClose: () => void; children: React.ReactNode;
+}) {
+  useScrollLock();
+  return (
+    <div className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4 overscroll-none touch-none"
+      onClick={onClose}>
+      <div className="bg-white rounded-3xl w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain touch-auto p-5 space-y-3 shadow-xl"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-lg">{title}</h3>
+          <button type="button" onClick={onClose} aria-label="關閉"
+            className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold">✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** 夾幾多份：1..max 數字掣，撳即揀即閂 */
+export function SharesPickerModal({ max, value, onPick, onClose, note }: {
+  max: number; value: number; onPick: (n: number) => void; onClose: () => void; note?: string;
+}) {
+  const options = Array.from({ length: Math.max(1, max) }, (_, i) => i + 1);
+  return (
+    <PickerModal title="夾幾多份" onClose={onClose}>
+      <div className="grid grid-cols-5 gap-2">
+        {options.map((n) => (
+          <button key={n} type="button"
+            onClick={() => { onPick(n); onClose(); }}
+            className={`rounded-2xl py-3 text-lg font-bold border ${
+              n === value
+                ? "bg-orange-500 text-white border-orange-500"
+                 : "bg-white text-gray-700 border-gray-300"}`}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-gray-400">{note ?? `每人最多夾${Math.max(1, max)}份。`}</p>
+    </PickerModal>
+  );
+}
+
+/** 六合彩波色（紅／藍／綠，跟馬會號碼球顏色分組） */
+const RED_BALLS = new Set([1, 2, 7, 8, 12, 13, 18, 19, 23, 24, 29, 30, 34, 35, 40, 45, 46]);
+const BLUE_BALLS = new Set([3, 4, 9, 10, 14, 15, 20, 25, 26, 31, 36, 37, 41, 42, 47, 48]);
+export function ballColorClass(n: number): string {
+  if (RED_BALLS.has(n)) return "bg-red-500";
+  if (BLUE_BALLS.has(n)) return "bg-blue-600";
+  return "bg-emerald-600";
+}
+
+/** 提名號碼：49 個號碼球 7×7，撳即揀即閂 */
+export function NumberPickerModal({ value, onPick, onClose }: {
+  value: number | null; onPick: (n: number) => void; onClose: () => void;
+}) {
+  return (
+    <PickerModal title="揀提名號碼" onClose={onClose}>
+      <div className="grid grid-cols-7 gap-2">
+        {Array.from({ length: 49 }, (_, i) => i + 1).map((n) => (
+          <button key={n} type="button" aria-label={`號碼 ${n}`}
+            onClick={() => { onPick(n); onClose(); }}
+            className={`aspect-square rounded-full text-white font-bold text-sm flex items-center justify-center shadow-sm ${ballColorClass(n)} ${
+              n === value ? "ring-4 ring-orange-400 ring-offset-2 scale-110" : ""}`}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-gray-400">複式號碼揀最多人提名嘅8個，截止前可以改。</p>
+    </PickerModal>
+  );
+}
+
+/** 提名前列號碼（入複式）：兩行顯示，標題 badge + 號碼(票數) chips，連電腦隨機補 */
+export function NominationBadges({ nominations, fillNumbers, emptyText, rightAction }: {
+  nominations?: { number: number; votes: number; inMultiple: boolean }[] | null;
+  fillNumbers?: number[] | null;
+  emptyText?: string;
+  rightAction?: React.ReactNode;
+}) {
+  const top = (nominations ?? []).filter((n) => n.inMultiple);
+  const fills = fillNumbers ?? [];
+  return (
+    <div className="space-y-1.5 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-block rounded-full bg-teal-600 text-white text-xs font-bold px-2.5 py-1">
+          提名前列號碼（入複式）
+        </span>
+        {rightAction}
+      </div>
+      {top.length > 0 || fills.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {top.map((n) => (
+            <span key={n.number}
+              className="rounded-full bg-amber-100 border border-amber-300 text-amber-800 px-2.5 py-1 text-xs font-bold">
+              {n.number}<span className="text-[0.67em]">({n.votes}票)</span>
+            </span>
+          ))}
+          {fills.map((n) => (
+            <span key={`fill-${n}`}
+              className="rounded-full bg-sky-500 text-white px-2.5 py-1 text-xs font-bold">
+              {n}（電腦隨機補）
+            </span>
+          ))}
+        </div>
+      ) : emptyText ? (
+        <p className="text-gray-400">{emptyText}</p>
+      ) : null}
+    </div>
+  );
+}
