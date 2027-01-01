@@ -2,6 +2,8 @@ import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import Header from "@/components/Header";
+import MarkSixOperatorPanel from "@/components/MarkSixOperatorPanel";
+import { useAuth } from "@/_core/hooks/useAuth";
 
 const STATUS_TEXT: Record<string, string> = {
   draft: "未開放登記", open: "開放登記中", closed: "已截止",
@@ -95,12 +97,29 @@ function EntryList({ entries }: { entries: any[] }) {
 
 export default function MarkSixPool() {
   const utils = trpc.useUtils();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
   const q = trpc.markSixPool.public.useQuery();
+  const myQ = trpc.markSixPool.myEntry.useQuery(undefined, { enabled: isAuthenticated, retry: false });
+  const opQ = trpc.markSixPool.operatorCheck.useQuery(undefined, { enabled: isAuthenticated, retry: false });
   const register = trpc.markSixPool.register.useMutation({
-    onSuccess: () => { utils.markSixPool.public.invalidate(); setDone(true); },
+    onSuccess: () => {
+      utils.markSixPool.public.invalidate();
+      utils.markSixPool.myEntry.invalidate();
+      utils.markSixPool.operatorList.invalidate();
+      setDone(true);
+    },
   });
+  const updateNom = trpc.markSixPool.updateNomination.useMutation({
+    onSuccess: () => {
+      utils.markSixPool.public.invalidate();
+      utils.markSixPool.myEntry.invalidate();
+      utils.markSixPool.operatorList.invalidate();
+      setEditMsg("✅ 提名號碼已更新");
+    },
+  });
+  const [editNumber, setEditNumber] = useState("");
+  const [editMsg, setEditMsg] = useState("");
   const [fbName, setFbName] = useState("");
-  const [phoneLast4, setPhoneLast4] = useState("");
   const [shares, setShares] = useState(1);
   const [nominated, setNominated] = useState("");
   const [adult, setAdult] = useState(false);
@@ -126,13 +145,12 @@ export default function MarkSixPool() {
   const submit = () => {
     setErr("");
     if (!fbName.trim()) return setErr("請填 Facebook 名");
-    if (!/^\d{4}$/.test(phoneLast4)) return setErr("請填電話尾4位（4個數字）");
     const n = Number(nominated);
     if (!Number.isInteger(n) || n < 1 || n > 49) return setErr("提名號碼要1至49");
     if (!receipt) return setErr("請上載過數單據相");
     if (!adult) return setErr("請確認你已年滿18歲");
     register.mutate({
-      roundId: round.id, fbName: fbName.trim(), phoneLast4, shares,
+      roundId: round.id, fbName: fbName.trim(), shares,
       nominatedNumber: n, adultConfirmed: true, receiptImage: receipt,
     }, { onError: (e) => setErr(e.message) });
   };
@@ -159,14 +177,51 @@ export default function MarkSixPool() {
           <p>・只限18歲以上參加，量力而為，唔好沉迷。</p>
           <p>・唔夠份數成團、或者買唔到飛，全數退款。</p>
           <p>・中獎按份數比例分，開獎後3日內派彩；細獎照分，唔撥下一期。</p>
-          <p>・登記即預留份數，店主核對單據後確認；單據相只限店主後台睇，唔會公開。</p>
+          <p>・登記即預留份數，店主核對單據後確認；單據相只限店主睇，唔會公開。</p>
           <p>・複式號碼揀最多人提名嘅8個。</p>
         </section>
 
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 className="font-bold">登記夾份</h2>
-            {done ? (
+            {authLoading ? (
+              <p className="text-sm text-gray-400">載入登入狀態…</p>
+            ) : !isAuthenticated ? (
+              <div className="space-y-2">
+                <p className="text-sm text-gray-600">登記同改提名號碼要先用手機號碼驗證登入，唔使記密碼。</p>
+                <a href="/login?returnTo=/mark-six-pool"
+                  className="block text-center bg-orange-500 text-white font-bold rounded-full py-3">
+                  📱 手機登入
+                </a>
+                <p className="text-xs text-gray-400">登入後會自動跳返嚟呢頁。</p>
+              </div>
+            ) : myQ.data?.entry ? (
+              <div className="space-y-2 text-sm">
+                <p className="font-bold">我嘅登記（{user?.phone ?? "已登入"}）</p>
+                <p>{myQ.data.entry.fbName} · {myQ.data.entry.shares}份 · HK${myQ.data.entry.amount} ·
+                  提名 <b>{myQ.data.entry.nominatedNumber}</b> · {myQ.data.entry.statusLabel}</p>
+                {myQ.data.canEdit ? (
+                  <div className="flex gap-2">
+                    <input type="number" min={1} max={49} value={editNumber}
+                      onChange={(e) => setEditNumber(e.target.value)} placeholder="新提名號碼（1-49）"
+                      className="flex-1 border rounded-xl px-3 py-2" />
+                    <button type="button" disabled={updateNom.isPending}
+                      className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2"
+                      onClick={() => {
+                        setEditMsg("");
+                        const n = Number(editNumber);
+                        if (!Number.isInteger(n) || n < 1 || n > 49) return setEditMsg("提名號碼要1至49");
+                        updateNom.mutate({ entryId: myQ.data!.entry!.id, nominatedNumber: n },
+                          { onError: (e) => setEditMsg(e.message) });
+                      }}>儲存</button>
+                  </div>
+                ) : (
+                  <p className="text-gray-500">{myQ.data.editLockReason ?? "號碼已鎖定，唔可以再改。"}</p>
+                )}
+                {editMsg && <p className="font-bold text-emerald-600">{editMsg}</p>}
+                <p className="text-xs text-gray-400">份數唔可以改；加份請私訊店主。</p>
+              </div>
+            ) : done ? (
               <p className="text-emerald-600 font-bold text-sm">
                 ✅ 登記收到，狀態「待確認」。店主核對單據後會確認，你個名會出現喺下面名單。
               </p>
@@ -179,10 +234,6 @@ export default function MarkSixPool() {
                 <label className="block text-sm font-bold">Facebook 名
                   <input value={fbName} onChange={(e) => setFbName(e.target.value)}
                     className="mt-1 w-full border rounded-xl px-3 py-2 font-normal" placeholder="同 Facebook 一樣嘅名" />
-                </label>
-                <label className="block text-sm font-bold">電話尾4位
-                  <input value={phoneLast4} onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                    inputMode="numeric" className="mt-1 w-full border rounded-xl px-3 py-2 font-normal" placeholder="例如 1234" />
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block text-sm font-bold">夾幾多份（每份 ${round.sharePrice}）
@@ -224,6 +275,8 @@ export default function MarkSixPool() {
             <EntryList entries={entries} />
           </section>
         )}
+
+        {isAuthenticated && opQ.data?.isOperator && <MarkSixOperatorPanel />}
 
         {history.length > 0 && (
           <section className="space-y-3">
