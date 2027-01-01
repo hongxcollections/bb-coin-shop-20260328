@@ -16,6 +16,25 @@ export const ENTRY_STATUS_LABEL: Record<EntryStatus, string> = {
   pending: "待確認", confirmed: "已確認", rejected: "已拒絕", refunded: "已退款", cancelled: "已取消",
 };
 
+/** 小編 Joa 每期自動陪玩1份、提名8號（Yee 2027-01-01）；公開名單唔遮掩 */
+export const JOA_FB_NAME = "小編 Joa";
+export const JOA_SHARES = 1;
+export const JOA_NOMINATED_NUMBER = 8;
+
+/**
+ * 係咪要自動加 Joa（純函數，冪等）：未有任何 Joa 登記（任何狀態都計，
+ * 操作員取消咗就唔好復活）＋仲有剩餘份數先加。
+ */
+export function shouldAddJoaEntry(
+  entries: { fbName?: string | null; fb_name?: string | null; shares: number; status: string }[],
+  totalShares: number,
+): boolean {
+  const hasJoa = entries.some((e) =>
+    String(e.fbName ?? e.fb_name ?? "").trim().replace(/\s+/g, " ") === JOA_FB_NAME);
+  if (hasJoa) return false;
+  return reservedShares(entries) + JOA_SHARES <= totalShares;
+}
+
 /** 香港而家牆鐘時間 'YYYY-MM-DD HH:mm:ss' */
 export function nowHktWall(): string {
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -121,6 +140,8 @@ export function parseFillNumbers(text: string | null | undefined): number[] {
 export function maskFbName(name: string | null | undefined): string {
   const trimmed = String(name ?? "").trim().replace(/\s+/g, " ");
   if (!trimmed) return "***";
+  // 小編 Joa 唔使隱蔽（Yee 2027-01-01）
+  if (trimmed.includes(JOA_FB_NAME)) return trimmed;
   // 每個 token 只顯示一個字，顯示邊個位置由姓名 hash 決定（同一姓名永遠同一遮法，
   // 唔係永遠頭一個字，避免太易估中全名）。
   const hash = (str: string) => {
@@ -153,6 +174,36 @@ export function entryPayout(totalPrize: number, totalConfirmedShares: number, sh
 }
 
 /** 狀態轉換守衛 */
+/** 已取消期數唔公開展示；只限已取消先可以永久刪除 */
+export function isPublicRound(status: string): boolean { return status !== "cancelled"; }
+export function canDeleteRound(status: string): boolean { return status === "cancelled"; }
+
+/** 待核對付款：登記 pending＋已上載單據＋期數進行中（open／closed 未開獎） */
+export function isPendingPaymentEntry(e: {
+  status: string;
+  receiptImage?: string | null; receipt_image?: string | null;
+  roundStatus?: string | null; round_status?: string | null;
+}): boolean {
+  const receipt = String(e.receiptImage ?? e.receipt_image ?? "").trim();
+  const roundStatus = String(e.roundStatus ?? e.round_status ?? "");
+  return e.status === "pending" && receipt.length > 0 &&
+    (roundStatus === "open" || roundStatus === "closed");
+}
+export function countPendingPayments(entries: Parameters<typeof isPendingPaymentEntry>[0][]): number {
+  return entries.filter(isPendingPaymentEntry).length;
+}
+
+/** 操作員待核對付款人數（只回數字，唔回單據／電話） */
+export async function pendingPaymentCount(): Promise<{ count: number }> {
+  await ensureMarkSixTables();
+  const r = await rows(sql`SELECT COUNT(*) AS c FROM mark_six_entries e
+    JOIN mark_six_rounds r ON r.id = e.round_id
+    WHERE e.status = 'pending'
+      AND e.receipt_image IS NOT NULL AND e.receipt_image <> ''
+      AND r.status IN ('open', 'closed')`);
+  return { count: Number(r[0]?.c ?? 0) || 0 };
+}
+
 export function canTransitionEntry(from: string, to: string): boolean {
   const allowed: Record<string, string[]> = {
     pending: ["confirmed", "rejected", "refunded", "cancelled"],
@@ -272,10 +323,17 @@ export async function ensureMarkSixTables(): Promise<void> {
   const existing: any = await db.execute(sql.raw(`SELECT COUNT(*) AS c FROM mark_six_rounds`));
   const count = Number((Array.isArray(existing) ? existing[0] : existing)?.[0]?.c ?? 0);
   if (count === 0) {
-    await db.execute(sql`INSERT INTO mark_six_rounds
+    const seedRes: any = await db.execute(sql`INSERT INTO mark_six_rounds
       (title, draw_date, share_price, total_shares, deadline, ticket_plan, status)
       VALUES (${"2027年1月2日新年金多寶"}, ${"2027-01-02"}, ${20}, ${20},
        ${"2027-01-02 18:00:00"}, ${"8個號碼複式（$280）＋12注電腦單式（$120）"}, ${"draft"})`);
+    const seedId = Number((Array.isArray(seedRes) ? seedRes[0] : seedRes)?.insertId);
+    if (seedId > 0) {
+      await db.execute(sql`INSERT INTO mark_six_entries
+        (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
+        VALUES (${seedId}, ${null}, ${null}, ${JOA_FB_NAME}, ${""}, ${JOA_SHARES},
+         ${JOA_NOMINATED_NUMBER}, ${20}, ${"confirmed"}, ${null})`);
+    }
   }
   ensured = true;
 }
@@ -387,7 +445,7 @@ async function getEntries(roundId: number): Promise<any[]> {
 /** 公開頁：最新一期（草稿都顯示為未開放，方便試行）＋歷史期數 */
 export async function publicMarkSix(includePaymentInfo = false, viewerUserId?: number | null) {
   await ensureMarkSixTables();
-  const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 20`);
+  const rounds = await rows(sql`SELECT * FROM mark_six_rounds WHERE status <> 'cancelled' ORDER BY draw_date DESC, id DESC LIMIT 20`);
   if (!rounds.length) return { current: null, entries: [], history: [] };
   const currentRow = rounds[0];
   const entries = await getEntries(Number(currentRow.id));
@@ -482,6 +540,25 @@ export interface RoundInput {
   status: RoundStatus;
 }
 
+/**
+ * 自動加小編 Joa 1份提名8號（手動登記：無戶口／電話／單據、已確認）。
+ * 冪等＋尊重容量：已有 Joa 或滿額就唔加。回傳有冇加到。
+ */
+export async function ensureJoaEntry(roundId: number): Promise<boolean> {
+  await ensureMarkSixTables();
+  const round = await getRoundRow(roundId);
+  const entries = await getEntries(roundId);
+  if (!shouldAddJoaEntry(
+    entries.map((e) => ({ fb_name: e.fb_name, shares: Number(e.shares), status: e.status })),
+    Number(round.total_shares))) return false;
+  const amount = Math.round(Number(round.share_price) * JOA_SHARES * 100) / 100;
+  await exec(sql`INSERT INTO mark_six_entries
+    (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
+    VALUES (${roundId}, ${null}, ${null}, ${JOA_FB_NAME}, ${""}, ${JOA_SHARES},
+     ${JOA_NOMINATED_NUMBER}, ${amount}, ${"confirmed"}, ${null})`);
+  return true;
+}
+
 export async function saveRound(input: RoundInput) {
   await ensureMarkSixTables();
   if (!input.title.trim()) throw new Error("請填期數標題");
@@ -495,6 +572,7 @@ export async function saveRound(input: RoundInput) {
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(deadlineFull)) throw new Error("截止時間格式唔啱");
 
   if (input.id) {
+    const prev = await getRoundRow(input.id);
     const entries = await getEntries(input.id);
     const reserved = reservedShares(entries.map((e) => ({ shares: Number(e.shares), status: e.status })));
     if (input.totalShares < reserved) throw new Error(`總份數唔可以少過已預留嘅${reserved}份`);
@@ -502,13 +580,18 @@ export async function saveRound(input: RoundInput) {
       share_price = ${input.sharePrice}, total_shares = ${input.totalShares}, max_shares_per_user = ${maxSharesPerUser}, deadline = ${deadlineFull},
       ticket_plan = ${input.ticketPlan ?? null}, payment_info = ${input.paymentInfo?.trim() ? input.paymentInfo.trim() : null}, fb_post_url = ${input.fbPostUrl ?? null}, status = ${input.status}
       WHERE id = ${input.id}`);
+    // 草稿轉開放：未有 Joa 就自動加（冪等、滿額唔加）
+    if (prev.status === "draft" && input.status === "open") await ensureJoaEntry(input.id);
     return { id: input.id };
   }
   const res = await exec(sql`INSERT INTO mark_six_rounds
     (title, draw_date, share_price, total_shares, max_shares_per_user, deadline, ticket_plan, payment_info, fb_post_url, status)
     VALUES (${input.title.trim()}, ${input.drawDate}, ${input.sharePrice}, ${input.totalShares}, ${maxSharesPerUser},
      ${deadlineFull}, ${input.ticketPlan ?? null}, ${input.paymentInfo?.trim() ? input.paymentInfo.trim() : null}, ${input.fbPostUrl ?? null}, ${input.status})`);
-  return { id: insertId(res) };
+  const newId = insertId(res);
+  // 新開一期即自動加小編 Joa 1份提名8號
+  await ensureJoaEntry(newId);
+  return { id: newId };
 }
 
 export async function setEntryStatus(entryId: number, to: EntryStatus) {
@@ -525,6 +608,16 @@ export async function setEntryStatus(entryId: number, to: EntryStatus) {
 export async function deleteEntry(entryId: number) {
   await ensureMarkSixTables();
   await exec(sql`DELETE FROM mark_six_entries WHERE id = ${entryId}`);
+  return { ok: true };
+}
+
+/** 永久刪除已取消期數（連登記一齊刪，唔可以還原） */
+export async function deleteRound(roundId: number) {
+  await ensureMarkSixTables();
+  const round = await getRoundRow(roundId);
+  if (!canDeleteRound(round.status)) throw new Error("只可以永久刪除已取消嘅期數");
+  await exec(sql`DELETE FROM mark_six_entries WHERE round_id = ${roundId}`);
+  await exec(sql`DELETE FROM mark_six_rounds WHERE id = ${roundId}`);
   return { ok: true };
 }
 
@@ -631,7 +724,7 @@ export async function isOperator(user: { id: number; role?: string | null } | nu
 /** 我嘅登記（最新一期，自己嗰筆） */
 export async function myEntry(userId: number) {
   await ensureMarkSixTables();
-  const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 1`);
+  const rounds = await rows(sql`SELECT * FROM mark_six_rounds WHERE status <> 'cancelled' ORDER BY draw_date DESC, id DESC LIMIT 1`);
   if (!rounds.length) return { entry: null, canEdit: false };
   const round = rounds[0];
   const entries = await getEntries(Number(round.id));
