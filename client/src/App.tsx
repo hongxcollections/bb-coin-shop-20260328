@@ -21,6 +21,7 @@ import AdBanner from "./components/AdBanner";
 const Chatbot = lazy(() => import("@/components/Chatbot").then((m) => ({ default: m.Chatbot })));
 const AdminPendingNotice = lazy(() => import("./components/AdminPendingNotice"));
 const AdminRecentSignupsAutoPopup = lazy(() => import("./components/AdminRecentSignupsAutoPopup"));
+const MarkSixPendingBanner = lazy(() => import("./components/MarkSixPendingBanner"));
 
 // Route-level lazy imports — Vite will create separate chunks for each page
 const Home = lazy(() => import("./pages/Home"));
@@ -315,6 +316,11 @@ function AppShell() {
   const isIsolatedPublicItem = location.startsWith("/v/");
   return (
     <>
+      {!isIsolatedPublicItem && (
+        <Suspense fallback={null}>
+          <MarkSixPendingBanner />
+        </Suspense>
+      )}
       {!isIsolatedPublicItem && <AnnouncementBanner />}
       {!isIsolatedPublicItem && <AdBanner />}
       {!isIsolatedPublicItem && <MerchantPendingOrdersNotice />}
