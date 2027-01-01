@@ -7,6 +7,7 @@ import { systemRouter } from "./_core/systemRouter";
 import { marketIndexRouter } from "./marketIndex";
 import { fbProxyRouter } from "./fbProxy/router";
 import { fbAnalyticsRouter } from "./fbAnalytics/router";
+import { markSixPoolRouter } from "./markSixPool/router";
 import { publicProcedure, router, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { z } from "zod";
 import { getDb, getAuctions, getAuctionById, getAuctionImages, getBidHistory, createAuction, addAuctionImage, placeBid as dbPlaceBid, getUserBids, getUserBidsGrouped, updateAuction, deleteAuction, deleteAuctionImage, getAuctionsByCreator, getDraftAuctions, getArchivedAuctions, getArchivedAuctionsFiltered, setProxyBid, getProxyBid, deactivateProxyBid, getProxyBidLogs, getAnonymousBids, closeExpiredAuctions, sendWinnerAutoReply, getDashboardStats, toggleFavorite, getUserFavorites, getFavoriteIds, getMyWonAuctions, getAllBidsForExport, getSiteSetting, setSiteSetting, getAllSiteSettings, getWonOrders, updatePaymentStatus, getAnyExistingImageUrl, getAdBanners, getAllAdBanners, upsertAdBanner, saveCoinAnalysisHistory, getUserCoinAnalysisHistory, deleteCoinAnalysisHistory, updateCoinAnalysisHistoryImage, searchRelatedAuctions, setMerchantPageSizes } from "./db";
@@ -239,6 +240,7 @@ export const appRouter = router({
   marketIndex: marketIndexRouter,
   fbProxy: fbProxyRouter,
   fbAnalytics: fbAnalyticsRouter,
+  markSixPool: markSixPoolRouter,
   articles: router({
     list: publicProcedure.query(async () => getPublishedArticles()),
     get: publicProcedure
