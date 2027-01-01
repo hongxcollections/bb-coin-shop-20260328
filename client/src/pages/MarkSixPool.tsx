@@ -120,7 +120,7 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-lg">📱 手機+驗證碼登入</h3>
           <button type="button" onClick={onClose} aria-label="關閉"
-            className="w-8 h-8 rounded-full bg-gray-100 text-gray-500 font-bold">✕</button>
+            className="w-8 h-8 rounded-full bg-orange-500 text-white font-bold">✕</button>
         </div>
         <label className="block text-sm font-bold">手機號碼
           <div className="mt-1 flex items-center border rounded-xl overflow-hidden">
@@ -132,7 +132,7 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
           </div>
         </label>
         <button type="button" onClick={sendCode} disabled={busy || countdown > 0}
-          className="w-full bg-amber-100 disabled:opacity-50 text-orange-700 font-bold rounded-full py-2.5">
+          className="w-full bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-2.5">
           {countdown > 0 ? `重新發送（${countdown}秒）` : sent ? "重新發送驗證碼" : "發送驗證碼"}
         </button>
         {sent && (
@@ -159,8 +159,6 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
 }
 
 function RoundInfo({ round }: { round: any }) {
-  const [showPlan, setShowPlan] = useState(false);
-  const hasPlanBlock = Boolean(round.ticketPlan) || round.nominations?.length > 0 || round.fillNumbers?.length > 0;
   return (
     <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
       <h2 className="font-bold text-lg">{roundTitleWithWeekday(round.title, round.drawDate)}</h2>
@@ -177,7 +175,7 @@ function RoundInfo({ round }: { round: any }) {
       </div>
       <p className="text-sm">截止登記：<b>{deadlineText(round.deadline)}</b></p>
       {round.fbPostUrl && (
-        <p className="text-sm"><a className="text-orange-600 break-all" href={round.fbPostUrl} target="_blank" rel="noreferrer">Facebook 帖文</a></p>
+        <p className="text-sm"><a className="text-sky-600 underline break-all" href={round.fbPostUrl} target="_blank" rel="noreferrer">Facebook 帖文</a></p>
       )}
       {round.drawnNumbers && (
         <p className="text-sm font-bold">
@@ -192,51 +190,6 @@ function RoundInfo({ round }: { round: any }) {
           {round.ticketImages.map((src: string, i: number) => (
             <img key={i} src={src} alt={`彩票 ${i + 1}`} className="w-full rounded-xl border" />
           ))}
-        </div>
-      )}
-      {hasPlanBlock && (
-        <div className="text-sm">
-          <button type="button" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
-            className="w-full flex items-center justify-between gap-2 text-left">
-            <span className="font-bold">買法及提名號碼</span>
-            <span className="flex items-center gap-1.5 shrink-0">
-              <span className="inline-block rounded-full bg-orange-500 text-white text-xs font-bold px-2.5 py-1">
-                提名前列號碼（入複式）
-              </span>
-              <span aria-hidden="true">{showPlan ? "▴" : "▾"}</span>
-            </span>
-          </button>
-          {showPlan && (
-          <div className="mt-2 space-y-1.5">
-          {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
-          {(round.nominations?.length > 0 || round.fillNumbers?.length > 0) && (
-          <>
-          <p className="font-bold mb-1">提名號碼（頭8個入複式）</p>
-          <div className="flex flex-wrap gap-1.5">
-            {(round.nominations ?? []).map((n: any) => (
-              <span key={n.number}
-                className={`rounded-full px-2.5 py-1 text-xs font-bold ${n.inMultiple ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600"}`}>
-                {n.number}<span className="text-[0.67em]">({n.votes}票)</span>
-              </span>
-            ))}
-            {(round.fillNumbers ?? []).map((n: number) => (
-              <span key={`fill-${n}`}
-                className="rounded-full px-2.5 py-1 text-xs font-bold bg-sky-500 text-white">
-                {n}（電腦隨機補）
-              </span>
-            ))}
-          </div>
-          </>
-          )}
-          {round.multipleNumbers?.length > 0 && (
-            <p className="mt-1.5">複式號碼：<b>{round.multipleNumbers.join(" · ")}</b>
-              {round.multipleNumbers.length < 8 && (
-                <span className="text-gray-500">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
-              )}
-            </p>
-          )}
-          </div>
-          )}
         </div>
       )}
     </section>
@@ -333,6 +286,7 @@ export default function MarkSixPool() {
     return () => { document.body.style.overflow = prev; };
   }, [showHelp]);
   const [showRules, setShowRules] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
 
   const round: any = q.data?.current;
   const entries: any[] = q.data?.entries ?? [];
@@ -367,7 +321,7 @@ export default function MarkSixPool() {
       <main className="max-w-xl mx-auto p-4 space-y-4 pb-24 pt-20">
         <header className="text-center pt-4">
           <div className="text-4xl">🍀</div>
-          <h1 className="text-2xl font-bold text-orange-600">大BB六合彩夾份團</h1>
+          <h1 className="text-2xl font-bold text-amber-800">大BB六合彩夾份團</h1>
           <p className="text-sm text-gray-500">歡迎參與，開獎前公開 飛相/參與名單</p>
         </header>
 
@@ -431,25 +385,25 @@ export default function MarkSixPool() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="block text-sm font-bold">夾幾多份（每份 ${round.sharePrice}）
                     <button type="button" onClick={() => setShowSharesPicker(true)}
-                      className="mt-1 w-full border rounded-xl px-3 py-2.5 font-normal text-left bg-white flex items-center justify-between">
+                      className="mt-1 w-full border-2 border-orange-500 rounded-xl px-3 py-2.5 font-normal text-left bg-white text-orange-700 flex items-center justify-between">
                       <span><b>{shares}</b> 份</span><span className="text-gray-400">揀 ▾</span>
                     </button>
                     <span className="text-xs font-normal text-gray-400">每人最多{round.maxSharesPerUser ?? 1}份</span>
                   </div>
                   <div className="block text-sm font-bold">提名號碼
                     <button type="button" onClick={() => setShowNumberPicker(true)}
-                      className="mt-1 w-full border rounded-xl px-3 py-2.5 font-normal text-left bg-white flex items-center justify-between">
+                      className="mt-1 w-full border-2 border-orange-500 rounded-xl px-3 py-2.5 font-normal text-left bg-white text-orange-700 flex items-center justify-between">
                       <span>{nominated ? <><b>{nominated}</b> 號</> : "揀幸運號碼"}</span><span className="text-gray-400">揀 ▾</span>
                     </button>
                   </div>
                 </div>
-                <p className="text-sm">應付金額：<b className="text-orange-600">HK${(round.sharePrice * shares).toFixed(2)}</b>
+                <p className="text-sm">應付金額：<b className="text-amber-800">HK${(round.sharePrice * shares).toFixed(2)}</b>
                   <span className="text-gray-500">（跟上面收款方法過數）</span></p>
                 <div className="block text-sm font-bold">過數單據相（只限店主睇，唔公開）
                   <input ref={receiptInputRef} type="file" accept="image/*" className="hidden"
                     onChange={(e) => { onReceipt(e.target.files?.[0]); e.target.value = ""; }} />
                   <button type="button" onClick={() => receiptInputRef.current?.click()}
-                    className={`mt-1 w-full rounded-full py-3 font-bold border-2 border-dashed ${receipt ? "bg-emerald-50 border-emerald-400 text-emerald-700" : "bg-amber-50 border-orange-400 text-orange-700"}`}>
+                    className={`mt-1 w-full rounded-full py-3 font-bold border-2 border-dashed ${receipt ? "bg-orange-500 border-orange-500 text-white" : "bg-orange-500 border-orange-500 text-white"}`}>
                     {receipt ? "✅ 已揀單據相（撳再換）" : "📷 上載過數單據相"}
                   </button>
                 </div>
@@ -473,14 +427,32 @@ export default function MarkSixPool() {
           <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
             <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
             <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers}
-              emptyText="暫時未有提名" />
+              emptyText="暫時未有提名"
+              rightAction={
+                <button type="button" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
+                  className="shrink-0 bg-orange-500 text-white text-xs font-bold rounded-full px-4 py-1.5">
+                  買法 {showPlan ? "▴" : "▾"}
+                </button>
+              } />
+            {showPlan && (
+              <div className="text-sm space-y-1.5 bg-amber-50 rounded-xl p-3">
+                {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
+                {round.multipleNumbers?.length > 0 && (
+                  <p>複式號碼：<b>{round.multipleNumbers.join(" · ")}</b>
+                    {round.multipleNumbers.length < 8 && (
+                      <span className="text-gray-500">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
             <EntryList entries={entries} />
           </section>
         )}
 
         <section className="bg-white rounded-2xl p-4 shadow-sm text-sm">
           <button type="button" onClick={() => setShowRules((v) => !v)} aria-expanded={showRules}
-            className="w-full flex items-center justify-between font-bold text-left">
+            className="w-full flex items-center justify-between font-bold text-left text-orange-600">
             <span>玩法規則</span>
             <span aria-hidden="true">{showRules ? "▴" : "▾"}</span>
           </button>
@@ -510,7 +482,7 @@ export default function MarkSixPool() {
           </section>
         )}
         <button type="button" onClick={() => setShowHelp(true)}
-          className="fixed top-[72px] right-4 z-40 bg-red-500 text-white font-bold rounded-full px-5 py-3 shadow-lg">
+          className="fixed top-[72px] right-4 z-40 bg-orange-500 text-white font-bold rounded-full px-5 py-3 shadow-lg">
           🆘 協助登記
         </button>
         {showHelp && (
@@ -521,16 +493,16 @@ export default function MarkSixPool() {
               <div className="flex items-center justify-between">
                 <h2 className="font-bold text-lg">聯繫協助登記</h2>
                 <button type="button" onClick={() => setShowHelp(false)}
-                  className="w-9 h-9 rounded-full bg-gray-100 font-bold">✕</button>
+                  className="w-9 h-9 rounded-full bg-orange-500 text-white font-bold">✕</button>
               </div>
               <p className="text-sm text-gray-600">唔識登記要求協助？撳下面聯繫即可。</p>
               <a href={`https://wa.me/85297927793?text=${encodeURIComponent("你好，我想參與六合彩夾份，請協助登記。")}`}
                 target="_blank" rel="noreferrer"
-                className="block w-full text-center bg-emerald-500 text-white font-bold rounded-full py-3">
+                className="block w-full text-center bg-orange-500 text-white font-bold rounded-full py-3">
                 WhatsApp
               </a>
               <button type="button" onClick={openMessengerHelp}
-                className="block w-full text-center bg-blue-500 text-white font-bold rounded-full py-3">
+                className="block w-full text-center bg-orange-500 text-white font-bold rounded-full py-3">
                 Messenger
               </button>
               {helpCopied && (
