@@ -144,6 +144,109 @@ export function registerAuthRoutes(app: Express) {
     }
   });
 
+  // POST /api/auth/send-login-otp — 手機+驗證碼登入：發送驗證碼（新舊號碼都得）
+  app.post("/api/auth/send-login-otp", async (req: Request, res: Response) => {
+    try {
+      const { phone } = req.body;
+      if (!phone) { res.status(400).json({ error: "請提供手機號碼" }); return; }
+      const fmtErr = serverValidatePhone(phone);
+      if (fmtErr) { res.status(400).json({ error: fmtErr }); return; }
+      if (!checkIpRateLimit(req).ok) {
+        res.status(429).json({ error: "請求過於頻繁，請稍後再試" });
+        return;
+      }
+      const phoneLimit = canSendOtp(phone);
+      if (!phoneLimit.ok) {
+        res.status(429).json({ error: phoneLimit.reason ?? "請稍候再重新發送驗證碼" });
+        return;
+      }
+      const code = generateOtp();
+      if (isMainlandChina(phone)) setOtp(phone, code);
+      const smsResult = await sendOtpSms(phone, code);
+      if (!smsResult.ok) {
+        console.error(`[Auth] login OTP send failed for ${phone}: ${smsResult.error}`);
+        res.status(500).json({ error: "驗證碼發送失敗", detail: smsResult.error });
+        return;
+      }
+      recordOtpSend(phone);
+      res.json({ success: true, message: "驗證碼已發送" });
+    } catch (err) {
+      console.error("[Auth] send-login-otp error:", err);
+      res.status(500).json({ error: "發送失敗，請稍後再試" });
+    }
+  });
+
+  // POST /api/auth/phone-otp-login — 手機+驗證碼登入（無戶口自動開戶，唔使密碼）
+  app.post("/api/auth/phone-otp-login", async (req: Request, res: Response) => {
+    try {
+      const { phone, otpCode } = req.body;
+      if (!phone) { res.status(400).json({ error: "請提供手機號碼" }); return; }
+      const fmtErr = serverValidatePhone(phone);
+      if (fmtErr) { res.status(400).json({ error: fmtErr }); return; }
+      if (!otpCode) { res.status(400).json({ error: "請輸入驗證碼" }); return; }
+
+      if (isMainlandChina(phone)) {
+        const result = verifyOtp(phone, otpCode);
+        if (result === "expired") {
+          res.status(400).json({ error: "驗證碼已過期，請重新發送", otpExpired: true });
+          return;
+        }
+        if (result === "too_many_attempts") {
+          res.status(400).json({ error: "驗證碼錯誤次數過多，請重新發送", otpExpired: true });
+          return;
+        }
+        if (result === "invalid") {
+          res.status(400).json({ error: "驗證碼不正確，請重新輸入" });
+          return;
+        }
+      } else {
+        const verifyResult = await checkViaTwilioVerify(phone, otpCode);
+        if (verifyResult === "error") {
+          res.status(500).json({ error: "驗證碼確認時出現錯誤，請稍後再試" });
+          return;
+        }
+        if (verifyResult !== "approved") {
+          res.status(400).json({ error: "驗證碼不正確或已過期，請重新發送" });
+          return;
+        }
+      }
+
+      const database = await db.getDb();
+      if (!database) { res.status(500).json({ error: "數據庫不可用" }); return; }
+
+      const existing = await database.select().from(users).where(eq(users.phone, phone)).limit(1);
+      let openId: string;
+      let name: string;
+      if (existing.length > 0) {
+        openId = existing[0].openId;
+        name = existing[0].name || phone;
+        await database.update(users).set({ lastSignedIn: new Date() }).where(eq(users.openId, openId));
+      } else {
+        openId = `local_${phone}`;
+        name = phone;
+        await db.upsertUser({
+          openId,
+          name: phone,
+          email: null,
+          loginMethod: "phone",
+          lastSignedIn: new Date(),
+        });
+        await database.update(users).set({ phone }).where(eq(users.openId, openId));
+      }
+
+      const sessionToken = await sdk.createSessionToken(openId, {
+        name,
+        expiresInMs: ONE_YEAR_MS,
+      });
+      const cookieOptions = getSessionCookieOptions(req);
+      res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
+      res.json({ success: true });
+    } catch (err) {
+      console.error("[Auth] phone-otp-login error:", err);
+      res.status(500).json({ error: "登入失敗，請稍後再試" });
+    }
+  });
+
   // POST /api/auth/send-otp-whatsapp — WhatsApp 備用發送（短訊收不到時使用）
   app.post("/api/auth/send-otp-whatsapp", async (req: Request, res: Response) => {
     try {
