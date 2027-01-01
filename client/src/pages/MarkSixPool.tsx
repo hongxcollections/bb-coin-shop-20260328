@@ -163,8 +163,10 @@ function RoundInfo({ round }: { round: any }) {
     <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
       <h2 className="font-bold text-lg">{roundTitleWithWeekday(round.title, round.drawDate)}</h2>
       {String(round.drawDate).slice(0, 10) === "2027-01-02" && (
-        <div className="bg-gradient-to-r from-amber-400 to-yellow-300 rounded-xl px-3 py-2 text-center">
-          <span className="font-bold text-red-700">金多寶 HK$9,500萬 · 估計頭獎基金 HK$1.28億</span>
+        <div className="relative overflow-hidden bg-gradient-to-r from-amber-400 to-yellow-300 rounded-xl px-3 py-2 text-center">
+          <style>{`@keyframes markSixShine{0%{transform:translateX(-150%) skewX(-20deg)}60%{transform:translateX(250%) skewX(-20deg)}100%{transform:translateX(250%) skewX(-20deg)}}`}</style>
+          <span className="relative z-10 font-bold text-red-700">金多寶 HK$9,500萬 · 估計頭獎基金 HK$1.28億</span>
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent" style={{ animation: "markSixShine 2.8s ease-in-out infinite" }} />
         </div>
       )}
       <div className="grid grid-cols-2 gap-2 text-sm">
@@ -440,7 +442,7 @@ export default function MarkSixPool() {
                 {round.multipleNumbers?.length > 0 && (
                   <p>複式號碼：<b>{round.multipleNumbers.join(" · ")}</b>
                     {round.multipleNumbers.length < 8 && (
-                      <span className="text-gray-500">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
+                      <span className="block text-gray-500 text-[0.8em]">（仲差{8 - round.multipleNumbers.length}個，唔夠由電腦隨機補）</span>
                     )}
                   </p>
                 )}
