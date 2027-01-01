@@ -121,13 +121,25 @@ export function parseFillNumbers(text: string | null | undefined): number[] {
 export function maskFbName(name: string | null | undefined): string {
   const trimmed = String(name ?? "").trim().replace(/\s+/g, " ");
   if (!trimmed) return "***";
-  const firstChar = (t: string) => Array.from(t)[0] ?? "";
-  const tokens = trimmed.split(" ");
-  if (tokens.length > 1) return tokens.map((t) => `${firstChar(t)}***`).join(" ");
-  const chars = Array.from(trimmed);
-  if (chars.length === 1) return `${trimmed}***`;
-  if (/[\u3400-\u9fff\uf900-\ufaff]/.test(trimmed)) return `${chars[0]}**`;
-  return `${chars[0]}***`;
+  // 每個 token 只顯示一個字，顯示邊個位置由姓名 hash 決定（同一姓名永遠同一遮法，
+  // 唔係永遠頭一個字，避免太易估中全名）。
+  const hash = (str: string) => {
+    let h = 0x811c9dc5;
+    for (const ch of str) {
+      h ^= ch.codePointAt(0) ?? 0;
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return h;
+  };
+  return trimmed
+    .split(" ")
+    .map((token, i) => {
+      const chars = Array.from(token);
+      if (chars.length <= 1) return "*";
+      const reveal = hash(`${trimmed}#${i}#${token}`) % chars.length;
+      return chars.map((c, j) => (j === reveal ? c : "*")).join("");
+    })
+    .join(" ");
 }
 
 /** 每份派彩：總獎金 ÷ 已確認總份數，向下捨入到分（餘數留團，唔超派） */
