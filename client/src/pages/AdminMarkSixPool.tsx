@@ -70,6 +70,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const setPayout = trpc.markSixPool.setPayoutDone.useMutation({ onSuccess: refresh });
   const [editing, setEditing] = useState(false);
   const [showReceipt, setShowReceipt] = useState<number | null>(null);
+  const [confirmDel, setConfirmDel] = useState<number | null>(null);
   const [drawn, setDrawn] = useState(round.drawnNumbers ?? "");
   const [extra, setExtra] = useState(round.extraNumber ?? "");
   const [prize, setPrize] = useState(round.totalPrize ?? "");
@@ -151,8 +152,16 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
                   {e.payoutDone ? "✅ 已派彩" : "標記已派彩"}
                 </button>
               )}
-              <button type="button" className={`${btn} bg-white text-gray-400`}
-                onClick={() => { if (confirm(`刪除 ${e.fbName} 嘅登記？`)) del.mutate({ entryId: e.id }, { onError: onErr }); }}>刪除</button>
+              {confirmDel === e.id ? (
+                <>
+                  <button type="button" className={`${btn} bg-red-600 text-white border-red-600`}
+                    onClick={() => { setConfirmDel(null); del.mutate({ entryId: e.id }, { onError: onErr }); }}>確定刪除？</button>
+                  <button type="button" className={`${btn} bg-white`} onClick={() => setConfirmDel(null)}>取消</button>
+                </>
+              ) : (
+                <button type="button" className={`${btn} bg-white text-gray-500`}
+                  onClick={() => setConfirmDel(e.id)}>刪除</button>
+              )}
             </div>
             {showReceipt === e.id && e.receiptImage && (
               <img src={e.receiptImage} alt="過數單據" className="w-full max-h-96 object-contain rounded-xl border bg-white" />
