@@ -25,6 +25,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 function EventCard({ event, expanded, onToggle }: { event: InfoEvent; expanded: boolean; onToggle: () => void }) {
+  const status = getInfoEventStatus(event);
   const today = new Date().toISOString().slice(0, 10);
   const reserveEnded = today > event.reserveEnd;
   const whatsappUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(event.whatsappText)}`;
