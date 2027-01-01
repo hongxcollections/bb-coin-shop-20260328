@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import { NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
@@ -110,19 +110,23 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const btn = "rounded-full px-3 py-1.5 text-xs font-bold border";
   return (
     <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-bold flex-1">{roundTitleWithWeekday(round.title, round.drawDate)}</h2>
-        <span className="text-xs bg-amber-100 text-amber-700 rounded-full px-2 py-1 font-bold">
-          {ROUND_STATUS.find(([v]) => v === round.status)?.[1] ?? round.status}
-        </span>
-        <button type="button" className={`${btn} bg-orange-500 text-white border-orange-500`} onClick={() => setEditing(!editing)}>
-          {editing ? "收起" : "編輯期數"}
-        </button>
-        {round.status === "cancelled" && (
-          <button type="button" className={`${btn} bg-red-600 text-white border-red-600`} onClick={() => setConfirmDeleteRound(true)}>
-            永久刪除呢期
+      <div className="space-y-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="font-bold flex-1 min-w-0 whitespace-nowrap" style={{ fontSize: "clamp(13px, 4.2vw, 16px)" }}>{roundTitleWithWeekday(round.title, round.drawDate)}</h2>
+          <span className="text-xs bg-amber-100 text-amber-700 rounded-full px-2 py-1 font-bold shrink-0 whitespace-nowrap">
+            {ROUND_STATUS.find(([v]) => v === round.status)?.[1] ?? round.status}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={`${btn} bg-orange-500 text-white border-orange-500`} onClick={() => setEditing(!editing)}>
+            {editing ? "收起" : "編輯期數"}
           </button>
-        )}
+          {round.status === "cancelled" && (
+            <button type="button" className={`${btn} bg-red-600 text-white border-red-600`} onClick={() => setConfirmDeleteRound(true)}>
+              永久刪除呢期
+            </button>
+          )}
+        </div>
       </div>
       <p className="text-sm text-gray-600">
         開獎 {round.drawDate} · 每份 ${round.sharePrice} · 共{round.totalShares}份 ·
@@ -357,8 +361,21 @@ export default function MarkSixOperatorPanel() {
   };
   const rounds: any[] = q.data?.rounds ?? [];
 
+  // 由全站待核對提示撳入嚟（#operator）：面板載入後捲到管理區
+  useEffect(() => {
+    const scrollToOperator = () => {
+      if (window.location.hash !== "#operator") return;
+      window.setTimeout(() => {
+        document.getElementById("operator")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 300);
+    };
+    scrollToOperator();
+    window.addEventListener("hashchange", scrollToOperator);
+    return () => window.removeEventListener("hashchange", scrollToOperator);
+  }, [q.data]);
+
   return (
-    <section className="space-y-4 border-t-4 border-amber-300 pt-4">
+    <section id="operator" className="space-y-4 border-t-4 border-amber-300 pt-4 scroll-mt-16">
       <h2 className="text-lg font-bold text-amber-800">🔐 管理批核（只限超級管理員／大BB錢幣店商戶）</h2>
       <p className="text-sm text-gray-500">單據相同電話只喺呢度睇，公開名單唔會顯示。</p>
       {q.isLoading && <p className="text-sm text-gray-400">載入中…</p>}
