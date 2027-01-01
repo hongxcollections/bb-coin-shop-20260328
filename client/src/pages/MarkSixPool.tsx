@@ -1,0 +1,224 @@
+import { useState } from "react";
+import { trpc } from "@/lib/trpc";
+import { fileToCompressedDataUrl } from "@/lib/imageData";
+
+const STATUS_TEXT: Record<string, string> = {
+  draft: "未開放登記", open: "開放登記中", closed: "已截止",
+  cancelled: "已取消（全數退款）", drawn: "已開獎", completed: "已完成派彩",
+};
+
+function RoundInfo({ round }: { round: any }) {
+  return (
+    <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
+      <h2 className="font-bold text-lg">{round.title}</h2>
+      <div className="grid grid-cols-2 gap-2 text-sm">
+        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">開獎日期</div><div className="font-bold">{round.drawDate}</div></div>
+        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">狀態</div><div className="font-bold">{STATUS_TEXT[round.status] ?? round.status}</div></div>
+        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">每份</div><div className="font-bold">HK${round.sharePrice}</div></div>
+        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">份數</div><div className="font-bold">共{round.totalShares}份 · 剩{round.remainingShares}份</div></div>
+      </div>
+      <p className="text-sm">截止登記：<b>{String(round.deadline ?? "").slice(0, 16)}</b></p>
+      {round.ticketPlan && <p className="text-sm">買法：{round.ticketPlan}</p>}
+      {round.fbPostUrl && (
+        <p className="text-sm"><a className="text-orange-600 break-all" href={round.fbPostUrl} target="_blank" rel="noreferrer">Facebook 帖文</a></p>
+      )}
+      {round.drawnNumbers && (
+        <p className="text-sm font-bold">
+          開獎號碼：{String(round.drawnNumbers).split(",").join(" · ")}
+          {round.extraNumber ? `（特別號碼 ${round.extraNumber}）` : ""}
+          {round.totalPrize != null && <> · 總獎金 HK${round.totalPrize} · 每份派 HK${round.perSharePayout ?? 0}</>}
+        </p>
+      )}
+      {round.ticketImages?.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm font-bold">彩票相（開獎前公開）</p>
+          {round.ticketImages.map((src: string, i: number) => (
+            <img key={i} src={src} alt={`彩票 ${i + 1}`} className="w-full rounded-xl border" />
+          ))}
+        </div>
+      )}
+      {round.nominations?.length > 0 && (
+        <div className="text-sm">
+          <p className="font-bold mb-1">提名號碼（頭8個入複式）</p>
+          <div className="flex flex-wrap gap-1.5">
+            {round.nominations.map((n: any) => (
+              <span key={n.number}
+                className={`rounded-full px-2.5 py-1 text-xs font-bold ${n.inMultiple ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600"}`}>
+                {n.number}（{n.votes}票）
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function EntryList({ entries }: { entries: any[] }) {
+  if (!entries.length) return <p className="text-sm text-gray-400">未有人登記。</p>;
+  return (
+    <div className="space-y-1.5">
+      {entries.map((e: any) => (
+        <div key={e.id} className="flex items-center gap-2 bg-gray-50 rounded-xl px-3 py-2 text-sm">
+          <span className="font-bold flex-1 break-all">{e.fbName}</span>
+          <span>{e.shares}份</span>
+          <span className="text-gray-500">提名 {e.nominatedNumber ?? "-"}</span>
+          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
+            e.status === "confirmed" ? "bg-emerald-100 text-emerald-700"
+            : e.status === "pending" ? "bg-amber-100 text-amber-700"
+            : "bg-gray-200 text-gray-500"}`}>{e.statusLabel}</span>
+          {e.payoutAmount != null && (
+            <span className="text-xs">{e.payoutDone ? "已派" : "待派"} ${e.payoutAmount}</span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export default function MarkSixPool() {
+  const utils = trpc.useUtils();
+  const q = trpc.markSixPool.public.useQuery();
+  const register = trpc.markSixPool.register.useMutation({
+    onSuccess: () => { utils.markSixPool.public.invalidate(); setDone(true); },
+  });
+  const [fbName, setFbName] = useState("");
+  const [phoneLast4, setPhoneLast4] = useState("");
+  const [shares, setShares] = useState(1);
+  const [nominated, setNominated] = useState("");
+  const [adult, setAdult] = useState(false);
+  const [receipt, setReceipt] = useState("");
+  const [receiptName, setReceiptName] = useState("");
+  const [done, setDone] = useState(false);
+  const [err, setErr] = useState("");
+
+  const round: any = q.data?.current;
+  const entries: any[] = q.data?.entries ?? [];
+  const history: any[] = q.data?.history ?? [];
+  const canRegister = round?.status === "open" && round.remainingShares > 0;
+
+  const onReceipt = async (f: File | undefined) => {
+    if (!f) return;
+    setErr("");
+    try {
+      setReceipt(await fileToCompressedDataUrl(f));
+      setReceiptName(f.name);
+    } catch (e: any) { setErr(e.message); }
+  };
+
+  const submit = () => {
+    setErr("");
+    if (!fbName.trim()) return setErr("請填 Facebook 名");
+    if (!/^\d{4}$/.test(phoneLast4)) return setErr("請填電話尾4位（4個數字）");
+    const n = Number(nominated);
+    if (!Number.isInteger(n) || n < 1 || n > 49) return setErr("提名號碼要1至49");
+    if (!receipt) return setErr("請上載過數單據相");
+    if (!adult) return setErr("請確認你已年滿18歲");
+    register.mutate({
+      roundId: round.id, fbName: fbName.trim(), phoneLast4, shares,
+      nominatedNumber: n, adultConfirmed: true, receiptImage: receipt,
+    }, { onError: (e) => setErr(e.message) });
+  };
+
+  return (
+    <div className="min-h-screen bg-amber-50">
+      <main className="max-w-xl mx-auto p-4 space-y-4 pb-24">
+        <header className="text-center pt-4">
+          <div className="text-4xl">🍀</div>
+          <h1 className="text-2xl font-bold text-orange-600">大BB六合彩夾份團</h1>
+          <p className="text-sm text-gray-500">熟客夾份玩吓，開獎前公開飛相同名單</p>
+        </header>
+
+        {q.isLoading && <p className="text-center text-sm text-gray-400">載入中…</p>}
+        {q.error && <p className="text-center text-sm text-red-600">{q.error.message}</p>}
+        {!q.isLoading && !round && <p className="text-center text-sm text-gray-500">暫時未有期數。</p>}
+
+        {round && <RoundInfo round={round} />}
+
+        <section className="bg-white rounded-2xl p-4 space-y-1.5 shadow-sm text-sm">
+          <h2 className="font-bold">玩法規則</h2>
+          <p>・小編 Joa 亦陪玩夾1份。</p>
+          <p>・只限18歲以上參加，量力而為，唔好沉迷。</p>
+          <p>・唔夠份數成團、或者買唔到飛，全數退款。</p>
+          <p>・中獎按份數比例分，開獎後3日內派彩；細獎照分，唔撥下一期。</p>
+          <p>・登記即預留份數，店主核對單據後確認；單據相只限店主後台睇，唔會公開。</p>
+          <p>・複式號碼揀最多人提名嘅8個。</p>
+        </section>
+
+        {round && (
+          <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
+            <h2 className="font-bold">登記夾份</h2>
+            {done ? (
+              <p className="text-emerald-600 font-bold text-sm">
+                ✅ 登記收到，狀態「待確認」。店主核對單據後會確認，你個名會出現喺下面名單。
+              </p>
+            ) : !canRegister ? (
+              <p className="text-sm text-gray-500">
+                {round.status !== "open" ? "呢期未開放登記，請留意 Facebook 帖文公布。" : "呢期已經滿額，多謝支持！"}
+              </p>
+            ) : (
+              <>
+                <label className="block text-sm font-bold">Facebook 名
+                  <input value={fbName} onChange={(e) => setFbName(e.target.value)}
+                    className="mt-1 w-full border rounded-xl px-3 py-2 font-normal" placeholder="同 Facebook 一樣嘅名" />
+                </label>
+                <label className="block text-sm font-bold">電話尾4位
+                  <input value={phoneLast4} onChange={(e) => setPhoneLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                    inputMode="numeric" className="mt-1 w-full border rounded-xl px-3 py-2 font-normal" placeholder="例如 1234" />
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block text-sm font-bold">夾幾多份（每份 ${round.sharePrice}）
+                    <input type="number" min={1} max={round.remainingShares} value={shares}
+                      onChange={(e) => setShares(Math.max(1, Number(e.target.value) || 1))}
+                      className="mt-1 w-full border rounded-xl px-3 py-2 font-normal" />
+                  </label>
+                  <label className="block text-sm font-bold">提名號碼（1-49）
+                    <input type="number" min={1} max={49} value={nominated}
+                      onChange={(e) => setNominated(e.target.value)}
+                      className="mt-1 w-full border rounded-xl px-3 py-2 font-normal" placeholder="幸運號碼" />
+                  </label>
+                </div>
+                <p className="text-sm">應付金額：<b className="text-orange-600">HK${(round.sharePrice * shares).toFixed(2)}</b>
+                  <span className="text-gray-500">（收款方法睇 Facebook 帖文／私訊店主）</span></p>
+                <label className="block text-sm font-bold">過數單據相（只限店主睇，唔公開）
+                  <input type="file" accept="image/*" onChange={(e) => onReceipt(e.target.files?.[0])}
+                    className="mt-1 w-full text-sm font-normal" />
+                </label>
+                {receipt && <img src={receipt} alt="單據預覽" className="w-full max-h-64 object-contain rounded-xl border" />}
+                {receiptName && <p className="text-xs text-gray-400">{receiptName}</p>}
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} className="w-5 h-5" />
+                  我確認已年滿18歲，明白夾份規則
+                </label>
+                {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
+                <button type="button" onClick={submit} disabled={register.isPending}
+                  className="w-full bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full py-3">
+                  {register.isPending ? "提交中…" : "提交登記"}
+                </button>
+              </>
+            )}
+          </section>
+        )}
+
+        {round && (
+          <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
+            <h2 className="font-bold">參加者名單</h2>
+            <EntryList entries={entries} />
+          </section>
+        )}
+
+        {history.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="font-bold">過往期數</h2>
+            {history.map((h: any) => (
+              <div key={h.id} className="space-y-2">
+                <RoundInfo round={h} />
+                <div className="bg-white rounded-2xl p-4 shadow-sm"><EntryList entries={h.entries} /></div>
+              </div>
+            ))}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
