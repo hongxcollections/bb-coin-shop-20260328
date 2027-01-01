@@ -74,6 +74,7 @@ function RoundEditor({ round, onSaved }: { round: any | null; onSaved: () => voi
 function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const setStatus = trpc.markSixPool.setEntryStatus.useMutation({ onSuccess: refresh });
   const del = trpc.markSixPool.deleteEntry.useMutation({ onSuccess: refresh });
+  const delRound = trpc.markSixPool.deleteRound.useMutation({ onSuccess: refresh });
   const addTicket = trpc.markSixPool.addTicketImages.useMutation({ onSuccess: refresh });
   const setResult = trpc.markSixPool.setResult.useMutation({ onSuccess: refresh });
   const setPayout = trpc.markSixPool.setPayoutDone.useMutation({ onSuccess: refresh });
@@ -85,6 +86,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const [showReceipt, setShowReceipt] = useState<number | null>(null);
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<number | null>(null);
+  const [confirmDeleteRound, setConfirmDeleteRound] = useState(false);
   const [manualName, setManualName] = useState("");
   const [manualShares, setManualShares] = useState(1);
   const [manualNumber, setManualNumber] = useState<number | null>(null);
@@ -116,6 +118,11 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         <button type="button" className={`${btn} bg-orange-500 text-white border-orange-500`} onClick={() => setEditing(!editing)}>
           {editing ? "收起" : "編輯期數"}
         </button>
+        {round.status === "cancelled" && (
+          <button type="button" className={`${btn} bg-red-600 text-white border-red-600`} onClick={() => setConfirmDeleteRound(true)}>
+            永久刪除呢期
+          </button>
+        )}
       </div>
       <p className="text-sm text-gray-600">
         開獎 {round.drawDate} · 每份 ${round.sharePrice} · 共{round.totalShares}份 ·
@@ -314,6 +321,27 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
           儲存結果，自動計派彩
         </button>
       </div>
+      {confirmDeleteRound && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="alertdialog" aria-modal="true">
+          <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-center space-y-3 shadow-xl">
+            <div className="text-5xl" aria-hidden="true">⚠️</div>
+            <h3 className="font-black text-lg text-red-600">永久刪除已取消期數？</h3>
+            <p className="text-sm text-gray-700">
+              「{roundTitleWithWeekday(round.title, round.drawDate)}」同呢期全部登記紀錄會永久刪除，<b>唔可以還原</b>。
+            </p>
+            <div className="flex gap-2 justify-center pt-1">
+              <button type="button" disabled={delRound.isPending}
+                className="bg-red-600 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2.5 text-sm"
+                onClick={() => { setErr(""); delRound.mutate({ roundId: round.id },
+                  { onError: onErr, onSuccess: () => setConfirmDeleteRound(false) }); }}>
+                {delRound.isPending ? "刪除中…" : "確定永久刪除"}
+              </button>
+              <button type="button" className="bg-white text-orange-600 border-2 border-orange-500 font-bold rounded-full px-5 py-2.5 text-sm"
+                onClick={() => setConfirmDeleteRound(false)}>取消</button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
