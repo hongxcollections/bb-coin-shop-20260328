@@ -170,8 +170,10 @@ function RoundInfo({ round }: { round: any }) {
         </div>
       )}
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">開獎日期</div><div className="font-bold">{withWeekday(round.drawDate)}</div></div>
-        <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">狀態</div><div className="font-bold">{STATUS_TEXT[round.status] ?? round.status}</div></div>
+        <div className="col-span-2 bg-amber-50 rounded-xl p-3">
+          <div className="text-gray-500 text-xs">開獎日期 | 狀態（<span className="text-sm font-bold text-gray-900">{STATUS_TEXT[round.status] ?? round.status}</span>）</div>
+          <div className="font-bold">{withWeekday(round.drawDate)}晚上9:30</div>
+        </div>
         <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">每份</div><div className="font-bold">HK${round.sharePrice}</div></div>
         <div className="bg-amber-50 rounded-xl p-3"><div className="text-gray-500 text-xs">份數</div><div className="font-bold">共{round.totalShares}份 · 剩{round.remainingShares}份</div><div className="text-xs text-gray-500">每人最多夾{round.maxSharesPerUser ?? 1}份</div></div>
       </div>
