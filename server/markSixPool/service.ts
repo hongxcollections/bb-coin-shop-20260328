@@ -2,9 +2,9 @@ import { sql } from "drizzle-orm";
 import { getDb } from "../db";
 
 /**
- * 六合彩夾份團（Yee 2027-01-01）：熟客夾份買六合彩，店主唔抽佣、自己都夾一份。
+ * 六合彩夾份團（Yee 2027-01-01）：熟客夾份買六合彩，小編 Joa 亦陪玩夾1份。
  * - 網站收登記同過數單據，Facebook 出帖招募，兩邊運作。
- * - 單據相只存資料庫、只限管理員後台睇，公開 API 絕不回傳單據／電話。
+ * - 單據相只存資料庫、只限操作員（超級管理員／大BB錢幣店商戶）喺公開頁管理區睇，公開 API 絕不回傳單據／電話。
  * - 份數：待確認即預留（reserve），拒絕／退款即釋放；確認咗先計派彩。
  * - 時間一律 Asia/Hong_Kong 牆鐘 'YYYY-MM-DD HH:mm:ss' 存 datetime。
  */
@@ -97,6 +97,37 @@ export function canTransitionEntry(from: string, to: string): boolean {
   return (allowed[from] ?? []).includes(to);
 }
 
+/** 操作員：超級管理員，或已批准且商戶名含「大BB錢幣店」嘅商戶 */
+export function isOperatorUser(
+  user: { role?: string | null } | null | undefined,
+  approvedMerchantNames: (string | null | undefined)[],
+): boolean {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  return approvedMerchantNames.some((n) => String(n ?? "").includes("大BB錢幣店"));
+}
+
+/** 改提名號碼：截止前、未開獎／未取消先得 */
+export function canEditNomination(
+  round: { status: string; deadline: string }, nowWall: string,
+): { ok: boolean; reason?: string } {
+  if (round.status === "drawn" || round.status === "completed" || round.status === "cancelled") {
+    return { ok: false, reason: "呢期已開獎／取消，唔可以改號碼" };
+  }
+  if (nowWall >= round.deadline) return { ok: false, reason: "已過截止時間，號碼已鎖定" };
+  return { ok: true };
+}
+
+/** 同一用戶同一期只可以有一筆有效登記（拒絕／退款後可再登記） */
+export function hasActiveEntry(
+  entries: { userId?: number | null; user_id?: number | null; status: string }[],
+  userId: number,
+): boolean {
+  return entries.some((e) =>
+    Number(e.userId ?? e.user_id) === userId &&
+    (e.status === "pending" || e.status === "confirmed"));
+}
+
 export function parseDrawnNumbers(text: string): number[] {
   const nums = String(text || "").split(/[^0-9]+/).filter(Boolean).map(Number);
   const uniq = Array.from(new Set(nums));
@@ -150,6 +181,14 @@ export async function ensureMarkSixTables(): Promise<void> {
     )`,
   ];
   for (const s of stmts) await db.execute(sql.raw(s));
+  // 手機登入綁定欄位（舊表冇就加，冪等）
+  const cols: any = await db.execute(sql.raw(
+    `SELECT COLUMN_NAME AS c FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mark_six_entries'`));
+  const colRows = (Array.isArray(cols) ? cols[0] : cols) ?? [];
+  const have = new Set(colRows.map((r: any) => String(r.c ?? r.COLUMN_NAME)));
+  if (!have.has("user_id")) await db.execute(sql.raw(`ALTER TABLE mark_six_entries ADD COLUMN user_id int NULL, ADD INDEX idx_ms_entry_user (round_id, user_id)`));
+  if (!have.has("phone")) await db.execute(sql.raw(`ALTER TABLE mark_six_entries ADD COLUMN phone varchar(32) NULL`));
   // 第一期草稿（只喺完全未有任何期數時建立，唔會覆蓋已有資料）
   const existing: any = await db.execute(sql.raw(`SELECT COUNT(*) AS c FROM mark_six_rounds`));
   const count = Number((Array.isArray(existing) ? existing[0] : existing)?.[0]?.c ?? 0);
@@ -269,8 +308,9 @@ export async function publicMarkSix() {
 
 export interface RegisterInput {
   roundId: number;
+  userId: number;
+  phone: string;
   fbName: string;
-  phoneLast4: string;
   shares: number;
   nominatedNumber: number;
   receiptImage: string;
@@ -280,7 +320,10 @@ export async function registerEntry(input: RegisterInput) {
   await ensureMarkSixTables();
   const fbName = String(input.fbName || "").trim();
   if (!fbName) throw new Error("請填 Facebook 名");
-  if (!/^\d{4}$/.test(String(input.phoneLast4 || ""))) throw new Error("電話尾4位要4個數字");
+  const phone = String(input.phone || "").trim();
+  if (!phone) throw new Error("請用手機號碼驗證登入先登記");
+  const phoneLast4 = phone.replace(/\D/g, "").slice(-4);
+  if (!/^\d{4}$/.test(phoneLast4)) throw new Error("登入手機號碼唔完整，請重新手機登入");
   const nominated = Number(input.nominatedNumber);
   if (!Number.isInteger(nominated) || nominated < 1 || nominated > 49) throw new Error("提名號碼要1至49");
   const receipt = String(input.receiptImage || "");
@@ -294,17 +337,18 @@ export async function registerEntry(input: RegisterInput) {
     entries.map((e) => ({ shares: Number(e.shares), status: e.status })),
     input.shares, nowHktWall());
   if (!check.ok) throw new Error(check.reason);
+  if (hasActiveEntry(entries, input.userId)) throw new Error("你已經登記咗呢期，喺「我嘅登記」改提名號碼就得");
 
   const amount = Math.round(Number(round.share_price) * input.shares * 100) / 100;
   const res = await exec(sql`INSERT INTO mark_six_entries
-    (round_id, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
-    VALUES (${input.roundId}, ${fbName}, ${input.phoneLast4}, ${input.shares}, ${nominated},
+    (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
+    VALUES (${input.roundId}, ${input.userId}, ${phone}, ${fbName}, ${phoneLast4}, ${input.shares}, ${nominated},
      ${amount}, ${"pending"}, ${receipt})`);
   return { entryId: insertId(res), amount, status: "pending" as EntryStatus };
 }
 
-/** 後台：全部期數＋登記（連單據，只限管理員經 router 呼叫） */
-export async function adminMarkSix() {
+/** 操作員管理區：全部期數＋登記（連單據／電話，只限操作員經 router 呼叫） */
+export async function operatorMarkSix() {
   await ensureMarkSixTables();
   const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 50`);
   const out = [];
@@ -315,6 +359,8 @@ export async function adminMarkSix() {
       entries: entries.map((e) => ({
         ...mapPublicEntry(e),
         phoneLast4: e.phone_last4,
+        phone: e.phone ?? null,
+        userId: e.user_id == null ? null : Number(e.user_id),
         amount: Number(e.amount),
         receiptImage: e.receipt_image ?? null,
         createdAt: fmtDateTime(e.created_at),
@@ -418,4 +464,54 @@ export async function setPayoutDone(entryId: number, done: boolean) {
   await exec(sql`UPDATE mark_six_entries SET payout_done = ${done ? 1 : 0},
     payout_at = ${done ? nowHktWall() : null} WHERE id = ${entryId}`);
   return { ok: true };
+}
+
+/** 操作員身份（server-side 查 merchantApplications，唔信 client） */
+export async function isOperator(user: { id: number; role?: string | null } | null | undefined): Promise<boolean> {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  await ensureMarkSixTables();
+  const r = await rows(sql`SELECT merchantName FROM merchantApplications
+    WHERE userId = ${user.id} AND status = 'approved'`);
+  return isOperatorUser(user, r.map((x: any) => x.merchantName));
+}
+
+/** 我嘅登記（最新一期，自己嗰筆） */
+export async function myEntry(userId: number) {
+  await ensureMarkSixTables();
+  const rounds = await rows(sql`SELECT * FROM mark_six_rounds ORDER BY draw_date DESC, id DESC LIMIT 1`);
+  if (!rounds.length) return { entry: null, canEdit: false };
+  const round = rounds[0];
+  const entries = await getEntries(Number(round.id));
+  const mine = entries.filter((e) => Number(e.user_id) === userId &&
+    (e.status === "pending" || e.status === "confirmed")).pop();
+  if (!mine) return { entry: null, canEdit: false };
+  const edit = canEditNomination(
+    { status: round.status, deadline: fmtDateTime(round.deadline) ?? "" }, nowHktWall());
+  return {
+    entry: {
+      ...mapPublicEntry(mine),
+      amount: Number(mine.amount),
+      roundId: Number(round.id),
+    },
+    canEdit: edit.ok,
+    editLockReason: edit.ok ? null : edit.reason,
+  };
+}
+
+/** 改提名號碼：只限本人、截止前 */
+export async function updateNomination(userId: number, entryId: number, nominatedNumber: number) {
+  await ensureMarkSixTables();
+  const n = Number(nominatedNumber);
+  if (!Number.isInteger(n) || n < 1 || n > 49) throw new Error("提名號碼要1至49");
+  const r = await rows(sql`SELECT * FROM mark_six_entries WHERE id = ${entryId} LIMIT 1`);
+  if (!r.length) throw new Error("搵唔到呢個登記");
+  if (Number(r[0].user_id) !== userId) throw new Error("只可以改自己嘅提名號碼");
+  if (r[0].status !== "pending" && r[0].status !== "confirmed") throw new Error("呢筆登記已拒絕／退款，唔可以改號碼");
+  const round = await getRoundRow(Number(r[0].round_id));
+  const edit = canEditNomination(
+    { status: round.status, deadline: fmtDateTime(round.deadline) ?? "" }, nowHktWall());
+  if (!edit.ok) throw new Error(edit.reason);
+  await exec(sql`UPDATE mark_six_entries SET nominated_number = ${n} WHERE id = ${entryId}`);
+  return { ok: true, nominatedNumber: n };
 }

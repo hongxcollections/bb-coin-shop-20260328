@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { adminProcedure, publicProcedure, router } from "../_core/trpc";
+import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
-  addTicketImages, adminMarkSix, deleteEntry, publicMarkSix, registerEntry,
-  saveRound, setEntryStatus, setPayoutDone, setResult,
+  addTicketImages, deleteEntry, isOperator, myEntry, operatorMarkSix,
+  publicMarkSix, registerEntry, saveRound, setEntryStatus, setPayoutDone,
+  setResult, updateNomination,
 } from "./service";
 
 const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -12,24 +13,56 @@ const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
 };
 
 /**
- * 六合彩夾份團：公開登記／名單（無單據、無電話）＋管理員後台（連單據）。
+ * 操作員：超級管理員（role='admin'）或已批准商戶「大BB錢幣店」。
+ * Server-side 查 merchantApplications，唔信 client。
+ */
+const operatorProcedure = protectedProcedure.use(async (opts) => {
+  const { ctx, next } = opts;
+  if (!(await isOperator(ctx.user))) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "只限超級管理員同大BB錢幣店商戶操作" });
+  }
+  return next({ ctx });
+});
+
+/**
+ * 六合彩夾份團：公開名單（無單據、無電話）；登記要手機登入綁戶口；
+ * 管理批核喺公開頁操作員區，唔設後台頁。
  */
 export const markSixPoolRouter = router({
   public: publicProcedure.query(() => wrap(() => publicMarkSix())),
-  register: publicProcedure
+
+  /** 登入用戶係咪操作員（只回 boolean，唔回任何單據／電話） */
+  operatorCheck: protectedProcedure.query(async ({ ctx }) => ({
+    isOperator: await isOperator(ctx.user),
+  })),
+
+  myEntry: protectedProcedure.query(({ ctx }) => wrap(() => myEntry(ctx.user.id))),
+
+  register: protectedProcedure
     .input(z.object({
       roundId: z.number().int().positive(),
       fbName: z.string().min(1).max(255),
-      phoneLast4: z.string().regex(/^\d{4}$/),
       shares: z.number().int().min(1).max(100),
       nominatedNumber: z.number().int().min(1).max(49),
       adultConfirmed: z.literal(true),
       receiptImage: z.string().max(3_000_000),
     }))
-    .mutation(({ input }) => wrap(() => registerEntry(input))),
+    .mutation(({ ctx, input }) => wrap(() => registerEntry({
+      ...input,
+      userId: ctx.user.id,
+      phone: ctx.user.phone ?? "",
+    }))),
 
-  adminList: adminProcedure.query(() => wrap(() => adminMarkSix())),
-  saveRound: adminProcedure
+  updateNomination: protectedProcedure
+    .input(z.object({
+      entryId: z.number().int().positive(),
+      nominatedNumber: z.number().int().min(1).max(49),
+    }))
+    .mutation(({ ctx, input }) =>
+      wrap(() => updateNomination(ctx.user.id, input.entryId, input.nominatedNumber))),
+
+  operatorList: operatorProcedure.query(() => wrap(() => operatorMarkSix())),
+  saveRound: operatorProcedure
     .input(z.object({
       id: z.number().int().positive().optional(),
       title: z.string().min(1).max(255),
@@ -42,22 +75,22 @@ export const markSixPoolRouter = router({
       status: z.enum(["draft", "open", "closed", "cancelled", "drawn", "completed"]),
     }))
     .mutation(({ input }) => wrap(() => saveRound(input))),
-  setEntryStatus: adminProcedure
+  setEntryStatus: operatorProcedure
     .input(z.object({
       entryId: z.number().int().positive(),
       status: z.enum(["pending", "confirmed", "rejected", "refunded"]),
     }))
     .mutation(({ input }) => wrap(() => setEntryStatus(input.entryId, input.status))),
-  deleteEntry: adminProcedure
+  deleteEntry: operatorProcedure
     .input(z.object({ entryId: z.number().int().positive() }))
     .mutation(({ input }) => wrap(() => deleteEntry(input.entryId))),
-  addTicketImages: adminProcedure
+  addTicketImages: operatorProcedure
     .input(z.object({
       roundId: z.number().int().positive(),
       images: z.array(z.string().max(3_000_000)).min(1).max(10),
     }))
     .mutation(({ input }) => wrap(() => addTicketImages(input.roundId, input.images))),
-  setResult: adminProcedure
+  setResult: operatorProcedure
     .input(z.object({
       roundId: z.number().int().positive(),
       drawnNumbers: z.string(),
@@ -65,7 +98,7 @@ export const markSixPoolRouter = router({
       totalPrize: z.number().min(0),
     }))
     .mutation(({ input }) => wrap(() => setResult(input.roundId, input.drawnNumbers, input.extraNumber, input.totalPrize))),
-  setPayoutDone: adminProcedure
+  setPayoutDone: operatorProcedure
     .input(z.object({ entryId: z.number().int().positive(), done: z.boolean() }))
     .mutation(({ input }) => wrap(() => setPayoutDone(input.entryId, input.done))),
 });
