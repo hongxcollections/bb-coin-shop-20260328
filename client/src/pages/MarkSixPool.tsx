@@ -382,7 +382,7 @@ export default function MarkSixPool() {
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 className="font-bold">參與登記</h2>
-            {isAuthenticated && round.paymentInfo && !myQ.isLoading && !myQ.data?.entry && (
+            {isAuthenticated && round.paymentInfo && !myQ.isLoading && myQ.data?.entry?.status === "pending" && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm space-y-1">
                 <button type="button" onClick={() => setShowPayment((v) => !v)} aria-expanded={showPayment}
                   className="w-full flex items-center justify-between font-bold text-left text-orange-600">
