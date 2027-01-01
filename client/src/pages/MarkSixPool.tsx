@@ -220,6 +220,51 @@ function EntryList({ entries }: { entries: any[] }) {
   );
 }
 
+function PaymentInfoLines({ text }: { text: string }) {
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+  const copyNumber = (idx: number, digits: string) => {
+    const fallbackCopy = () => {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = digits;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch { /* ignore */ }
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(digits).catch(fallbackCopy);
+    } else {
+      fallbackCopy();
+    }
+    setCopiedIdx(idx);
+    window.setTimeout(() => setCopiedIdx(c => (c === idx ? null : c)), 2000);
+  };
+  return (
+    <div className="space-y-1">
+      {String(text).split("\n").map((line, idx) => {
+        const m = line.match(/[0-9][0-9\s-]{3,}[0-9]/);
+        const digits = m ? m[0].replace(/\D/g, "") : "";
+        const showCopy = digits.length >= 5;
+        return (
+          <div key={idx} className="flex items-center gap-2">
+            <span className="flex-1 break-words">{line}</span>
+            {showCopy && (
+              <button type="button" onClick={() => copyNumber(idx, digits)}
+                className="shrink-0 bg-orange-500 text-white text-xs font-bold rounded-full px-3 py-1">
+                {copiedIdx === idx ? "已複製" : "拷貝"}
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function MarkSixPool() {
   const utils = trpc.useUtils();
   const { user, isAuthenticated, loading: authLoading } = useAuth();
@@ -339,7 +384,7 @@ export default function MarkSixPool() {
             {isAuthenticated && round.paymentInfo && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm space-y-1">
                 <p className="font-bold">💳 收款方法</p>
-                <p className="whitespace-pre-wrap break-words">{round.paymentInfo}</p>
+                <PaymentInfoLines text={round.paymentInfo} />
                 <p className="text-xs text-gray-500">過數後上載單據相，店主核對後確認。</p>
               </div>
             )}
