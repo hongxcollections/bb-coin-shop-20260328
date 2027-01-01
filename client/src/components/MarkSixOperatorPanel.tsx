@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
-import { NominationBadges, NumberPickerModal, SharesPickerModal } from "@/components/MarkSixPickers";
+import { NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
 
 const ROUND_STATUS = [
   ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
@@ -109,7 +109,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   return (
     <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-bold flex-1">{round.title}</h2>
+        <h2 className="font-bold flex-1">{roundTitleWithWeekday(round.title, round.drawDate)}</h2>
         <span className="text-xs bg-amber-100 text-amber-700 rounded-full px-2 py-1 font-bold">
           {ROUND_STATUS.find(([v]) => v === round.status)?.[1] ?? round.status}
         </span>

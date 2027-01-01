@@ -1,5 +1,18 @@
 import { useEffect } from "react";
 
+const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
+
+/** 期數標題顯示加星期幾：由 drawDate（YYYY-MM-DD）計，插喺標題日期之後，唔改儲存嘅 title */
+export function roundTitleWithWeekday(title: string, drawDate: string): string {
+  const t = String(title ?? "");
+  if (!t || t.includes("星期")) return t;
+  const m = String(drawDate ?? "").slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return t;
+  const weekday = WEEKDAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  const dateRe = /(\d{4}年\d{1,2}月\d{1,2}日|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}月\d{1,2}日)/;
+  return dateRe.test(t) ? t.replace(dateRe, `$1（${weekday}）`) : `${t}（${weekday}）`;
+}
+
 /** 彈窗開住鎖背景捲動，閂窗／卸載還原（同 OTP 彈窗一致） */
 function useScrollLock() {
   useEffect(() => {
@@ -103,7 +116,7 @@ export function NominationBadges({ nominations, fillNumbers, emptyText }: {
           {top.map((n) => (
             <span key={n.number}
               className="rounded-full bg-amber-100 border border-orange-300 text-orange-700 px-2.5 py-1 text-xs font-bold">
-              {n.number}({n.votes})
+              {n.number}<span className="text-[0.67em]">({n.votes}票)</span>
             </span>
           ))}
           {fills.map((n) => (
