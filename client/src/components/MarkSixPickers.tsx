@@ -110,9 +110,32 @@ export function multiplePlanFromTotal(totalAmount: number): { multipleCount: num
 }
 
 function ballHex(n: number): string {
-  if (RED_BALLS.has(n)) return "#ef4444";
+  if (RED_BALLS.has(n)) return "#dc2626";
   if (BLUE_BALLS.has(n)) return "#2563eb";
   return "#059669";
+}
+
+const CANVAS_FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
+
+/** 載入小編 Joa 圖（同源）；失敗／逾時回 null，圖片照出冇 Joa 版 */
+function loadJoaImage(): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const timer = window.setTimeout(() => resolve(null), 3000);
+    img.onload = () => { window.clearTimeout(timer); resolve(img); };
+    img.onerror = () => { window.clearTimeout(timer); resolve(null); };
+    img.src = "/mark-six-joa-bg-v4.png";
+  });
+}
+
+function roundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
 /** 總參與金額 + 確認投注的複式號碼 + 電腦飛；圖片掣只限操作員 */
@@ -132,41 +155,100 @@ export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAm
   const complete = multipleCount > 0 && selected.length >= multipleCount;
   const numbers = complete ? selected : [];
 
-  const downloadImage = () => {
+  // 管理員下載圖 v7 款：奶油底 + 右邊小編 Joa + 左邊白卡 + 底部 logo，輕微四角圓邊
+  const downloadImage = async () => {
+    const W = 1200, H = 860;
     const canvas = document.createElement("canvas");
-    canvas.width = 1200; canvas.height = 800;
+    canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.fillStyle = "#5b0a14"; ctx.fillRect(0, 0, 1200, 800);
-    ctx.fillStyle = "#fbbf24"; ctx.fillRect(0, 0, 1200, 90);
-    ctx.fillStyle = "#7f1d1d"; ctx.textAlign = "center";
-    ctx.font = "bold 44px sans-serif";
-    ctx.fillText("大BB六合彩夾份團", 600, 60);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 36px sans-serif";
-    ctx.fillText(title || drawDate || "", 600, 150);
-    ctx.font = "black 46px sans-serif"; ctx.fillStyle = "#fbbf24";
-    ctx.fillText("投注總結", 600, 215);
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 42px sans-serif";
-    ctx.fillText(`總參與金額 $${total} | 參加者名單（${Math.max(0, Math.floor(participantCount ?? 0))}位）`, 600, 285);
-    ctx.font = "bold 40px sans-serif";
-    if (multipleCount > 0) ctx.fillText(`確認投注的複式號碼 (${multipleCount}個號碼)`, 600, 355);
-    const r = 52, gap = 18;
-    const totalW = numbers.length * r * 2 + (numbers.length - 1) * gap;
-    let x = (1200 - totalW) / 2 + r;
-    for (const n of numbers) {
-      ctx.beginPath(); ctx.arc(x, 455, r, 0, Math.PI * 2);
+    const joa = await loadJoaImage();
+    // 四角圓邊：clip 之外保持透明
+    roundedRectPath(ctx, 0, 0, W, H, 48);
+    ctx.clip();
+    ctx.fillStyle = "#fffbeb"; ctx.fillRect(0, 0, W, H);
+    if (joa && joa.naturalWidth > 0) {
+      const scale = Math.min(540 / joa.naturalWidth, H / joa.naturalHeight);
+      const jw = joa.naturalWidth * scale, jh = joa.naturalHeight * scale;
+      ctx.drawImage(joa, W - jw + 40, H - jh, jw, jh);
+    }
+    // 左邊白卡
+    roundedRectPath(ctx, 40, 40, 790, 720, 36);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    const fitFont = (text: string, size: number, weight = 700, maxW = 710) => {
+      let s = size;
+      ctx.font = `${weight} ${s}px ${CANVAS_FONT}`;
+      while (s > 24 && ctx.measureText(text).width > maxW) {
+        s -= 2; ctx.font = `${weight} ${s}px ${CANVAS_FONT}`;
+      }
+      return s;
+    };
+    // 頂頭：邊一期日子（星期）+ 期數名・開獎時間
+    const rawTitle = String(title ?? "").trim();
+    const titleMatch = rawTitle.match(/^(\d{4}年\d{1,2}月\d{1,2}日（星期.）)\s*(.*)$/);
+    let dateLine = titleMatch?.[1] ?? "";
+    let roundLine = (titleMatch?.[2] ?? rawTitle).trim();
+    if (!dateLine) {
+      const m = String(drawDate ?? "").slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) {
+        const weekday = WEEKDAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+        dateLine = `${+m[1]}年${+m[2]}月${+m[3]}日（${weekday}）`;
+      }
+    }
+    roundLine = roundLine ? `${roundLine}・晚上9:30開獎` : "晚上9:30開獎";
+    ctx.fillStyle = "#b91c1c";
+    if (dateLine) { fitFont(dateLine, 46); ctx.fillText(dateLine, 80, 70); }
+    ctx.fillStyle = "#4b5563";
+    fitFont(roundLine, 40); ctx.fillText(roundLine, 80, 130);
+    ctx.fillStyle = "#b91c1c";
+    fitFont("投注總結", 72, 900); ctx.fillText("投注總結", 80, 200);
+    ctx.fillStyle = "#111827";
+    fitFont(`總參與金額 $${total}`, 50); ctx.fillText(`總參與金額 $${total}`, 80, 300);
+    ctx.fillStyle = "#4b5563";
+    const participantsText = `參加者名單（${Math.max(0, Math.floor(participantCount ?? 0))}位）`;
+    fitFont(participantsText, 44); ctx.fillText(participantsText, 80, 365);
+    if (multipleCount > 0) {
+      ctx.fillStyle = "#111827";
+      const multipleText = `確認投注的複式號碼（${multipleCount}個號碼）`;
+      fitFont(multipleText, 40); ctx.fillText(multipleText, 80, 440);
+    }
+    // 號碼波兩行：影 + 白圈 + 高光，馬會顏色
+    const perRow = numbers.length > 8 ? 5 : 4;
+    const r = numbers.length > 8 ? 42 : 46;
+    const step = r * 2 + 14;
+    let lastRowEndX = 80, lastRowY = 510;
+    numbers.forEach((n, i) => {
+      const x = 80 + (i % perRow) * step;
+      const y = 510 + Math.floor(i / perRow) * 120;
+      lastRowEndX = x + r * 2; lastRowY = y;
+      ctx.beginPath(); ctx.ellipse(x + r + 4, y + r + 6, r, r, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#d1d5db"; ctx.fill();
+      ctx.beginPath(); ctx.arc(x + r, y + r, r, 0, Math.PI * 2);
       ctx.fillStyle = ballHex(n); ctx.fill();
       ctx.lineWidth = 5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
-      ctx.fillStyle = "#ffffff"; ctx.font = "black 44px sans-serif";
-      ctx.fillText(String(n), x, 471);
-      x += r * 2 + gap;
+      ctx.beginPath(); ctx.ellipse(x + 28, y + 21, 14, 11, -0.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = `900 44px ${CANVAS_FONT}`;
+      ctx.fillText(String(n), x + r, y + r + 2);
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+    });
+    if (computer > 0) {
+      ctx.fillStyle = "#d97706";
+      const computerText = `電腦飛 ${computer}條`;
+      fitFont(computerText, 42);
+      if (numbers.length > 0) ctx.fillText(computerText, lastRowEndX + 24, lastRowY + 30);
+      else ctx.fillText(computerText, 80, 510);
     }
-    ctx.fillStyle = "#ffffff"; ctx.font = "bold 40px sans-serif";
-    if (computer > 0) ctx.fillText(`電腦飛投注 ${computer}條`, 600, 590);
-    ctx.font = "bold 30px sans-serif"; ctx.fillStyle = "#fde68a";
-    ctx.fillText("大BB錢幣店® | hongxcollections.com®", 600, 720);
+    // 底部置中 logo pill
+    const logo = "大BB錢幣店® | hongxcollections.com®";
+    ctx.font = `700 36px ${CANVAS_FONT}`;
+    const logoW = ctx.measureText(logo).width;
+    roundedRectPath(ctx, (W - logoW) / 2 - 20, H - 72, logoW + 40, 54, 16);
+    ctx.fillStyle = "#7f1d1d"; ctx.fill();
+    ctx.fillStyle = "#ffd700"; ctx.textAlign = "center";
+    ctx.fillText(logo, W / 2, H - 66);
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
     a.download = `mark-six-multiple-${(drawDate || "").replace(/-/g, "") || "pool"}.png`;
