@@ -300,19 +300,19 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
 
       <div className="space-y-3 border-t pt-3">
         <div className="space-y-2">
-          <h3 className="font-bold text-sm">公開遮碼飛相（所有人睇到）</h3>
+          <h3><span className="inline-block bg-sky-500 text-white text-sm font-black rounded-full px-3 py-1">👁 公開遮碼飛相（序號／QR已遮，所有人睇到）</span></h3>
           <p className="text-xs text-gray-500">上載前遮住序號／QR碼／戶口資料，只公開號碼、金額、日期。</p>
           {round.ticketImages?.map((src: string, i: number) => (
-            <img key={i} src={src} alt={`公開遮碼飛相 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border" />
+            <img key={i} src={src} alt={`公開遮碼飛相 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border-2 border-sky-300" />
           ))}
           <input type="file" accept="image/*" multiple
             onChange={(e) => { onTicketFiles(e.target.files, "masked"); e.target.value = ""; }} className="text-sm" />
         </div>
         <div className="space-y-2">
-          <h3 className="font-bold text-sm">完整飛相（只限已登入參加者同操作員）</h3>
+          <h3><span className="inline-block bg-purple-600 text-white text-sm font-black rounded-full px-3 py-1">🔒 完整飛相（參加者專享，序號完整）</span></h3>
           <p className="text-xs text-gray-500">未登入／非參加者喺公開頁同公開 API 都唔會見到完整飛相。</p>
           {round.fullTicketImages?.map((src: string, i: number) => (
-            <img key={i} src={src} alt={`完整飛相 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border" />
+            <img key={i} src={src} alt={`完整飛相 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border-2 border-purple-300" />
           ))}
           <input type="file" accept="image/*" multiple
             onChange={(e) => { onTicketFiles(e.target.files, "full"); e.target.value = ""; }} className="text-sm" />
