@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  canEditNomination, canTransitionEntry, checkRegistration, confirmedShares,
-  entryPayout, hasActiveEntry, isOperatorUser, maskFbName, parseDrawnNumbers,
+  canDeleteRound, canEditNomination, countPendingPayments, isPendingPaymentEntry, canTransitionEntry, checkRegistration, confirmedShares,
+  entryPayout, hasActiveEntry, isOperatorUser, isPublicRound, JOA_FB_NAME, JOA_NOMINATED_NUMBER,
+  JOA_SHARES, maskFbName, parseDrawnNumbers, shouldAddJoaEntry,
   parseFillNumbers, perSharePayout, randomFillNumbers, reservedShares, tallyNominations,
 } from "./markSixPool/service";
 import { markSixPoolRouter } from "./markSixPool/router";
+import { selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
 
 const round = { status: "open", totalShares: 20, maxSharesPerUser: 20, deadline: "2027-01-02 18:00:00" };
 const before = "2027-01-02 12:00:00";
@@ -104,6 +106,17 @@ describe("markSixPool nominations and status", () => {
     const all = [...nominated, ...randomFillNumbers(nominated, 8 - nominated.length, rng)];
     expect(new Set(all).size).toBe(8);
   });
+  it("multiple selection: all nominations first, fill only remainder (49 kept, 33 dropped)", () => {
+    const nominations = [8, 49, 36, 11];
+    const fill = [23, 24, 27, 33];
+    expect(selectMultipleNumbers(nominations, fill, 7)).toEqual([8, 11, 23, 24, 27, 36, 49]);
+    expect(usedFillNumbers(nominations, fill, 7)).toEqual([23, 24, 27]);
+    // 提名多過位：按提名次序頭N個，補號一個都唔用
+    expect(selectMultipleNumbers([49, 8, 36, 11, 5, 6, 7, 9], fill, 7)).toEqual([5, 6, 7, 8, 11, 36, 49]);
+    expect(usedFillNumbers([49, 8, 36, 11, 5, 6, 7, 9], fill, 7)).toEqual([]);
+    // 補號同提名重複跳過
+    expect(selectMultipleNumbers([8, 49], [49, 23, 24], 4)).toEqual([8, 23, 24, 49]);
+  });
   it("parseFillNumbers sanitizes stored JSON", () => {
     expect(parseFillNumbers("[5,5,50,0,12]")).toEqual([5, 12]);
     expect(parseFillNumbers(null)).toEqual([]);
@@ -173,6 +186,10 @@ describe("markSixPool nominations and status", () => {
     expect(maskFbName(null)).toBe("***");
     // deterministic: same name always same mask
     expect(maskFbName("Hong Helen")).toBe(maskFbName("Hong Helen"));
+    // 小編 Joa 唔遮掩（Yee 2027-01-01），其他名照遮
+    expect(maskFbName("小編 Joa")).toBe("小編 Joa");
+    expect(maskFbName("  小編   Joa  ")).toBe("小編 Joa");
+    expect(maskFbName("Joa")).not.toBe("Joa");
     // exactly one visible char per token, length preserved
     for (const n of ["Chan Alex", "陳大文", "Wai Lun Ho"]) {
       const masked = maskFbName(n);
@@ -180,5 +197,69 @@ describe("markSixPool nominations and status", () => {
       for (const tok of masked.split(" "))
         expect(Array.from(tok).filter((c) => c !== "*").length).toBe(1);
     }
+  });
+});
+
+describe("markSixPool Joa auto-entry", () => {
+  it("constants: 小編 Joa, 1 share, nominated 8", () => {
+    expect(JOA_FB_NAME).toBe("小編 Joa");
+    expect(JOA_SHARES).toBe(1);
+    expect(JOA_NOMINATED_NUMBER).toBe(8);
+  });
+  it("adds when no Joa entry and capacity remains", () => {
+    expect(shouldAddJoaEntry([], 20)).toBe(true);
+    expect(shouldAddJoaEntry([{ fb_name: "Chan Alex", shares: 19, status: "confirmed" }], 20)).toBe(true);
+    // rejected/refunded/cancelled release capacity
+    expect(shouldAddJoaEntry([{ fb_name: "Chan Alex", shares: 20, status: "cancelled" }], 20)).toBe(true);
+  });
+  it("idempotent: existing Joa entry (any status) blocks re-add", () => {
+    for (const status of ["pending", "confirmed", "rejected", "refunded", "cancelled"]) {
+      expect(shouldAddJoaEntry([{ fb_name: "小編 Joa", shares: 1, status }], 20)).toBe(false);
+    }
+    expect(shouldAddJoaEntry([{ fbName: "  小編   Joa ", shares: 1, status: "confirmed" }], 20)).toBe(false);
+  });
+  it("respects capacity: full round gets no Joa", () => {
+    expect(shouldAddJoaEntry([{ fb_name: "Chan Alex", shares: 20, status: "confirmed" }], 20)).toBe(false);
+    expect(shouldAddJoaEntry([
+      { fb_name: "A", shares: 12, status: "pending" },
+      { fb_name: "B", shares: 8, status: "confirmed" },
+    ], 20)).toBe(false);
+    expect(shouldAddJoaEntry([], 0)).toBe(false);
+  });
+});
+
+describe("markSixPool cancelled rounds", () => {
+  it("cancelled rounds are not public, others are", () => {
+    expect(isPublicRound("cancelled")).toBe(false);
+    for (const st of ["draft", "open", "closed", "drawn", "completed"]) {
+      expect(isPublicRound(st)).toBe(true);
+    }
+  });
+  it("only cancelled rounds can be permanently deleted", () => {
+    expect(canDeleteRound("cancelled")).toBe(true);
+    for (const st of ["draft", "open", "closed", "drawn", "completed"]) {
+      expect(canDeleteRound(st)).toBe(false);
+    }
+  });
+});
+
+describe("markSixPool pending payment banner count", () => {
+  it("counts only pending entries with receipt in open/closed rounds", () => {
+    const entries = [
+      { status: "pending", receipt_image: "data:image/jpeg;base64,x", round_status: "open" },
+      { status: "pending", receiptImage: "data:image/jpeg;base64,y", roundStatus: "closed" },
+      { status: "pending", receipt_image: null, round_status: "open" },
+      { status: "pending", receipt_image: "  ", round_status: "open" },
+      { status: "confirmed", receipt_image: "data:image/jpeg;base64,z", round_status: "open" },
+      { status: "pending", receipt_image: "data:image/jpeg;base64,w", round_status: "draft" },
+      { status: "pending", receipt_image: "data:image/jpeg;base64,v", round_status: "drawn" },
+      { status: "pending", receipt_image: "data:image/jpeg;base64,u", round_status: "cancelled" },
+    ];
+    expect(countPendingPayments(entries)).toBe(2);
+    expect(isPendingPaymentEntry(entries[0])).toBe(true);
+    expect(isPendingPaymentEntry(entries[2])).toBe(false);
+  });
+  it("router exposes operator-only pendingCount procedure", () => {
+    expect((markSixPoolRouter as any)._def.procedures.pendingCount).toBeDefined();
   });
 });
