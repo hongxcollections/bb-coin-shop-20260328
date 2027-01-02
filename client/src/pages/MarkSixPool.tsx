@@ -159,7 +159,30 @@ function PhoneOtpLoginModal({ onClose, onSuccess }: { onClose: () => void; onSuc
   );
 }
 
-function RoundInfo({ round }: { round: any }) {
+function TicketSections({ round }: { round: any }) {
+  return (
+    <>
+      {round.ticketImages?.length > 0 && (
+        <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
+          <p><span className="inline-block bg-sky-500 text-white text-sm font-black rounded-full px-3 py-1">👁 公開遮碼飛相（序號／QR已遮，所有人睇到）</span></p>
+          {round.ticketImages.map((src: string, i: number) => (
+            <img key={i} src={src} alt={`公開遮碼飛相 ${i + 1}`} className="w-full rounded-xl border-2 border-sky-300" />
+          ))}
+        </section>
+      )}
+      {round.fullTicketImages?.length > 0 && (
+        <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
+          <p><span className="inline-block bg-purple-600 text-white text-sm font-black rounded-full px-3 py-1">🔒 完整飛相（參加者專享，序號完整）</span></p>
+          {round.fullTicketImages.map((src: string, i: number) => (
+            <img key={i} src={src} alt={`完整飛相 ${i + 1}`} className="w-full rounded-xl border-2 border-purple-300" />
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+function RoundInfo({ round, hideTickets = false }: { round: any; hideTickets?: boolean }) {
   return (
     <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
       <h2 className="font-bold text-lg">{roundTitleWithWeekday(round.title, round.drawDate)}</h2>
@@ -189,22 +212,7 @@ function RoundInfo({ round }: { round: any }) {
           {round.totalPrize != null && <> · 總獎金 HK${round.totalPrize} · 每份派 HK${round.perSharePayout ?? 0}</>}
         </p>
       )}
-      {round.ticketImages?.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-sm font-bold">公開遮碼飛相（開獎前公開）</p>
-          {round.ticketImages.map((src: string, i: number) => (
-            <img key={i} src={src} alt={`公開遮碼飛相 ${i + 1}`} className="w-full rounded-xl border" />
-          ))}
-        </div>
-      )}
-      {round.fullTicketImages?.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-sm font-bold">完整飛相（參加者專享）</p>
-          {round.fullTicketImages.map((src: string, i: number) => (
-            <img key={i} src={src} alt={`完整飛相 ${i + 1}`} className="w-full rounded-xl border" />
-          ))}
-        </div>
-      )}
+      {!hideTickets && <TicketSections round={round} />}
     </section>
   );
 }
@@ -391,11 +399,13 @@ export default function MarkSixPool() {
         {q.error && <p className="text-center text-sm text-red-600">{q.error.message}</p>}
         {!q.isLoading && !round && <p className="text-center text-sm text-gray-500">暫時未有期數。</p>}
 
-        {round && <RoundInfo round={round} />}
+        {round && <RoundInfo round={round} hideTickets />}
 
         {round && (
           <ConfirmedMultipleBalls nominationNumbers={(round.nominations ?? []).map((n: any) => n.number)} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} participantCount={entries.length} title={roundTitleWithWeekday(round.title, round.drawDate)} drawDate={round.drawDate} />
         )}
+
+        {round && <TicketSections round={round} />}
 
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
