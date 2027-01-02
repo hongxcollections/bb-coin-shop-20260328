@@ -171,7 +171,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
       })()}
       {editing && <RoundEditor round={round} onSaved={() => { setEditing(false); refresh(); }} />}
       {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
-      <ConfirmedMultipleBalls multipleNumbers={round.multipleNumbers} />
+      <ConfirmedMultipleBalls multipleNumbers={round.multipleNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} ticketPlan={round.ticketPlan} showImageButton title={roundTitleWithWeekday(round.title, round.drawDate)} drawDate={round.drawDate} />
 
       <div className="space-y-2">
         <button type="button" aria-expanded={showEntries} onClick={() => setShowEntries(!showEntries)}

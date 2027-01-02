@@ -96,17 +96,81 @@ export function NumberPickerModal({ value, onPick, onClose }: {
   );
 }
 
-/** 確認投注的複式號碼：齊8個先顯示，順序排列，大波跟馬會顏色 */
-export function ConfirmedMultipleBalls({ multipleNumbers }: {
+const MULTIPLE_COST: Record<number, number> = { 7: 70, 8: 280, 9: 840, 10: 2100 };
+
+export function computerTicketCount(ticketPlan: string | null | undefined, totalAmount: number, multipleCount: number): number {
+  const m = (ticketPlan ?? "").match(/(\d+)\s*注[^0-9]{0,6}電腦/);
+  if (m) return Number(m[1]);
+  const cost = MULTIPLE_COST[multipleCount];
+  if (!cost || totalAmount <= cost) return 0;
+  return Math.floor((totalAmount - cost) / 10);
+}
+
+function ballHex(n: number): string {
+  if (RED_BALLS.has(n)) return "#ef4444";
+  if (BLUE_BALLS.has(n)) return "#2563eb";
+  return "#059669";
+}
+
+/** 總參與金額 + 確認投注的複式號碼 + 電腦飛；圖片掣只限操作員 */
+export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, ticketPlan, showImageButton, title, drawDate }: {
   multipleNumbers?: number[] | null;
+  totalAmount?: number;
+  ticketPlan?: string | null;
+  showImageButton?: boolean;
+  title?: string;
+  drawDate?: string;
 }) {
   const numbers = Array.from(new Set((multipleNumbers ?? []).map(Number)))
     .filter((n) => Number.isInteger(n) && n >= 1 && n <= 49)
     .sort((a, b) => a - b);
-  if (numbers.length !== 8) return null;
+  const expected = Number((ticketPlan ?? "").match(/(\d+)\s*個號碼複式/)?.[1] ?? 8);
+  if (numbers.length !== expected) return null;
+  const total = totalAmount ?? 0;
+  const computer = computerTicketCount(ticketPlan, total, numbers.length);
+
+  const downloadImage = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200; canvas.height = 800;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.fillStyle = "#5b0a14"; ctx.fillRect(0, 0, 1200, 800);
+    ctx.fillStyle = "#fbbf24"; ctx.fillRect(0, 0, 1200, 90);
+    ctx.fillStyle = "#7f1d1d"; ctx.textAlign = "center";
+    ctx.font = "bold 44px sans-serif";
+    ctx.fillText("大BB六合彩夾份團", 600, 60);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 36px sans-serif";
+    ctx.fillText(title || drawDate || "", 600, 150);
+    ctx.font = "bold 48px sans-serif";
+    ctx.fillText(`總參與金額 $${total}`, 600, 230);
+    ctx.font = "bold 40px sans-serif";
+    ctx.fillText(`確認投注的複式號碼 (${numbers.length}個號碼)`, 600, 310);
+    const r = 52, gap = 18;
+    const totalW = numbers.length * r * 2 + (numbers.length - 1) * gap;
+    let x = (1200 - totalW) / 2 + r;
+    for (const n of numbers) {
+      ctx.beginPath(); ctx.arc(x, 420, r, 0, Math.PI * 2);
+      ctx.fillStyle = ballHex(n); ctx.fill();
+      ctx.lineWidth = 5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+      ctx.fillStyle = "#ffffff"; ctx.font = "black 44px sans-serif";
+      ctx.fillText(String(n), x, 436);
+      x += r * 2 + gap;
+    }
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 40px sans-serif";
+    if (computer > 0) ctx.fillText(`電腦飛投注 ${computer}條`, 600, 560);
+    ctx.font = "bold 30px sans-serif"; ctx.fillStyle = "#fde68a";
+    ctx.fillText("大BB錢幣店® | hongxcollections.com®", 600, 720);
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `mark-six-multiple-${(drawDate || "").replace(/-/g, "") || "pool"}.png`;
+    a.click();
+  };
+
   return (
     <div className="space-y-2" aria-label="確認投注的複式號碼">
-      <p className="font-bold text-base">確認投注的複式號碼</p>
+      <p className="font-bold text-base">總參與金額 ${total}</p>
+      <p className="font-bold text-base">確認投注的複式號碼 ({numbers.length}個號碼)</p>
       <div className="flex flex-wrap gap-2">
         {numbers.map((n) => (
           <span key={n} aria-label={`號碼 ${n}`}
@@ -115,6 +179,15 @@ export function ConfirmedMultipleBalls({ multipleNumbers }: {
           </span>
         ))}
       </div>
+      {computer > 0 && <p className="font-bold text-base">電腦飛投注 {computer}條</p>}
+      {showImageButton && (
+        <div className="flex justify-end">
+          <button type="button" onClick={downloadImage}
+            className="bg-orange-500 text-white font-bold rounded-full px-5 py-2 shadow-sm active:scale-95">
+            圖片
+          </button>
+        </div>
+      )}
     </div>
   );
 }
