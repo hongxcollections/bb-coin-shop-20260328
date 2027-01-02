@@ -43,7 +43,7 @@ export const markSixPoolRouter = router({
       roundId: z.number().int().positive(),
       fbName: z.string().min(1).max(255),
       amount: z.number().int().min(10).refine((v)=>v%10===0,"金額必須係$10倍數"),
-      nominatedNumber: z.number().int().min(1).max(49),
+      nominatedNumber: z.number().int().min(1).max(49).nullable(),
       adultConfirmed: z.literal(true),
       receiptImage: z.string().max(3_000_000),
     }))
@@ -56,7 +56,7 @@ export const markSixPoolRouter = router({
   updateNomination: protectedProcedure
     .input(z.object({
       entryId: z.number().int().positive(),
-      nominatedNumber: z.number().int().min(1).max(49),
+      nominatedNumber: z.number().int().min(1).max(49).nullable(),
     }))
     .mutation(({ ctx, input }) =>
       wrap(() => updateNomination(ctx.user.id, input.entryId, input.nominatedNumber))),
@@ -90,11 +90,11 @@ export const markSixPoolRouter = router({
       roundId: z.number().int().positive(),
       fbName: z.string().min(1).max(255),
       amount: z.number().int().min(10).refine((v)=>v%10===0,"金額必須係$10倍數"),
-      nominatedNumber: z.number().int().min(1).max(49),
+      nominatedNumber: z.number().int().min(1).max(49).nullable(),
     }))
     .mutation(({ input }) => wrap(() => addManualEntry(input))),
   updateEntryAmount: operatorProcedure
-    .input(z.object({ entryId: z.number().int().positive(), amount: z.number().int().min(10).refine((v)=>v%10===0,"金額必須係$10倍數"), nominatedNumber: z.number().int().min(1).max(49).optional(), confirmDecrease: z.boolean().optional() }))
+    .input(z.object({ entryId: z.number().int().positive(), amount: z.number().int().min(10).refine((v)=>v%10===0,"金額必須係$10倍數"), nominatedNumber: z.number().int().min(1).max(49).nullable().optional(), confirmDecrease: z.boolean().optional() }))
     .mutation(({ input }) => wrap(() => updateEntryAmount(input.entryId, input.amount, input.nominatedNumber, input.confirmDecrease))),
   deleteEntry: operatorProcedure
     .input(z.object({ entryId: z.number().int().positive() }))

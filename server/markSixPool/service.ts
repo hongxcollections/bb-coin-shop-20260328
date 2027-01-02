@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "../db";
 import { fetchHkjcResult, parseDividendsJson, sanitizeDividends, type OfficialDividends } from "./hkjc";
+import { allocateBettingSets, bettingPlanFromTotal } from "@shared/markSixMultiple";
 
 /**
  * 六合彩夾份團（Yee 2027-01-01）：熟客夾份買六合彩，小編 Joa 亦陪玩夾1份。
@@ -25,7 +26,9 @@ export const AMOUNT_UNIT = 10;
 export function isValidAmount(a:number){return Number.isInteger(a)&&a>=10&&a%10===0;}
 export function entryAmount(e:{amount?:number|null;shares?:number},sharePrice=20){const a=Number(e.amount);return a>0?a:(Number(e.shares)||0)*sharePrice;}
 export function confirmedAmount(entries:{amount?:number|null;shares?:number;status:string}[],sharePrice=20){return entries.filter(e=>e.status==="confirmed").reduce((s,e)=>s+entryAmount(e,sharePrice),0);}
-export function multipleCountFromTotal(total:number){return total>=2100?10:total>=840?9:total>=280?8:total>=70?7:0;}
+/** 半注複式盡買：總額先買最大組，餘額續買下一組；回傳全部組別總位數 */
+export function multipleCountFromTotal(total:number){return bettingPlanFromTotal(total).totalSlots;}
+export { bettingPlanFromTotal };
 export function entryPayoutByAmount(totalPrize:number,totalAmount:number,amount:number){if(!(totalPrize>0)||!(totalAmount>0)||!(amount>0))return 0;return Math.floor(totalPrize*amount/totalAmount*100)/100;}
 export const JOA_NOMINATED_NUMBER = 8;
 
@@ -425,20 +428,19 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false, includeFul
   // 完整飛相：冇權限一律空陣列，唔好喺公開 API 出現內容
   const fullTicketImages = includeFullTicketImages ? parseTicketImages(r.full_ticket_images) : [];
   const confAmt = confirmedAmount(entries.map((e:any)=>({amount:e.amount,shares:Number(e.shares),status:e.status})), Number(r.share_price)||20);
-  const multipleCount = multipleCountFromTotal(confAmt);
+  const bettingPlan = bettingPlanFromTotal(confAmt);
   const nominations = tallyNominations(entries.map((e) => ({
     nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
     status: e.status, shares: Number(e.shares), amount: e.amount, sharePrice: Number(r.share_price)||20, seq: Number(e.id),
-  })), multipleCount);
-  const fillNeed = Math.max(0, multipleCount - Math.min(nominations.length, multipleCount));
+  })), bettingPlan.totalSlots);
+  const fillNeed = Math.max(0, Math.min(bettingPlan.totalSlots, 49) - nominations.length);
   const nominatedSet = new Set(nominations.map((t) => t.number));
   const fillNumbers = fillNeed === 0 ? []
     : parseFillNumbers(r.fill_numbers).filter((n) => !nominatedSet.has(n)).slice(0, fillNeed);
-  // 複式8個號碼 = 提名頭8 + 電腦補號（未補齊就少過8個）
-  const multipleNumbers = [
-    ...nominations.filter((t) => t.inMultiple).map((t) => t.number),
-    ...fillNumbers,
-  ].sort((a, b) => a - b);
+  // 全部複式組別號碼（提名按票數分配，唔夠電腦補；未補齊就少啲）
+  const multipleNumbers = [...new Set(
+    allocateBettingSets(nominations.map((t) => t.number), fillNumbers, bettingPlan.sets).sets.flat(),
+  )].sort((a, b) => a - b);
   return {
     id: Number(r.id),
     title: r.title,
@@ -466,6 +468,7 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false, includeFul
     perSharePayout: totalPrize == null ? null : perSharePayout(totalPrize, confirmed),
     payoutPer10: totalPrize == null || confAmt<=0 ? null : Math.floor(totalPrize/(confAmt/10)*100)/100,
     nominations,
+    bettingPlan,
     fillNumbers,
     multipleNumbers,
   };
@@ -547,8 +550,8 @@ export async function registerEntry(input: RegisterInput) {
   if (!phone) throw new Error("請用手機號碼驗證登入先登記");
   const phoneLast4 = phone.replace(/\D/g, "").slice(-4);
   if (!/^\d{4}$/.test(phoneLast4)) throw new Error("登入手機號碼唔完整，請重新手機登入");
-  const nominated = Number(input.nominatedNumber);
-  if (!Number.isInteger(nominated) || nominated < 1 || nominated > 49) throw new Error("提名號碼要1至49");
+  const nominated = input.nominatedNumber == null ? null : Number(input.nominatedNumber);
+  if (nominated != null && (!Number.isInteger(nominated) || nominated < 1 || nominated > 49)) throw new Error("提名號碼要1至49");
   const receipt = String(input.receiptImage || "");
   if (!receipt.startsWith("data:image/")) throw new Error("請上載過數單據相");
   if (receipt.length > 3_000_000) throw new Error("單據相太大，請影細啲再上載");
@@ -690,13 +693,13 @@ export async function deleteRound(roundId: number) {
 
 /** 操作員手動加入 Facebook 用戶（無單據／電話／戶口，預設已確認；只受剩餘份數限制） */
 export async function addManualEntry(input: {
-  roundId: number; fbName: string; shares?: number; amount?: number; nominatedNumber: number;
+  roundId: number; fbName: string; shares?: number; amount?: number; nominatedNumber: number | null;
 }) {
   await ensureMarkSixTables();
   const fbName = String(input.fbName || "").trim();
   if (!fbName) throw new Error("請填 Facebook 名");
-  const nominated = Number(input.nominatedNumber);
-  if (!Number.isInteger(nominated) || nominated < 1 || nominated > 49) throw new Error("提名號碼要1至49");
+  const nominated = input.nominatedNumber == null ? null : Number(input.nominatedNumber);
+  if (nominated != null && (!Number.isInteger(nominated) || nominated < 1 || nominated > 49)) throw new Error("提名號碼要1至49");
   const round = await getRoundRow(input.roundId);
   const amount = input.amount ?? (input.shares ? input.shares * (Number(round.share_price)||20) : 0);
   if (!isValidAmount(amount)) throw new Error("參與金額最少$10，必須係$10倍數");
@@ -707,7 +710,7 @@ export async function addManualEntry(input: {
   return { entryId: insertId(res), amount, status: "confirmed" as EntryStatus };
 }
 
-export async function updateEntryAmount(entryId:number, amount:number, nominatedNumber?:number, confirmDecrease=false){
+export async function updateEntryAmount(entryId:number, amount:number, nominatedNumber?:number|null, confirmDecrease=false){
   await ensureMarkSixTables();
   if(!isValidAmount(amount)) throw new Error("參與金額最少$10，必須係$10倍數");
   if(nominatedNumber!=null && (!Number.isInteger(nominatedNumber)||nominatedNumber<1||nominatedNumber>49)) throw new Error("提名號碼要1至49");
@@ -715,7 +718,7 @@ export async function updateEntryAmount(entryId:number, amount:number, nominated
   if(!r.length) throw new Error("搵唔到呢個登記");
   const oldAmount=entryAmount({amount:r[0].amount,shares:Number(r[0].shares)});
   if(r[0].status==="confirmed" && amount<oldAmount && !confirmDecrease) throw new Error("已確認付款金額唔可以減少；如係管理員更正錯誤，請再確認先減少");
-  if(nominatedNumber!=null) await exec(sql`UPDATE mark_six_entries SET amount=${amount}, shares=${amount/10}, nominated_number=${nominatedNumber} WHERE id=${entryId}`);
+  if(nominatedNumber!==undefined) await exec(sql`UPDATE mark_six_entries SET amount=${amount}, shares=${amount/10}, nominated_number=${nominatedNumber} WHERE id=${entryId}`);
   else await exec(sql`UPDATE mark_six_entries SET amount=${amount}, shares=${amount/10} WHERE id=${entryId}`);
   return {ok:true,amount};
 }
@@ -774,16 +777,16 @@ export async function generateFillNumbers(roundId: number) {
   }
   const entries = await getEntries(roundId);
   const confAmt = confirmedAmount(entries.map((e:any)=>({amount:e.amount,shares:Number(e.shares),status:e.status})), Number(round.share_price)||20);
-  const multipleCount = multipleCountFromTotal(confAmt);
+  const bettingPlan = bettingPlanFromTotal(confAmt);
   const tally = tallyNominations(entries.map((e) => ({
     nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
     status: e.status, shares: Number(e.shares), amount: e.amount, sharePrice: Number(round.share_price)||20, seq: Number(e.id),
-  })), multipleCount);
-  if (multipleCount===0 || tally.length >= multipleCount) {
+  })), bettingPlan.totalSlots);
+  const need = Math.max(0, Math.min(bettingPlan.totalSlots, 49) - tally.length);
+  if (need === 0) {
     await exec(sql`UPDATE mark_six_rounds SET fill_numbers = ${null} WHERE id = ${roundId}`);
     return { fillNumbers: [] as number[], distinctNominated: tally.length, need: 0 };
   }
-  const need = multipleCount - tally.length;
   const fill = randomFillNumbers(tally.map((t) => t.number), need);
   await exec(sql`UPDATE mark_six_rounds SET fill_numbers = ${JSON.stringify(fill)} WHERE id = ${roundId}`);
   return { fillNumbers: fill, distinctNominated: tally.length, need };
@@ -882,10 +885,10 @@ export async function myEntry(userId: number) {
 }
 
 /** 改提名號碼：只限本人、截止前 */
-export async function updateNomination(userId: number, entryId: number, nominatedNumber: number) {
+export async function updateNomination(userId: number, entryId: number, nominatedNumber: number | null) {
   await ensureMarkSixTables();
-  const n = Number(nominatedNumber);
-  if (!Number.isInteger(n) || n < 1 || n > 49) throw new Error("提名號碼要1至49");
+  const n = nominatedNumber == null ? null : Number(nominatedNumber);
+  if (n != null && (!Number.isInteger(n) || n < 1 || n > 49)) throw new Error("提名號碼要1至49");
   const r = await rows(sql`SELECT * FROM mark_six_entries WHERE id = ${entryId} LIMIT 1`);
   if (!r.length) throw new Error("搵唔到呢個登記");
   if (Number(r[0].user_id) !== userId) throw new Error("只可以改自己嘅提名號碼");
