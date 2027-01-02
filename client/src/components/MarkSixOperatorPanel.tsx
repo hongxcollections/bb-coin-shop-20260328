@@ -110,6 +110,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
 
   const btn = "rounded-full px-3 py-1.5 text-xs font-bold border";
   return (
+    <>
     <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
       <div className="space-y-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -174,8 +175,9 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
       })()}
       {editing && <RoundEditor round={round} onSaved={() => { setEditing(false); refresh(); }} />}
       {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
-      <ConfirmedMultipleBalls nominationNumbers={(round.nominations ?? []).map((n: any) => n.number)} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} participantCount={round.entries.length} showImageButton title={roundTitleWithWeekday(round.title, round.drawDate)} drawDate={round.drawDate} />
-
+    </section>
+    <ConfirmedMultipleBalls nominationNumbers={(round.nominations ?? []).map((n: any) => n.number)} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} participantCount={round.entries.length} showImageButton title={roundTitleWithWeekday(round.title, round.drawDate)} drawDate={round.drawDate} />
+    <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
       <div className="space-y-2">
         <button type="button" aria-expanded={showEntries} onClick={() => setShowEntries(!showEntries)}
           className="w-full flex items-center gap-2 text-left text-orange-600">
@@ -351,6 +353,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         </div>
       )}
     </section>
+    </>
   );
 }
 
