@@ -354,14 +354,56 @@ function resultDateText(dateStr?: string): string {
 const moneyText = (n: number) => `$${Number(n).toLocaleString("en-HK")}`;
 const unitsText = (n: number) => Number(n).toLocaleString("en-HK", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+/** 馬會波齒邊路徑：12瓣花邊外圈 */
+function scallopPath(cx: number, cy: number, r: number, lobes = 12, depth = 0.07): string {
+  const pts: string[] = [];
+  const steps = lobes * 12;
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const rr = r * (1 - depth / 2 + depth * (0.5 + 0.5 * Math.cos(a * lobes)));
+    pts.push(`${i === 0 ? "M" : "L"}${(cx + rr * Math.cos(a)).toFixed(2)},${(cy + rr * Math.sin(a)).toFixed(2)}`);
+  }
+  return pts.join(" ") + " Z";
+}
+
+/** 馬會款號碼波：白心 + 粗齒邊彩環 + 幼虛線內圈 + 粗黑字 */
 function RingBall({ n, small = false }: { n: number; small?: boolean }) {
+  const color = ballHex(n);
   return (
-    <span aria-label={`號碼 ${n}`}
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-full bg-white text-gray-900 font-black shadow-sm ${small ? "w-8 h-8 text-sm align-middle" : "w-10 h-10 sm:w-11 sm:h-11 text-base sm:text-lg"}`}
-      style={{ border: `${small ? 4 : 5}px solid ${ballHex(n)}`, outline: `2px dashed ${ballHex(n)}`, outlineOffset: small ? "-7px" : "-9px" }}>
-      {n}
+    <span aria-label={`號碼 ${n}`} role="img"
+      className={`relative inline-flex shrink-0 align-middle ${small ? "w-9 h-9" : "w-11 h-11 sm:w-12 sm:h-12"}`}>
+      <svg viewBox="0 0 100 100" className="h-full w-full drop-shadow-sm" aria-hidden="true">
+        <path d={scallopPath(50, 50, 49)} fill={color} />
+        <circle cx="50" cy="50" r="35" fill="#ffffff" />
+        <circle cx="50" cy="50" r="30.5" fill="none" stroke={color} strokeWidth="2.4" strokeDasharray="4.5 3.5" />
+        <text x="50" y="51" textAnchor="middle" dominantBaseline="central"
+          fontSize="33" fontWeight="900" fill="#111827">{n}</text>
+      </svg>
     </span>
   );
+}
+
+/** Canvas 版馬會波（下載結果圖用，同 RingBall 同款） */
+function drawHkjcBall(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, n: number, fontSize: number) {
+  const color = ballHex(n);
+  const lobes = 12, steps = lobes * 12;
+  ctx.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    const rr = r * (0.965 + 0.07 * (0.5 + 0.5 * Math.cos(a * lobes)));
+    const px = cx + rr * Math.cos(a), py = cy + rr * Math.sin(a);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fillStyle = color; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.70, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.61, 0, Math.PI * 2);
+  ctx.lineWidth = Math.max(2, r * 0.045); ctx.strokeStyle = color;
+  ctx.setLineDash([r * 0.09, r * 0.07]); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#111827"; ctx.font = `900 ${fontSize}px ${CANVAS_FONT}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(String(n), cx, cy + 2);
 }
 
 const COUNT_CN = ["零", "一", "兩", "三", "四", "五", "六", "七", "八", "九", "十"];
@@ -499,15 +541,7 @@ export function downloadHkjcResultImage(data: HkjcResultCardData) {
       ctx.fillText("+", x + 22, cy);
       x += 44 + gap; continue;
     }
-    const cx = x + r;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = "#ffffff"; ctx.fill();
-    ctx.lineWidth = 13; ctx.strokeStyle = ballHex(b); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cx, cy, r - 13, 0, Math.PI * 2);
-    ctx.lineWidth = 4; ctx.setLineDash([7, 7]); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#111827"; ctx.font = `900 46px ${CANVAS_FONT}`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(String(b), cx, cy + 2);
+    drawHkjcBall(ctx, x + r, cy, r, b, 46);
     x += r * 2 + gap;
   }
   ctx.textAlign = "left"; ctx.textBaseline = "top";
@@ -538,15 +572,9 @@ export function downloadHkjcResultImage(data: HkjcResultCardData) {
     const cyHit = y + 26;
     let hx = 72;
     const hitBall = (n: number) => {
-      const r = 34, cx = hx + r;
-      ctx.beginPath(); ctx.arc(cx, cyHit, r, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff"; ctx.fill();
-      ctx.lineWidth = 9; ctx.strokeStyle = ballHex(n); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, cyHit, r - 9, 0, Math.PI * 2);
-      ctx.lineWidth = 3; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = "#111827"; ctx.font = `900 34px ${CANVAS_FONT}`; ctx.textAlign = "center";
-      ctx.fillText(String(n), cx, cyHit + 2);
-      ctx.font = `700 44px ${CANVAS_FONT}`; ctx.textAlign = "left";
+      const r = 34;
+      drawHkjcBall(ctx, hx + r, cyHit, r, n, 34);
+      ctx.font = `700 44px ${CANVAS_FONT}`; ctx.textAlign = "left"; ctx.textBaseline = "middle";
       hx += r * 2 + 10;
     };
     const putText = (t: string) => { ctx.fillText(t, hx, cyHit + 2); hx += ctx.measureText(t).width + 8; };
