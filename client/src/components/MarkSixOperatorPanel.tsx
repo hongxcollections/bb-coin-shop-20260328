@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
-import { NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
+import { ConfirmedMultipleBalls, multiplePlanFromTotal, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
+import { usedFillNumbers } from "@shared/markSixMultiple";
 
 const ROUND_STATUS = [
   ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
@@ -134,24 +135,26 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         截止 {String(round.deadline ?? "").slice(0, 16)}
       </p>
       {(round.nominations?.length > 0 || round.fillNumbers?.length > 0) && (
-        <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers} />
+        <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} />
       )}
       {(() => {
         const distinct = round.nominations?.length ?? 0;
-        const need = Math.max(0, 8 - distinct);
+        const { multipleCount } = multiplePlanFromTotal((round.confirmedShares ?? 0) * (round.sharePrice ?? 0));
+        const need = Math.max(0, multipleCount - distinct);
+        const usedFill = usedFillNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multipleCount);
         const drawn = ["drawn", "completed", "cancelled"].includes(round.status);
         if (need === 0) {
-          return <p className="text-sm text-gray-500">提名已有{distinct}個唔同號碼，夠8個，唔使電腦補號。</p>;
+          return <p className="text-sm text-gray-500">提名已有{distinct}個唔同號碼，夠{multipleCount}個，唔使電腦補號。</p>;
         }
         return (
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span>提名得{distinct}個唔同號碼，差{need}個先夠8個複式。</span>
+            <span>提名得{distinct}個唔同號碼，差{need}個先夠{multipleCount}個複式。</span>
             {drawn ? (
               <span className="text-gray-500">已開獎／取消，唔可以再補號。</span>
-            ) : round.fillNumbers?.length > 0 && !confirmFill ? (
+            ) : usedFill.length > 0 && !confirmFill ? (
               <button type="button" className={`${btn} bg-orange-500 text-white border-orange-500`}
                 onClick={() => setConfirmFill(true)}>
-                🎲 重新電腦隨機補號（現補：{round.fillNumbers.join("、")}）
+                🎲 重新電腦隨機補號（現補{usedFill.length}個：{usedFill.join("、")}）
               </button>
             ) : (
               <>
@@ -171,6 +174,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
       })()}
       {editing && <RoundEditor round={round} onSaved={() => { setEditing(false); refresh(); }} />}
       {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
+      <ConfirmedMultipleBalls nominationNumbers={(round.nominations ?? []).map((n: any) => n.number)} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} participantCount={round.entries.length} showImageButton title={roundTitleWithWeekday(round.title, round.drawDate)} drawDate={round.drawDate} />
 
       <div className="space-y-2">
         <button type="button" aria-expanded={showEntries} onClick={() => setShowEntries(!showEntries)}
