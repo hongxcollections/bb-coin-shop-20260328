@@ -800,6 +800,22 @@ export async function setResult(roundId: number, drawnNumbersText: string, extra
   return { drawnNumbers: nums, perSharePayout: perSharePayout(totalPrize, confirmed), confirmedShares: confirmed };
 }
 
+/** 已完成派彩：只限已儲存開獎結果（drawn + 有開獎號碼）嘅期數 */
+export function canCompleteRound(status: string, drawnNumbers: unknown): boolean {
+  return status === "drawn" && !!String(drawnNumbers ?? "").trim();
+}
+
+export async function completeRound(roundId: number) {
+  await ensureMarkSixTables();
+  const round = await getRoundRow(roundId);
+  if (round.status === "completed") return { ok: true, status: "completed" as const };
+  if (!canCompleteRound(round.status, round.drawn_numbers)) {
+    throw new Error("要先儲存開獎結果，先可以標記已完成派彩");
+  }
+  await exec(sql`UPDATE mark_six_rounds SET status = ${"completed"} WHERE id = ${roundId}`);
+  return { ok: true, status: "completed" as const };
+}
+
 export async function setPayoutDone(entryId: number, done: boolean) {
   await ensureMarkSixTables();
   await exec(sql`UPDATE mark_six_entries SET payout_done = ${done ? 1 : 0},
