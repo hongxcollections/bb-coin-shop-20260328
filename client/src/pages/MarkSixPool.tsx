@@ -3,7 +3,7 @@ import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import Header from "@/components/Header";
 import MarkSixOperatorPanel from "@/components/MarkSixOperatorPanel";
-import { ConfirmedMultipleBalls, multiplePlanFromTotal, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
+import { ConfirmedMultipleBalls, HkjcResultCard, multiplePlanFromTotal, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
 import { selectMultipleNumbers } from "@shared/markSixMultiple";
 import { useAuth } from "@/_core/hooks/useAuth";
 
@@ -206,11 +206,12 @@ function RoundInfo({ round, hideTickets = false }: { round: any; hideTickets?: b
         <p className="text-sm"><a className="text-sky-600 underline break-all" href={round.fbPostUrl} target="_blank" rel="noreferrer">Facebook 帖文</a></p>
       )}
       {round.drawnNumbers && (
-        <p className="text-sm font-bold">
-          開獎號碼：{String(round.drawnNumbers).split(",").join(" · ")}
-          {round.extraNumber ? `（特別號碼 ${round.extraNumber}）` : ""}
-          {round.totalPrize != null && <> · 總獎金 HK${round.totalPrize} · 每份派 HK${round.perSharePayout ?? 0}</>}
-        </p>
+        <>
+          <HkjcResultCard data={{ drawnNumbers: String(round.drawnNumbers).split(",").map(Number), extraNumber: round.extraNumber, drawDate: round.drawDate, dividends: round.dividends, multipleNumbers: selectMultipleNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multiplePlanFromTotal((round.confirmedShares ?? 0) * (round.sharePrice ?? 0)).multipleCount) }} />
+          {round.totalPrize != null && (
+            <p className="text-sm font-bold">我哋總獎金 HK${round.totalPrize} · 每份派 HK${round.perSharePayout ?? 0}</p>
+          )}
+        </>
       )}
       {!hideTickets && <TicketSections round={round} />}
     </section>
@@ -235,6 +236,59 @@ function EntryList({ entries }: { entries: any[] }) {
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+function ParticipantsSection({ round, entries, defaultPlanOpen = false }: { round: any; entries: any[]; defaultPlanOpen?: boolean }) {
+  const [showPlan, setShowPlan] = useState(defaultPlanOpen);
+  const totalAmount = (round.confirmedShares ?? 0) * (round.sharePrice ?? 0);
+  return (
+    <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
+      <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
+      <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers} totalAmount={totalAmount}
+        emptyText="暫時未有提名"
+        rightAction={
+          <button type="button" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
+            className="shrink-0 bg-orange-500 text-white text-xs font-bold rounded-full px-4 py-1.5">
+            買法 {showPlan ? "▴" : "▾"}
+          </button>
+        } />
+      {showPlan && (
+        <div className="text-sm space-y-1.5 bg-amber-50 rounded-xl p-3">
+          {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
+          {(() => {
+            const { multipleCount, computer } = multiplePlanFromTotal(totalAmount);
+            const selected = selectMultipleNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multipleCount);
+            return (
+              <>
+                {selected.length > 0 && (
+                  <p>複式號碼：<b>{selected.join(" · ")}</b>
+                    {selected.length < multipleCount && (
+                      <span className="block text-gray-500 text-[0.8em]">（仲差{multipleCount - selected.length}個，唔夠由電腦隨機補）</span>
+                    )}
+                  </p>
+                )}
+                <p>電腦飛投注 {computer}條</p>
+              </>
+            );
+          })()}
+        </div>
+      )}
+      <EntryList entries={entries} />
+    </section>
+  );
+}
+
+/** 以往一期：同截止後公開畫面一樣全資料（總結→公開飛→名單；開獎／派彩喺 RoundInfo） */
+function HistoryRound({ round }: { round: any }) {
+  const entries: any[] = round.entries ?? [];
+  return (
+    <div className="space-y-3">
+      <RoundInfo round={round} hideTickets />
+      <ConfirmedMultipleBalls nominationNumbers={(round.nominations ?? []).map((n: any) => n.number)} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} participantCount={entries.length} title={roundTitleWithWeekday(round.title, round.drawDate)} drawDate={round.drawDate} />
+      <TicketSections round={{ ...round, fullTicketImages: [] }} />
+      <ParticipantsSection round={round} entries={entries} defaultPlanOpen />
     </div>
   );
 }
@@ -352,7 +406,6 @@ export default function MarkSixPool() {
     return () => { document.body.style.overflow = prev; };
   }, [showHelp]);
   const [showRules, setShowRules] = useState(false);
-  const [showPlan, setShowPlan] = useState(false);
   const [showPayment, setShowPayment] = useState(true);
   const [showHistory, setShowHistory] = useState(false);
 
@@ -397,7 +450,7 @@ export default function MarkSixPool() {
 
         {q.isLoading && <p className="text-center text-sm text-gray-400">載入中…</p>}
         {q.error && <p className="text-center text-sm text-red-600">{q.error.message}</p>}
-        {!q.isLoading && !round && <p className="text-center text-sm text-gray-500">暫時未有期數。</p>}
+        {!q.isLoading && !round && history.length === 0 && <p className="text-center text-sm text-gray-500">暫時未有期數。</p>}
 
         {round && <RoundInfo round={round} hideTickets />}
 
@@ -407,36 +460,7 @@ export default function MarkSixPool() {
 
         {round && <TicketSections round={round} />}
 
-        {round && (
-          <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
-            <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
-            <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)}
-              emptyText="暫時未有提名"
-              rightAction={
-                <button type="button" onClick={() => setShowPlan((v) => !v)} aria-expanded={showPlan}
-                  className="shrink-0 bg-orange-500 text-white text-xs font-bold rounded-full px-4 py-1.5">
-                  買法 {showPlan ? "▴" : "▾"}
-                </button>
-              } />
-            {showPlan && (
-              <div className="text-sm space-y-1.5 bg-amber-50 rounded-xl p-3">
-                {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
-                {(() => {
-                  const { multipleCount } = multiplePlanFromTotal((round.confirmedShares ?? 0) * (round.sharePrice ?? 0));
-                  const selected = selectMultipleNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multipleCount);
-                  return selected.length > 0 ? (
-                    <p>複式號碼：<b>{selected.join(" · ")}</b>
-                      {selected.length < multipleCount && (
-                        <span className="block text-gray-500 text-[0.8em]">（仲差{multipleCount - selected.length}個，唔夠由電腦隨機補）</span>
-                      )}
-                    </p>
-                  ) : null;
-                })()}
-              </div>
-            )}
-            <EntryList entries={entries} />
-          </section>
-        )}
+        {round && <ParticipantsSection round={round} entries={entries} />}
 
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
@@ -567,21 +591,16 @@ export default function MarkSixPool() {
 
         {isAuthenticated && opQ.data?.isOperator && <MarkSixOperatorPanel />}
 
-        {history.length > 0 && (
-          <section className="space-y-3">
-            <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}
-              className="w-full flex items-center justify-between font-bold text-left text-orange-600 bg-white rounded-2xl px-4 py-3 shadow-sm">
-              <span>過往期數（{history.length}期）</span>
-              <span aria-hidden="true">{showHistory ? "▴ 收起" : "▾ 拉開"}</span>
-            </button>
-            {showHistory && history.map((h: any) => (
-              <div key={h.id} className="space-y-2">
-                <RoundInfo round={h} />
-                <div className="bg-white rounded-2xl p-4 shadow-sm"><EntryList entries={h.entries} /></div>
-              </div>
-            ))}
-          </section>
-        )}
+        <section className="space-y-3">
+          <button type="button" onClick={() => setShowHistory((v) => !v)} aria-expanded={showHistory}
+            className="w-full flex items-center justify-between font-bold text-left text-orange-600 bg-white rounded-2xl px-4 py-3 shadow-sm">
+            <span>以往期數（{history.length}期）</span>
+            <span aria-hidden="true">{showHistory ? "▴ 收起" : "▾ 拉開"}</span>
+          </button>
+          {showHistory && (history.length === 0
+            ? <p className="text-center text-sm text-gray-500 bg-white rounded-2xl px-4 py-3 shadow-sm">暫時未有以往期數。</p>
+            : history.map((h: any) => <HistoryRound key={h.id} round={h} />))}
+        </section>
         <button type="button" onClick={() => setShowHelp(true)}
           className="fixed top-[72px] right-4 z-40 bg-orange-500 text-white font-bold rounded-full px-5 py-3 shadow-lg">
           🆘 協助登記
