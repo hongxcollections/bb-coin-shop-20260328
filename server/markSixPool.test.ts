@@ -3,10 +3,10 @@ import {
   canDeleteRound, canEditNomination, canViewFullTicketImages, countPendingPayments, isPendingPaymentEntry, parseTicketImages, removeTicketImageFromList, visibleFullTicketImages, canTransitionEntry, checkRegistration, confirmedShares,
   entryPayout, hasActiveEntry, isOperatorUser, isPublicRound, JOA_FB_NAME, JOA_NOMINATED_NUMBER,
   JOA_SHARES, maskFbName, parseDrawnNumbers, shouldAddJoaEntry,
-  parseFillNumbers, perSharePayout, randomFillNumbers, reservedShares, tallyNominations,
+  parseFillNumbers, perSharePayout, splitCurrentAndHistory, randomFillNumbers, reservedShares, tallyNominations,
 } from "./markSixPool/service";
 import { markSixPoolRouter } from "./markSixPool/router";
-import { selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
+import { multipleHits, selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
 
 const round = { status: "open", totalShares: 20, maxSharesPerUser: 20, deadline: "2027-01-02 18:00:00" };
 const before = "2027-01-02 12:00:00";
@@ -116,6 +116,16 @@ describe("markSixPool nominations and status", () => {
     expect(usedFillNumbers([49, 8, 36, 11, 5, 6, 7, 9], fill, 7)).toEqual([]);
     // 補號同提名重複跳過
     expect(selectMultipleNumbers([8, 49], [49, 23, 24], 4)).toEqual([8, 23, 24, 49]);
+  });
+  it("multiple hits: intersection with drawn, special separate, none case", () => {
+    // 今期：複式 8,11,23,24,27,36,49 對開獎 19,20,23,26,27,40 +37 → 中23、27兩個
+    expect(multipleHits([8, 11, 23, 24, 27, 36, 49], [19, 20, 23, 26, 27, 40], 37))
+      .toEqual({ hits: [23, 27], specialHit: false });
+    expect(multipleHits([8, 11, 37], [19, 20, 23, 26, 27, 40], 37))
+      .toEqual({ hits: [], specialHit: true });
+    expect(multipleHits([1, 2, 3], [19, 20, 23, 26, 27, 40], 37))
+      .toEqual({ hits: [], specialHit: false });
+    expect(multipleHits(null, [1, 2, 3, 4, 5, 6], 7)).toEqual({ hits: [], specialHit: false });
   });
   it("parseFillNumbers sanitizes stored JSON", () => {
     expect(parseFillNumbers("[5,5,50,0,12]")).toEqual([5, 12]);
@@ -306,5 +316,80 @@ describe("markSixPool full ticket image visibility", () => {
       .toEqual(["data:image/png;base64,a"]);
     expect(parseTicketImages(null)).toEqual([]);
     expect(parseTicketImages("唔係json")).toEqual([]);
+  });
+});
+
+import { parseDividendsJson, parseHkjcResult, sanitizeDividends } from "./markSixPool/hkjc";
+
+describe("HKJC official result parser", () => {
+  const fixture = { data: { lotteryDraws: [{
+    id: "2026137N", year: "2026", no: 137, drawDate: "2026-12-27+08:00", status: "Result",
+    lotteryPool: { status: "Payout", totalInvestment: "44057270", jackpot: "1545665", unitBet: 10,
+      lotteryPrizes: [
+        { type: 1, winningUnit: 0, dividend: "0" },
+        { type: 2, winningUnit: 80, dividend: "162780" },
+        { type: 7, winningUnit: 811087, dividend: "40" },
+      ] },
+    drawResult: { drawnNo: [33, 1, 25, 3, 26, 17], xDrawnNo: 11 },
+  }] } };
+  it("parses drawn, special, dividends and winning units (winningUnit/unitBet)", () => {
+    const r = parseHkjcResult(fixture, "2026-12-27", "2026-12-27 22:00:00");
+    expect(r.drawnNumbers).toEqual([1, 3, 17, 25, 26, 33]);
+    expect(r.extraNumber).toBe(11);
+    expect(r.dividendsPublished).toBe(true);
+    expect(r.dividends.drawNo).toBe("26/137");
+    expect(r.dividends.totalInvestment).toBe(44057270);
+    expect(r.dividends.prizes).toEqual([
+      { type: 1, label: "頭獎", dividend: 0, winningUnits: 0 },
+      { type: 2, label: "二獎", dividend: 162780, winningUnits: 8 },
+      { type: 7, label: "七獎", dividend: 40, winningUnits: 81108.7 },
+    ]);
+    expect(parseDividendsJson(JSON.stringify(r.dividends))?.prizes).toHaveLength(3);
+  });
+  it("numbers out but dividends not yet published", () => {
+    const f = JSON.parse(JSON.stringify(fixture));
+    f.data.lotteryDraws[0].lotteryPool.lotteryPrizes = [];
+    f.data.lotteryDraws[0].lotteryPool.status = "Result";
+    const r = parseHkjcResult(f, "2026-12-27");
+    expect(r.dividendsPublished).toBe(false);
+    expect(r.dividends.prizes).toEqual([]);
+  });
+  it("throws when draw not published / wrong date", () => {
+    expect(() => parseHkjcResult(fixture, "2027-01-02")).toThrow("未公佈");
+    expect(() => parseHkjcResult({ data: { lotteryDraws: [] } }, "2027-01-02")).toThrow("未公佈");
+    const f = JSON.parse(JSON.stringify(fixture));
+    f.data.lotteryDraws[0].status = "Selling";
+    f.data.lotteryDraws[0].drawResult = null;
+    expect(() => parseHkjcResult(f, "2026-12-27")).toThrow("未公佈");
+  });
+  it("sanitizeDividends drops bad prizes", () => {
+    const d = sanitizeDividends({ drawDate: "2026-12-27", unitBet: 10, prizes: [
+      { type: 9, dividend: 1, winningUnits: 1 }, { type: 7, dividend: 40, winningUnits: 5 },
+      { type: 7, dividend: 99, winningUnits: 9 }] });
+    expect(d?.prizes).toEqual([{ type: 7, label: "七獎", dividend: 40, winningUnits: 5 }]);
+    expect(sanitizeDividends({ drawDate: "bad" })).toBeNull();
+  });
+  it("router exposes operator fetchOfficialResult", () => {
+    expect((markSixPoolRouter as any)._def.procedures.fetchOfficialResult).toBeDefined();
+  });
+});
+
+describe("markSixPool history split", () => {
+  const r = (id: number, status: string) => ({ id, status });
+  it("completed rounds go to history, drawn stays current", () => {
+    const { current, history } = splitCurrentAndHistory([r(3, "completed"), r(2, "drawn"), r(1, "completed")]);
+    expect(current?.id).toBe(2);
+    expect(history.map((h) => h.id)).toEqual([3, 1]);
+  });
+  it("open current, older closed/drawn/completed all in history; draft/open/cancelled excluded", () => {
+    const { current, history } = splitCurrentAndHistory(
+      [r(6, "open"), r(5, "closed"), r(4, "drawn"), r(3, "completed"), r(2, "draft"), r(1, "cancelled")]);
+    expect(current?.id).toBe(6);
+    expect(history.map((h) => h.id)).toEqual([5, 4, 3]);
+  });
+  it("all completed: no current, every round in history", () => {
+    const { current, history } = splitCurrentAndHistory([r(2, "completed"), r(1, "completed")]);
+    expect(current).toBeNull();
+    expect(history.map((h) => h.id)).toEqual([2, 1]);
   });
 });
