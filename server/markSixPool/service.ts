@@ -19,7 +19,14 @@ export const ENTRY_STATUS_LABEL: Record<EntryStatus, string> = {
 
 /** 小編 Joa 每期自動陪玩1份、提名8號（Yee 2027-01-01）；公開名單唔遮掩 */
 export const JOA_FB_NAME = "小編 Joa";
-export const JOA_SHARES = 1;
+export const JOA_SHARES = 2; // $20 = 2個$10單位
+export const JOA_AMOUNT = 20;
+export const AMOUNT_UNIT = 10;
+export function isValidAmount(a:number){return Number.isInteger(a)&&a>=10&&a%10===0;}
+export function entryAmount(e:{amount?:number|null;shares?:number},sharePrice=20){const a=Number(e.amount);return a>0?a:(Number(e.shares)||0)*sharePrice;}
+export function confirmedAmount(entries:{amount?:number|null;shares?:number;status:string}[],sharePrice=20){return entries.filter(e=>e.status==="confirmed").reduce((s,e)=>s+entryAmount(e,sharePrice),0);}
+export function multipleCountFromTotal(total:number){return total>=2100?10:total>=840?9:total>=280?8:total>=70?7:0;}
+export function entryPayoutByAmount(totalPrize:number,totalAmount:number,amount:number){if(!(totalPrize>0)||!(totalAmount>0)||!(amount>0))return 0;return Math.floor(totalPrize*amount/totalAmount*100)/100;}
 export const JOA_NOMINATED_NUMBER = 8;
 
 /**
@@ -33,7 +40,7 @@ export function shouldAddJoaEntry(
   const hasJoa = entries.some((e) =>
     String(e.fbName ?? e.fb_name ?? "").trim().replace(/\s+/g, " ") === JOA_FB_NAME);
   if (hasJoa) return false;
-  return reservedShares(entries) + JOA_SHARES <= totalShares;
+  return totalShares>0; // 自由金額無總份數上限
 }
 
 /** 香港而家牆鐘時間 'YYYY-MM-DD HH:mm:ss' */
@@ -87,7 +94,8 @@ export function checkRegistration(
  * 同票爭第8位以提名先後為準（Yee 2027-01-01）。
  */
 export function tallyNominations(
-  entries: { nominatedNumber: number | null; status: string; shares: number; seq?: number }[],
+  entries: { nominatedNumber: number | null; status: string; shares: number; amount?: number | null; sharePrice?: number; seq?: number }[],
+  multipleCount = 8,
 ): { number: number; votes: number; inMultiple: boolean }[] {
   const map = new Map<number, { votes: number; firstSeq: number }>();
   entries.forEach((e, idx) => {
@@ -96,13 +104,14 @@ export function tallyNominations(
     if (!Number.isInteger(n) || n < 1 || n > 49) return;
     const seq = Number.isFinite(Number(e.seq)) ? Number(e.seq) : idx;
     const cur = map.get(n);
-    if (cur) { cur.votes += 1; cur.firstSeq = Math.min(cur.firstSeq, seq); }
-    else map.set(n, { votes: 1, firstSeq: seq });
+    const votes = Math.max(0, entryAmount(e, e.sharePrice ?? 20) / AMOUNT_UNIT);
+    if (cur) { cur.votes += votes; cur.firstSeq = Math.min(cur.firstSeq, seq); }
+    else map.set(n, { votes, firstSeq: seq });
   });
   return Array.from(map.entries())
     .map(([number, v]) => ({ number, votes: v.votes, firstSeq: v.firstSeq, inMultiple: false }))
     .sort((a, b) => b.votes - a.votes || a.firstSeq - b.firstSeq || a.number - b.number)
-    .map((r, i) => ({ number: r.number, votes: r.votes, inMultiple: i < 8 }));
+    .map((r, i) => ({ number: r.number, votes: r.votes, inMultiple: i < multipleCount }));
 }
 
 /**
@@ -370,7 +379,7 @@ export async function ensureMarkSixTables(): Promise<void> {
       await db.execute(sql`INSERT INTO mark_six_entries
         (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
         VALUES (${seedId}, ${null}, ${null}, ${JOA_FB_NAME}, ${""}, ${JOA_SHARES},
-         ${JOA_NOMINATED_NUMBER}, ${20}, ${"confirmed"}, ${null})`);
+         ${JOA_NOMINATED_NUMBER}, ${JOA_AMOUNT}, ${"confirmed"}, ${null})`);
     }
   }
   ensured = true;
@@ -415,12 +424,13 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false, includeFul
   const ticketImages = parseTicketImages(r.ticket_images);
   // 完整飛相：冇權限一律空陣列，唔好喺公開 API 出現內容
   const fullTicketImages = includeFullTicketImages ? parseTicketImages(r.full_ticket_images) : [];
+  const confAmt = confirmedAmount(entries.map((e:any)=>({amount:e.amount,shares:Number(e.shares),status:e.status})), Number(r.share_price)||20);
+  const multipleCount = multipleCountFromTotal(confAmt);
   const nominations = tallyNominations(entries.map((e) => ({
     nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
-    status: e.status, shares: Number(e.shares), seq: Number(e.id),
-  })));
-  // 電腦隨機補號：只喺唔夠8個唔同提名時先計，唔同提名重複，補足至8個
-  const fillNeed = Math.max(0, 8 - nominations.length);
+    status: e.status, shares: Number(e.shares), amount: e.amount, sharePrice: Number(r.share_price)||20, seq: Number(e.id),
+  })), multipleCount);
+  const fillNeed = Math.max(0, multipleCount - Math.min(nominations.length, multipleCount));
   const nominatedSet = new Set(nominations.map((t) => t.number));
   const fillNumbers = fillNeed === 0 ? []
     : parseFillNumbers(r.fill_numbers).filter((n) => !nominatedSet.has(n)).slice(0, fillNeed);
@@ -450,8 +460,11 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false, includeFul
     fullTicketImages,
     reservedShares: reserved,
     confirmedShares: confirmed,
+    confirmedAmount: confAmt,
+    totalAmount: confAmt,
     remainingShares: Math.max(0, totalShares - reserved),
     perSharePayout: totalPrize == null ? null : perSharePayout(totalPrize, confirmed),
+    payoutPer10: totalPrize == null || confAmt<=0 ? null : Math.floor(totalPrize/(confAmt/10)*100)/100,
     nominations,
     fillNumbers,
     multipleNumbers,
@@ -466,6 +479,7 @@ function mapPublicEntry(e: any, viewerUserId?: number | null) {
     // 自己嗰行全名，其他人半私隱遮掩
     fbName: isOwn ? e.fb_name : maskFbName(e.fb_name),
     shares: Number(e.shares),
+    amount: entryAmount({amount:e.amount,shares:Number(e.shares)}),
     nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
     status: e.status as EntryStatus,
     statusLabel: ENTRY_STATUS_LABEL[e.status as EntryStatus] ?? e.status,
@@ -519,7 +533,8 @@ export interface RegisterInput {
   userId: number;
   phone: string;
   fbName: string;
-  shares: number;
+  shares?: number;
+  amount?: number;
   nominatedNumber: number;
   receiptImage: string;
 }
@@ -540,17 +555,16 @@ export async function registerEntry(input: RegisterInput) {
 
   const round = await getRoundRow(input.roundId);
   const entries = await getEntries(input.roundId);
-  const check = checkRegistration(
-    { status: round.status, totalShares: Number(round.total_shares), maxSharesPerUser: Number(round.max_shares_per_user) || 1, deadline: fmtDateTime(round.deadline) ?? "" },
-    entries.map((e) => ({ shares: Number(e.shares), status: e.status })),
-    input.shares, nowHktWall());
-  if (!check.ok) throw new Error(check.reason);
+  const amountIn = input.amount ?? (input.shares ? input.shares * (Number(round.share_price)||20) : 0);
+  if (!isValidAmount(amountIn)) throw new Error("參與金額最少$10，必須係$10倍數");
+  if (round.status !== "open") throw new Error("呢期未開放登記");
+  if (nowHktWall() >= (fmtDateTime(round.deadline) ?? "")) throw new Error("已過截止時間");
   if (hasActiveEntry(entries, input.userId)) throw new Error("你已經登記咗呢期，喺「我嘅登記」改提名號碼就得");
 
-  const amount = Math.round(Number(round.share_price) * input.shares * 100) / 100;
+  const amount = amountIn;
   const res = await exec(sql`INSERT INTO mark_six_entries
     (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
-    VALUES (${input.roundId}, ${input.userId}, ${phone}, ${fbName}, ${phoneLast4}, ${input.shares}, ${nominated},
+    VALUES (${input.roundId}, ${input.userId}, ${phone}, ${fbName}, ${phoneLast4}, ${amount/10}, ${nominated},
      ${amount}, ${"pending"}, ${receipt})`);
   return { entryId: insertId(res), amount, status: "pending" as EntryStatus };
 }
@@ -604,7 +618,7 @@ export async function ensureJoaEntry(roundId: number): Promise<boolean> {
   if (!shouldAddJoaEntry(
     entries.map((e) => ({ fb_name: e.fb_name, shares: Number(e.shares), status: e.status })),
     Number(round.total_shares))) return false;
-  const amount = Math.round(Number(round.share_price) * JOA_SHARES * 100) / 100;
+  const amount = JOA_AMOUNT;
   await exec(sql`INSERT INTO mark_six_entries
     (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
     VALUES (${roundId}, ${null}, ${null}, ${JOA_FB_NAME}, ${""}, ${JOA_SHARES},
@@ -676,29 +690,35 @@ export async function deleteRound(roundId: number) {
 
 /** 操作員手動加入 Facebook 用戶（無單據／電話／戶口，預設已確認；只受剩餘份數限制） */
 export async function addManualEntry(input: {
-  roundId: number; fbName: string; shares: number; nominatedNumber: number;
+  roundId: number; fbName: string; shares?: number; amount?: number; nominatedNumber: number;
 }) {
   await ensureMarkSixTables();
   const fbName = String(input.fbName || "").trim();
   if (!fbName) throw new Error("請填 Facebook 名");
-  if (!Number.isInteger(input.shares) || input.shares < 1) throw new Error("份數最少1份");
   const nominated = Number(input.nominatedNumber);
   if (!Number.isInteger(nominated) || nominated < 1 || nominated > 49) throw new Error("提名號碼要1至49");
   const round = await getRoundRow(input.roundId);
-  const entries = await getEntries(input.roundId);
-  const remaining = Math.max(0, Number(round.total_shares) -
-    reservedShares(entries.map((e) => ({ shares: Number(e.shares), status: e.status }))));
-  if (input.shares > remaining) {
-    throw new Error(remaining === 0 ? "呢期已經滿額" : `只剩${remaining}份`);
-  }
-  const amount = Math.round(Number(round.share_price) * input.shares * 100) / 100;
+  const amount = input.amount ?? (input.shares ? input.shares * (Number(round.share_price)||20) : 0);
+  if (!isValidAmount(amount)) throw new Error("參與金額最少$10，必須係$10倍數");
   const res = await exec(sql`INSERT INTO mark_six_entries
     (round_id, user_id, phone, fb_name, phone_last4, shares, nominated_number, amount, status, receipt_image)
-    VALUES (${input.roundId}, ${null}, ${null}, ${fbName}, ${""}, ${input.shares}, ${nominated},
+    VALUES (${input.roundId}, ${null}, ${null}, ${fbName}, ${""}, ${amount/10}, ${nominated},
      ${amount}, ${"confirmed"}, ${null})`);
   return { entryId: insertId(res), amount, status: "confirmed" as EntryStatus };
 }
 
+export async function updateEntryAmount(entryId:number, amount:number, nominatedNumber?:number, confirmDecrease=false){
+  await ensureMarkSixTables();
+  if(!isValidAmount(amount)) throw new Error("參與金額最少$10，必須係$10倍數");
+  if(nominatedNumber!=null && (!Number.isInteger(nominatedNumber)||nominatedNumber<1||nominatedNumber>49)) throw new Error("提名號碼要1至49");
+  const r=await rows(sql`SELECT * FROM mark_six_entries WHERE id=${entryId} LIMIT 1`);
+  if(!r.length) throw new Error("搵唔到呢個登記");
+  const oldAmount=entryAmount({amount:r[0].amount,shares:Number(r[0].shares)});
+  if(r[0].status==="confirmed" && amount<oldAmount && !confirmDecrease) throw new Error("已確認付款金額唔可以減少；如係管理員更正錯誤，請再確認先減少");
+  if(nominatedNumber!=null) await exec(sql`UPDATE mark_six_entries SET amount=${amount}, shares=${amount/10}, nominated_number=${nominatedNumber} WHERE id=${entryId}`);
+  else await exec(sql`UPDATE mark_six_entries SET amount=${amount}, shares=${amount/10} WHERE id=${entryId}`);
+  return {ok:true,amount};
+}
 export type TicketImageKind = "masked" | "full";
 
 /** 上載飛相：masked=公開遮碼版（ticket_images）；full=完整版（full_ticket_images，只限參加者／操作員睇） */
@@ -753,15 +773,17 @@ export async function generateFillNumbers(roundId: number) {
     throw new Error("呢期已開獎／取消，唔可以再補號");
   }
   const entries = await getEntries(roundId);
+  const confAmt = confirmedAmount(entries.map((e:any)=>({amount:e.amount,shares:Number(e.shares),status:e.status})), Number(round.share_price)||20);
+  const multipleCount = multipleCountFromTotal(confAmt);
   const tally = tallyNominations(entries.map((e) => ({
     nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
-    status: e.status, shares: Number(e.shares), seq: Number(e.id),
-  })));
-  if (tally.length >= 8) {
+    status: e.status, shares: Number(e.shares), amount: e.amount, sharePrice: Number(round.share_price)||20, seq: Number(e.id),
+  })), multipleCount);
+  if (multipleCount===0 || tally.length >= multipleCount) {
     await exec(sql`UPDATE mark_six_rounds SET fill_numbers = ${null} WHERE id = ${roundId}`);
     return { fillNumbers: [] as number[], distinctNominated: tally.length, need: 0 };
   }
-  const need = 8 - tally.length;
+  const need = multipleCount - tally.length;
   const fill = randomFillNumbers(tally.map((t) => t.number), need);
   await exec(sql`UPDATE mark_six_rounds SET fill_numbers = ${JSON.stringify(fill)} WHERE id = ${roundId}`);
   return { fillNumbers: fill, distinctNominated: tally.length, need };
@@ -783,7 +805,9 @@ export async function setResult(roundId: number, drawnNumbersText: string, extra
   if (!(totalPrize >= 0)) throw new Error("總獎金唔可以係負數");
   const entries = await getEntries(roundId);
   const confirmed = confirmedShares(entries.map((e) => ({ shares: Number(e.shares), status: e.status })));
-  if (totalPrize > 0 && confirmed === 0) throw new Error("未有已確認份數，計唔到派彩");
+  const roundRow = await getRoundRow(roundId);
+  const confAmt = confirmedAmount(entries.map((e:any)=>({amount:e.amount,shares:Number(e.shares),status:e.status})), Number(roundRow.share_price)||20);
+  if (totalPrize > 0 && confAmt === 0) throw new Error("未有已確認金額，計唔到派彩");
   const dividends = dividendsInput === undefined ? undefined : sanitizeDividends(dividendsInput);
   if (dividends === undefined) {
     await exec(sql`UPDATE mark_six_rounds SET drawn_numbers = ${nums.join(",")},
@@ -794,7 +818,7 @@ export async function setResult(roundId: number, drawnNumbersText: string, extra
       dividends_json = ${dividends ? JSON.stringify(dividends) : null} WHERE id = ${roundId}`);
   }
   for (const e of entries) {
-    const payout = e.status === "confirmed" ? entryPayout(totalPrize, confirmed, Number(e.shares)) : null;
+    const payout = e.status === "confirmed" ? entryPayoutByAmount(totalPrize, confAmt, entryAmount({amount:e.amount,shares:Number(e.shares)}, Number(roundRow.share_price)||20)) : null;
     await exec(sql`UPDATE mark_six_entries SET payout_amount = ${payout} WHERE id = ${e.id}`);
   }
   return { drawnNumbers: nums, perSharePayout: perSharePayout(totalPrize, confirmed), confirmedShares: confirmed };

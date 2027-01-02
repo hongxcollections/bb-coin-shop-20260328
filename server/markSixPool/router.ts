@@ -4,7 +4,7 @@ import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
   addManualEntry, addTicketImages, clearTicketImages, completeRound, deleteEntry, deleteRound, fetchOfficialResult, generateFillNumbers, isOperator, myEntry, operatorMarkSix,
   pendingPaymentCount, publicMarkSix, registerEntry, removeTicketImage, saveRound, setEntryStatus, setPayoutDone,
-  setResult, updateNomination,
+  setResult, updateEntryAmount, updateNomination,
 } from "./service";
 
 const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -42,7 +42,7 @@ export const markSixPoolRouter = router({
     .input(z.object({
       roundId: z.number().int().positive(),
       fbName: z.string().min(1).max(255),
-      shares: z.number().int().min(1).max(100),
+      amount: z.number().int().min(10).refine((v)=>v%10===0,"金額必須係$10倍數"),
       nominatedNumber: z.number().int().min(1).max(49),
       adultConfirmed: z.literal(true),
       receiptImage: z.string().max(3_000_000),
@@ -89,10 +89,13 @@ export const markSixPoolRouter = router({
     .input(z.object({
       roundId: z.number().int().positive(),
       fbName: z.string().min(1).max(255),
-      shares: z.number().int().min(1).max(10000),
+      amount: z.number().int().min(10).refine((v)=>v%10===0,"金額必須係$10倍數"),
       nominatedNumber: z.number().int().min(1).max(49),
     }))
     .mutation(({ input }) => wrap(() => addManualEntry(input))),
+  updateEntryAmount: operatorProcedure
+    .input(z.object({ entryId: z.number().int().positive(), amount: z.number().int().min(10).refine((v)=>v%10===0,"金額必須係$10倍數"), nominatedNumber: z.number().int().min(1).max(49).optional(), confirmDecrease: z.boolean().optional() }))
+    .mutation(({ input }) => wrap(() => updateEntryAmount(input.entryId, input.amount, input.nominatedNumber, input.confirmDecrease))),
   deleteEntry: operatorProcedure
     .input(z.object({ entryId: z.number().int().positive() }))
     .mutation(({ input }) => wrap(() => deleteEntry(input.entryId))),
