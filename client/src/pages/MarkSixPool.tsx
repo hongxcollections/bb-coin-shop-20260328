@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import Header from "@/components/Header";
@@ -211,6 +211,22 @@ function RoundInfo({ round, hideTickets = false }: { round: any; hideTickets?: b
           {round.extraNumber ? `（特別號碼 ${round.extraNumber}）` : ""}
           {round.totalPrize != null && <> · 總獎金 HK${round.totalPrize} · 每份派 HK${round.perSharePayout ?? 0}</>}
         </p>
+      )}
+      {round.dividends?.prizes?.length > 0 && (
+        <div className="bg-amber-50 rounded-xl p-3 space-y-1.5 text-sm">
+          <p className="font-bold">馬會派彩{round.dividends.drawNo ? `（${round.dividends.drawNo}期）` : ""}</p>
+          <div className="grid grid-cols-3 gap-x-2 gap-y-1 text-xs">
+            <span className="font-bold text-gray-500">獎級</span><span className="font-bold text-gray-500">每注派彩</span><span className="font-bold text-gray-500">中獎注數</span>
+            {round.dividends.prizes.map((pr: any) => (
+              <Fragment key={pr.type}>
+                <span>{pr.label}</span>
+                <span>HK${Number(pr.dividend).toLocaleString()}</span>
+                <span>{Number(pr.winningUnits).toLocaleString()}注</span>
+              </Fragment>
+            ))}
+          </div>
+          <p className="text-xs text-gray-500">來源：<a className="text-sky-600 underline" href={round.dividends.sourceUrl} target="_blank" rel="noreferrer">{round.dividends.source}</a> · {round.dividends.drawDate}</p>
+        </div>
       )}
       {!hideTickets && <TicketSections round={round} />}
     </section>
