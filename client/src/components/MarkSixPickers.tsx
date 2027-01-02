@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
@@ -115,8 +116,9 @@ function ballHex(n: number): string {
 }
 
 /** 總參與金額 + 確認投注的複式號碼 + 電腦飛；圖片掣只限操作員 */
-export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, participantCount, showImageButton, title, drawDate }: {
-  multipleNumbers?: number[] | null;
+export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAmount, participantCount, showImageButton, title, drawDate }: {
+  nominationNumbers?: number[] | null;
+  fillNumbers?: number[] | null;
   totalAmount?: number;
   participantCount?: number;
   showImageButton?: boolean;
@@ -125,11 +127,10 @@ export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, participa
 }) {
   const total = Math.max(0, Math.floor(totalAmount ?? 0));
   const { multipleCount, computer } = multiplePlanFromTotal(total);
-  const available = Array.from(new Set((multipleNumbers ?? []).map(Number)))
-    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 49)
-    .sort((a, b) => a - b);
-  const complete = multipleCount > 0 && available.length >= multipleCount;
-  const numbers = complete ? available.slice(0, multipleCount) : [];
+  // 提名全部優先入選，電腦補號只補餘位（唔可以排序後斬走提名號碼）
+  const selected = selectMultipleNumbers(nominationNumbers, fillNumbers, multipleCount);
+  const complete = multipleCount > 0 && selected.length >= multipleCount;
+  const numbers = complete ? selected : [];
 
   const downloadImage = () => {
     const canvas = document.createElement("canvas");
@@ -199,14 +200,18 @@ export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, participa
 }
 
 /** 提名前列號碼（入複式）：兩行顯示，標題 badge + 號碼(票數) chips，連電腦隨機補 */
-export function NominationBadges({ nominations, fillNumbers, emptyText, rightAction }: {
+export function NominationBadges({ nominations, fillNumbers, totalAmount, emptyText, rightAction }: {
   nominations?: { number: number; votes: number; inMultiple: boolean }[] | null;
   fillNumbers?: number[] | null;
+  totalAmount?: number;
   emptyText?: string;
   rightAction?: React.ReactNode;
 }) {
-  const top = (nominations ?? []).filter((n) => n.inMultiple);
-  const fills = fillNumbers ?? [];
+  const { multipleCount } = multiplePlanFromTotal(totalAmount ?? 0);
+  const all = nominations ?? [];
+  const top = multipleCount > 0 ? all.slice(0, multipleCount) : all;
+  // 只顯示實際入選嘅補號，多餘儲存補號唔顯示
+  const fills = usedFillNumbers(all.map((n) => n.number), fillNumbers, multipleCount);
   return (
     <div className="space-y-1.5 text-sm">
       <div className="flex items-center justify-between gap-2">
