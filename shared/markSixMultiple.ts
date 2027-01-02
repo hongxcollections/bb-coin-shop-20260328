@@ -54,3 +54,18 @@ export function usedFillNumbers(
   }
   return used;
 }
+
+/** 我哋複式中獎號碼：複式 ∩ 六個攪出號碼；特別號碼分開計 */
+export function multipleHits(
+  multipleNumbers: readonly number[] | null | undefined,
+  drawnNumbers: readonly number[] | null | undefined,
+  extraNumber?: number | null,
+): { hits: number[]; specialHit: boolean } {
+  const valid = (n: number) => Number.isInteger(n) && n >= 1 && n <= 49;
+  const drawn = new Set((drawnNumbers ?? []).map(Number).filter(valid));
+  const hits = [...new Set((multipleNumbers ?? []).map(Number).filter(valid))]
+    .filter((n) => drawn.has(n)).sort((a, b) => a - b);
+  const extra = Number(extraNumber);
+  const specialHit = valid(extra) && (multipleNumbers ?? []).map(Number).includes(extra);
+  return { hits, specialHit };
+}
