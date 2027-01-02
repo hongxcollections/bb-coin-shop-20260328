@@ -3,7 +3,7 @@ import {
   canDeleteRound, canEditNomination, canViewFullTicketImages, countPendingPayments, isPendingPaymentEntry, parseTicketImages, removeTicketImageFromList, visibleFullTicketImages, canTransitionEntry, checkRegistration, confirmedShares,
   entryPayout, hasActiveEntry, isOperatorUser, isPublicRound, JOA_FB_NAME, JOA_NOMINATED_NUMBER,
   JOA_SHARES, maskFbName, parseDrawnNumbers, shouldAddJoaEntry,
-  parseFillNumbers, perSharePayout, splitCurrentAndHistory, randomFillNumbers, reservedShares, tallyNominations,
+  canCompleteRound, parseFillNumbers, perSharePayout, splitCurrentAndHistory, randomFillNumbers, reservedShares, tallyNominations,
 } from "./markSixPool/service";
 import { markSixPoolRouter } from "./markSixPool/router";
 import { multipleHits, selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
@@ -152,7 +152,7 @@ describe("markSixPool nominations and status", () => {
     expect(procs).toEqual(expect.arrayContaining([
       "public", "register", "myEntry", "updateNomination", "operatorCheck",
       "operatorList", "saveRound", "setEntryStatus", "deleteEntry", "addManualEntry",
-      "addTicketImages", "replaceTicketImages", "removeTicketImage", "clearTicketImages", "setResult", "setPayoutDone", "generateFillNumbers",
+      "addTicketImages", "replaceTicketImages", "removeTicketImage", "clearTicketImages", "setResult", "completeRound", "setPayoutDone", "generateFillNumbers",
     ]));
     expect(procs).not.toContain("adminList");
   });
@@ -391,5 +391,15 @@ describe("markSixPool history split", () => {
     const { current, history } = splitCurrentAndHistory([r(2, "completed"), r(1, "completed")]);
     expect(current).toBeNull();
     expect(history.map((h) => h.id)).toEqual([2, 1]);
+  });
+});
+
+describe("markSixPool complete round", () => {
+  it("only drawn rounds with saved result can complete", () => {
+    expect(canCompleteRound("drawn", "19,20,23,26,27,40")).toBe(true);
+    expect(canCompleteRound("drawn", "")).toBe(false);
+    expect(canCompleteRound("drawn", null)).toBe(false);
+    expect(canCompleteRound("closed", "19,20,23,26,27,40")).toBe(false);
+    expect(canCompleteRound("completed", "19,20,23,26,27,40")).toBe(false);
   });
 });
