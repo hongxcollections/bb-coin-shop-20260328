@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
-  canEditNomination, canTransitionEntry, checkRegistration, confirmedShares,
-  entryPayout, hasActiveEntry, isOperatorUser, parseDrawnNumbers,
-  perSharePayout, reservedShares, tallyNominations,
+  canDeleteRound, canEditNomination, countPendingPayments, isPendingPaymentEntry, canTransitionEntry, checkRegistration, confirmedShares,
+  entryPayout, hasActiveEntry, isOperatorUser, isPublicRound, JOA_FB_NAME, JOA_NOMINATED_NUMBER,
+  JOA_SHARES, maskFbName, parseDrawnNumbers, shouldAddJoaEntry,
+  parseFillNumbers, perSharePayout, randomFillNumbers, reservedShares, tallyNominations,
 } from "./markSixPool/service";
 import { markSixPoolRouter } from "./markSixPool/router";
+import { selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
 
-const round = { status: "open", totalShares: 20, deadline: "2027-01-02 18:00:00" };
+const round = { status: "open", totalShares: 20, maxSharesPerUser: 20, deadline: "2027-01-02 18:00:00" };
 const before = "2027-01-02 12:00:00";
 
 describe("markSixPool share cap", () => {
@@ -21,6 +23,23 @@ describe("markSixPool share cap", () => {
     expect(confirmedShares(entries)).toBe(5);
     expect(checkRegistration(round, entries, 5, before)).toMatchObject({ ok: true, remaining: 5 });
     expect(checkRegistration(round, entries, 6, before).ok).toBe(false);
+  });
+  it("enforces max shares per user (default 1)", () => {
+    const { maxSharesPerUser, ...noMax } = round;
+    expect(checkRegistration(noMax, [], 2, before).ok).toBe(false);
+    expect(checkRegistration(noMax, [], 2, before).reason).toContain("每人最多夾1份");
+    expect(checkRegistration({ ...round, maxSharesPerUser: 5 }, [], 5, before).ok).toBe(true);
+    expect(checkRegistration({ ...round, maxSharesPerUser: 5 }, [], 6, before).reason).toContain("每人最多夾5份");
+  });
+  it("cancelled entries release shares and nominations, user may re-register", () => {
+    const entries = [
+      { shares: 20, status: "cancelled", nominatedNumber: 8, user_id: 7 },
+    ];
+    expect(reservedShares(entries)).toBe(0);
+    expect(confirmedShares(entries)).toBe(0);
+    expect(checkRegistration(round, entries, 1, before).ok).toBe(true);
+    expect(tallyNominations(entries)).toEqual([]);
+    expect(hasActiveEntry(entries, 7)).toBe(false);
   });
   it("closes at deadline and when not open", () => {
     expect(checkRegistration(round, [], 1, "2027-01-02 18:00:00").ok).toBe(false);
@@ -53,12 +72,65 @@ describe("markSixPool nominations and status", () => {
     expect(tally.filter((t) => t.inMultiple)).toHaveLength(8);
     expect(tally.find((t) => t.number === 7)?.votes).toBe(1);
   });
+  it("tie at 8th broken by earliest first nomination, then number", () => {
+    // 7個號碼各2票穩入，餘下1票號碼爭第8：最早提名嗰個入選（唔係號碼最細）
+    const entries = [
+      { nominatedNumber: 40, status: "confirmed", shares: 1, seq: 1 },
+      ...Array.from({ length: 7 }, (_, i) => ([
+        { nominatedNumber: i + 1, status: "confirmed", shares: 1, seq: 10 + i },
+        { nominatedNumber: i + 1, status: "confirmed", shares: 1, seq: 20 + i },
+      ])).flat(),
+      { nominatedNumber: 9, status: "confirmed", shares: 1, seq: 99 },
+    ];
+    const tally = tallyNominations(entries);
+    expect(tally.filter((t) => t.inMultiple).map((t) => t.number))
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 40]);
+    expect(tally.find((t) => t.number === 9)?.inMultiple).toBe(false);
+  });
+  it("random fill: distinct, excludes nominated, count exact, rng injectable", () => {
+    const seq = [0.1, 0.5, 0.9, 0.3, 0.7, 0.2, 0.4, 0.6, 0.8, 0.05];
+    let i = 0;
+    const rng = () => seq[i++ % seq.length];
+    const fill = randomFillNumbers([6, 8, 18, 28, 38, 48], 2, rng);
+    expect(fill).toHaveLength(2);
+    expect(new Set(fill).size).toBe(2);
+    for (const n of fill) {
+      expect(n).toBeGreaterThanOrEqual(1);
+      expect(n).toBeLessThanOrEqual(49);
+      expect([6, 8, 18, 28, 38, 48]).not.toContain(n);
+    }
+    expect(randomFillNumbers([1, 2, 3], 0)).toEqual([]);
+    expect(randomFillNumbers([], 8, rng)).toHaveLength(8);
+    // 補足8個：6個唔同提名 + 2個補號 = 8，冇重複
+    const nominated = [3, 11, 19, 25, 33, 44];
+    const all = [...nominated, ...randomFillNumbers(nominated, 8 - nominated.length, rng)];
+    expect(new Set(all).size).toBe(8);
+  });
+  it("multiple selection: all nominations first, fill only remainder (49 kept, 33 dropped)", () => {
+    const nominations = [8, 49, 36, 11];
+    const fill = [23, 24, 27, 33];
+    expect(selectMultipleNumbers(nominations, fill, 7)).toEqual([8, 11, 23, 24, 27, 36, 49]);
+    expect(usedFillNumbers(nominations, fill, 7)).toEqual([23, 24, 27]);
+    // 提名多過位：按提名次序頭N個，補號一個都唔用
+    expect(selectMultipleNumbers([49, 8, 36, 11, 5, 6, 7, 9], fill, 7)).toEqual([5, 6, 7, 8, 11, 36, 49]);
+    expect(usedFillNumbers([49, 8, 36, 11, 5, 6, 7, 9], fill, 7)).toEqual([]);
+    // 補號同提名重複跳過
+    expect(selectMultipleNumbers([8, 49], [49, 23, 24], 4)).toEqual([8, 23, 24, 49]);
+  });
+  it("parseFillNumbers sanitizes stored JSON", () => {
+    expect(parseFillNumbers("[5,5,50,0,12]")).toEqual([5, 12]);
+    expect(parseFillNumbers(null)).toEqual([]);
+    expect(parseFillNumbers("唔係json")).toEqual([]);
+  });
   it("guards entry status transitions", () => {
     expect(canTransitionEntry("pending", "confirmed")).toBe(true);
     expect(canTransitionEntry("pending", "rejected")).toBe(true);
     expect(canTransitionEntry("confirmed", "refunded")).toBe(true);
     expect(canTransitionEntry("confirmed", "pending")).toBe(false);
     expect(canTransitionEntry("refunded", "confirmed")).toBe(false);
+    expect(canTransitionEntry("pending", "cancelled")).toBe(true);
+    expect(canTransitionEntry("confirmed", "cancelled")).toBe(true);
+    expect(canTransitionEntry("cancelled", "confirmed")).toBe(false);
   });
   it("parses drawn numbers strictly", () => {
     expect(parseDrawnNumbers("49, 1 5、9 20 33")).toEqual([1, 5, 9, 20, 33, 49]);
@@ -69,8 +141,8 @@ describe("markSixPool nominations and status", () => {
     const procs = Object.keys((markSixPoolRouter as any)._def.procedures ?? {});
     expect(procs).toEqual(expect.arrayContaining([
       "public", "register", "myEntry", "updateNomination", "operatorCheck",
-      "operatorList", "saveRound", "setEntryStatus", "deleteEntry",
-      "addTicketImages", "setResult", "setPayoutDone",
+      "operatorList", "saveRound", "setEntryStatus", "deleteEntry", "addManualEntry",
+      "addTicketImages", "setResult", "setPayoutDone", "generateFillNumbers",
     ]));
     expect(procs).not.toContain("adminList");
   });
@@ -93,10 +165,101 @@ describe("markSixPool nominations and status", () => {
       { user_id: 7, status: "pending" },
       { user_id: 8, status: "rejected" },
       { user_id: 9, status: "refunded" },
+      { user_id: 11, status: "cancelled" },
     ];
     expect(hasActiveEntry(entries, 7)).toBe(true);
     expect(hasActiveEntry(entries, 8)).toBe(false);
     expect(hasActiveEntry(entries, 9)).toBe(false);
     expect(hasActiveEntry(entries, 10)).toBe(false);
+    expect(hasActiveEntry(entries, 11)).toBe(false);
+  });
+  it("masks FB names: one hash-picked char per token, not always the first", () => {
+    expect(maskFbName("Chan Alex")).toBe("*h** A***");
+    expect(maskFbName("Ah Fai Lee")).toBe("*h *a* L**");
+    expect(maskFbName("陳大文")).toBe("陳**");
+    expect(maskFbName("陳大")).toBe("*大");
+    expect(maskFbName("別問我是誰")).toBe("***是*");
+    expect(maskFbName("陳")).toBe("*");
+    expect(maskFbName("Alex")).toBe("***x");
+    expect(maskFbName("  Chan   Alex  ")).toBe("*h** A***");
+    expect(maskFbName("")).toBe("***");
+    expect(maskFbName(null)).toBe("***");
+    // deterministic: same name always same mask
+    expect(maskFbName("Hong Helen")).toBe(maskFbName("Hong Helen"));
+    // 小編 Joa 唔遮掩（Yee 2027-01-01），其他名照遮
+    expect(maskFbName("小編 Joa")).toBe("小編 Joa");
+    expect(maskFbName("  小編   Joa  ")).toBe("小編 Joa");
+    expect(maskFbName("Joa")).not.toBe("Joa");
+    // exactly one visible char per token, length preserved
+    for (const n of ["Chan Alex", "陳大文", "Wai Lun Ho"]) {
+      const masked = maskFbName(n);
+      expect(Array.from(masked).length).toBe(Array.from(n).length);
+      for (const tok of masked.split(" "))
+        expect(Array.from(tok).filter((c) => c !== "*").length).toBe(1);
+    }
+  });
+});
+
+describe("markSixPool Joa auto-entry", () => {
+  it("constants: 小編 Joa, 1 share, nominated 8", () => {
+    expect(JOA_FB_NAME).toBe("小編 Joa");
+    expect(JOA_SHARES).toBe(1);
+    expect(JOA_NOMINATED_NUMBER).toBe(8);
+  });
+  it("adds when no Joa entry and capacity remains", () => {
+    expect(shouldAddJoaEntry([], 20)).toBe(true);
+    expect(shouldAddJoaEntry([{ fb_name: "Chan Alex", shares: 19, status: "confirmed" }], 20)).toBe(true);
+    // rejected/refunded/cancelled release capacity
+    expect(shouldAddJoaEntry([{ fb_name: "Chan Alex", shares: 20, status: "cancelled" }], 20)).toBe(true);
+  });
+  it("idempotent: existing Joa entry (any status) blocks re-add", () => {
+    for (const status of ["pending", "confirmed", "rejected", "refunded", "cancelled"]) {
+      expect(shouldAddJoaEntry([{ fb_name: "小編 Joa", shares: 1, status }], 20)).toBe(false);
+    }
+    expect(shouldAddJoaEntry([{ fbName: "  小編   Joa ", shares: 1, status: "confirmed" }], 20)).toBe(false);
+  });
+  it("respects capacity: full round gets no Joa", () => {
+    expect(shouldAddJoaEntry([{ fb_name: "Chan Alex", shares: 20, status: "confirmed" }], 20)).toBe(false);
+    expect(shouldAddJoaEntry([
+      { fb_name: "A", shares: 12, status: "pending" },
+      { fb_name: "B", shares: 8, status: "confirmed" },
+    ], 20)).toBe(false);
+    expect(shouldAddJoaEntry([], 0)).toBe(false);
+  });
+});
+
+describe("markSixPool cancelled rounds", () => {
+  it("cancelled rounds are not public, others are", () => {
+    expect(isPublicRound("cancelled")).toBe(false);
+    for (const st of ["draft", "open", "closed", "drawn", "completed"]) {
+      expect(isPublicRound(st)).toBe(true);
+    }
+  });
+  it("only cancelled rounds can be permanently deleted", () => {
+    expect(canDeleteRound("cancelled")).toBe(true);
+    for (const st of ["draft", "open", "closed", "drawn", "completed"]) {
+      expect(canDeleteRound(st)).toBe(false);
+    }
+  });
+});
+
+describe("markSixPool pending payment banner count", () => {
+  it("counts only pending entries with receipt in open/closed rounds", () => {
+    const entries = [
+      { status: "pending", receipt_image: "data:image/jpeg;base64,x", round_status: "open" },
+      { status: "pending", receiptImage: "data:image/jpeg;base64,y", roundStatus: "closed" },
+      { status: "pending", receipt_image: null, round_status: "open" },
+      { status: "pending", receipt_image: "  ", round_status: "open" },
+      { status: "confirmed", receipt_image: "data:image/jpeg;base64,z", round_status: "open" },
+      { status: "pending", receipt_image: "data:image/jpeg;base64,w", round_status: "draft" },
+      { status: "pending", receipt_image: "data:image/jpeg;base64,v", round_status: "drawn" },
+      { status: "pending", receipt_image: "data:image/jpeg;base64,u", round_status: "cancelled" },
+    ];
+    expect(countPendingPayments(entries)).toBe(2);
+    expect(isPendingPaymentEntry(entries[0])).toBe(true);
+    expect(isPendingPaymentEntry(entries[2])).toBe(false);
+  });
+  it("router exposes operator-only pendingCount procedure", () => {
+    expect((markSixPoolRouter as any)._def.procedures.pendingCount).toBeDefined();
   });
 });
