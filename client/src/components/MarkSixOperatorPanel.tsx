@@ -383,7 +383,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
             <div className="space-y-2">
               <HkjcResultCard data={cardData} />
               {dividends && !(dividends.prizes?.length > 0) && (
-                <p className="text-xs text-gray-600">派彩表未公佈，遲啲再撳「自動搵馬會結果」更新。</p>
+                <p className="text-xs text-gray-600">派彩表未公佈，遲啲再撳「馬會結果」更新。</p>
               )}
               <div className="flex justify-end">
                 <button type="button" onClick={() => downloadHkjcResultImage(cardData)}
@@ -395,7 +395,8 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
           );
         })()}
         {officialNote && <p className="text-sm text-emerald-700 font-bold">{officialNote}</p>}
-        <div className="flex flex-wrap gap-2">
+        <div className="space-y-2">
+          <div className="flex justify-end">
           <button type="button" disabled={fetchOfficial.isPending}
             className="bg-white disabled:opacity-50 text-orange-600 border-2 border-orange-500 font-bold rounded-full px-5 py-2 text-sm"
             onClick={() => { setErr(""); setOfficialNote("");
@@ -405,8 +406,10 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
                   ? "已填入馬會號碼同派彩，核對後先撳儲存（總獎金要按我哋張飛中幾多自己填）"
                   : "已填入馬會號碼，派彩表未公佈，核對後先撳儲存");
               } }); }}>
-            {fetchOfficial.isPending ? "搵緊馬會結果…" : "自動搵馬會結果"}
+            {fetchOfficial.isPending ? "搵緊馬會結果…" : "馬會結果"}
           </button>
+          </div>
+          <div className="flex flex-wrap justify-end gap-2">
           <button type="button" disabled={setResult.isPending}
             className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
             onClick={() => setResult.mutate({
@@ -428,6 +431,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
             }}>
             {completeRound.isPending ? "處理中…" : round.status === "completed" ? "✅ 已完成派彩" : confirmComplete ? "再撳確認已完成派彩" : "已完成派彩"}
           </button>
+          </div>
         </div>
         {round.status === "drawn" && round.drawnNumbers && (
           <p className="text-xs text-gray-500">派晒彩撳「已完成派彩」，呢期會自動落頁底「以往期數」。</p>
