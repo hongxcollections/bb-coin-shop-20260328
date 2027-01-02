@@ -686,21 +686,44 @@ export async function addManualEntry(input: {
 export type TicketImageKind = "masked" | "full";
 
 /** 上載飛相：masked=公開遮碼版（ticket_images）；full=完整版（full_ticket_images，只限參加者／操作員睇） */
-export async function addTicketImages(roundId: number, images: string[], kind: TicketImageKind = "masked") {
+export function removeTicketImageFromList(images: string[], index: number): string[] {
+  if (!Number.isInteger(index) || index < 0 || index >= images.length) throw new Error("飛相唔存在");
+  return images.filter((_, i) => i !== index);
+}
+
+async function writeTicketImages(roundId: number, images: string[], kind: TicketImageKind) {
+  if (kind === "full") {
+    await exec(sql`UPDATE mark_six_rounds SET full_ticket_images = ${JSON.stringify(images)} WHERE id = ${roundId}`);
+  } else {
+    await exec(sql`UPDATE mark_six_rounds SET ticket_images = ${JSON.stringify(images)} WHERE id = ${roundId}`);
+  }
+  return { count: images.length, kind };
+}
+
+export async function addTicketImages(roundId: number, images: string[], kind: TicketImageKind = "masked", replace = false) {
   await ensureMarkSixTables();
   const round = await getRoundRow(roundId);
-  const existing = parseTicketImages(kind === "full" ? round.full_ticket_images : round.ticket_images);
+  const existing = replace ? [] : parseTicketImages(kind === "full" ? round.full_ticket_images : round.ticket_images);
   for (const img of images) {
     if (!String(img).startsWith("data:image/")) throw new Error("飛相格式唔啱");
     if (String(img).length > 3_000_000) throw new Error("飛相太大");
   }
-  const all = [...existing, ...images].slice(0, 10);
-  if (kind === "full") {
-    await exec(sql`UPDATE mark_six_rounds SET full_ticket_images = ${JSON.stringify(all)} WHERE id = ${roundId}`);
-  } else {
-    await exec(sql`UPDATE mark_six_rounds SET ticket_images = ${JSON.stringify(all)} WHERE id = ${roundId}`);
-  }
-  return { count: all.length, kind };
+  return writeTicketImages(roundId, [...existing, ...images].slice(0, 10), kind);
+}
+
+/** 操作員刪除單張飛相（masked/full 分開） */
+export async function removeTicketImage(roundId: number, kind: TicketImageKind, index: number) {
+  await ensureMarkSixTables();
+  const round = await getRoundRow(roundId);
+  const existing = parseTicketImages(kind === "full" ? round.full_ticket_images : round.ticket_images);
+  return writeTicketImages(roundId, removeTicketImageFromList(existing, index), kind);
+}
+
+/** 操作員清空某一版全部飛相 */
+export async function clearTicketImages(roundId: number, kind: TicketImageKind) {
+  await ensureMarkSixTables();
+  await getRoundRow(roundId);
+  return writeTicketImages(roundId, [], kind);
 }
 
 /**
