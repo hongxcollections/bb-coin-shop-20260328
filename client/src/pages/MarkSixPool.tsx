@@ -343,7 +343,8 @@ export default function MarkSixPool() {
   const round: any = q.data?.current;
   const entries: any[] = q.data?.entries ?? [];
   const history: any[] = q.data?.history ?? [];
-  const canRegister = round?.status === "open" && round.remainingShares > 0;
+  const isOpen = round?.status === "open";
+  const canRegister = isOpen && round.remainingShares > 0;
 
   const onReceipt = async (f: File | undefined) => {
     if (!f) return;
@@ -422,7 +423,7 @@ export default function MarkSixPool() {
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-3 shadow-sm">
             <h2 className="font-bold">參與登記</h2>
-            {isAuthenticated && round.paymentInfo && !myQ.isLoading && myQ.data?.entry?.status !== "confirmed" && (
+            {isOpen && isAuthenticated && round.paymentInfo && !myQ.isLoading && myQ.data?.entry?.status !== "confirmed" && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm space-y-1">
                 <button type="button" onClick={() => setShowPayment((v) => !v)} aria-expanded={showPayment}
                   className="w-full flex items-center justify-between font-bold text-left text-orange-600">
@@ -437,15 +438,23 @@ export default function MarkSixPool() {
                 )}
               </div>
             )}
+            {!isOpen && (
+              <button type="button" disabled aria-disabled="true"
+                className="block w-full text-center bg-gray-300 text-gray-500 font-bold rounded-full py-3 cursor-not-allowed opacity-70">
+                📱 手機+驗證碼登入
+              </button>
+            )}
             {authLoading ? (
               <p className="text-sm text-gray-400">載入登入狀態…</p>
             ) : !isAuthenticated ? (
               <div className="space-y-2">
                 <p className="text-sm text-gray-600">登記同改提名號碼要先用手機+驗證碼登入，唔使記密碼 或者 按上面的協助登記按鈕。</p>
-                <button type="button" onClick={() => setShowLogin(true)}
-                  className="block w-full text-center bg-orange-500 text-white font-bold rounded-full py-3">
-                  📱 手機+驗證碼登入
-                </button>
+                {isOpen && (
+                  <button type="button" onClick={() => setShowLogin(true)}
+                    className="block w-full text-center bg-orange-500 text-white font-bold rounded-full py-3">
+                    📱 手機+驗證碼登入
+                  </button>
+                )}
               </div>
             ) : myQ.data?.entry ? (
               <div className="space-y-2 text-sm">
