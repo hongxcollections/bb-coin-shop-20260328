@@ -174,7 +174,7 @@ export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAm
   };
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border-2 border-amber-400 bg-gradient-to-br from-amber-100 via-yellow-50 to-orange-100 p-4 shadow-lg shadow-amber-200/60" aria-label="投注總結">
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-amber-100 via-yellow-50 to-orange-100 p-4 shadow-lg shadow-amber-200/60" aria-label="投注總結">
       <style>{`@keyframes markSixBadgeShine{0%{transform:translateX(-180%) skewX(-20deg)}55%{transform:translateX(320%) skewX(-20deg)}100%{transform:translateX(320%) skewX(-20deg)}}@media (prefers-reduced-motion: reduce){.mark-six-badge-shine{animation:none!important}}`}</style>
       <span aria-hidden="true" className="mark-six-badge-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent" style={{ animation: "markSixBadgeShine 2.8s ease-in-out infinite" }} />
       <div className="relative z-10 space-y-2">
