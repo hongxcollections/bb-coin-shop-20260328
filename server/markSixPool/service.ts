@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { getDb } from "../db";
+import { fetchHkjcResult, parseDividendsJson, sanitizeDividends, type OfficialDividends } from "./hkjc";
 
 /**
  * 六合彩夾份團（Yee 2027-01-01）：熟客夾份買六合彩，小編 Joa 亦陪玩夾1份。
@@ -312,6 +313,7 @@ export async function ensureMarkSixTables(): Promise<void> {
       ticket_images longtext NULL,
       full_ticket_images longtext NULL,
       fill_numbers text NULL,
+      dividends_json text NULL,
       created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       INDEX idx_ms_round_status (status),
@@ -354,6 +356,7 @@ export async function ensureMarkSixTables(): Promise<void> {
   if (!rhave.has("max_shares_per_user")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN max_shares_per_user int NOT NULL DEFAULT 1`));
   if (!rhave.has("fill_numbers")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN fill_numbers text NULL`));
   if (!rhave.has("full_ticket_images")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN full_ticket_images longtext NULL`));
+  if (!rhave.has("dividends_json")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN dividends_json text NULL`));
   // 第一期草稿（只喺完全未有任何期數時建立，唔會覆蓋已有資料）
   const existing: any = await db.execute(sql.raw(`SELECT COUNT(*) AS c FROM mark_six_rounds`));
   const count = Number((Array.isArray(existing) ? existing[0] : existing)?.[0]?.c ?? 0);
@@ -442,6 +445,7 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false, includeFul
     drawnNumbers: r.drawn_numbers ?? null,
     extraNumber: r.extra_number == null ? null : Number(r.extra_number),
     totalPrize,
+    dividends: parseDividendsJson(r.dividends_json),
     ticketImages,
     fullTicketImages,
     reservedShares: reserved,
@@ -479,20 +483,32 @@ async function getEntries(roundId: number): Promise<any[]> {
   return rows(sql`SELECT * FROM mark_six_entries WHERE round_id = ${roundId} ORDER BY id ASC`);
 }
 
-/** 公開頁：最新一期（草稿都顯示為未開放，方便試行）＋歷史期數 */
+/** 以往期數：已截止／已開獎／已派彩（completed）先算以往；取消期數永不公開 */
+export const HISTORY_STATUSES = ["closed", "drawn", "completed"] as const;
+export function splitCurrentAndHistory<T extends { status: string }>(rounds: T[]): { current: T | null; history: T[] } {
+  // 已派彩期數唔再霸住主畫面，落去頁底「以往期數」；未派彩（drawn）仍然係當前期
+  const current = rounds.find((r) => r.status !== "completed" && r.status !== "cancelled") ?? null;
+  const history = rounds.filter((r) => r !== current && (HISTORY_STATUSES as readonly string[]).includes(r.status));
+  return { current, history };
+}
+
+/** 公開頁：當前一期（草稿都顯示為未開放，方便試行）＋頁底以往期數全資料 */
 export async function publicMarkSix(includePaymentInfo = false, viewerUserId?: number | null, viewerIsOperator = false) {
   await ensureMarkSixTables();
-  const rounds = await rows(sql`SELECT * FROM mark_six_rounds WHERE status <> 'cancelled' ORDER BY draw_date DESC, id DESC LIMIT 20`);
+  const rounds = await rows(sql`SELECT * FROM mark_six_rounds WHERE status <> 'cancelled' ORDER BY draw_date DESC, id DESC`);
   if (!rounds.length) return { current: null, entries: [], history: [] };
-  const currentRow = rounds[0];
-  const entries = await getEntries(Number(currentRow.id));
+  const { current: currentRow, history: historyRows } = splitCurrentAndHistory(rounds);
+  const entries = currentRow ? await getEntries(Number(currentRow.id)) : [];
   const history = [];
-  for (const r of rounds.slice(1)) {
+  for (const r of historyRows) {
     const es = await getEntries(Number(r.id));
-    history.push({ ...mapRound(r, es, includePaymentInfo && r.status === 'open', canViewFullTicketImages(es, viewerUserId, viewerIsOperator)), entries: es.map((e) => mapPublicEntry(e, viewerUserId)) });
+    // 以往期數只出公開遮碼飛相：完整飛相／收款資料／電話／單據一律唔入公開 API
+    history.push({ ...mapRound(r, es, false, false), entries: es.map((e) => mapPublicEntry(e, viewerUserId)) });
   }
   return {
-    current: mapRound(currentRow, entries, includePaymentInfo && currentRow.status === 'open', canViewFullTicketImages(entries, viewerUserId, viewerIsOperator)),
+    current: currentRow
+      ? mapRound(currentRow, entries, includePaymentInfo && currentRow.status === 'open', canViewFullTicketImages(entries, viewerUserId, viewerIsOperator))
+      : null,
     entries: entries.map((e) => mapPublicEntry(e, viewerUserId)),
     history,
   };
@@ -751,7 +767,14 @@ export async function generateFillNumbers(roundId: number) {
   return { fillNumbers: fill, distinctNominated: tally.length, need };
 }
 
-export async function setResult(roundId: number, drawnNumbersText: string, extraNumber: number | null, totalPrize: number) {
+/** 操作員自動搵馬會官方結果：只回填表預覽，唔自動儲存 */
+export async function fetchOfficialResult(roundId: number) {
+  await ensureMarkSixTables();
+  const round = await getRoundRow(roundId);
+  return fetchHkjcResult(fmtDate(round.draw_date), nowHktWall());
+}
+
+export async function setResult(roundId: number, drawnNumbersText: string, extraNumber: number | null, totalPrize: number, dividendsInput?: OfficialDividends | null) {
   await ensureMarkSixTables();
   const nums = parseDrawnNumbers(drawnNumbersText);
   if (extraNumber != null && (!Number.isInteger(extraNumber) || extraNumber < 1 || extraNumber > 49 || nums.includes(extraNumber))) {
@@ -761,8 +784,15 @@ export async function setResult(roundId: number, drawnNumbersText: string, extra
   const entries = await getEntries(roundId);
   const confirmed = confirmedShares(entries.map((e) => ({ shares: Number(e.shares), status: e.status })));
   if (totalPrize > 0 && confirmed === 0) throw new Error("未有已確認份數，計唔到派彩");
-  await exec(sql`UPDATE mark_six_rounds SET drawn_numbers = ${nums.join(",")},
-    extra_number = ${extraNumber}, total_prize = ${totalPrize}, status = ${"drawn"} WHERE id = ${roundId}`);
+  const dividends = dividendsInput === undefined ? undefined : sanitizeDividends(dividendsInput);
+  if (dividends === undefined) {
+    await exec(sql`UPDATE mark_six_rounds SET drawn_numbers = ${nums.join(",")},
+      extra_number = ${extraNumber}, total_prize = ${totalPrize}, status = ${"drawn"} WHERE id = ${roundId}`);
+  } else {
+    await exec(sql`UPDATE mark_six_rounds SET drawn_numbers = ${nums.join(",")},
+      extra_number = ${extraNumber}, total_prize = ${totalPrize}, status = ${"drawn"},
+      dividends_json = ${dividends ? JSON.stringify(dividends) : null} WHERE id = ${roundId}`);
+  }
   for (const e of entries) {
     const payout = e.status === "confirmed" ? entryPayout(totalPrize, confirmed, Number(e.shares)) : null;
     await exec(sql`UPDATE mark_six_entries SET payout_amount = ${payout} WHERE id = ${e.id}`);
