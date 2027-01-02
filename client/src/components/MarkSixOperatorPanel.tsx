@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
-import { ConfirmedMultipleBalls, multiplePlanFromTotal, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
-import { usedFillNumbers } from "@shared/markSixMultiple";
+import { ConfirmedMultipleBalls, downloadHkjcResultImage, HkjcResultCard, multiplePlanFromTotal, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
+import { selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
 
 const ROUND_STATUS = [
   ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
@@ -81,6 +81,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const removeTicket = trpc.markSixPool.removeTicketImage.useMutation({ onSuccess: refresh });
   const clearTicket = trpc.markSixPool.clearTicketImages.useMutation({ onSuccess: refresh });
   const setResult = trpc.markSixPool.setResult.useMutation({ onSuccess: refresh });
+  const fetchOfficial = trpc.markSixPool.fetchOfficialResult.useMutation();
   const setPayout = trpc.markSixPool.setPayoutDone.useMutation({ onSuccess: refresh });
   const addManual = trpc.markSixPool.addManualEntry.useMutation({ onSuccess: refresh });
   const genFill = trpc.markSixPool.generateFillNumbers.useMutation({ onSuccess: refresh });
@@ -101,6 +102,8 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const [drawn, setDrawn] = useState(round.drawnNumbers ?? "");
   const [extra, setExtra] = useState(round.extraNumber ?? "");
   const [prize, setPrize] = useState(round.totalPrize ?? "");
+  const [dividends, setDividends] = useState<any>(round.dividends ?? null);
+  const [officialNote, setOfficialNote] = useState("");
   const [err, setErr] = useState("");
   const onErr = (e: any) => setErr(e.message);
 
@@ -370,14 +373,48 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         {round.perSharePayout != null && (
           <p className="text-sm">每份派 <b className="text-amber-800">HK${round.perSharePayout}</b>（按已確認{round.confirmedShares}份計）</p>
         )}
-        <button type="button" disabled={setResult.isPending}
-          className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
-          onClick={() => setResult.mutate({
-            roundId: round.id, drawnNumbers: String(drawn),
-            extraNumber: extra === "" ? null : Number(extra), totalPrize: Number(prize) || 0,
-          }, { onError: onErr })}>
-          儲存結果，自動計派彩
-        </button>
+        {(() => {
+          const drawnNums = String(drawn).split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 49);
+          if (drawnNums.length !== 6) return null;
+          const cardData = { drawnNumbers: drawnNums, extraNumber: extra === "" ? null : Number(extra), drawDate: round.drawDate, dividends, multipleNumbers: selectMultipleNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multiplePlanFromTotal((round.confirmedShares ?? 0) * (round.sharePrice ?? 0)).multipleCount) };
+          return (
+            <div className="space-y-2">
+              <HkjcResultCard data={cardData} />
+              {dividends && !(dividends.prizes?.length > 0) && (
+                <p className="text-xs text-gray-600">派彩表未公佈，遲啲再撳「自動搵馬會結果」更新。</p>
+              )}
+              <div className="flex justify-end">
+                <button type="button" onClick={() => downloadHkjcResultImage(cardData)}
+                  className="bg-orange-500 text-white font-bold rounded-full px-5 py-2 text-sm shadow-sm active:scale-95">
+                  結果圖片
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+        {officialNote && <p className="text-sm text-emerald-700 font-bold">{officialNote}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={fetchOfficial.isPending}
+            className="bg-white disabled:opacity-50 text-orange-600 border-2 border-orange-500 font-bold rounded-full px-5 py-2 text-sm"
+            onClick={() => { setErr(""); setOfficialNote("");
+              fetchOfficial.mutate({ roundId: round.id }, { onError: onErr, onSuccess: (r: any) => {
+                setDrawn(r.drawnNumbers.join(",")); setExtra(r.extraNumber); setDividends(r.dividends);
+                setOfficialNote(r.dividendsPublished
+                  ? "已填入馬會號碼同派彩，核對後先撳儲存（總獎金要按我哋張飛中幾多自己填）"
+                  : "已填入馬會號碼，派彩表未公佈，核對後先撳儲存");
+              } }); }}>
+            {fetchOfficial.isPending ? "搵緊馬會結果…" : "自動搵馬會結果"}
+          </button>
+          <button type="button" disabled={setResult.isPending}
+            className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
+            onClick={() => setResult.mutate({
+              roundId: round.id, drawnNumbers: String(drawn),
+              extraNumber: extra === "" ? null : Number(extra), totalPrize: Number(prize) || 0,
+              dividends: dividends ?? null,
+            }, { onError: onErr })}>
+            儲存結果，自動計派彩
+          </button>
+        </div>
       </div>
       {confirmDeleteRound && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="alertdialog" aria-modal="true">
