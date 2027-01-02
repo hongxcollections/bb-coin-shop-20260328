@@ -4,7 +4,7 @@ import { fileToCompressedDataUrl } from "@/lib/imageData";
 import Header from "@/components/Header";
 import MarkSixOperatorPanel from "@/components/MarkSixOperatorPanel";
 import { ConfirmedMultipleBalls, HkjcResultCard, multiplePlanFromTotal, NominationBadges, NumberPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
-import { selectMultipleNumbers } from "@shared/markSixMultiple";
+import { allocateBettingSets, bettingPlanFromTotal } from "@shared/markSixMultiple";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 const STATUS_TEXT: Record<string, string> = {
@@ -207,7 +207,7 @@ function RoundInfo({ round, hideTickets = false }: { round: any; hideTickets?: b
       )}
       {round.drawnNumbers && (
         <>
-          <HkjcResultCard data={{ drawnNumbers: String(round.drawnNumbers).split(",").map(Number), extraNumber: round.extraNumber, drawDate: round.drawDate, dividends: round.dividends, multipleNumbers: selectMultipleNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multiplePlanFromTotal((round.confirmedAmount ?? ((round.confirmedShares ?? 0) * (round.sharePrice ?? 0)))).multipleCount) }} />
+          <HkjcResultCard data={{ drawnNumbers: String(round.drawnNumbers).split(",").map(Number), extraNumber: round.extraNumber, drawDate: round.drawDate, dividends: round.dividends, multipleNumbers: [...new Set(allocateBettingSets((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, bettingPlanFromTotal((round.confirmedAmount ?? ((round.confirmedShares ?? 0) * (round.sharePrice ?? 0)))).sets).sets.flat())] }} />
           {round.totalPrize != null && (
             <p className="text-sm font-bold">我哋總獎金 HK${round.totalPrize} · 每$10派 HK${round.payoutPer10 ?? 0}（按參與金額比例分）</p>
           )}
@@ -226,7 +226,7 @@ function EntryList({ entries }: { entries: any[] }) {
         <div key={e.id} className="flex items-center gap-2 bg-gray-50 rounded-xl px-3 py-2 text-sm">
           <span className="font-bold flex-1 break-all">{e.fbName}</span>
           <span>HK${e.amount ?? e.shares*20}</span>
-          <span className="text-gray-500">提名 {e.nominatedNumber ?? "-"}</span>
+          <span className="text-gray-500">{e.nominatedNumber ? `提名 ${e.nominatedNumber}` : "交畀大家"}</span>
           <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
             e.status === "confirmed" ? "bg-emerald-100 text-emerald-700"
             : e.status === "pending" ? "bg-amber-100 text-amber-700"
@@ -258,18 +258,21 @@ function ParticipantsSection({ round, entries, defaultPlanOpen = false }: { roun
         <div className="text-sm space-y-1.5 bg-amber-50 rounded-xl p-3">
           {round.ticketPlan && <p>買法：{round.ticketPlan}</p>}
           {(() => {
-            const { multipleCount, computer } = multiplePlanFromTotal(totalAmount);
-            const selected = selectMultipleNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multipleCount);
+            const plan = multiplePlanFromTotal(totalAmount);
+            const allocation = allocateBettingSets((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, plan.sets);
             return (
               <>
-                {selected.length > 0 && (
-                  <p>複式號碼：<b>{selected.join(" · ")}</b>
-                    {selected.length < multipleCount && (
-                      <span className="block text-gray-500 text-[0.8em]">（仲差{multipleCount - selected.length}個，唔夠由電腦隨機補）</span>
-                    )}
+                <p>投注理念：複式買半注，盡量買多啲號碼，擴大中獎機會。</p>
+                {plan.sets.map((set, idx) => (
+                  <p key={idx}>第{idx + 1}組：{set.count}個號碼半注複式（${set.cost.toLocaleString()}）
+                    {(allocation.sets[idx]?.length ?? 0) > 0 && <b className="block">{allocation.sets[idx].join(" · ")}</b>}
                   </p>
+                ))}
+                {!allocation.complete && plan.sets.length > 0 && (
+                  <p className="text-gray-500 text-[0.8em]">（仲差{allocation.missing}個號碼，唔夠由電腦隨機補）</p>
                 )}
-                <p>電腦飛投注 {computer}條</p>
+                {plan.computer > 0 && <p>電腦飛投注 {plan.computer}條</p>}
+                {plan.leftover > 0 && <p>餘額 ${plan.leftover}</p>}
               </>
             );
           })()}
@@ -427,8 +430,7 @@ export default function MarkSixPool() {
     setErr("");
     if (!fbName.trim()) return setErr("請填 Facebook 名");
     if (!Number.isInteger(amount) || amount < 10 || amount % 10 !== 0) return setErr("參與金額最少$10，必須係$10倍數");
-    const n = Number(nominated);
-    if (!Number.isInteger(n) || n < 1 || n > 49) return setErr("請揀提名號碼");
+    const n = nominated;
     if (!receipt) return setErr("請上載過數單據相");
     if (!adult) return setErr("請確認你已年滿18歲");
     register.mutate({
@@ -502,7 +504,7 @@ export default function MarkSixPool() {
               <div className="space-y-2 text-sm">
                 <p className="font-bold">我嘅登記（{user?.phone ?? "已登入"}）</p>
                 <p>{myQ.data.entry.fbName} · HK${myQ.data.entry.amount}（{myQ.data.entry.amount/10}票）·
-                  提名 <b>{myQ.data.entry.nominatedNumber}</b> · {myQ.data.entry.statusLabel}</p>
+                  {myQ.data.entry.nominatedNumber ? <>提名 <b>{myQ.data.entry.nominatedNumber}</b></> : <b>交畀大家</b>} · {myQ.data.entry.statusLabel}</p>
                 {myQ.data.canEdit ? (
                   <button type="button" disabled={updateNom.isPending}
                     className="bg-orange-500 disabled:opacity-30 text-white font-bold rounded-full px-5 py-2"
@@ -538,7 +540,7 @@ export default function MarkSixPool() {
                   <div className="block text-sm font-bold">提名號碼
                     <button type="button" onClick={() => setShowNumberPicker(true)}
                       className="mt-1 w-full border-2 border-orange-500 rounded-xl px-3 py-2.5 font-normal text-left bg-white text-orange-700 flex items-center justify-between">
-                      <span>{nominated ? <><b>{nominated}</b> 號</> : "揀幸運號碼"}</span><span className="text-gray-400">揀 ▾</span>
+                      <span>{nominated ? <><b>{nominated}</b> 號</> : "交畀大家"}</span><span className="text-gray-400">揀 ▾</span>
                     </button>
                   </div>
                 </div>
@@ -579,11 +581,12 @@ export default function MarkSixPool() {
           {showRules && (
           <div className="space-y-1.5 mt-2">
           <p>・每位參與者自由決定參與金額，最少HK$10，必須係HK$10嘅倍數（例如$10、$20、$50、$100）。</p>
-          <p>・每HK$10為一個單位／1票；每位參與者只可以提名1個心水號碼。</p>
+          <p>・每HK$10為一個單位／1票；每位參與者可以提名1個心水號碼，或者揀「交畀大家」唔提名；交畀大家金額照計派彩，但唔會為任何號碼加票。</p>
           <p>・提名號碼票數按參與金額比例計算：例如出$100，佢提名嘅號碼得10票；出$10得1票。同一號碼多人提名，票數相加。</p>
-          <p>・截止後以已確認總參與金額決定買法：$70買7個號碼複式、$280買8個、$840買9個、$2,100買10個；複式餘額每$10買1條電腦飛。總金額少過$70，全部買電腦飛。</p>
-          <p>・提名號碼數量唔多過複式號碼數量時，全部提名號碼入複式；唔夠數由電腦隨機補足，買飛前公開。</p>
-          <p>・提名號碼數量多過複式號碼數量時，按票數由高至低入選；同票以首次提名先後為準，落選號碼唔入複式。</p>
+          <p>・投注理念好簡單：複式買半注，盡量買多啲號碼，擴大中獎機會。中獎派彩按半注計，即係全注嘅一半。</p>
+          <p>・截止後用已確認總金額買飛：先買最大一組半注複式，餘額再買下一組最大半注複式，如此類推。例如7個號碼半注$35、8個$140、9個$420、10個$1,050、14個$15,015。</p>
+          <p>・餘額唔夠買7個號碼複式（$35），先買電腦飛，每條$10；總金額少過$35，全部買電腦飛。</p>
+          <p>・提名號碼按票數分配入各組，票數高嘅先入；號碼唔夠填滿各組，先由電腦隨機補號，買飛前公開。</p>
           <p>・一位參與都可以成團，小編包底；小編 Joa 亦陪玩HK$20，提名8號。</p>
           <p>・中獎按每位參與者嘅參與金額比例分彩，開獎後3日內派彩；細獎照分，唔撥下一期。</p>
           <p>・登記要上載過數單據，店主核對後先確認；未確認金額唔計入總金額、票數同派彩。單據相只限店主睇，唔會公開。</p>
