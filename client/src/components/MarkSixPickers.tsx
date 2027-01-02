@@ -98,12 +98,14 @@ export function NumberPickerModal({ value, onPick, onClose }: {
 
 const MULTIPLE_COST: Record<number, number> = { 7: 70, 8: 280, 9: 840, 10: 2100 };
 
-export function computerTicketCount(ticketPlan: string | null | undefined, totalAmount: number, multipleCount: number): number {
-  const m = (ticketPlan ?? "").match(/(\d+)\s*注[^0-9]{0,6}電腦/);
-  if (m) return Number(m[1]);
-  const cost = MULTIPLE_COST[multipleCount];
-  if (!cost || totalAmount <= cost) return 0;
-  return Math.floor((totalAmount - cost) / 10);
+/** 總金額決定買法：最大可負擔複式，餘額買電腦飛；不足$70全部電腦飛 */
+export function multiplePlanFromTotal(totalAmount: number): { multipleCount: number; computer: number } {
+  const total = Math.max(0, Math.floor(totalAmount || 0));
+  for (const count of [10, 9, 8, 7]) {
+    const cost = MULTIPLE_COST[count];
+    if (total >= cost) return { multipleCount: count, computer: Math.floor((total - cost) / 10) };
+  }
+  return { multipleCount: 0, computer: Math.floor(total / 10) };
 }
 
 function ballHex(n: number): string {
@@ -113,21 +115,20 @@ function ballHex(n: number): string {
 }
 
 /** 總參與金額 + 確認投注的複式號碼 + 電腦飛；圖片掣只限操作員 */
-export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, ticketPlan, showImageButton, title, drawDate }: {
+export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, showImageButton, title, drawDate }: {
   multipleNumbers?: number[] | null;
   totalAmount?: number;
-  ticketPlan?: string | null;
   showImageButton?: boolean;
   title?: string;
   drawDate?: string;
 }) {
-  const numbers = Array.from(new Set((multipleNumbers ?? []).map(Number)))
+  const total = Math.max(0, Math.floor(totalAmount ?? 0));
+  const { multipleCount, computer } = multiplePlanFromTotal(total);
+  const available = Array.from(new Set((multipleNumbers ?? []).map(Number)))
     .filter((n) => Number.isInteger(n) && n >= 1 && n <= 49)
     .sort((a, b) => a - b);
-  const expected = Number((ticketPlan ?? "").match(/(\d+)\s*個號碼複式/)?.[1] ?? 8);
-  if (numbers.length !== expected) return null;
-  const total = totalAmount ?? 0;
-  const computer = computerTicketCount(ticketPlan, total, numbers.length);
+  const complete = multipleCount > 0 && available.length >= multipleCount;
+  const numbers = complete ? available.slice(0, multipleCount) : [];
 
   const downloadImage = () => {
     const canvas = document.createElement("canvas");
@@ -145,7 +146,7 @@ export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, ticketPla
     ctx.font = "bold 48px sans-serif";
     ctx.fillText(`總參與金額 $${total}`, 600, 230);
     ctx.font = "bold 40px sans-serif";
-    ctx.fillText(`確認投注的複式號碼 (${numbers.length}個號碼)`, 600, 310);
+    if (multipleCount > 0) ctx.fillText(`確認投注的複式號碼 (${multipleCount}個號碼)`, 600, 310);
     const r = 52, gap = 18;
     const totalW = numbers.length * r * 2 + (numbers.length - 1) * gap;
     let x = (1200 - totalW) / 2 + r;
@@ -170,17 +171,21 @@ export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, ticketPla
   return (
     <div className="space-y-2" aria-label="確認投注的複式號碼">
       <p className="font-bold text-base">總參與金額 ${total}</p>
-      <p className="font-bold text-base">確認投注的複式號碼 ({numbers.length}個號碼)</p>
-      <div className="flex flex-wrap gap-2">
-        {numbers.map((n) => (
-          <span key={n} aria-label={`號碼 ${n}`}
-            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full text-white font-black text-lg sm:text-xl flex items-center justify-center shadow-md ring-2 ring-white ${ballColorClass(n)}`}>
-            {n}
-          </span>
-        ))}
-      </div>
+      {multipleCount > 0 && <p className="font-bold text-base">確認投注的複式號碼 ({multipleCount}個號碼)</p>}
+      {complete ? (
+        <div className="flex flex-wrap gap-2">
+          {numbers.map((n) => (
+            <span key={n} aria-label={`號碼 ${n}`}
+              className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full text-white font-black text-lg sm:text-xl flex items-center justify-center shadow-md ring-2 ring-white ${ballColorClass(n)}`}>
+              {n}
+            </span>
+          ))}
+        </div>
+      ) : multipleCount > 0 ? (
+        <p className="text-sm text-gray-500">號碼未齊，待電腦隨機補足{multipleCount}個</p>
+      ) : null}
       {computer > 0 && <p className="font-bold text-base">電腦飛投注 {computer}條</p>}
-      {showImageButton && (
+      {showImageButton && (multipleCount === 0 || complete) && (
         <div className="flex justify-end">
           <button type="button" onClick={downloadImage}
             className="bg-orange-500 text-white font-bold rounded-full px-5 py-2 shadow-sm active:scale-95">
