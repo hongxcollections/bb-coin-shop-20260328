@@ -92,7 +92,7 @@ export function NumberPickerModal({ value, onPick, onClose }: {
           </button>
         ))}
       </div>
-      <p className="text-xs text-gray-400">複式號碼揀最多人提名嘅8個，截止前可以改。</p>
+      <p className="text-xs text-gray-400">每$10=1票，提名票數按金額計，截止前可以改號碼。</p>
     </PickerModal>
   );
 }
