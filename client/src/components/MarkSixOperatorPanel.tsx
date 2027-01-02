@@ -83,6 +83,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const setResult = trpc.markSixPool.setResult.useMutation({ onSuccess: refresh });
   const fetchOfficial = trpc.markSixPool.fetchOfficialResult.useMutation();
   const setPayout = trpc.markSixPool.setPayoutDone.useMutation({ onSuccess: refresh });
+  const completeRound = trpc.markSixPool.completeRound.useMutation({ onSuccess: refresh });
   const addManual = trpc.markSixPool.addManualEntry.useMutation({ onSuccess: refresh });
   const genFill = trpc.markSixPool.generateFillNumbers.useMutation({ onSuccess: refresh });
   const [confirmFill, setConfirmFill] = useState(false);
@@ -94,6 +95,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const [confirmDeleteRound, setConfirmDeleteRound] = useState(false);
   const [confirmRemoveTicket, setConfirmRemoveTicket] = useState<string | null>(null);
   const [confirmClearTicket, setConfirmClearTicket] = useState<string | null>(null);
+  const [confirmComplete, setConfirmComplete] = useState(false);
   const [manualName, setManualName] = useState("");
   const [manualShares, setManualShares] = useState(1);
   const [manualNumber, setManualNumber] = useState<number | null>(null);
@@ -414,7 +416,22 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
             }, { onError: onErr })}>
             儲存結果，自動計派彩
           </button>
+          <button type="button"
+            disabled={completeRound.isPending || round.status !== "drawn" || !round.drawnNumbers}
+            title={round.status === "completed" ? "呢期已完成派彩，已喺頁底以往期數" : round.status !== "drawn" || !round.drawnNumbers ? "要先儲存開獎結果" : "標記已完成派彩，呢期會落頁底以往期數"}
+            className={`${confirmComplete ? "bg-emerald-600 text-white" : "bg-white text-emerald-700 border-2 border-emerald-600"} disabled:opacity-40 disabled:border-gray-300 disabled:text-gray-400 font-bold rounded-full px-5 py-2 text-sm`}
+            onClick={() => {
+              if (!confirmComplete) { setConfirmComplete(true); return; }
+              setErr("");
+              completeRound.mutate({ roundId: round.id },
+                { onError: onErr, onSuccess: () => setConfirmComplete(false) });
+            }}>
+            {completeRound.isPending ? "處理中…" : round.status === "completed" ? "✅ 已完成派彩" : confirmComplete ? "再撳確認已完成派彩" : "已完成派彩"}
+          </button>
         </div>
+        {round.status === "drawn" && round.drawnNumbers && (
+          <p className="text-xs text-gray-500">派晒彩撳「已完成派彩」，呢期會自動落頁底「以往期數」。</p>
+        )}
       </div>
       {confirmDeleteRound && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="alertdialog" aria-modal="true">
