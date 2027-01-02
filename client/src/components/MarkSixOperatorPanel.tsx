@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
-import { ConfirmedMultipleBalls, multiplePlanFromTotal, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
-import { usedFillNumbers } from "@shared/markSixMultiple";
+import { ConfirmedMultipleBalls, downloadHkjcResultImage, HkjcResultCard, multiplePlanFromTotal, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
+import { selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
 
 const ROUND_STATUS = [
   ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
@@ -373,24 +373,25 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         {round.perSharePayout != null && (
           <p className="text-sm">每份派 <b className="text-amber-800">HK${round.perSharePayout}</b>（按已確認{round.confirmedShares}份計）</p>
         )}
-        {dividends && (
-          <div className="bg-amber-50 rounded-xl p-3 space-y-1.5 text-sm">
-            <p className="font-bold">馬會派彩{dividends.drawNo ? `（${dividends.drawNo}期）` : ""}</p>
-            {dividends.prizes?.length > 0 ? (
-              <div className="grid grid-cols-3 gap-x-2 gap-y-1 text-xs">
-                <span className="font-bold text-gray-500">獎級</span><span className="font-bold text-gray-500">每注派彩</span><span className="font-bold text-gray-500">中獎注數</span>
-                {dividends.prizes.map((pr: any) => (
-                  <Fragment key={pr.type}>
-                    <span>{pr.label}</span>
-                    <span>HK${Number(pr.dividend).toLocaleString()}</span>
-                    <span>{Number(pr.winningUnits).toLocaleString()}注</span>
-                  </Fragment>
-                ))}
+        {(() => {
+          const drawnNums = String(drawn).split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 49);
+          if (drawnNums.length !== 6) return null;
+          const cardData = { drawnNumbers: drawnNums, extraNumber: extra === "" ? null : Number(extra), drawDate: round.drawDate, dividends, multipleNumbers: selectMultipleNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multiplePlanFromTotal((round.confirmedShares ?? 0) * (round.sharePrice ?? 0)).multipleCount) };
+          return (
+            <div className="space-y-2">
+              <HkjcResultCard data={cardData} />
+              {dividends && !(dividends.prizes?.length > 0) && (
+                <p className="text-xs text-gray-600">派彩表未公佈，遲啲再撳「自動搵馬會結果」更新。</p>
+              )}
+              <div className="flex justify-end">
+                <button type="button" onClick={() => downloadHkjcResultImage(cardData)}
+                  className="bg-orange-500 text-white font-bold rounded-full px-5 py-2 text-sm shadow-sm active:scale-95">
+                  結果圖片
+                </button>
               </div>
-            ) : <p className="text-xs text-gray-600">派彩表未公佈，遲啲再撳「自動搵馬會結果」更新。</p>}
-            <p className="text-xs text-gray-500">來源：<a className="text-sky-600 underline" href={dividends.sourceUrl} target="_blank" rel="noreferrer">{dividends.source}</a> · {dividends.drawDate}{dividends.fetchedAt ? ` · 搵取 ${dividends.fetchedAt}` : ""}</p>
-          </div>
-        )}
+            </div>
+          );
+        })()}
         {officialNote && <p className="text-sm text-emerald-700 font-bold">{officialNote}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={fetchOfficial.isPending}

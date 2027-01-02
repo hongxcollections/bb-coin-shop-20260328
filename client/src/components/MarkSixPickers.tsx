@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
+import { multipleHits, selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
@@ -330,4 +330,241 @@ export function NominationBadges({ nominations, fillNumbers, totalAmount, emptyT
       ) : null}
     </div>
   );
+}
+
+/** 馬會式結果卡數據（公開畫面同下載圖共用） */
+export interface HkjcResultCardData {
+  drawnNumbers: number[];
+  extraNumber?: number | null;
+  drawDate?: string;
+  multipleNumbers?: number[] | null;
+  dividends?: {
+    drawNo?: string | null; drawDate?: string; totalInvestment?: number | null;
+    source?: string; sourceUrl?: string;
+    prizes?: { type: number; label: string; dividend: number; winningUnits: number }[];
+  } | null;
+}
+
+function resultDateText(dateStr?: string): string {
+  const m = String(dateStr ?? "").slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return String(dateStr ?? "");
+  const weekday = WEEKDAYS[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()];
+  return `${m[3]}/${m[2]}/${m[1]} (${weekday})`;
+}
+const moneyText = (n: number) => `$${Number(n).toLocaleString("en-HK")}`;
+const unitsText = (n: number) => Number(n).toLocaleString("en-HK", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+function RingBall({ n, small = false }: { n: number; small?: boolean }) {
+  return (
+    <span aria-label={`號碼 ${n}`}
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full bg-white text-gray-900 font-black shadow-sm ${small ? "w-8 h-8 text-sm align-middle" : "w-10 h-10 sm:w-11 sm:h-11 text-base sm:text-lg"}`}
+      style={{ border: `${small ? 4 : 5}px solid ${ballHex(n)}`, outline: `2px dashed ${ballHex(n)}`, outlineOffset: small ? "-7px" : "-9px" }}>
+      {n}
+    </span>
+  );
+}
+
+const COUNT_CN = ["零", "一", "兩", "三", "四", "五", "六", "七", "八", "九", "十"];
+
+/** 結果卡下面一行：我哋複式中邊啲號碼，中嘅用圓圈波顯示；特別號碼另註 */
+function MultipleHitsLine({ data }: { data: HkjcResultCardData }) {
+  const multiple = (data.multipleNumbers ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 49);
+  if (!multiple.length) return null;
+  const { hits, specialHit } = multipleHits(multiple, data.drawnNumbers, data.extraNumber);
+  return (
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1.5 font-bold text-base text-gray-900">
+      {hits.length ? (
+        <>
+          <span>我哋複式中</span>
+          {hits.map((n, i) => (
+            <span key={n} className="inline-flex items-center gap-1.5">
+              {i > 0 && <span aria-hidden="true">、</span>}
+              <RingBall n={n} small />
+            </span>
+          ))}
+          <span>{COUNT_CN[hits.length] ?? hits.length}個</span>
+        </>
+      ) : (
+        <span>我哋複式未中號碼</span>
+      )}
+      {specialHit && data.extraNumber != null && (
+        <span className="inline-flex items-center gap-1.5">
+          <span>（另中特別號碼</span>
+          <RingBall n={data.extraNumber} small />
+          <span>）</span>
+        </span>
+      )}
+    </p>
+  );
+}
+
+/** 馬會「上期攪珠結果」式白卡：期數／日期／總投注額／環形波／獎項表 */
+export function HkjcResultCard({ data }: { data: HkjcResultCardData }) {
+  const drawn = (data.drawnNumbers ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 49);
+  if (drawn.length !== 6) return null;
+  const div = data.dividends;
+  const prizes = div?.prizes ?? [];
+  return (
+    <section aria-label="上期攪珠結果" className="bg-white rounded-2xl shadow-md border border-gray-100 overflow-hidden text-gray-900">
+      <h3 className="font-black text-base px-4 py-3 border-b border-gray-200">上期攪珠結果</h3>
+      <dl className="px-4 py-3 space-y-2.5 text-sm sm:text-base">
+        {div?.drawNo && (
+          <div className="flex justify-between gap-3"><dt>攪珠期數</dt><dd className="font-bold">{div.drawNo}</dd></div>
+        )}
+        <div className="flex justify-between gap-3"><dt>攪珠日期</dt><dd className="font-bold">{resultDateText(div?.drawDate || data.drawDate)}</dd></div>
+        {div?.totalInvestment != null && (
+          <div className="flex justify-between gap-3"><dt>總投注額</dt><dd className="font-bold">{moneyText(div.totalInvestment)}</dd></div>
+        )}
+      </dl>
+      <div className="px-3 pb-4 flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+        {drawn.map((n) => <RingBall key={n} n={n} />)}
+        {data.extraNumber != null && (
+          <><span className="font-black text-xl px-0.5" aria-hidden="true">+</span><RingBall n={data.extraNumber} /></>
+        )}
+      </div>
+      {prizes.length > 0 && (
+        <div className="border-t border-gray-200 px-4 py-3">
+          <div className="grid grid-cols-[1fr_1.4fr_1fr] gap-x-2 gap-y-2 text-sm sm:text-base">
+            <span className="font-bold">獎項</span><span className="font-bold">每注獎金</span><span className="font-bold">中獎注數</span>
+            {prizes.map((pr) => (
+              <div key={pr.type} className="contents">
+                <span className="font-bold">{pr.label}</span>
+                <span className="font-black text-red-600">{pr.dividend > 0 ? moneyText(pr.dividend) : "-"}</span>
+                <span className="font-bold">{unitsText(pr.winningUnits)}</span>
+              </div>
+            ))}
+          </div>
+          {div?.source && (
+            <p className="text-xs text-gray-400 mt-3">來源：{div.sourceUrl
+              ? <a className="text-sky-600 underline" href={div.sourceUrl} target="_blank" rel="noreferrer">{div.source}</a>
+              : div.source}</p>
+          )}
+        </div>
+      )}
+      {(data.multipleNumbers?.length ?? 0) > 0 && (
+        <div className="border-t border-gray-200 px-4 py-3">
+          <MultipleHitsLine data={data} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** 下載同款馬會式結果卡圖片（canvas，操作員用） */
+export function downloadHkjcResultImage(data: HkjcResultCardData) {
+  const drawn = (data.drawnNumbers ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 49);
+  if (drawn.length !== 6) return;
+  const div = data.dividends;
+  const prizes = div?.prizes ?? [];
+  const W = 1080;
+  const rows = (div?.drawNo ? 1 : 0) + 1 + (div?.totalInvestment != null ? 1 : 0);
+  const multiple = (data.multipleNumbers ?? []).filter((n) => Number.isInteger(n) && n >= 1 && n <= 49);
+  const { hits, specialHit } = multipleHits(multiple, drawn, data.extraNumber);
+  const H = 190 + rows * 72 + 190 + (prizes.length ? 110 + prizes.length * 72 + 60 : 40) + (multiple.length ? 110 : 0);
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.fillStyle = "#f3f4f6"; ctx.fillRect(0, 0, W, H);
+  roundedRectPath(ctx, 32, 32, W - 64, H - 64, 36);
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.shadowColor = "rgba(0,0,0,0.12)"; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.fill(); ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+  ctx.textBaseline = "top"; ctx.textAlign = "left";
+  ctx.fillStyle = "#111827"; ctx.font = `900 46px ${CANVAS_FONT}`;
+  ctx.fillText("上期攪珠結果", 72, 64);
+  ctx.strokeStyle = "#e5e7eb"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(32, 150); ctx.lineTo(W - 32, 150); ctx.stroke();
+  let y = 182;
+  const infoRow = (label: string, value: string) => {
+    ctx.font = `500 42px ${CANVAS_FONT}`; ctx.fillStyle = "#111827"; ctx.textAlign = "left";
+    ctx.fillText(label, 72, y);
+    ctx.font = `700 42px ${CANVAS_FONT}`; ctx.textAlign = "right";
+    ctx.fillText(value, W - 72, y);
+    ctx.textAlign = "left"; y += 72;
+  };
+  if (div?.drawNo) infoRow("攪珠期數", div.drawNo);
+  infoRow("攪珠日期", resultDateText(div?.drawDate || data.drawDate));
+  if (div?.totalInvestment != null) infoRow("總投注額", moneyText(div.totalInvestment));
+  // 環形波：白底 + 彩環 + 虛線刻度
+  const balls = data.extraNumber != null ? [...drawn, -1, data.extraNumber] : drawn;
+  const r = 54, gap = 18;
+  const totalW = balls.reduce((s, b) => s + (b === -1 ? 44 : r * 2) + gap, -gap);
+  let x = (W - totalW) / 2;
+  const cy = y + 86;
+  for (const b of balls) {
+    if (b === -1) {
+      ctx.fillStyle = "#111827"; ctx.font = `900 52px ${CANVAS_FONT}`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("+", x + 22, cy);
+      x += 44 + gap; continue;
+    }
+    const cx = x + r;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff"; ctx.fill();
+    ctx.lineWidth = 13; ctx.strokeStyle = ballHex(b); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, r - 13, 0, Math.PI * 2);
+    ctx.lineWidth = 4; ctx.setLineDash([7, 7]); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = "#111827"; ctx.font = `900 46px ${CANVAS_FONT}`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(String(b), cx, cy + 2);
+    x += r * 2 + gap;
+  }
+  ctx.textAlign = "left"; ctx.textBaseline = "top";
+  y = cy + r + 44;
+  if (prizes.length) {
+    ctx.strokeStyle = "#e5e7eb"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(72, y); ctx.lineTo(W - 72, y); ctx.stroke();
+    y += 30;
+    ctx.fillStyle = "#111827"; ctx.font = `700 42px ${CANVAS_FONT}`;
+    ctx.fillText("獎項", 72, y); ctx.fillText("每注獎金", 360, y); ctx.fillText("中獎注數", 760, y);
+    y += 80;
+    for (const pr of prizes) {
+      ctx.font = `700 42px ${CANVAS_FONT}`; ctx.fillStyle = "#111827";
+      ctx.fillText(pr.label, 72, y);
+      ctx.font = `900 42px ${CANVAS_FONT}`; ctx.fillStyle = "#dc2626";
+      ctx.fillText(pr.dividend > 0 ? moneyText(pr.dividend) : "-", 360, y);
+      ctx.font = `700 42px ${CANVAS_FONT}`; ctx.fillStyle = "#111827";
+      ctx.fillText(unitsText(pr.winningUnits), 760, y);
+      y += 72;
+    }
+  }
+  if (multiple.length) {
+    ctx.strokeStyle = "#e5e7eb"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(72, y + 6); ctx.lineTo(W - 72, y + 6); ctx.stroke();
+    y += 36;
+    ctx.fillStyle = "#111827"; ctx.font = `700 44px ${CANVAS_FONT}`;
+    ctx.textBaseline = "middle"; ctx.textAlign = "left";
+    const cyHit = y + 26;
+    let hx = 72;
+    const hitBall = (n: number) => {
+      const r = 34, cx = hx + r;
+      ctx.beginPath(); ctx.arc(cx, cyHit, r, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+      ctx.lineWidth = 9; ctx.strokeStyle = ballHex(n); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cyHit, r - 9, 0, Math.PI * 2);
+      ctx.lineWidth = 3; ctx.setLineDash([5, 5]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = "#111827"; ctx.font = `900 34px ${CANVAS_FONT}`; ctx.textAlign = "center";
+      ctx.fillText(String(n), cx, cyHit + 2);
+      ctx.font = `700 44px ${CANVAS_FONT}`; ctx.textAlign = "left";
+      hx += r * 2 + 10;
+    };
+    const putText = (t: string) => { ctx.fillText(t, hx, cyHit + 2); hx += ctx.measureText(t).width + 8; };
+    if (hits.length) {
+      putText("我哋複式中");
+      hits.forEach((n, i) => { if (i > 0) putText("、"); hitBall(n); });
+      putText(`${COUNT_CN[hits.length] ?? hits.length}個`);
+    } else {
+      putText("我哋複式未中號碼");
+    }
+    if (specialHit && data.extraNumber != null) {
+      putText("（另中特別號碼");
+      hitBall(data.extraNumber);
+      putText("）");
+    }
+  }
+  const a = document.createElement("a");
+  a.href = canvas.toDataURL("image/png");
+  a.download = `mark-six-result-${(div?.drawDate || data.drawDate || "").replace(/-/g, "") || "pool"}.png`;
+  a.click();
 }
