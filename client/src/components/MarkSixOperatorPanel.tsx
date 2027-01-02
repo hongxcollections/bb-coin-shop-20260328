@@ -77,6 +77,9 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const del = trpc.markSixPool.deleteEntry.useMutation({ onSuccess: refresh });
   const delRound = trpc.markSixPool.deleteRound.useMutation({ onSuccess: refresh });
   const addTicket = trpc.markSixPool.addTicketImages.useMutation({ onSuccess: refresh });
+  const replaceTicket = trpc.markSixPool.replaceTicketImages.useMutation({ onSuccess: refresh });
+  const removeTicket = trpc.markSixPool.removeTicketImage.useMutation({ onSuccess: refresh });
+  const clearTicket = trpc.markSixPool.clearTicketImages.useMutation({ onSuccess: refresh });
   const setResult = trpc.markSixPool.setResult.useMutation({ onSuccess: refresh });
   const setPayout = trpc.markSixPool.setPayoutDone.useMutation({ onSuccess: refresh });
   const addManual = trpc.markSixPool.addManualEntry.useMutation({ onSuccess: refresh });
@@ -88,6 +91,8 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<number | null>(null);
   const [confirmDeleteRound, setConfirmDeleteRound] = useState(false);
+  const [confirmRemoveTicket, setConfirmRemoveTicket] = useState<string | null>(null);
+  const [confirmClearTicket, setConfirmClearTicket] = useState<string | null>(null);
   const [manualName, setManualName] = useState("");
   const [manualShares, setManualShares] = useState(1);
   const [manualNumber, setManualNumber] = useState<number | null>(null);
@@ -99,14 +104,52 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const [err, setErr] = useState("");
   const onErr = (e: any) => setErr(e.message);
 
-  const onTicketFiles = async (files: FileList | null, kind: "masked" | "full") => {
+  const onTicketFiles = async (files: FileList | null, kind: "masked" | "full", replace = false) => {
     if (!files?.length) return;
     setErr("");
     try {
       const images = await Promise.all(Array.from(files).slice(0, 10).map((f) => fileToCompressedDataUrl(f)));
-      addTicket.mutate({ roundId: round.id, images, kind }, { onError: onErr });
+      (replace ? replaceTicket : addTicket).mutate({ roundId: round.id, images, kind }, { onError: onErr });
     } catch (e: any) { setErr(e.message); }
   };
+  const ticketManager = (kind: "masked" | "full", images: string[] | undefined, alt: string, borderCls: string) => (
+    <div className="space-y-2">
+      {(images ?? []).map((src: string, i: number) => (
+        <div key={i} className="space-y-1">
+          <img src={src} alt={`${alt} ${i + 1}`} className={`w-full max-h-80 object-contain rounded-xl border-2 ${borderCls}`} />
+          <button type="button" disabled={removeTicket.isPending}
+            className="bg-red-600 disabled:opacity-50 text-white font-bold rounded-full px-4 py-1.5 text-sm"
+            onClick={() => {
+              const key = `${kind}-${i}`;
+              if (confirmRemoveTicket !== key) { setConfirmRemoveTicket(key); return; }
+              setConfirmRemoveTicket(null);
+              removeTicket.mutate({ roundId: round.id, kind, index: i }, { onError: onErr });
+            }}>
+            {confirmRemoveTicket === `${kind}-${i}` ? "再撳確認刪除呢張" : `🗑 刪除第${i + 1}張`}
+          </button>
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-sm font-bold">加相
+          <input type="file" accept="image/*" multiple
+            onChange={(e) => { onTicketFiles(e.target.files, kind); e.target.value = ""; }} className="block text-sm font-normal" /></label>
+        <label className="text-sm font-bold">更換全部
+          <input type="file" accept="image/*" multiple
+            onChange={(e) => { onTicketFiles(e.target.files, kind, true); e.target.value = ""; }} className="block text-sm font-normal" /></label>
+        {(images?.length ?? 0) > 0 && (
+          <button type="button" disabled={clearTicket.isPending}
+            className="bg-red-600 disabled:opacity-50 text-white font-bold rounded-full px-4 py-1.5 text-sm"
+            onClick={() => {
+              if (confirmClearTicket !== kind) { setConfirmClearTicket(kind); return; }
+              setConfirmClearTicket(null);
+              clearTicket.mutate({ roundId: round.id, kind }, { onError: onErr });
+            }}>
+            {confirmClearTicket === kind ? "再撳確認清空全部" : "🗑 清空全部"}
+          </button>
+        )}
+      </div>
+    </div>
+  );
 
   const btn = "rounded-full px-3 py-1.5 text-xs font-bold border";
   return (
@@ -302,20 +345,12 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         <div className="space-y-2">
           <h3><span className="inline-block bg-sky-500 text-white text-sm font-black rounded-full px-3 py-1">👁 公開遮碼飛相（序號／QR已遮，所有人睇到）</span></h3>
           <p className="text-xs text-gray-500">上載前遮住序號／QR碼／戶口資料，只公開號碼、金額、日期。</p>
-          {round.ticketImages?.map((src: string, i: number) => (
-            <img key={i} src={src} alt={`公開遮碼飛相 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border-2 border-sky-300" />
-          ))}
-          <input type="file" accept="image/*" multiple
-            onChange={(e) => { onTicketFiles(e.target.files, "masked"); e.target.value = ""; }} className="text-sm" />
+          {ticketManager("masked", round.ticketImages, "公開遮碼飛相", "border-sky-300")}
         </div>
         <div className="space-y-2">
           <h3><span className="inline-block bg-purple-600 text-white text-sm font-black rounded-full px-3 py-1">🔒 完整飛相（參加者專享，序號完整）</span></h3>
           <p className="text-xs text-gray-500">未登入／非參加者喺公開頁同公開 API 都唔會見到完整飛相。</p>
-          {round.fullTicketImages?.map((src: string, i: number) => (
-            <img key={i} src={src} alt={`完整飛相 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border-2 border-purple-300" />
-          ))}
-          <input type="file" accept="image/*" multiple
-            onChange={(e) => { onTicketFiles(e.target.files, "full"); e.target.value = ""; }} className="text-sm" />
+          {ticketManager("full", round.fullTicketImages, "完整飛相", "border-purple-300")}
         </div>
       </div>
 
