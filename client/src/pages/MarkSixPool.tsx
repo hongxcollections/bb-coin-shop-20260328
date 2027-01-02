@@ -385,7 +385,7 @@ export default function MarkSixPool() {
 
         {round && (
           <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
-            <ConfirmedMultipleBalls multipleNumbers={round.multipleNumbers} />
+            <ConfirmedMultipleBalls multipleNumbers={round.multipleNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} ticketPlan={round.ticketPlan} title={roundTitleWithWeekday(round.title, round.drawDate)} drawDate={round.drawDate} />
             <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
             <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers}
               emptyText="暫時未有提名"
