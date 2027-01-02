@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  canDeleteRound, canEditNomination, canViewFullTicketImages, countPendingPayments, isPendingPaymentEntry, parseTicketImages, visibleFullTicketImages, canTransitionEntry, checkRegistration, confirmedShares,
+  canDeleteRound, canEditNomination, canViewFullTicketImages, countPendingPayments, isPendingPaymentEntry, parseTicketImages, removeTicketImageFromList, visibleFullTicketImages, canTransitionEntry, checkRegistration, confirmedShares,
   entryPayout, hasActiveEntry, isOperatorUser, isPublicRound, JOA_FB_NAME, JOA_NOMINATED_NUMBER,
   JOA_SHARES, maskFbName, parseDrawnNumbers, shouldAddJoaEntry,
   parseFillNumbers, perSharePayout, randomFillNumbers, reservedShares, tallyNominations,
@@ -142,7 +142,7 @@ describe("markSixPool nominations and status", () => {
     expect(procs).toEqual(expect.arrayContaining([
       "public", "register", "myEntry", "updateNomination", "operatorCheck",
       "operatorList", "saveRound", "setEntryStatus", "deleteEntry", "addManualEntry",
-      "addTicketImages", "setResult", "setPayoutDone", "generateFillNumbers",
+      "addTicketImages", "replaceTicketImages", "removeTicketImage", "clearTicketImages", "setResult", "setPayoutDone", "generateFillNumbers",
     ]));
     expect(procs).not.toContain("adminList");
   });
@@ -292,6 +292,14 @@ describe("markSixPool full ticket image visibility", () => {
     expect(visibleFullTicketImages(full, entries, 999)).toEqual([]);
     expect(visibleFullTicketImages(full, entries, null)).toEqual([]);
     expect(JSON.stringify(visibleFullTicketImages(full, entries, 999))).not.toContain("FULL");
+  });
+  it("removeTicketImageFromList deletes one, rejects bad index", () => {
+    const imgs = ["data:image/jpeg;base64,A", "data:image/jpeg;base64,B", "data:image/jpeg;base64,C"];
+    expect(removeTicketImageFromList(imgs, 1)).toEqual([imgs[0], imgs[2]]);
+    expect(removeTicketImageFromList(imgs, 0)).toEqual([imgs[1], imgs[2]]);
+    expect(() => removeTicketImageFromList(imgs, 3)).toThrow();
+    expect(() => removeTicketImageFromList(imgs, -1)).toThrow();
+    expect(() => removeTicketImageFromList([], 0)).toThrow();
   });
   it("parseTicketImages sanitizes stored JSON", () => {
     expect(parseTicketImages('["data:image/png;base64,a","https://x/y.jpg",123]'))
