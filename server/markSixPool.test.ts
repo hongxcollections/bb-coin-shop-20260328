@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  canDeleteRound, canEditNomination, countPendingPayments, isPendingPaymentEntry, canTransitionEntry, checkRegistration, confirmedShares,
+  canDeleteRound, canEditNomination, canViewFullTicketImages, countPendingPayments, isPendingPaymentEntry, parseTicketImages, visibleFullTicketImages, canTransitionEntry, checkRegistration, confirmedShares,
   entryPayout, hasActiveEntry, isOperatorUser, isPublicRound, JOA_FB_NAME, JOA_NOMINATED_NUMBER,
   JOA_SHARES, maskFbName, parseDrawnNumbers, shouldAddJoaEntry,
   parseFillNumbers, perSharePayout, randomFillNumbers, reservedShares, tallyNominations,
@@ -261,5 +261,42 @@ describe("markSixPool pending payment banner count", () => {
   });
   it("router exposes operator-only pendingCount procedure", () => {
     expect((markSixPoolRouter as any)._def.procedures.pendingCount).toBeDefined();
+  });
+});
+
+describe("markSixPool full ticket image visibility", () => {
+  const entries = [
+    { user_id: 7, status: "confirmed" },
+    { user_id: 8, status: "pending" },
+    { user_id: 9, status: "rejected" },
+    { user_id: 10, status: "refunded" },
+    { user_id: 11, status: "cancelled" },
+    { user_id: null, status: "confirmed" },
+  ];
+  const full = ["data:image/jpeg;base64,FULL"];
+  it("only pending/confirmed participants and operator can view full ticket", () => {
+    expect(canViewFullTicketImages(entries, 7)).toBe(true);
+    expect(canViewFullTicketImages(entries, 8)).toBe(true);
+    expect(canViewFullTicketImages(entries, 9)).toBe(false);
+    expect(canViewFullTicketImages(entries, 10)).toBe(false);
+    expect(canViewFullTicketImages(entries, 11)).toBe(false);
+    expect(canViewFullTicketImages(entries, 999)).toBe(false);
+    expect(canViewFullTicketImages(entries, null)).toBe(false);
+    expect(canViewFullTicketImages(entries, undefined)).toBe(false);
+    expect(canViewFullTicketImages(entries, null, true)).toBe(true);
+    expect(canViewFullTicketImages([], 7, true)).toBe(true);
+  });
+  it("public API payload: full images empty for everyone else", () => {
+    expect(visibleFullTicketImages(full, entries, 7)).toEqual(full);
+    expect(visibleFullTicketImages(full, entries, null, true)).toEqual(full);
+    expect(visibleFullTicketImages(full, entries, 999)).toEqual([]);
+    expect(visibleFullTicketImages(full, entries, null)).toEqual([]);
+    expect(JSON.stringify(visibleFullTicketImages(full, entries, 999))).not.toContain("FULL");
+  });
+  it("parseTicketImages sanitizes stored JSON", () => {
+    expect(parseTicketImages('["data:image/png;base64,a","https://x/y.jpg",123]'))
+      .toEqual(["data:image/png;base64,a"]);
+    expect(parseTicketImages(null)).toEqual([]);
+    expect(parseTicketImages("唔係json")).toEqual([]);
   });
 });
