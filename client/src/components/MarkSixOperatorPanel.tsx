@@ -99,12 +99,12 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const [err, setErr] = useState("");
   const onErr = (e: any) => setErr(e.message);
 
-  const onTicketFiles = async (files: FileList | null) => {
+  const onTicketFiles = async (files: FileList | null, kind: "masked" | "full") => {
     if (!files?.length) return;
     setErr("");
     try {
       const images = await Promise.all(Array.from(files).slice(0, 10).map((f) => fileToCompressedDataUrl(f)));
-      addTicket.mutate({ roundId: round.id, images }, { onError: onErr });
+      addTicket.mutate({ roundId: round.id, images, kind }, { onError: onErr });
     } catch (e: any) { setErr(e.message); }
   };
 
@@ -298,12 +298,25 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         )}
       </div>
 
-      <div className="space-y-2 border-t pt-3">
-        <h3 className="font-bold text-sm">彩票相（公開喺登記頁）</h3>
-        {round.ticketImages?.map((src: string, i: number) => (
-          <img key={i} src={src} alt={`彩票 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border" />
-        ))}
-        <input type="file" accept="image/*" multiple onChange={(e) => onTicketFiles(e.target.files)} className="text-sm" />
+      <div className="space-y-3 border-t pt-3">
+        <div className="space-y-2">
+          <h3 className="font-bold text-sm">公開遮碼飛相（所有人睇到）</h3>
+          <p className="text-xs text-gray-500">上載前遮住序號／QR碼／戶口資料，只公開號碼、金額、日期。</p>
+          {round.ticketImages?.map((src: string, i: number) => (
+            <img key={i} src={src} alt={`公開遮碼飛相 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border" />
+          ))}
+          <input type="file" accept="image/*" multiple
+            onChange={(e) => { onTicketFiles(e.target.files, "masked"); e.target.value = ""; }} className="text-sm" />
+        </div>
+        <div className="space-y-2">
+          <h3 className="font-bold text-sm">完整飛相（只限已登入參加者同操作員）</h3>
+          <p className="text-xs text-gray-500">未登入／非參加者喺公開頁同公開 API 都唔會見到完整飛相。</p>
+          {round.fullTicketImages?.map((src: string, i: number) => (
+            <img key={i} src={src} alt={`完整飛相 ${i + 1}`} className="w-full max-h-80 object-contain rounded-xl border" />
+          ))}
+          <input type="file" accept="image/*" multiple
+            onChange={(e) => { onTicketFiles(e.target.files, "full"); e.target.value = ""; }} className="text-sm" />
+        </div>
       </div>
 
       <div className="space-y-2 border-t pt-3">
