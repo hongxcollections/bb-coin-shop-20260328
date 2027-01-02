@@ -385,8 +385,11 @@ export default function MarkSixPool() {
         {round && <RoundInfo round={round} />}
 
         {round && (
+          <ConfirmedMultipleBalls nominationNumbers={(round.nominations ?? []).map((n: any) => n.number)} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} participantCount={entries.length} title={roundTitleWithWeekday(round.title, round.drawDate)} drawDate={round.drawDate} />
+        )}
+
+        {round && (
           <section className="bg-white rounded-2xl p-4 space-y-2 shadow-sm">
-            <ConfirmedMultipleBalls nominationNumbers={(round.nominations ?? []).map((n: any) => n.number)} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)} participantCount={entries.length} title={roundTitleWithWeekday(round.title, round.drawDate)} drawDate={round.drawDate} />
             <h2 className="font-bold">參加者名單（{entries.length}位）</h2>
             <NominationBadges nominations={round.nominations} fillNumbers={round.fillNumbers} totalAmount={(round.confirmedShares ?? 0) * (round.sharePrice ?? 0)}
               emptyText="暫時未有提名"
