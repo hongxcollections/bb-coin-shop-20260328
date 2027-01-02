@@ -191,9 +191,17 @@ function RoundInfo({ round }: { round: any }) {
       )}
       {round.ticketImages?.length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-bold">彩票相（開獎前公開）</p>
+          <p className="text-sm font-bold">公開遮碼飛相（開獎前公開）</p>
           {round.ticketImages.map((src: string, i: number) => (
-            <img key={i} src={src} alt={`彩票 ${i + 1}`} className="w-full rounded-xl border" />
+            <img key={i} src={src} alt={`公開遮碼飛相 ${i + 1}`} className="w-full rounded-xl border" />
+          ))}
+        </div>
+      )}
+      {round.fullTicketImages?.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-sm font-bold">完整飛相（參加者專享）</p>
+          {round.fullTicketImages.map((src: string, i: number) => (
+            <img key={i} src={src} alt={`完整飛相 ${i + 1}`} className="w-full rounded-xl border" />
           ))}
         </div>
       )}
