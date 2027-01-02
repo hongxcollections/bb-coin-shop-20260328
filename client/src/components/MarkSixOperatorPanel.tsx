@@ -409,9 +409,9 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
             {fetchOfficial.isPending ? "搵緊馬會結果…" : "馬會結果"}
           </button>
           </div>
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-nowrap justify-end gap-2 w-full">
           <button type="button" disabled={setResult.isPending}
-            className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
+            className="flex-1 min-w-0 truncate bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-3 py-2 text-[13px] sm:px-5 sm:text-sm"
             onClick={() => setResult.mutate({
               roundId: round.id, drawnNumbers: String(drawn),
               extraNumber: extra === "" ? null : Number(extra), totalPrize: Number(prize) || 0,
@@ -422,7 +422,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
           <button type="button"
             disabled={completeRound.isPending || round.status !== "drawn" || !round.drawnNumbers}
             title={round.status === "completed" ? "呢期已完成派彩，已喺頁底以往期數" : round.status !== "drawn" || !round.drawnNumbers ? "要先儲存開獎結果" : "標記已完成派彩，呢期會落頁底以往期數"}
-            className={`${confirmComplete ? "bg-emerald-600 text-white" : "bg-white text-emerald-700 border-2 border-emerald-600"} disabled:opacity-40 disabled:border-gray-300 disabled:text-gray-400 font-bold rounded-full px-5 py-2 text-sm`}
+            className={`${confirmComplete ? "bg-emerald-600 text-white" : "bg-white text-emerald-700 border-2 border-emerald-600"} shrink-0 whitespace-nowrap disabled:opacity-40 disabled:border-gray-300 disabled:text-gray-400 font-bold rounded-full px-3 py-2 text-[13px] sm:px-5 sm:text-sm`}
             onClick={() => {
               if (!confirmComplete) { setConfirmComplete(true); return; }
               setErr("");
