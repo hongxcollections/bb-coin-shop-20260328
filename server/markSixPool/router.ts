@@ -29,7 +29,7 @@ const operatorProcedure = protectedProcedure.use(async (opts) => {
  * 管理批核喺公開頁操作員區，唔設後台頁。
  */
 export const markSixPoolRouter = router({
-  public: publicProcedure.query(({ ctx }) => wrap(() => publicMarkSix(!!ctx.user, ctx.user?.id ?? null))),
+  public: publicProcedure.query(({ ctx }) => wrap(async () => publicMarkSix(!!ctx.user, ctx.user?.id ?? null, ctx.user ? await isOperator(ctx.user) : false))),
 
   /** 登入用戶係咪操作員（只回 boolean，唔回任何單據／電話） */
   operatorCheck: protectedProcedure.query(async ({ ctx }) => ({
@@ -103,8 +103,9 @@ export const markSixPoolRouter = router({
     .input(z.object({
       roundId: z.number().int().positive(),
       images: z.array(z.string().max(3_000_000)).min(1).max(10),
+      kind: z.enum(["masked", "full"]).default("masked"),
     }))
-    .mutation(({ input }) => wrap(() => addTicketImages(input.roundId, input.images))),
+    .mutation(({ input }) => wrap(() => addTicketImages(input.roundId, input.images, input.kind))),
   setResult: operatorProcedure
     .input(z.object({
       roundId: z.number().int().positive(),

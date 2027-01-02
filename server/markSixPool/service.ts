@@ -246,6 +246,39 @@ export function hasActiveEntry(
     (e.status === "pending" || e.status === "confirmed"));
 }
 
+/** 完整飛相權限：操作員，或該期已登入且登記 pending/confirmed 嘅參加者先睇到 */
+export function canViewFullTicketImages(
+  entries: { userId?: number | null; user_id?: number | null; status: string }[],
+  viewerUserId?: number | null,
+  viewerIsOperator = false,
+): boolean {
+  if (viewerIsOperator) return true;
+  if (viewerUserId == null) return false;
+  return entries.some((e) => {
+    const uid = e.userId ?? e.user_id;
+    return uid != null && Number(uid) === Number(viewerUserId) &&
+      (e.status === "pending" || e.status === "confirmed");
+  });
+}
+
+/** 飛相欄位（JSON array text）解析，唔啱格式回空 */
+export function parseTicketImages(text: string | null | undefined): string[] {
+  try {
+    const arr = text ? JSON.parse(text) : [];
+    return Array.isArray(arr) ? arr.filter((x) => typeof x === "string" && x.startsWith("data:image/")) : [];
+  } catch { return []; }
+}
+
+/** 完整飛相只回畀有權限嘅人，其他人一律空陣列（公開 API 絕不外洩） */
+export function visibleFullTicketImages(
+  images: string[],
+  entries: { userId?: number | null; user_id?: number | null; status: string }[],
+  viewerUserId?: number | null,
+  viewerIsOperator = false,
+): string[] {
+  return canViewFullTicketImages(entries, viewerUserId, viewerIsOperator) ? images : [];
+}
+
 export function parseDrawnNumbers(text: string): number[] {
   const nums = String(text || "").split(/[^0-9]+/).filter(Boolean).map(Number);
   const uniq = Array.from(new Set(nums));
@@ -277,6 +310,7 @@ export async function ensureMarkSixTables(): Promise<void> {
       extra_number int NULL,
       total_prize decimal(14,2) NULL,
       ticket_images longtext NULL,
+      full_ticket_images longtext NULL,
       fill_numbers text NULL,
       created_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -319,6 +353,7 @@ export async function ensureMarkSixTables(): Promise<void> {
   if (!rhave.has("payment_info")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN payment_info text NULL`));
   if (!rhave.has("max_shares_per_user")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN max_shares_per_user int NOT NULL DEFAULT 1`));
   if (!rhave.has("fill_numbers")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN fill_numbers text NULL`));
+  if (!rhave.has("full_ticket_images")) await db.execute(sql.raw(`ALTER TABLE mark_six_rounds ADD COLUMN full_ticket_images longtext NULL`));
   // 第一期草稿（只喺完全未有任何期數時建立，唔會覆蓋已有資料）
   const existing: any = await db.execute(sql.raw(`SELECT COUNT(*) AS c FROM mark_six_rounds`));
   const count = Number((Array.isArray(existing) ? existing[0] : existing)?.[0]?.c ?? 0);
@@ -369,13 +404,14 @@ function fmtDate(v: any): string {
   return String(v ?? "").slice(0, 10);
 }
 
-function mapRound(r: any, entries: any[], includePaymentInfo = false) {
+function mapRound(r: any, entries: any[], includePaymentInfo = false, includeFullTicketImages = false) {
   const totalShares = Number(r.total_shares);
   const reserved = reservedShares(entries);
   const confirmed = confirmedShares(entries);
   const totalPrize = r.total_prize == null ? null : Number(r.total_prize);
-  let ticketImages: string[] = [];
-  try { ticketImages = r.ticket_images ? JSON.parse(r.ticket_images) : []; } catch { ticketImages = []; }
+  const ticketImages = parseTicketImages(r.ticket_images);
+  // 完整飛相：冇權限一律空陣列，唔好喺公開 API 出現內容
+  const fullTicketImages = includeFullTicketImages ? parseTicketImages(r.full_ticket_images) : [];
   const nominations = tallyNominations(entries.map((e) => ({
     nominatedNumber: e.nominated_number == null ? null : Number(e.nominated_number),
     status: e.status, shares: Number(e.shares), seq: Number(e.id),
@@ -407,6 +443,7 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false) {
     extraNumber: r.extra_number == null ? null : Number(r.extra_number),
     totalPrize,
     ticketImages,
+    fullTicketImages,
     reservedShares: reserved,
     confirmedShares: confirmed,
     remainingShares: Math.max(0, totalShares - reserved),
@@ -443,7 +480,7 @@ async function getEntries(roundId: number): Promise<any[]> {
 }
 
 /** 公開頁：最新一期（草稿都顯示為未開放，方便試行）＋歷史期數 */
-export async function publicMarkSix(includePaymentInfo = false, viewerUserId?: number | null) {
+export async function publicMarkSix(includePaymentInfo = false, viewerUserId?: number | null, viewerIsOperator = false) {
   await ensureMarkSixTables();
   const rounds = await rows(sql`SELECT * FROM mark_six_rounds WHERE status <> 'cancelled' ORDER BY draw_date DESC, id DESC LIMIT 20`);
   if (!rounds.length) return { current: null, entries: [], history: [] };
@@ -452,10 +489,10 @@ export async function publicMarkSix(includePaymentInfo = false, viewerUserId?: n
   const history = [];
   for (const r of rounds.slice(1)) {
     const es = await getEntries(Number(r.id));
-    history.push({ ...mapRound(r, es, includePaymentInfo && r.status === 'open'), entries: es.map((e) => mapPublicEntry(e, viewerUserId)) });
+    history.push({ ...mapRound(r, es, includePaymentInfo && r.status === 'open', canViewFullTicketImages(es, viewerUserId, viewerIsOperator)), entries: es.map((e) => mapPublicEntry(e, viewerUserId)) });
   }
   return {
-    current: mapRound(currentRow, entries, includePaymentInfo && currentRow.status === 'open'),
+    current: mapRound(currentRow, entries, includePaymentInfo && currentRow.status === 'open', canViewFullTicketImages(entries, viewerUserId, viewerIsOperator)),
     entries: entries.map((e) => mapPublicEntry(e, viewerUserId)),
     history,
   };
@@ -510,7 +547,7 @@ export async function operatorMarkSix() {
   for (const r of rounds) {
     const entries = await getEntries(Number(r.id));
     out.push({
-      ...mapRound(r, entries, true),
+      ...mapRound(r, entries, true, true),
       entries: entries.map((e) => ({
         ...mapPublicEntry(e),
         fbName: e.fb_name,
@@ -646,18 +683,24 @@ export async function addManualEntry(input: {
   return { entryId: insertId(res), amount, status: "confirmed" as EntryStatus };
 }
 
-export async function addTicketImages(roundId: number, images: string[]) {
+export type TicketImageKind = "masked" | "full";
+
+/** 上載飛相：masked=公開遮碼版（ticket_images）；full=完整版（full_ticket_images，只限參加者／操作員睇） */
+export async function addTicketImages(roundId: number, images: string[], kind: TicketImageKind = "masked") {
   await ensureMarkSixTables();
   const round = await getRoundRow(roundId);
-  let existing: string[] = [];
-  try { existing = round.ticket_images ? JSON.parse(round.ticket_images) : []; } catch { existing = []; }
+  const existing = parseTicketImages(kind === "full" ? round.full_ticket_images : round.ticket_images);
   for (const img of images) {
     if (!String(img).startsWith("data:image/")) throw new Error("飛相格式唔啱");
     if (String(img).length > 3_000_000) throw new Error("飛相太大");
   }
   const all = [...existing, ...images].slice(0, 10);
-  await exec(sql`UPDATE mark_six_rounds SET ticket_images = ${JSON.stringify(all)} WHERE id = ${roundId}`);
-  return { count: all.length };
+  if (kind === "full") {
+    await exec(sql`UPDATE mark_six_rounds SET full_ticket_images = ${JSON.stringify(all)} WHERE id = ${roundId}`);
+  } else {
+    await exec(sql`UPDATE mark_six_rounds SET ticket_images = ${JSON.stringify(all)} WHERE id = ${roundId}`);
+  }
+  return { count: all.length, kind };
 }
 
 /**
