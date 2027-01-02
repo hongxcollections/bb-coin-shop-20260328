@@ -115,9 +115,10 @@ function ballHex(n: number): string {
 }
 
 /** 總參與金額 + 確認投注的複式號碼 + 電腦飛；圖片掣只限操作員 */
-export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, showImageButton, title, drawDate }: {
+export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, participantCount, showImageButton, title, drawDate }: {
   multipleNumbers?: number[] | null;
   totalAmount?: number;
+  participantCount?: number;
   showImageButton?: boolean;
   title?: string;
   drawDate?: string;
@@ -143,8 +144,8 @@ export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, showImage
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 36px sans-serif";
     ctx.fillText(title || drawDate || "", 600, 150);
-    ctx.font = "bold 48px sans-serif";
-    ctx.fillText(`總參與金額 $${total}`, 600, 230);
+    ctx.font = "bold 42px sans-serif";
+    ctx.fillText(`總參與金額 $${total} | 參加者名單（${Math.max(0, Math.floor(participantCount ?? 0))}位）`, 600, 230);
     ctx.font = "bold 40px sans-serif";
     if (multipleCount > 0) ctx.fillText(`確認投注的複式號碼 (${multipleCount}個號碼)`, 600, 310);
     const r = 52, gap = 18;
@@ -170,7 +171,7 @@ export function ConfirmedMultipleBalls({ multipleNumbers, totalAmount, showImage
 
   return (
     <div className="space-y-2" aria-label="確認投注的複式號碼">
-      <p className="font-bold text-base">總參與金額 ${total}</p>
+      <p className="font-bold text-base">總參與金額 ${total} | 參加者名單（{Math.max(0, Math.floor(participantCount ?? 0))}位）</p>
       {multipleCount > 0 && <p className="font-bold text-base">確認投注的複式號碼 ({multipleCount}個號碼)</p>}
       {complete ? (
         <div className="flex flex-wrap gap-2">
