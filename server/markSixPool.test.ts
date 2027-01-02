@@ -6,7 +6,7 @@ import {
   canCompleteRound, parseFillNumbers, perSharePayout, isValidAmount, entryPayoutByAmount, confirmedAmount, JOA_AMOUNT, splitCurrentAndHistory, randomFillNumbers, reservedShares, tallyNominations,
 } from "./markSixPool/service";
 import { markSixPoolRouter } from "./markSixPool/router";
-import { multipleHits, selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
+import { allocateBettingSets, bettingPlanFromTotal, halfMultipleCost, multipleHits, selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
 
 const round = { status: "open", totalShares: 20, maxSharesPerUser: 20, deadline: "2027-01-02 18:00:00" };
 const before = "2027-01-02 12:00:00";
@@ -410,9 +410,56 @@ describe("voluntary amount",()=>{
    const t=tallyNominations([{nominatedNumber:1,status:"confirmed",shares:1,amount:10,seq:1},{nominatedNumber:2,status:"confirmed",shares:10,amount:100,seq:2},{nominatedNumber:3,status:"confirmed",shares:5,amount:50,seq:3}],2);
    expect(t.map(x=>[x.number,x.votes,x.inMultiple])).toEqual([[2,10,true],[3,5,true],[1,1,false]]);
  });
+ it("abstain 交畀大家: no votes, amount still counts payout",()=>{
+   const t=tallyNominations([{nominatedNumber:null,status:"confirmed",shares:10,amount:100,seq:1},{nominatedNumber:8,status:"confirmed",shares:2,amount:20,seq:2}],8);
+   expect(t).toEqual([{number:8,votes:2,inMultiple:true}]);
+   expect(confirmedAmount([{amount:100,shares:10,status:"confirmed"}],20)).toBe(100);
+   expect(entryPayoutByAmount(120,120,100)).toBe(100);
+ });
  it("payout pro-rata amount and confirmed total compat",()=>{
    expect(confirmedAmount([{amount:100,shares:10,status:"confirmed"},{amount:null,shares:1,status:"confirmed"},{amount:50,shares:5,status:"pending"}],20)).toBe(120);
    expect(entryPayoutByAmount(120,120,100)).toBe(100);
    expect(entryPayoutByAmount(100,30,10)).toBe(33.33);
  });
+});
+
+describe("half-unit greedy betting plan", () => {
+  it("half multiple costs: 7=$35, 8=$140, 9=$420, 10=$1050, 14=$15015", () => {
+    expect([7,8,9,10,14].map(halfMultipleCost)).toEqual([35,140,420,1050,15015]);
+  });
+  it("$21,000 greedy: 14+12+10+8+8+7, no computer, no leftover", () => {
+    const plan = bettingPlanFromTotal(21000);
+    expect(plan.sets.map((x) => x.count)).toEqual([14,12,10,8,8,7]);
+    expect(plan.sets.reduce((sum, x) => sum + x.cost, 0)).toBe(21000);
+    expect(plan.computer).toBe(0);
+    expect(plan.leftover).toBe(0);
+    expect(plan.totalSlots).toBe(59);
+  });
+  it("$80: two 7-number half multiples + 1 computer; under $35 all computer", () => {
+    expect(bettingPlanFromTotal(80)).toMatchObject({ computer: 1, leftover: 0 });
+    expect(bettingPlanFromTotal(80).sets.map((x) => x.count)).toEqual([7,7]);
+    expect(bettingPlanFromTotal(30)).toMatchObject({ sets: [], computer: 3, leftover: 0 });
+    expect(bettingPlanFromTotal(290).sets.map((x) => x.count)).toEqual([8,8]);
+    expect(bettingPlanFromTotal(290).computer).toBe(1);
+  });
+  it("allocation: nominations by votes round-robin, fill only shortfall, missing reported", () => {
+    const plan = bettingPlanFromTotal(80); // 7+7
+    const a = allocateBettingSets([8,49,36,11], [23,24,27,33,1,2,3,4,5,6], plan.sets);
+    expect(a.complete).toBe(true);
+    expect(a.sets[0]).toContain(8);
+    expect(new Set(a.sets.flat()).size).toBe(14);
+    expect(a.usedFill).toHaveLength(10);
+    const b = allocateBettingSets([8,49], [23], plan.sets);
+    expect(b.complete).toBe(false);
+    expect(b.missing).toBe(11);
+  });
+  it("allocation over 49 slots repeats highest-voted numbers, no duplicate inside a set", () => {
+    const plan = bettingPlanFromTotal(21000); // 59 slots
+    const nominations = Array.from({ length: 49 }, (_, i) => i + 1);
+    const a = allocateBettingSets(nominations, [], plan.sets);
+    expect(a.complete).toBe(true);
+    expect(a.sets.map((x) => x.length)).toEqual([14,12,10,8,8,7]);
+    for (const set of a.sets) expect(new Set(set).size).toBe(set.length);
+    expect(a.sets.flat().filter((n) => n === 1)).toHaveLength(2);
+  });
 });
