@@ -1885,9 +1885,9 @@ export default function Home() {
             <Link href="/mark-six-pool" className="block max-w-full">
               <div className="relative overflow-hidden rounded-lg bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 px-2 py-2 shadow-md">
                 <style>{`@keyframes markSixShine{0%{transform:translateX(-150%) skewX(-20deg)}60%{transform:translateX(250%) skewX(-20deg)}100%{transform:translateX(250%) skewX(-20deg)}}`}</style>
-                <span className="relative z-10 flex items-center justify-center gap-1 font-black text-red-700 text-[9px] whitespace-nowrap">
+                <span className="relative z-10 flex items-center justify-center gap-1 font-black text-white text-[9px] whitespace-nowrap">
                   <span className="inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[8px] font-black shrink-0" style={{ background: "#e11d48" }}>6</span><span className="inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[8px] font-black shrink-0" style={{ background: "#f59e0b" }}>8</span><span className="inline-flex items-center justify-center w-4 h-4 rounded-full text-white text-[8px] font-black shrink-0" style={{ background: "#16a34a" }}>18</span>
-                  <span>六合彩夾份團・新年金多寶 估計頭獎1.28億 👉參與登記</span>
+                  <span style={{ textShadow: "1px 0 0 #dc2626, -1px 0 0 #dc2626, 0 1px 0 #dc2626, 0 -1px 0 #dc2626, 1px 1px 0 #dc2626, -1px -1px 0 #dc2626, 1px -1px 0 #dc2626, -1px 1px 0 #dc2626" }}>六合彩夾份團・新年金多寶 估計頭獎1.28億 👉參與登記</span>
                 </span>
                 <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/60 to-transparent" style={{ animation: "markSixShine 2.8s ease-in-out infinite" }} />
               </div>
