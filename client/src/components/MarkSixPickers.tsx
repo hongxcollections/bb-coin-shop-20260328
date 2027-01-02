@@ -96,6 +96,29 @@ export function NumberPickerModal({ value, onPick, onClose }: {
   );
 }
 
+/** 確認投注的複式號碼：齊8個先顯示，順序排列，大波跟馬會顏色 */
+export function ConfirmedMultipleBalls({ multipleNumbers }: {
+  multipleNumbers?: number[] | null;
+}) {
+  const numbers = Array.from(new Set((multipleNumbers ?? []).map(Number)))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 49)
+    .sort((a, b) => a - b);
+  if (numbers.length !== 8) return null;
+  return (
+    <div className="space-y-2" aria-label="確認投注的複式號碼">
+      <p className="font-bold text-base">確認投注的複式號碼</p>
+      <div className="flex flex-wrap gap-2">
+        {numbers.map((n) => (
+          <span key={n} aria-label={`號碼 ${n}`}
+            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full text-white font-black text-lg sm:text-xl flex items-center justify-center shadow-md ring-2 ring-white ${ballColorClass(n)}`}>
+            {n}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** 提名前列號碼（入複式）：兩行顯示，標題 badge + 號碼(票數) chips，連電腦隨機補 */
 export function NominationBadges({ nominations, fillNumbers, emptyText, rightAction }: {
   nominations?: { number: number; votes: number; inMultiple: boolean }[] | null;

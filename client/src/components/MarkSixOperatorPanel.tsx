@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
-import { NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
+import { ConfirmedMultipleBalls, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
 
 const ROUND_STATUS = [
   ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
@@ -171,6 +171,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
       })()}
       {editing && <RoundEditor round={round} onSaved={() => { setEditing(false); refresh(); }} />}
       {err && <p className="text-sm text-red-600 font-bold">{err}</p>}
+      <ConfirmedMultipleBalls multipleNumbers={round.multipleNumbers} />
 
       <div className="space-y-2">
         <button type="button" aria-expanded={showEntries} onClick={() => setShowEntries(!showEntries)}
