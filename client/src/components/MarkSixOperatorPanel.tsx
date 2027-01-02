@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import { ConfirmedMultipleBalls, multiplePlanFromTotal, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
@@ -81,6 +81,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const removeTicket = trpc.markSixPool.removeTicketImage.useMutation({ onSuccess: refresh });
   const clearTicket = trpc.markSixPool.clearTicketImages.useMutation({ onSuccess: refresh });
   const setResult = trpc.markSixPool.setResult.useMutation({ onSuccess: refresh });
+  const fetchOfficial = trpc.markSixPool.fetchOfficialResult.useMutation();
   const setPayout = trpc.markSixPool.setPayoutDone.useMutation({ onSuccess: refresh });
   const addManual = trpc.markSixPool.addManualEntry.useMutation({ onSuccess: refresh });
   const genFill = trpc.markSixPool.generateFillNumbers.useMutation({ onSuccess: refresh });
@@ -101,6 +102,8 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const [drawn, setDrawn] = useState(round.drawnNumbers ?? "");
   const [extra, setExtra] = useState(round.extraNumber ?? "");
   const [prize, setPrize] = useState(round.totalPrize ?? "");
+  const [dividends, setDividends] = useState<any>(round.dividends ?? null);
+  const [officialNote, setOfficialNote] = useState("");
   const [err, setErr] = useState("");
   const onErr = (e: any) => setErr(e.message);
 
@@ -370,14 +373,47 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         {round.perSharePayout != null && (
           <p className="text-sm">每份派 <b className="text-amber-800">HK${round.perSharePayout}</b>（按已確認{round.confirmedShares}份計）</p>
         )}
-        <button type="button" disabled={setResult.isPending}
-          className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
-          onClick={() => setResult.mutate({
-            roundId: round.id, drawnNumbers: String(drawn),
-            extraNumber: extra === "" ? null : Number(extra), totalPrize: Number(prize) || 0,
-          }, { onError: onErr })}>
-          儲存結果，自動計派彩
-        </button>
+        {dividends && (
+          <div className="bg-amber-50 rounded-xl p-3 space-y-1.5 text-sm">
+            <p className="font-bold">馬會派彩{dividends.drawNo ? `（${dividends.drawNo}期）` : ""}</p>
+            {dividends.prizes?.length > 0 ? (
+              <div className="grid grid-cols-3 gap-x-2 gap-y-1 text-xs">
+                <span className="font-bold text-gray-500">獎級</span><span className="font-bold text-gray-500">每注派彩</span><span className="font-bold text-gray-500">中獎注數</span>
+                {dividends.prizes.map((pr: any) => (
+                  <Fragment key={pr.type}>
+                    <span>{pr.label}</span>
+                    <span>HK${Number(pr.dividend).toLocaleString()}</span>
+                    <span>{Number(pr.winningUnits).toLocaleString()}注</span>
+                  </Fragment>
+                ))}
+              </div>
+            ) : <p className="text-xs text-gray-600">派彩表未公佈，遲啲再撳「自動搵馬會結果」更新。</p>}
+            <p className="text-xs text-gray-500">來源：<a className="text-sky-600 underline" href={dividends.sourceUrl} target="_blank" rel="noreferrer">{dividends.source}</a> · {dividends.drawDate}{dividends.fetchedAt ? ` · 搵取 ${dividends.fetchedAt}` : ""}</p>
+          </div>
+        )}
+        {officialNote && <p className="text-sm text-emerald-700 font-bold">{officialNote}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={fetchOfficial.isPending}
+            className="bg-white disabled:opacity-50 text-orange-600 border-2 border-orange-500 font-bold rounded-full px-5 py-2 text-sm"
+            onClick={() => { setErr(""); setOfficialNote("");
+              fetchOfficial.mutate({ roundId: round.id }, { onError: onErr, onSuccess: (r: any) => {
+                setDrawn(r.drawnNumbers.join(",")); setExtra(r.extraNumber); setDividends(r.dividends);
+                setOfficialNote(r.dividendsPublished
+                  ? "已填入馬會號碼同派彩，核對後先撳儲存（總獎金要按我哋張飛中幾多自己填）"
+                  : "已填入馬會號碼，派彩表未公佈，核對後先撳儲存");
+              } }); }}>
+            {fetchOfficial.isPending ? "搵緊馬會結果…" : "自動搵馬會結果"}
+          </button>
+          <button type="button" disabled={setResult.isPending}
+            className="bg-orange-500 disabled:opacity-50 text-white font-bold rounded-full px-5 py-2 text-sm"
+            onClick={() => setResult.mutate({
+              roundId: round.id, drawnNumbers: String(drawn),
+              extraNumber: extra === "" ? null : Number(extra), totalPrize: Number(prize) || 0,
+              dividends: dividends ?? null,
+            }, { onError: onErr })}>
+            儲存結果，自動計派彩
+          </button>
+        </div>
       </div>
       {confirmDeleteRound && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4" role="alertdialog" aria-modal="true">
