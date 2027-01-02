@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
-  addManualEntry, addTicketImages, clearTicketImages, deleteEntry, deleteRound, generateFillNumbers, isOperator, myEntry, operatorMarkSix,
+  addManualEntry, addTicketImages, clearTicketImages, deleteEntry, deleteRound, fetchOfficialResult, generateFillNumbers, isOperator, myEntry, operatorMarkSix,
   pendingPaymentCount, publicMarkSix, registerEntry, removeTicketImage, saveRound, setEntryStatus, setPayoutDone,
   setResult, updateNomination,
 } from "./service";
@@ -126,14 +126,29 @@ export const markSixPoolRouter = router({
       kind: z.enum(["masked", "full"]),
     }))
     .mutation(({ input }) => wrap(() => clearTicketImages(input.roundId, input.kind))),
+  fetchOfficialResult: operatorProcedure
+    .input(z.object({ roundId: z.number().int().positive() }))
+    .mutation(({ input }) => wrap(() => fetchOfficialResult(input.roundId))),
   setResult: operatorProcedure
     .input(z.object({
       roundId: z.number().int().positive(),
       drawnNumbers: z.string(),
       extraNumber: z.number().int().min(1).max(49).nullable(),
       totalPrize: z.number().min(0),
+      dividends: z.object({
+        source: z.string().max(100), sourceUrl: z.string().max(500),
+        drawId: z.string().max(32).nullable(), drawNo: z.string().max(16).nullable(),
+        drawDate: z.string(), fetchedAt: z.string().max(32),
+        poolStatus: z.string().max(32).nullable(),
+        totalInvestment: z.number().nullable(), jackpot: z.number().nullable(),
+        unitBet: z.number().positive(),
+        prizes: z.array(z.object({
+          type: z.number().int().min(1).max(7), label: z.string().max(16),
+          dividend: z.number().min(0), winningUnits: z.number().min(0),
+        })).max(7),
+      }).nullish(),
     }))
-    .mutation(({ input }) => wrap(() => setResult(input.roundId, input.drawnNumbers, input.extraNumber, input.totalPrize))),
+    .mutation(({ input }) => wrap(() => setResult(input.roundId, input.drawnNumbers, input.extraNumber, input.totalPrize, input.dividends))),
   generateFillNumbers: operatorProcedure
     .input(z.object({ roundId: z.number().int().positive() }))
     .mutation(({ input }) => wrap(() => generateFillNumbers(input.roundId))),
