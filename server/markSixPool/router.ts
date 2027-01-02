@@ -2,8 +2,8 @@ import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { protectedProcedure, publicProcedure, router } from "../_core/trpc";
 import {
-  addManualEntry, addTicketImages, deleteEntry, deleteRound, generateFillNumbers, isOperator, myEntry, operatorMarkSix,
-  pendingPaymentCount, publicMarkSix, registerEntry, saveRound, setEntryStatus, setPayoutDone,
+  addManualEntry, addTicketImages, clearTicketImages, deleteEntry, deleteRound, generateFillNumbers, isOperator, myEntry, operatorMarkSix,
+  pendingPaymentCount, publicMarkSix, registerEntry, removeTicketImage, saveRound, setEntryStatus, setPayoutDone,
   setResult, updateNomination,
 } from "./service";
 
@@ -106,6 +106,26 @@ export const markSixPoolRouter = router({
       kind: z.enum(["masked", "full"]).default("masked"),
     }))
     .mutation(({ input }) => wrap(() => addTicketImages(input.roundId, input.images, input.kind))),
+  replaceTicketImages: operatorProcedure
+    .input(z.object({
+      roundId: z.number().int().positive(),
+      images: z.array(z.string().max(3_000_000)).min(1).max(10),
+      kind: z.enum(["masked", "full"]),
+    }))
+    .mutation(({ input }) => wrap(() => addTicketImages(input.roundId, input.images, input.kind, true))),
+  removeTicketImage: operatorProcedure
+    .input(z.object({
+      roundId: z.number().int().positive(),
+      kind: z.enum(["masked", "full"]),
+      index: z.number().int().min(0).max(9),
+    }))
+    .mutation(({ input }) => wrap(() => removeTicketImage(input.roundId, input.kind, input.index))),
+  clearTicketImages: operatorProcedure
+    .input(z.object({
+      roundId: z.number().int().positive(),
+      kind: z.enum(["masked", "full"]),
+    }))
+    .mutation(({ input }) => wrap(() => clearTicketImages(input.roundId, input.kind))),
   setResult: operatorProcedure
     .input(z.object({
       roundId: z.number().int().positive(),
