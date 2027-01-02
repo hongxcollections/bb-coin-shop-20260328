@@ -355,29 +355,22 @@ const moneyText = (n: number) => `$${Number(n).toLocaleString("en-HK")}`;
 const unitsText = (n: number) => Number(n).toLocaleString("en-HK", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** 馬會波齒邊路徑：12瓣花邊外圈 */
-function scallopPath(cx: number, cy: number, r: number, lobes = 12, depth = 0.07): string {
-  const pts: string[] = [];
-  const steps = lobes * 12;
-  for (let i = 0; i <= steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const rr = r * (1 - depth / 2 + depth * (0.5 + 0.5 * Math.cos(a * lobes)));
-    pts.push(`${i === 0 ? "M" : "L"}${(cx + rr * Math.cos(a)).toFixed(2)},${(cy + rr * Math.sin(a)).toFixed(2)}`);
-  }
-  return pts.join(" ") + " Z";
-}
-
-/** 馬會款號碼波：白心 + 粗齒邊彩環 + 幼虛線內圈 + 粗黑字 */
+/** 馬會款號碼波：彩環四角白凹位 + 白心 + 灰粗字置中 */
 function RingBall({ n, small = false }: { n: number; small?: boolean }) {
   const color = ballHex(n);
+  const notches = [45, 135, 225, 315].map((deg) => {
+    const a = (deg * Math.PI) / 180;
+    return { cx: 50 + Math.cos(a) * 47, cy: 50 + Math.sin(a) * 47 };
+  });
   return (
     <span aria-label={`號碼 ${n}`} role="img"
-      className={`relative inline-flex shrink-0 align-middle ${small ? "w-9 h-9" : "w-11 h-11 sm:w-12 sm:h-12"}`}>
+      className={`relative inline-flex shrink-0 align-middle ${small ? "w-9 h-9" : "h-[clamp(34px,10.5vw,48px)] w-[clamp(34px,10.5vw,48px)]"}`}>
       <svg viewBox="0 0 100 100" className="h-full w-full drop-shadow-sm" aria-hidden="true">
-        <path d={scallopPath(50, 50, 49)} fill={color} />
-        <circle cx="50" cy="50" r="35" fill="#ffffff" />
-        <circle cx="50" cy="50" r="30.5" fill="none" stroke={color} strokeWidth="2.4" strokeDasharray="4.5 3.5" />
-        <text x="50" y="51" textAnchor="middle" dominantBaseline="central"
-          fontSize="33" fontWeight="900" fill="#111827">{n}</text>
+        <circle cx="50" cy="50" r="49" fill={color} />
+        {notches.map((p, i) => <circle key={i} cx={p.cx} cy={p.cy} r="9.5" fill="#ffffff" />)}
+        <circle cx="50" cy="50" r="33.5" fill="#ffffff" stroke="#d1d5db" strokeWidth="1.2" />
+        <text x="50" y="50" textAnchor="middle" dominantBaseline="central"
+          fontSize="34" fontWeight="800" fill="#555555">{n}</text>
       </svg>
     </span>
   );
@@ -386,24 +379,21 @@ function RingBall({ n, small = false }: { n: number; small?: boolean }) {
 /** Canvas 版馬會波（下載結果圖用，同 RingBall 同款） */
 function drawHkjcBall(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, n: number, fontSize: number) {
   const color = ballHex(n);
-  const lobes = 12, steps = lobes * 12;
-  ctx.beginPath();
-  for (let i = 0; i <= steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    const rr = r * (0.965 + 0.07 * (0.5 + 0.5 * Math.cos(a * lobes)));
-    const px = cx + rr * Math.cos(a), py = cy + rr * Math.sin(a);
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  }
-  ctx.closePath();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fillStyle = color; ctx.fill();
-  ctx.beginPath(); ctx.arc(cx, cy, r * 0.70, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  for (const deg of [45, 135, 225, 315]) {
+    const a = (deg * Math.PI) / 180;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * r * 0.96, cy + Math.sin(a) * r * 0.96, r * 0.19, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.68, 0, Math.PI * 2);
   ctx.fillStyle = "#ffffff"; ctx.fill();
-  ctx.beginPath(); ctx.arc(cx, cy, r * 0.61, 0, Math.PI * 2);
-  ctx.lineWidth = Math.max(2, r * 0.045); ctx.strokeStyle = color;
-  ctx.setLineDash([r * 0.09, r * 0.07]); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = "#111827"; ctx.font = `900 ${fontSize}px ${CANVAS_FONT}`;
+  ctx.lineWidth = Math.max(1, r * 0.025); ctx.strokeStyle = "#d1d5db"; ctx.stroke();
+  ctx.fillStyle = "#555555"; ctx.font = `800 ${fontSize}px ${CANVAS_FONT}`;
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
-  ctx.fillText(String(n), cx, cy + 2);
+  ctx.fillText(String(n), cx, cy);
 }
 
 const COUNT_CN = ["零", "一", "兩", "三", "四", "五", "六", "七", "八", "九", "十"];
@@ -458,10 +448,10 @@ export function HkjcResultCard({ data }: { data: HkjcResultCardData }) {
           <div className="flex justify-between gap-3"><dt>總投注額</dt><dd className="font-bold">{moneyText(div.totalInvestment)}</dd></div>
         )}
       </dl>
-      <div className="px-3 pb-4 flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap">
+      <div className="flex flex-nowrap items-center justify-center gap-1 px-2 pb-4 sm:gap-2">
         {drawn.map((n) => <RingBall key={n} n={n} />)}
         {data.extraNumber != null && (
-          <><span className="font-black text-xl px-0.5" aria-hidden="true">+</span><RingBall n={data.extraNumber} /></>
+          <><span className="px-0 text-lg font-black sm:text-xl" aria-hidden="true">+</span><RingBall n={data.extraNumber} /></>
         )}
       </div>
       {prizes.length > 0 && (
