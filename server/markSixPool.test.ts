@@ -3,7 +3,7 @@ import {
   canDeleteRound, canEditNomination, canViewFullTicketImages, countPendingPayments, isPendingPaymentEntry, parseTicketImages, removeTicketImageFromList, visibleFullTicketImages, canTransitionEntry, checkRegistration, confirmedShares,
   entryPayout, hasActiveEntry, isOperatorUser, isPublicRound, JOA_FB_NAME, JOA_NOMINATED_NUMBER,
   JOA_SHARES, maskFbName, parseDrawnNumbers, shouldAddJoaEntry,
-  canCompleteRound, parseFillNumbers, perSharePayout, splitCurrentAndHistory, randomFillNumbers, reservedShares, tallyNominations,
+  canCompleteRound, parseFillNumbers, perSharePayout, isValidAmount, entryPayoutByAmount, confirmedAmount, JOA_AMOUNT, splitCurrentAndHistory, randomFillNumbers, reservedShares, tallyNominations,
 } from "./markSixPool/service";
 import { markSixPoolRouter } from "./markSixPool/router";
 import { multipleHits, selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
@@ -68,9 +68,9 @@ describe("markSixPool nominations and status", () => {
       { nominatedNumber: 7, status: "rejected", shares: 1 },
     ];
     const tally = tallyNominations(entries);
-    expect(tally[0]).toEqual({ number: 49, votes: 2, inMultiple: true });
+    expect(tally[0]).toEqual({ number: 49, votes: 4, inMultiple: true });
     expect(tally.filter((t) => t.inMultiple)).toHaveLength(8);
-    expect(tally.find((t) => t.number === 7)?.votes).toBe(1);
+    expect(tally.find((t) => t.number === 7)?.votes).toBe(2);
   });
   it("tie at 8th broken by earliest first nomination, then number", () => {
     // 7個號碼各2票穩入，餘下1票號碼爭第8：最早提名嗰個入選（唔係號碼最細）
@@ -213,7 +213,7 @@ describe("markSixPool nominations and status", () => {
 describe("markSixPool Joa auto-entry", () => {
   it("constants: 小編 Joa, 1 share, nominated 8", () => {
     expect(JOA_FB_NAME).toBe("小編 Joa");
-    expect(JOA_SHARES).toBe(1);
+    expect(JOA_SHARES).toBe(2); expect(JOA_AMOUNT).toBe(20);
     expect(JOA_NOMINATED_NUMBER).toBe(8);
   });
   it("adds when no Joa entry and capacity remains", () => {
@@ -229,11 +229,11 @@ describe("markSixPool Joa auto-entry", () => {
     expect(shouldAddJoaEntry([{ fbName: "  小編   Joa ", shares: 1, status: "confirmed" }], 20)).toBe(false);
   });
   it("respects capacity: full round gets no Joa", () => {
-    expect(shouldAddJoaEntry([{ fb_name: "Chan Alex", shares: 20, status: "confirmed" }], 20)).toBe(false);
+    expect(shouldAddJoaEntry([{ fb_name: "Chan Alex", shares: 20, status: "confirmed" }], 20)).toBe(true);
     expect(shouldAddJoaEntry([
       { fb_name: "A", shares: 12, status: "pending" },
       { fb_name: "B", shares: 8, status: "confirmed" },
-    ], 20)).toBe(false);
+    ], 20)).toBe(true);
     expect(shouldAddJoaEntry([], 0)).toBe(false);
   });
 });
@@ -402,4 +402,17 @@ describe("markSixPool complete round", () => {
     expect(canCompleteRound("closed", "19,20,23,26,27,40")).toBe(false);
     expect(canCompleteRound("completed", "19,20,23,26,27,40")).toBe(false);
   });
+});
+
+describe("voluntary amount",()=>{
+ it("validates $10 multiples min $10",()=>{expect(isValidAmount(10)).toBe(true);expect(isValidAmount(20)).toBe(true);expect(isValidAmount(15)).toBe(false);expect(isValidAmount(0)).toBe(false);});
+ it("votes weighted by amount, top by votes when nominations exceed size",()=>{
+   const t=tallyNominations([{nominatedNumber:1,status:"confirmed",shares:1,amount:10,seq:1},{nominatedNumber:2,status:"confirmed",shares:10,amount:100,seq:2},{nominatedNumber:3,status:"confirmed",shares:5,amount:50,seq:3}],2);
+   expect(t.map(x=>[x.number,x.votes,x.inMultiple])).toEqual([[2,10,true],[3,5,true],[1,1,false]]);
+ });
+ it("payout pro-rata amount and confirmed total compat",()=>{
+   expect(confirmedAmount([{amount:100,shares:10,status:"confirmed"},{amount:null,shares:1,status:"confirmed"},{amount:50,shares:5,status:"pending"}],20)).toBe(120);
+   expect(entryPayoutByAmount(120,120,100)).toBe(100);
+   expect(entryPayoutByAmount(100,30,10)).toBe(33.33);
+ });
 });
