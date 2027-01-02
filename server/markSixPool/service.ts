@@ -399,7 +399,7 @@ function mapRound(r: any, entries: any[], includePaymentInfo = false) {
     maxSharesPerUser: Math.max(1, Math.floor(Number(r.max_shares_per_user) || 1)),
     deadline: fmtDateTime(r.deadline),
     ticketPlan: r.ticket_plan ?? null,
-    // 收款資料只畀登入用戶／操作員，未登入絕不回傳
+    // 收款資料：公開頁只喺開放登記時畀登入用戶；操作員管理區照常
     paymentInfo: includePaymentInfo ? (r.payment_info ?? null) : null,
     fbPostUrl: r.fb_post_url ?? null,
     status: r.status as RoundStatus,
@@ -452,10 +452,10 @@ export async function publicMarkSix(includePaymentInfo = false, viewerUserId?: n
   const history = [];
   for (const r of rounds.slice(1)) {
     const es = await getEntries(Number(r.id));
-    history.push({ ...mapRound(r, es, includePaymentInfo), entries: es.map((e) => mapPublicEntry(e, viewerUserId)) });
+    history.push({ ...mapRound(r, es, includePaymentInfo && r.status === 'open'), entries: es.map((e) => mapPublicEntry(e, viewerUserId)) });
   }
   return {
-    current: mapRound(currentRow, entries, includePaymentInfo),
+    current: mapRound(currentRow, entries, includePaymentInfo && currentRow.status === 'open'),
     entries: entries.map((e) => mapPublicEntry(e, viewerUserId)),
     history,
   };
