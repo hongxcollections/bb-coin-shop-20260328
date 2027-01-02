@@ -145,23 +145,26 @@ export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAm
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 36px sans-serif";
     ctx.fillText(title || drawDate || "", 600, 150);
+    ctx.font = "black 46px sans-serif"; ctx.fillStyle = "#fbbf24";
+    ctx.fillText("投注總結", 600, 215);
+    ctx.fillStyle = "#ffffff";
     ctx.font = "bold 42px sans-serif";
-    ctx.fillText(`總參與金額 $${total} | 參加者名單（${Math.max(0, Math.floor(participantCount ?? 0))}位）`, 600, 230);
+    ctx.fillText(`總參與金額 $${total} | 參加者名單（${Math.max(0, Math.floor(participantCount ?? 0))}位）`, 600, 285);
     ctx.font = "bold 40px sans-serif";
-    if (multipleCount > 0) ctx.fillText(`確認投注的複式號碼 (${multipleCount}個號碼)`, 600, 310);
+    if (multipleCount > 0) ctx.fillText(`確認投注的複式號碼 (${multipleCount}個號碼)`, 600, 355);
     const r = 52, gap = 18;
     const totalW = numbers.length * r * 2 + (numbers.length - 1) * gap;
     let x = (1200 - totalW) / 2 + r;
     for (const n of numbers) {
-      ctx.beginPath(); ctx.arc(x, 420, r, 0, Math.PI * 2);
+      ctx.beginPath(); ctx.arc(x, 455, r, 0, Math.PI * 2);
       ctx.fillStyle = ballHex(n); ctx.fill();
       ctx.lineWidth = 5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
       ctx.fillStyle = "#ffffff"; ctx.font = "black 44px sans-serif";
-      ctx.fillText(String(n), x, 436);
+      ctx.fillText(String(n), x, 471);
       x += r * 2 + gap;
     }
     ctx.fillStyle = "#ffffff"; ctx.font = "bold 40px sans-serif";
-    if (computer > 0) ctx.fillText(`電腦飛投注 ${computer}條`, 600, 560);
+    if (computer > 0) ctx.fillText(`電腦飛投注 ${computer}條`, 600, 590);
     ctx.font = "bold 30px sans-serif"; ctx.fillStyle = "#fde68a";
     ctx.fillText("大BB錢幣店® | hongxcollections.com®", 600, 720);
     const a = document.createElement("a");
@@ -171,7 +174,11 @@ export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAm
   };
 
   return (
-    <div className="space-y-2" aria-label="確認投注的複式號碼">
+    <div className="relative overflow-hidden rounded-3xl border-2 border-amber-400 bg-gradient-to-br from-amber-100 via-yellow-50 to-orange-100 p-4 shadow-lg shadow-amber-200/60" aria-label="投注總結">
+      <style>{`@keyframes markSixBadgeShine{0%{transform:translateX(-180%) skewX(-20deg)}55%{transform:translateX(320%) skewX(-20deg)}100%{transform:translateX(320%) skewX(-20deg)}}@media (prefers-reduced-motion: reduce){.mark-six-badge-shine{animation:none!important}}`}</style>
+      <span aria-hidden="true" className="mark-six-badge-shine pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/70 to-transparent" style={{ animation: "markSixBadgeShine 2.8s ease-in-out infinite" }} />
+      <div className="relative z-10 space-y-2">
+      <p className="font-black text-lg text-red-700">投注總結</p>
       <p className="font-bold text-base">總參與金額 ${total} | 參加者名單（{Math.max(0, Math.floor(participantCount ?? 0))}位）</p>
       {multipleCount > 0 && <p className="font-bold text-base">確認投注的複式號碼 ({multipleCount}個號碼)</p>}
       {complete ? (
@@ -195,6 +202,7 @@ export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAm
           </button>
         </div>
       )}
+      </div>
     </div>
   );
 }
