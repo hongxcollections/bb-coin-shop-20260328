@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { multipleHits, selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
+import { allocateBettingSets, bettingPlanFromTotal, multipleHits } from "@shared/markSixMultiple";
 
 const WEEKDAYS = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
 
@@ -78,10 +78,11 @@ export function ballColorClass(n: number): string {
 
 /** 提名號碼：49 個號碼球 7×7，撳即揀即閂 */
 export function NumberPickerModal({ value, onPick, onClose }: {
-  value: number | null; onPick: (n: number) => void; onClose: () => void;
+  value: number | null; onPick: (n: number | null) => void; onClose: () => void;
 }) {
   return (
     <PickerModal title="揀提名號碼" onClose={onClose}>
+      <button type="button" onClick={() => { onPick(null); onClose(); }} className={`w-full rounded-full py-2.5 font-bold border-2 ${value===null?"bg-orange-500 text-white border-orange-500":"bg-white text-orange-600 border-orange-500"}`}>交畀大家</button>
       <div className="grid grid-cols-7 gap-2">
         {Array.from({ length: 49 }, (_, i) => i + 1).map((n) => (
           <button key={n} type="button" aria-label={`號碼 ${n}`}
@@ -92,21 +93,14 @@ export function NumberPickerModal({ value, onPick, onClose }: {
           </button>
         ))}
       </div>
-      <p className="text-xs text-gray-400">每$10=1票，提名票數按金額計，截止前可以改號碼。</p>
+      <p className="text-xs text-gray-400">揀「交畀大家」即係唔提名號碼，金額照計派彩；提名票數按金額計，截止前可以改。</p>
     </PickerModal>
   );
 }
 
-const MULTIPLE_COST: Record<number, number> = { 7: 70, 8: 280, 9: 840, 10: 2100 };
-
-/** 總金額決定買法：最大可負擔複式，餘額買電腦飛；不足$70全部電腦飛 */
-export function multiplePlanFromTotal(totalAmount: number): { multipleCount: number; computer: number } {
-  const total = Math.max(0, Math.floor(totalAmount || 0));
-  for (const count of [10, 9, 8, 7]) {
-    const cost = MULTIPLE_COST[count];
-    if (total >= cost) return { multipleCount: count, computer: Math.floor((total - cost) / 10) };
-  }
-  return { multipleCount: 0, computer: Math.floor(total / 10) };
+/** 投注理念：半注複式盡買最大組，餘額續買下一組；唔夠$35先買電腦飛$10/條 */
+export function multiplePlanFromTotal(totalAmount: number) {
+  return bettingPlanFromTotal(totalAmount);
 }
 
 function ballHex(n: number): string {
@@ -149,15 +143,15 @@ export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAm
   drawDate?: string;
 }) {
   const total = Math.max(0, Math.floor(totalAmount ?? 0));
-  const { multipleCount, computer } = multiplePlanFromTotal(total);
-  // 提名全部優先入選，電腦補號只補餘位（唔可以排序後斬走提名號碼）
-  const selected = selectMultipleNumbers(nominationNumbers, fillNumbers, multipleCount);
-  const complete = multipleCount > 0 && selected.length >= multipleCount;
-  const numbers = complete ? selected : [];
+  const plan = multiplePlanFromTotal(total);
+  const { sets, computer, leftover } = plan;
+  // 提名按票數輪流分配入各組，唔夠先電腦補號
+  const allocation = allocateBettingSets(nominationNumbers, fillNumbers, sets);
+  const complete = allocation.complete;
 
   // 管理員下載圖 v7 款：奶油底 + 右邊小編 Joa + 左邊白卡 + 底部 logo，輕微四角圓邊
   const downloadImage = async () => {
-    const W = 1200, H = 860;
+    const W = 1200, H = 860 + Math.max(0, sets.length - 1) * 150;
     const canvas = document.createElement("canvas");
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext("2d");
@@ -173,7 +167,7 @@ export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAm
       ctx.drawImage(joa, W - jw + 40, H - jh, jw, jh);
     }
     // 左邊白卡
-    roundedRectPath(ctx, 40, 40, 790, 720, 36);
+    roundedRectPath(ctx, 40, 40, 790, H - 140, 36);
     ctx.fillStyle = "#ffffff"; ctx.fill();
     ctx.textAlign = "left"; ctx.textBaseline = "top";
     const fitFont = (text: string, size: number, weight = 700, maxW = 710) => {
@@ -208,38 +202,43 @@ export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAm
     ctx.fillStyle = "#4b5563";
     const participantsText = `參加者名單（${Math.max(0, Math.floor(participantCount ?? 0))}位）`;
     fitFont(participantsText, 44); ctx.fillText(participantsText, 80, 365);
-    if (multipleCount > 0) {
+    let y = 440;
+    sets.forEach((set, idx) => {
       ctx.fillStyle = "#111827";
-      const multipleText = `確認投注的複式號碼（${multipleCount}個號碼）`;
-      fitFont(multipleText, 40); ctx.fillText(multipleText, 80, 440);
-    }
-    // 號碼波兩行：影 + 白圈 + 高光，馬會顏色
-    const perRow = numbers.length > 8 ? 5 : 4;
-    const r = numbers.length > 8 ? 42 : 46;
-    const step = r * 2 + 14;
-    let lastRowEndX = 80, lastRowY = 510;
-    numbers.forEach((n, i) => {
-      const x = 80 + (i % perRow) * step;
-      const y = 510 + Math.floor(i / perRow) * 120;
-      lastRowEndX = x + r * 2; lastRowY = y;
-      ctx.beginPath(); ctx.ellipse(x + r + 4, y + r + 6, r, r, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "#d1d5db"; ctx.fill();
-      ctx.beginPath(); ctx.arc(x + r, y + r, r, 0, Math.PI * 2);
-      ctx.fillStyle = ballHex(n); ctx.fill();
-      ctx.lineWidth = 5; ctx.strokeStyle = "#ffffff"; ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(x + 28, y + 21, 14, 11, -0.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff"; ctx.fill();
-      ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.font = `900 44px ${CANVAS_FONT}`;
-      ctx.fillText(String(n), x + r, y + r + 2);
-      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      const setText = `第${idx + 1}組：${set.count}個號碼半注複式（$${set.cost.toLocaleString()}）`;
+      fitFont(setText, 40); ctx.fillText(setText, 80, y);
+      y += 58;
+      const nums = allocation.sets[idx] ?? [];
+      const perRow = 10;
+      const r = 30;
+      const step = r * 2 + 8;
+      nums.forEach((n, i) => {
+        const x = 80 + (i % perRow) * step;
+        const by = y + Math.floor(i / perRow) * 72;
+        ctx.beginPath(); ctx.arc(x + r, by + r, r, 0, Math.PI * 2);
+        ctx.fillStyle = ballHex(n); ctx.fill();
+        ctx.lineWidth = 4; ctx.strokeStyle = "#ffffff"; ctx.stroke();
+        ctx.fillStyle = "#ffffff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = `900 32px ${CANVAS_FONT}`;
+        ctx.fillText(String(n), x + r, by + r + 2);
+        ctx.textAlign = "left"; ctx.textBaseline = "top";
+      });
+      y += Math.max(1, Math.ceil(nums.length / perRow)) * 72 + 18;
     });
+    if (!complete && sets.length > 0) {
+      ctx.fillStyle = "#4b5563";
+      fitFont(`號碼未齊，待電腦隨機補${allocation.missing}個`, 36);
+      ctx.fillText(`號碼未齊，待電腦隨機補${allocation.missing}個`, 80, y); y += 52;
+    }
     if (computer > 0) {
       ctx.fillStyle = "#d97706";
-      const computerText = `電腦飛 ${computer}條`;
-      fitFont(computerText, 42);
-      if (numbers.length > 0) ctx.fillText(computerText, lastRowEndX + 24, lastRowY + 30);
-      else ctx.fillText(computerText, 80, 510);
+      fitFont(`電腦飛 ${computer}條`, 42);
+      ctx.fillText(`電腦飛 ${computer}條`, 80, y); y += 56;
+    }
+    if (leftover > 0) {
+      ctx.fillStyle = "#4b5563";
+      fitFont(`餘額 $${leftover}`, 36);
+      ctx.fillText(`餘額 $${leftover}`, 80, y);
     }
     // 底部置中 logo pill
     const logo = "大BB錢幣店® | hongxcollections.com®";
@@ -262,21 +261,27 @@ export function ConfirmedMultipleBalls({ nominationNumbers, fillNumbers, totalAm
       <div className="relative z-10 space-y-2">
       <p className="font-black text-lg text-red-700">投注總結</p>
       <p className="font-bold text-base">總參與金額 ${total} | 參加者名單（{Math.max(0, Math.floor(participantCount ?? 0))}位）</p>
-      {multipleCount > 0 && <p className="font-bold text-base">確認投注的複式號碼 ({multipleCount}個號碼)</p>}
-      {complete ? (
-        <div className="flex flex-wrap gap-2">
-          {numbers.map((n) => (
-            <span key={n} aria-label={`號碼 ${n}`}
-              className={`w-11 h-11 sm:w-12 sm:h-12 rounded-full text-white font-black text-lg sm:text-xl flex items-center justify-center shadow-md ring-2 ring-white ${ballColorClass(n)}`}>
-              {n}
-            </span>
-          ))}
+      {sets.map((set, idx) => (
+        <div key={idx} className="space-y-1.5">
+          <p className="font-bold text-base">第{idx + 1}組：{set.count}個號碼半注複式（${set.cost.toLocaleString()}）</p>
+          {(allocation.sets[idx]?.length ?? 0) > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {allocation.sets[idx].map((n) => (
+                <span key={n} aria-label={`號碼 ${n}`}
+                  className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full text-white font-black text-base sm:text-lg flex items-center justify-center shadow-md ring-2 ring-white ${ballColorClass(n)}`}>
+                  {n}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
-      ) : multipleCount > 0 ? (
-        <p className="text-sm text-gray-500">號碼未齊，待電腦隨機補足{multipleCount}個</p>
-      ) : null}
+      ))}
+      {!complete && sets.length > 0 && (
+        <p className="text-sm text-gray-500">號碼未齊，待電腦隨機補{allocation.missing}個</p>
+      )}
       {computer > 0 && <p className="font-bold text-base">電腦飛投注 {computer}條</p>}
-      {showImageButton && (multipleCount === 0 || complete) && (
+      {leftover > 0 && <p className="text-sm text-gray-500">餘額 ${leftover}</p>}
+      {showImageButton && complete && (
         <div className="flex justify-end">
           <button type="button" onClick={downloadImage}
             className="bg-orange-500 text-white font-bold rounded-full px-5 py-2 shadow-sm active:scale-95">
@@ -297,11 +302,11 @@ export function NominationBadges({ nominations, fillNumbers, totalAmount, emptyT
   emptyText?: string;
   rightAction?: React.ReactNode;
 }) {
-  const { multipleCount } = multiplePlanFromTotal(totalAmount ?? 0);
+  const plan = multiplePlanFromTotal(totalAmount ?? 0);
   const all = nominations ?? [];
-  const top = multipleCount > 0 ? all.slice(0, multipleCount) : all;
+  const top = plan.totalSlots > 0 ? all.slice(0, plan.totalSlots) : all;
   // 只顯示實際入選嘅補號，多餘儲存補號唔顯示
-  const fills = usedFillNumbers(all.map((n) => n.number), fillNumbers, multipleCount);
+  const fills = allocateBettingSets(all.map((n) => n.number), fillNumbers, plan.sets).usedFill;
   return (
     <div className="space-y-1.5 text-sm">
       <div className="flex items-center justify-between gap-2">

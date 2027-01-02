@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { fileToCompressedDataUrl } from "@/lib/imageData";
 import { ConfirmedMultipleBalls, downloadHkjcResultImage, HkjcResultCard, multiplePlanFromTotal, NominationBadges, NumberPickerModal, SharesPickerModal, roundTitleWithWeekday } from "@/components/MarkSixPickers";
-import { selectMultipleNumbers, usedFillNumbers } from "@shared/markSixMultiple";
+import { allocateBettingSets, bettingPlanFromTotal } from "@shared/markSixMultiple";
 
 const ROUND_STATUS = [
   ["draft", "草稿（未開放）"], ["open", "開放登記"], ["closed", "已截止"],
@@ -86,8 +86,8 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
   const completeRound = trpc.markSixPool.completeRound.useMutation({ onSuccess: refresh });
   const addManual = trpc.markSixPool.addManualEntry.useMutation({ onSuccess: refresh });
   const updateAmount = trpc.markSixPool.updateEntryAmount.useMutation({ onSuccess: refresh });
-  const [editAmounts,setEditAmounts]=useState<Record<number,number>>({});
-  const [editNumbers,setEditNumbers]=useState<Record<number,number>>({});
+  const [editAmounts,setEditAmounts]=useState<Record<number,number|null>>({});
+  const [editNumbers,setEditNumbers]=useState<Record<number,number|null>>({});
   const [confirmDecreaseId,setConfirmDecreaseId]=useState<number|null>(null);
   const genFill = trpc.markSixPool.generateFillNumbers.useMutation({ onSuccess: refresh });
   const [confirmFill, setConfirmFill] = useState(false);
@@ -190,16 +190,17 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
       )}
       {(() => {
         const distinct = round.nominations?.length ?? 0;
-        const { multipleCount } = multiplePlanFromTotal((round.confirmedAmount ?? ((round.confirmedShares ?? 0) * (round.sharePrice ?? 0))));
-        const need = Math.max(0, multipleCount - distinct);
-        const usedFill = usedFillNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multipleCount);
+        const plan = multiplePlanFromTotal((round.confirmedAmount ?? ((round.confirmedShares ?? 0) * (round.sharePrice ?? 0))));
+        const allocation = allocateBettingSets((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, plan.sets);
+        const need = allocation.missing;
+        const usedFill = allocation.usedFill;
         const drawn = ["drawn", "completed", "cancelled"].includes(round.status);
         if (need === 0) {
-          return <p className="text-sm text-gray-500">提名已有{distinct}個唔同號碼，夠{multipleCount}個，唔使電腦補號。</p>;
+          return <p className="text-sm text-gray-500">提名已有{distinct}個唔同號碼，夠填全部複式組別，唔使電腦補號。</p>;
         }
         return (
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span>提名得{distinct}個唔同號碼，差{need}個先夠{multipleCount}個複式。</span>
+            <span>提名得{distinct}個唔同號碼，差{need}個先填滿全部複式組別。</span>
             {drawn ? (
               <span className="text-gray-500">已開獎／取消，唔可以再補號。</span>
             ) : usedFill.length > 0 && !confirmFill ? (
@@ -242,7 +243,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
               <span className="font-bold break-all">{e.fbName}</span>
               <span className="text-gray-500">{e.phone ?? (e.phoneLast4 ? `尾${e.phoneLast4}` : "手動加入")}</span>
               <span>HK${e.amount}（{e.amount/10}票）</span>
-              <span className="text-gray-500">提名 {e.nominatedNumber ?? "-"}</span>
+              <span className="text-gray-500">{e.nominatedNumber ? `提名 ${e.nominatedNumber}` : "交畀大家"}</span>
               <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                 e.status === "confirmed" ? "bg-emerald-100 text-emerald-700"
                 : e.status === "pending" ? "bg-amber-100 text-amber-700" : "bg-gray-200 text-gray-500"}`}>
@@ -252,8 +253,8 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
             </div>
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-xs font-bold">金額 HK$（$10倍數）<input type="number" min={10} step={10} value={editAmounts[e.id] ?? e.amount} onChange={(ev)=>setEditAmounts({...editAmounts,[e.id]:Number(ev.target.value)})} className="mt-1 block w-28 border rounded-xl px-2 py-1.5 text-sm font-normal" /></label>
-              <label className="text-xs font-bold">提名號碼<input type="number" min={1} max={49} value={editNumbers[e.id] ?? e.nominatedNumber ?? ""} onChange={(ev)=>setEditNumbers({...editNumbers,[e.id]:Number(ev.target.value)})} className="mt-1 block w-20 border rounded-xl px-2 py-1.5 text-sm font-normal" /></label>
-              <button type="button" disabled={updateAmount.isPending} className={`${btn} bg-orange-500 text-white border-orange-500`} onClick={()=>{const a=editAmounts[e.id] ?? e.amount; if(!Number.isInteger(a)||a<10||a%10!==0) return setErr("參與金額最少$10，必須係$10倍數"); const dec=e.status==="confirmed"&&a<e.amount; if(dec&&confirmDecreaseId!==e.id){setConfirmDecreaseId(e.id);return setErr("⚠️ 已確認付款金額原則上唔可以減少；只限管理員更正錯誤，再撳一次確認減少。");} setConfirmDecreaseId(null); updateAmount.mutate({entryId:e.id,amount:a,nominatedNumber:editNumbers[e.id] ?? e.nominatedNumber,confirmDecrease:dec},{onError:onErr});}}>{confirmDecreaseId===e.id?"⚠️ 再撳確認減少（更正錯誤）":"儲存金額／號碼"}</button>
+              <label className="text-xs font-bold">提名號碼<input type="number" min={1} max={49} value={e.id in editNumbers ? (editNumbers[e.id] ?? "") : (e.nominatedNumber ?? "")} placeholder="交畀大家" onChange={(ev)=>setEditNumbers({...editNumbers,[e.id]:ev.target.value===""?null:Number(ev.target.value)})} className="mt-1 block w-20 border rounded-xl px-2 py-1.5 text-sm font-normal" /></label>
+              <button type="button" disabled={updateAmount.isPending} className={`${btn} bg-orange-500 text-white border-orange-500`} onClick={()=>{const a=editAmounts[e.id] ?? e.amount; if(!Number.isInteger(a)||a<10||a%10!==0) return setErr("參與金額最少$10，必須係$10倍數"); const dec=e.status==="confirmed"&&a<e.amount; if(dec&&confirmDecreaseId!==e.id){setConfirmDecreaseId(e.id);return setErr("⚠️ 已確認付款金額原則上唔可以減少；只限管理員更正錯誤，再撳一次確認減少。");} setConfirmDecreaseId(null); updateAmount.mutate({entryId:e.id,amount:a,nominatedNumber:e.id in editNumbers ? editNumbers[e.id] : e.nominatedNumber,confirmDecrease:dec},{onError:onErr});}}>{confirmDecreaseId===e.id?"⚠️ 再撳確認減少（更正錯誤）":"儲存金額／號碼"}</button>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {e.receiptImage && (
@@ -323,7 +324,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
           <div className="text-xs font-bold">提名號碼
             <button type="button" onClick={() => setShowManualPicker(true)}
               className="mt-1 w-full border-2 border-orange-500 rounded-xl px-3 py-2 text-sm font-normal text-left bg-white text-orange-700 flex items-center justify-between">
-              <span>{manualNumber ? <><b>{manualNumber}</b> 號</> : "揀號碼"}</span><span className="text-gray-400">揀 ▾</span>
+              <span>{manualNumber ? <><b>{manualNumber}</b> 號</> : "交畀大家"}</span><span className="text-gray-400">揀 ▾</span>
             </button>
           </div>
         </div>
@@ -332,7 +333,6 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
           onClick={() => {
             setErr("");
             if (!manualName.trim()) return setErr("請填 Facebook 名");
-            if (!manualNumber) return setErr("請揀提名號碼");
             if (!Number.isInteger(manualAmount) || manualAmount < 10 || manualAmount % 10 !== 0) return setErr("參與金額最少$10，必須係$10倍數");
             addManual.mutate(
               { roundId: round.id, fbName: manualName.trim(), amount: manualAmount, nominatedNumber: manualNumber },
@@ -378,7 +378,7 @@ function RoundAdmin({ round, refresh }: { round: any; refresh: () => void }) {
         {(() => {
           const drawnNums = String(drawn).split(/[,\s]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 49);
           if (drawnNums.length !== 6) return null;
-          const cardData = { drawnNumbers: drawnNums, extraNumber: extra === "" ? null : Number(extra), drawDate: round.drawDate, dividends, multipleNumbers: selectMultipleNumbers((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, multiplePlanFromTotal((round.confirmedAmount ?? ((round.confirmedShares ?? 0) * (round.sharePrice ?? 0)))).multipleCount) };
+          const cardData = { drawnNumbers: drawnNums, extraNumber: extra === "" ? null : Number(extra), drawDate: round.drawDate, dividends, multipleNumbers: [...new Set(allocateBettingSets((round.nominations ?? []).map((n: any) => n.number), round.fillNumbers, bettingPlanFromTotal((round.confirmedAmount ?? ((round.confirmedShares ?? 0) * (round.sharePrice ?? 0)))).sets).sets.flat())] };
           return (
             <div className="space-y-2">
               <HkjcResultCard data={cardData} />
